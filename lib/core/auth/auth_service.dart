@@ -1,0 +1,136 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+class AuthCredentials {
+  const AuthCredentials({
+    required this.token,
+    required this.username,
+    this.role,
+    this.scopes = const [],
+  });
+
+  factory AuthCredentials.fromJson(Map<String, dynamic> json) {
+    return AuthCredentials(
+      token: json['token'] as String,
+      username: json['username'] as String,
+      role: json['role'] as String?,
+      scopes: (json['scopes'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+    );
+  }
+
+  final String token;
+  final String username;
+  final String? role;
+  final List<String> scopes;
+}
+
+class AuthService {
+  AuthService({
+    required this.baseUrl,
+    http.Client? httpClient,
+    FlutterSecureStorage? storage,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
+
+  final Uri baseUrl;
+  final http.Client _httpClient;
+  final FlutterSecureStorage _storage;
+
+  static const _tokenKey = 'scarab_jwt';
+  static const _usernameKey = 'scarab_username';
+
+  AuthCredentials? _cached;
+
+  Future<AuthCredentials?> get storedCredentials async {
+    if (_cached != null) return _cached;
+    final token = await _storage.read(key: _tokenKey);
+    final username = await _storage.read(key: _usernameKey);
+    if (token == null || username == null) return null;
+    return _cached = AuthCredentials(token: token, username: username);
+  }
+
+  Future<AuthCredentials> login({
+    required String username,
+    required String password,
+  }) async {
+    final response = await _httpClient.post(
+      baseUrl.replace(path: '${baseUrl.path}/auth/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'username': username, 'password': password}),
+    );
+    if (response.statusCode != 200) {
+      throw AuthException(
+        'Login failed: ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final credentials = AuthCredentials.fromJson(json);
+    await _persistCredentials(credentials);
+    return credentials;
+  }
+
+  Future<AuthCredentials> register({
+    required String username,
+    required String password,
+  }) async {
+    final response = await _httpClient.post(
+      baseUrl.replace(path: '${baseUrl.path}/auth/register'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'username': username, 'password': password}),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw AuthException(
+        'Registration failed: ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final credentials = AuthCredentials.fromJson(json);
+    await _persistCredentials(credentials);
+    return credentials;
+  }
+
+  /// Check whether the server has zero users (first-user bootstrap).
+  Future<bool> isFirstUser() async {
+    try {
+      final response = await _httpClient.get(
+        baseUrl.replace(path: '${baseUrl.path}/auth/status'),
+      );
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body) as Map<String, dynamic>;
+        return json['userCount'] == 0;
+      }
+    } catch (_) {
+      // If endpoint doesn't exist, assume not first user.
+    }
+    return false;
+  }
+
+  Future<void> logout() async {
+    _cached = null;
+    await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _usernameKey);
+  }
+
+  Future<void> _persistCredentials(AuthCredentials credentials) async {
+    _cached = credentials;
+    await _storage.write(key: _tokenKey, value: credentials.token);
+    await _storage.write(key: _usernameKey, value: credentials.username);
+  }
+}
+
+class AuthException implements Exception {
+  const AuthException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => 'AuthException: $message';
+}

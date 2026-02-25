@@ -1,0 +1,17 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  errors:
+    invalid_annotation_target: ignore
+  exclude:
+    - '**/*.g.dart'
+    - '**/*.gr.dart'
+
+linter:
+  rules:
+    avoid_positional_boolean_parameters: false
+    always_put_required_named_parameters_first: false
+    avoid_catches_without_on_clauses: false
+    document_ignores: false
+    comment_references: false
+    public_member_api_docs: false
