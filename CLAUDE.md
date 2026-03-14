@@ -4,9 +4,36 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-Scarab is a lightweight, cross-platform EHR (Electronic Health Record) built in Dart/Flutter with a FHIR R4 backend. It targets the gap between heavy commercial EHRs (Epic/Cerner) and hard-to-manage open-source systems (OpenMRS). Clinician-first, FHIR-native, zero billing focus.
+Scarab is a lightweight, cross-platform EHR (Electronic Health Record) built in Dart/Flutter with a FHIR R4 backend. It targets the gap between heavy commercial EHRs (Epic/Cerner) and hard-to-manage open-source systems (OpenMRS). Clinician-first, FHIR-native. Billing is not a current priority (clinical workflows first).
 
 Backend: fhirant (Dart FHIR server with Drift/SQLite, JWT auth). Phase 1 is online-first; Phase 2 adds offline support.
+
+## Key Documents
+
+- **SPEC.md** — Feature specifications with Given/When/Then scenarios. The source of truth for what to build.
+- **PLAN.md** — Ordered task breakdown with checkboxes. Update after completing each step.
+- **DEVELOPMENT.md** — Development methodology and evidence-based guidance.
+
+## Development Workflow (TDD)
+
+All features are built test-first:
+1. Read the relevant feature spec in SPEC.md
+2. Write failing tests (red) — tests are specs, be descriptive
+3. Implement minimal code to pass tests (green)
+4. Refactor if needed (keep tests green)
+5. Commit on green
+6. Update PLAN.md
+
+**Tests are organized as:**
+- `test/unit/` — Pure Dart: services, providers, extensions, models
+- `test/widget/` — Flutter widget tests: screens, components
+- `test/integration/` — Full flow tests
+
+**Test principles:**
+- One behavior per test
+- Descriptive test names (they serve as documentation)
+- Use fakes/mocks for external dependencies (FHIR server, secure storage)
+- Keep tests fast — no real network calls in unit/widget tests
 
 ## Commands
 
@@ -66,8 +93,13 @@ lib/
 ### FHIR R4 API Patterns
 
 - Primitive values: use `.valueString` (not `.value`) on `FhirString`, `FhirCode`, `FhirDate`, `FhirDateTime`, `FhirId`, `FhirDecimal`, `FhirUri`, etc.
-- Constructing datetimes: `FhirDateTime.fromDateTime(DateTime.now())` — no unnamed constructor
-- Enum types (e.g. `AllergyIntoleranceCriticality`): are `FhirCodeEnum` subclasses, use `.valueString` for display
+- Constructing dates: `FhirDate.fromString('2024-01-01')`, `FhirDateTime.fromDateTime(DateTime.now())` — no unnamed constructor for dates
+- Enum types (e.g. `AdministrativeGender`, `BundleType`, `ListStatus`, `ListMode`): factory constructors take `String?`, e.g. `AdministrativeGender('male')`, `BundleType('searchset')`
+- Resource `id` field is `FhirString?` (not `FhirId`) — use `FhirString(id)`
+- `Condition.subject` is `required Reference` (not nullable)
+- `OperationOutcomeIssue` severity/code use `IssueSeverity('error')` and `IssueType('not-found')` (not `FhirCode`)
+- Empty Bundle from server may have `entry: null` (not empty list) — always use `?? []` when checking
+- Riverpod 3.x `Override` type is not publicly exported — use `List<dynamic>` with `.cast()` in test helpers
 - Polymorphic fields: `value[x]` → `valueString`, `valueBoolean`, etc. with common `valueX` accessor
 - `CodeableConcept` display: use the `display` extension from `fhir_extensions.dart`
 - Bundle results: use `bundle.resources<T>()` extension
