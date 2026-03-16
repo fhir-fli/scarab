@@ -30,8 +30,7 @@ class MedicationListScreen extends ConsumerWidget {
             },
           );
         },
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
     );
@@ -79,8 +78,7 @@ class _StatusChip extends StatelessWidget {
     final color = switch (status) {
       'active' => Theme.of(context).colorScheme.primary,
       'completed' => Theme.of(context).colorScheme.tertiary,
-      'stopped' || 'cancelled' =>
-        Theme.of(context).colorScheme.error,
+      'stopped' || 'cancelled' => Theme.of(context).colorScheme.error,
       _ => Theme.of(context).colorScheme.outline,
     };
     return Container(
@@ -91,10 +89,7 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         status,
-        style: Theme.of(context)
-            .textTheme
-            .labelSmall
-            ?.copyWith(color: color),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
       ),
     );
   }

@@ -27,8 +27,9 @@ final fhirClientProvider = Provider<FhirClient>((ref) {
 ///
 /// `null` means not authenticated (show login).
 /// Non-null means the user is logged in.
-final authStateProvider =
-    AsyncNotifierProvider<AuthNotifier, AuthCredentials?>(AuthNotifier.new);
+final authStateProvider = AsyncNotifierProvider<AuthNotifier, AuthCredentials?>(
+  AuthNotifier.new,
+);
 
 class AuthNotifier extends AsyncNotifier<AuthCredentials?> {
   @override
@@ -42,7 +43,9 @@ class AuthNotifier extends AsyncNotifier<AuthCredentials?> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
-      () => ref.read(authServiceProvider).login(
+      () => ref
+          .read(authServiceProvider)
+          .login(
             username: username,
             password: password,
           ),
@@ -55,7 +58,9 @@ class AuthNotifier extends AsyncNotifier<AuthCredentials?> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
-      () => ref.read(authServiceProvider).register(
+      () => ref
+          .read(authServiceProvider)
+          .register(
             username: username,
             password: password,
           ),

@@ -1,0 +1,134 @@
+# Scarab — Implementation Plan
+
+## Approach
+Test-Driven Development (TDD) with agentic coding. For each task:
+1. Write failing tests (red)
+2. Implement code to pass tests (green)
+3. Review, refactor if needed
+4. Commit on green
+5. Update this plan
+
+## Phase 1: Foundation & Patient List Hub
+
+### Step 0: Project Cleanup & Test Infrastructure ✅
+- [x] Set up test directory structure (unit/, widget/, integration/)
+- [x] Add test utilities: fakes/mocks for FHIR client, auth service, secure storage, HTTP client
+- [x] Add test helpers: common FHIR resource builders (Patient, List, Condition, etc.)
+- [x] Add Riverpod test utilities (ProviderContainer setup helpers)
+- [x] Verify `flutter test` runs successfully — 6 smoke tests pass
+- [x] Fix dependency issues (added mocktail), analysis clean
+- [x] Updated CLAUDE.md with FHIR type learnings (FhirString for id, enum constructors, FhirDate.fromString)
+
+### Step 1: Auth — Verify & Test Existing Code ✅
+- [x] Unit tests for AuthService — 16 tests (login, register, logout, isFirstUser, storedCredentials, caching, AuthCredentials.fromJson)
+- [x] Unit tests for AuthenticatedClient — 6 tests (token injection, 401 handling, Content-Type/Accept headers, no-creds path)
+- [x] Unit tests for AuthNotifier — 6 tests (build with/without stored creds, login success/failure, register, logout)
+- [x] Widget test for LoginScreen — 6 tests (Sign In/Create First Account titles, form fields, validation, register toggle, error display)
+- [x] No bugs found — existing auth code is solid
+
+### Step 2: FHIR Client & Extensions — Verify & Test ✅
+- [x] Unit tests for FhirClient — 10 tests (search with/without results, read success/OperationOutcome/fallback message, create, update, delete, FhirClientException toString/operationOutcome)
+- [x] Unit tests for PatientDisplay — 9 tests (displayName: official/usual/none/prefix+suffix/text fallback; mrn: found/null/wrong type; birthDateDisplay; genderDisplay: all 5 cases)
+- [x] Unit tests for CodeableConceptDisplay — 4 tests (text/coding display/coding code/empty)
+- [x] Unit tests for BundleEntries — 4 tests (extract typed/filter by type/empty bundle/no match)
+- [x] Found: empty Bundle has `entry: null` not `[]` — documented in CLAUDE.md
+
+### Step 3: Patient List Hub — Data Layer ✅
+- [x] PatientListService — 8 tests (fetchLists, createList, renameList, deleteList, addPatient, addDuplicate no-op, removePatient)
+  - `lib/core/fhir/patient_list_service.dart`
+- [x] RecentPatientsService — 7 tests (empty, add, move-to-top, ordering, max 20, timestamps, 30-day expiry)
+  - `lib/core/services/recent_patients_service.dart`
+- [x] ConnectivityService — 3 tests (reachable, server error, request throws)
+  - `lib/core/services/connectivity_service.dart`
+- [x] Riverpod providers — 8 tests
+  - `patientListsProvider`, `selectedListIndexProvider`, `recentPatientsProvider`, `patientSearchQueryProvider`, `patientSearchResultsProvider`
+  - `lib/shared/providers/patient_list_providers.dart`
+- Note: `selectedListPatientsProvider` and `connectivityProvider` deferred to Step 4 (depend on UI wiring)
+
+### Step 4: Patient List Hub — UI ✅
+- [x] PatientRow widget — 5 tests (name/DOB/sex/MRN display, phone display, missing phone, onTap, trailing action)
+  - `lib/shared/widgets/patient_row.dart`
+- [x] PatientListHubScreen — 10 tests (search bar, empty state, list names, patient rows, new list button, create dialog, create confirms, recent section, delete option, rename option)
+  - `lib/features/patient_list_hub/screens/patient_list_hub_screen.dart`
+- [x] CreateListDialog — `lib/features/patient_list_hub/widgets/create_list_dialog.dart`
+- [x] ListOptionsSheet (rename/delete) — `lib/features/patient_list_hub/widgets/list_options_sheet.dart`
+- [x] Responsive layout: sidebar+detail (≥800px) / tabs (narrow)
+- Deferred to Step 5/6: sort controls, connectivity indicator, server-unreachable graceful degradation, add-to-list from search, remove-from-list swipe
+
+### Step 5: Patient Chart — Verify & Test Existing ✅
+- [x] Widget tests for PatientBanner — 4 tests (name, DOB/gender/MRN, avatar, empty patient)
+- [x] Unit tests for CurrentPatientNotifier — 4 tests (starts null, select loads patient, select error, clear)
+- [x] Unit tests for summary providers — 5 tests (activeProblems with results/empty, currentMedications, allergies, vitals)
+- [x] Router updated: initial route → PatientListHubRoute (was PatientListRoute)
+- [x] LoginScreen updated: navigates to PatientListHubRoute after login
+- [x] AutoRoute code regenerated
+- Deferred: banner "Add to list" action, tab navigation widget tests (require full AutoRoute tree), problem list active/resolved distinction
+
+### Step 6: Integration ✅
+- [x] Integration test: auth → list hub → select patient → summary providers fire
+- [x] Integration test: recent patients tracks opened charts (add, reorder, invalidate)
+- [x] Integration test: auth logout clears state
+- [x] Integration test: search query triggers results provider
+- [x] Full test suite: **132 tests, all passing**
+- [x] `dart analyze`: **0 warnings**
+- [x] `dart format`: **clean** (37 files formatted)
+- Deferred: "Add to list" from patient chart UI, auth expiry redirect (needs AutoRoute integration test), connectivity loss UI
+
+---
+
+## Phase 2: Clinical Features (Future)
+- Problems CRUD with search-before-add (prevent duplicates) [3,4]
+- Medications CRUD
+- Allergies CRUD
+- Vitals entry with time-series trends [2]
+- Clinical notes (APSO editor, communication-first) [13]
+- Full offline-first with sync and conflict resolution [8,11]
+- Customizable column visibility [2]
+- Visual prioritization grid [5]
+- SNOMED CT / UMLS terminology search [6]
+- Semantic search with synonym expansion [7]
+- List sharing between clinicians with permissions
+
+---
+
+## Status
+**Current step:** Phase 1.5 — Navigation Wiring (next session)
+**Last updated:** 2026-03-14
+
+## Phase 1.5: Navigation Wiring (Next)
+
+These are wiring tasks — connecting existing pieces, no new features.
+
+### Step 7: Wire Navigation & Patient Resolution
+- [ ] Tap search result → navigates to patient chart (via AutoRoute)
+- [ ] Tap list entry → resolves patient reference → navigates to chart
+- [ ] Back from chart → returns to hub
+- [ ] Resolve patient references in lists (fetch Patient resources, show names not raw IDs)
+- [ ] Add-to-list from search results (wire existing button to PatientListService.addPatientToList)
+- [ ] Track recent patients (call RecentPatientsService.addRecent when chart opens)
+- [ ] Tests for all of the above
+
+### Step 8: End-to-End Testing Against Fhirant
+- [ ] Start fhirant on localhost:8080
+- [ ] Run scarab (flutter run -d linux)
+- [ ] Test: first-user registration flow
+- [ ] Test: login with registered user
+- [ ] Test: create patient list, search patients, add to list
+- [ ] Test: open patient chart from list, verify data loads
+- [ ] Test: back navigation returns to hub with recent patient tracked
+- [ ] Fix any bugs found during real testing
+
+---
+
+## Summary
+
+Phase 1 delivered 167 tests across 6 steps + cleanup:
+- Step 0: Test infrastructure (6 tests)
+- Step 1: Auth tests (34 tests)
+- Step 2: FHIR client & extensions tests (27 tests)
+- Step 3: Patient List Hub data layer (27 tests, 3 new services + providers)
+- Step 4: Patient List Hub UI (15 tests, hub screen + dialogs)
+- Step 5: Patient Chart verification (13 tests, router fix)
+- Step 6: Integration (4 tests, end-to-end provider flows)
+- Cleanup: +35 tests for pre-existing screens/dialogs/widgets, dead code deletion
+- Auth alignment: updated to match fhirant API (firstUser, refresh_token)

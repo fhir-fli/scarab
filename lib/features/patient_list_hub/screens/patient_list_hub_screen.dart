@@ -1,0 +1,417 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
+import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/widgets/patient_row.dart';
+
+@RoutePage()
+class PatientListHubScreen extends ConsumerWidget {
+  const PatientListHubScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listsAsync = ref.watch(patientListsProvider);
+    final recentEntries = ref.watch(recentPatientsProvider);
+    final searchQuery = ref.watch(patientSearchQueryProvider);
+    final searchResultsAsync = ref.watch(patientSearchResultsProvider);
+    final selectedIndex = ref.watch(selectedListIndexProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scarab'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'New List',
+            onPressed: () => _showCreateDialog(context, ref),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Search bar.
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search patients...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) =>
+                  ref.read(patientSearchQueryProvider.notifier).update(value),
+            ),
+          ),
+
+          // Search results (shown when searching).
+          if (searchQuery.length >= 2)
+            _SearchResults(searchResultsAsync: searchResultsAsync),
+
+          // Main content.
+          Expanded(
+            child: listsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Error: $e')),
+              data: (lists) {
+                if (lists.isEmpty && recentEntries.isEmpty) {
+                  return _EmptyState(
+                    onCreateList: () => _showCreateDialog(context, ref),
+                  );
+                }
+                return _ListContent(
+                  lists: lists,
+                  selectedIndex: selectedIndex,
+                  recentEntries: recentEntries,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showCreateDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const CreateListDialog(),
+    );
+    if (name != null && name.isNotEmpty) {
+      final service = ref.read(patientListServiceProvider);
+      await service.createList(
+        name: name,
+        practitionerId: 'current',
+      );
+      ref.invalidate(patientListsProvider);
+    }
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onCreateList});
+
+  final VoidCallback onCreateList;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.list_alt,
+            size: 64,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+          const SizedBox(height: 16),
+          const Text('Create your first patient list'),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onCreateList,
+            icon: const Icon(Icons.add),
+            label: const Text('New List'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ListContent extends ConsumerWidget {
+  const _ListContent({
+    required this.lists,
+    required this.selectedIndex,
+    required this.recentEntries,
+  });
+
+  final List<FhirList> lists;
+  final int selectedIndex;
+  final List<dynamic> recentEntries;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isWide = MediaQuery.sizeOf(context).width >= 800;
+
+    if (isWide) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 240,
+            child: _ListSidebar(
+              lists: lists,
+              selectedIndex: selectedIndex,
+              recentCount: recentEntries.length,
+            ),
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(child: _SelectedListDetail(lists: lists)),
+        ],
+      );
+    }
+
+    // Narrow layout — show lists as a vertical list.
+    return _NarrowLayout(
+      lists: lists,
+      recentCount: recentEntries.length,
+    );
+  }
+}
+
+class _ListSidebar extends ConsumerWidget {
+  const _ListSidebar({
+    required this.lists,
+    required this.selectedIndex,
+    required this.recentCount,
+  });
+
+  final List<FhirList> lists;
+  final int selectedIndex;
+  final int recentCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListView(
+      children: [
+        if (lists.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              'My Lists',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+          ),
+        for (var i = 0; i < lists.length; i++)
+          ListTile(
+            title: Text(lists[i].title?.valueString ?? 'Untitled'),
+            selected: i == selectedIndex,
+            onTap: () => ref.read(selectedListIndexProvider.notifier).update(i),
+            onLongPress: () => _showListOptions(context, ref, lists[i]),
+          ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.history),
+          title: const Text('Recent'),
+          trailing: recentCount > 0 ? Badge.count(count: recentCount) : null,
+          onTap: () => ref.read(selectedListIndexProvider.notifier).update(-1),
+          selected: selectedIndex == -1,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showListOptions(
+    BuildContext context,
+    WidgetRef ref,
+    FhirList list,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => ListOptionsSheet(list: list),
+    );
+    ref.invalidate(patientListsProvider);
+  }
+}
+
+class _SelectedListDetail extends ConsumerWidget {
+  const _SelectedListDetail({required this.lists});
+
+  final List<FhirList> lists;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedIndex = ref.watch(selectedListIndexProvider);
+
+    if (selectedIndex == -1) {
+      return const _RecentPatientsView();
+    }
+
+    if (selectedIndex >= lists.length) {
+      return const Center(child: Text('Select a list'));
+    }
+
+    final list = lists[selectedIndex];
+    final entries = list.entry ?? [];
+
+    if (entries.isEmpty) {
+      return Center(
+        child: Text(
+          'No patients in "${list.title?.valueString ?? "this list"}".\n'
+          'Search for patients and add them.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final ref = entries[index].item.reference?.valueString ?? '';
+        return ListTile(
+          title: Text(ref),
+          leading: const CircleAvatar(child: Icon(Icons.person)),
+        );
+      },
+    );
+  }
+}
+
+class _RecentPatientsView extends ConsumerWidget {
+  const _RecentPatientsView();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recent = ref.watch(recentPatientsProvider);
+
+    if (recent.isEmpty) {
+      return const Center(
+        child: Text(
+          'No recent patients.\n'
+          'Open a patient chart to see them here.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: recent.length,
+      itemBuilder: (context, index) {
+        final entry = recent[index];
+        return ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person)),
+          title: Text('Patient/${entry.patientId}'),
+          subtitle: Text('Opened ${_formatTime(entry.lastOpened)}'),
+        );
+      },
+    );
+  }
+
+  String _formatTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}
+
+class _NarrowLayout extends ConsumerWidget {
+  const _NarrowLayout({
+    required this.lists,
+    required this.recentCount,
+  });
+
+  final List<FhirList> lists;
+  final int recentCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return DefaultTabController(
+      length: lists.length + 1,
+      child: Column(
+        children: [
+          TabBar(
+            isScrollable: true,
+            tabs: [
+              for (final list in lists)
+                Tab(text: list.title?.valueString ?? 'Untitled'),
+              const Tab(text: 'Recent'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                for (var i = 0; i < lists.length; i++)
+                  _NarrowListView(list: lists[i]),
+                const _RecentPatientsView(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NarrowListView extends ConsumerWidget {
+  const _NarrowListView({required this.list});
+
+  final FhirList list;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entries = list.entry ?? [];
+
+    if (entries.isEmpty) {
+      return Center(
+        child: Text(
+          'No patients in "${list.title?.valueString ?? "this list"}"',
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final reference = entries[index].item.reference?.valueString ?? '';
+        return ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person)),
+          title: Text(reference),
+        );
+      },
+    );
+  }
+}
+
+class _SearchResults extends StatelessWidget {
+  const _SearchResults({required this.searchResultsAsync});
+
+  final AsyncValue<List<Patient>> searchResultsAsync;
+
+  @override
+  Widget build(BuildContext context) {
+    return searchResultsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(8),
+        child: LinearProgressIndicator(),
+      ),
+      error: (e, _) => Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text('Search error: $e'),
+      ),
+      data: (patients) {
+        if (patients.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('No results found'),
+          );
+        }
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 300),
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: patients.length,
+            itemBuilder: (context, index) => PatientRow(
+              patient: patients[index],
+              onTap: () {
+                // TODO(scarab): navigate to patient chart
+              },
+              trailing: IconButton(
+                icon: const Icon(Icons.playlist_add),
+                tooltip: 'Add to list',
+                onPressed: () {
+                  // TODO(scarab): add to current list
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

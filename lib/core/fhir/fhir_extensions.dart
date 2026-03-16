@@ -4,8 +4,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 extension PatientDisplay on Patient {
   /// Returns the best available display name.
   String get displayName {
-    final official =
-        name?.where((n) => n.use == NameUse.official).firstOrNull;
+    final official = name?.where((n) => n.use == NameUse.official).firstOrNull;
     final hn = official ?? name?.firstOrNull;
     if (hn == null) return 'Unknown';
     final parts = <String>[

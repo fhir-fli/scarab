@@ -17,7 +17,7 @@ import 'package:scarab/features/auth/screens/login_screen.dart' as _i2;
 import 'package:scarab/features/medications/screens/medication_list_screen.dart'
     as _i3;
 import 'package:scarab/features/notes/screens/notes_list_screen.dart' as _i4;
-import 'package:scarab/features/patient_list/screens/patient_list_screen.dart'
+import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart'
     as _i5;
 import 'package:scarab/features/patient_summary/screens/patient_shell_screen.dart'
     as _i6;
@@ -92,17 +92,17 @@ class NotesListRoute extends _i10.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i5.PatientListScreen]
-class PatientListRoute extends _i10.PageRouteInfo<void> {
-  const PatientListRoute({List<_i10.PageRouteInfo>? children})
-    : super(PatientListRoute.name, initialChildren: children);
+/// [_i5.PatientListHubScreen]
+class PatientListHubRoute extends _i10.PageRouteInfo<void> {
+  const PatientListHubRoute({List<_i10.PageRouteInfo>? children})
+    : super(PatientListHubRoute.name, initialChildren: children);
 
-  static const String name = 'PatientListRoute';
+  static const String name = 'PatientListHubRoute';
 
   static _i10.PageInfo page = _i10.PageInfo(
     name,
     builder: (data) {
-      return const _i5.PatientListScreen();
+      return const _i5.PatientListHubScreen();
     },
   );
 }

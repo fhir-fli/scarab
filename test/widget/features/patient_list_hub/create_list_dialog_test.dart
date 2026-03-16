@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+
+void main() {
+  group('CreateListDialog', () {
+    testWidgets('shows title and input', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: CreateListDialog())),
+      );
+
+      expect(find.text('New Patient List'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, 'List name'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('has cancel and create buttons', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: CreateListDialog())),
+      );
+
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Create'), findsOneWidget);
+    });
+
+    testWidgets('does not submit on empty input', (tester) async {
+      String? result;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  result = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const CreateListDialog(),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+
+      // Dialog stays open.
+      expect(find.text('New Patient List'), findsOneWidget);
+      expect(result, isNull);
+    });
+
+    testWidgets('returns name on submit', (tester) async {
+      String? result;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  result = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const CreateListDialog(),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'List name'),
+        'Monday Clinic',
+      );
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+
+      expect(result, 'Monday Clinic');
+    });
+  });
+}

@@ -28,8 +28,7 @@ class VitalsScreen extends ConsumerWidget {
             },
           );
         },
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
     );
@@ -46,11 +45,12 @@ class _VitalTile extends StatelessWidget {
     final qty = observation.valueQuantity;
     final value = qty != null
         ? '${qty.value?.valueString ?? ''} '
-                '${qty.unit?.valueString ?? ''}'
-            .trim()
+                  '${qty.unit?.valueString ?? ''}'
+              .trim()
         : observation.valueString?.valueString ?? '';
 
-    final date = observation.effectiveDateTime?.valueString ??
+    final date =
+        observation.effectiveDateTime?.valueString ??
         observation.issued?.valueString ??
         '';
 
@@ -62,8 +62,8 @@ class _VitalTile extends StatelessWidget {
         trailing: Text(
           value,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

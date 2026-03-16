@@ -18,8 +18,7 @@ class PatientShellScreen extends ConsumerStatefulWidget {
   final String patientId;
 
   @override
-  ConsumerState<PatientShellScreen> createState() =>
-      _PatientShellScreenState();
+  ConsumerState<PatientShellScreen> createState() => _PatientShellScreenState();
 }
 
 class _PatientShellScreenState extends ConsumerState<PatientShellScreen> {

@@ -23,8 +23,9 @@ final activeProblemsProvider = FutureProvider<List<Condition>>((ref) async {
 });
 
 /// Current medications for the current patient.
-final currentMedicationsProvider =
-    FutureProvider<List<MedicationRequest>>((ref) async {
+final currentMedicationsProvider = FutureProvider<List<MedicationRequest>>((
+  ref,
+) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
   final client = ref.watch(fhirClientProvider);
@@ -41,8 +42,7 @@ final currentMedicationsProvider =
 });
 
 /// Allergies for the current patient.
-final allergiesProvider =
-    FutureProvider<List<AllergyIntolerance>>((ref) async {
+final allergiesProvider = FutureProvider<List<AllergyIntolerance>>((ref) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
   final client = ref.watch(fhirClientProvider);

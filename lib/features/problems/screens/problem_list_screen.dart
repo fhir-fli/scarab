@@ -26,8 +26,7 @@ class ProblemListScreen extends ConsumerWidget {
           }
 
           final active = problems.where(_isActive).toList();
-          final resolved =
-              problems.where((c) => !_isActive(c)).toList();
+          final resolved = problems.where((c) => !_isActive(c)).toList();
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -35,10 +34,9 @@ class ProblemListScreen extends ConsumerWidget {
               if (active.isNotEmpty) ...[
                 Text(
                   'Active',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 ...active.map(
@@ -49,15 +47,10 @@ class ProblemListScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Text(
                   'Resolved',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant,
-                      ),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ...resolved.map(
@@ -67,8 +60,7 @@ class ProblemListScreen extends ConsumerWidget {
             ],
           );
         },
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
       floatingActionButton: FloatingActionButton(
@@ -80,8 +72,7 @@ class ProblemListScreen extends ConsumerWidget {
   }
 
   bool _isActive(Condition c) {
-    final code =
-        c.clinicalStatus?.coding?.firstOrNull?.code?.valueString;
+    final code = c.clinicalStatus?.coding?.firstOrNull?.code?.valueString;
     return code == 'active' || code == null;
   }
 
@@ -115,9 +106,8 @@ class _ConditionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = condition
-            .clinicalStatus?.coding?.firstOrNull?.code?.valueString ??
-        '';
+    final status =
+        condition.clinicalStatus?.coding?.firstOrNull?.code?.valueString ?? '';
     final isActive = status == 'active' || status.isEmpty;
 
     return Card(

@@ -14,4 +14,5 @@ linter:
     avoid_catches_without_on_clauses: false
     document_ignores: false
     comment_references: false
+    dangling_library_doc_comments: false
     public_member_api_docs: false

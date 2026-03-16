@@ -59,8 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final authState = ref.read(authStateProvider);
     if (authState.hasValue && authState.value != null && mounted) {
-      await context.router
-          .replaceAll([const PatientListRoute()]);
+      await context.router.replaceAll([const PatientListHubRoute()]);
     }
   }
 
@@ -84,11 +83,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      _isRegistering
-                          ? 'Create First Account'
-                          : 'Sign In',
-                      style:
-                          Theme.of(context).textTheme.headlineMedium,
+                      _isRegistering ? 'Create First Account' : 'Sign In',
+                      style: Theme.of(context).textTheme.headlineMedium,
                       textAlign: TextAlign.center,
                     ),
                     if (_isRegistering) ...[
@@ -96,8 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Text(
                         'No users exist yet. '
                         'Create the first account.',
-                        style:
-                            Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -110,9 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textInputAction: TextInputAction.next,
                       autofocus: true,
                       validator: (v) =>
-                          (v == null || v.trim().isEmpty)
-                              ? 'Required'
-                              : null,
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -124,17 +117,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       validator: (v) =>
-                          (v == null || v.isEmpty)
-                              ? 'Required'
-                              : null,
+                          (v == null || v.isEmpty) ? 'Required' : null,
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 12),
                       Text(
                         error.toString(),
                         style: TextStyle(
-                          color:
-                              Theme.of(context).colorScheme.error,
+                          color: Theme.of(context).colorScheme.error,
                         ),
                       ),
                     ],
@@ -150,9 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                             )
                           : Text(
-                              _isRegistering
-                                  ? 'Create Account'
-                                  : 'Sign In',
+                              _isRegistering ? 'Create Account' : 'Sign In',
                             ),
                     ),
                     if (!_isRegistering) ...[

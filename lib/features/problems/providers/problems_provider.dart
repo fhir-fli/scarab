@@ -34,7 +34,8 @@ Future<Condition> createCondition({
       reference: FhirString('Patient/$patientId'),
     ),
     code: code,
-    clinicalStatus: clinicalStatus ??
+    clinicalStatus:
+        clinicalStatus ??
         CodeableConcept(
           coding: [
             Coding(
@@ -47,7 +48,8 @@ Future<Condition> createCondition({
             ),
           ],
         ),
-    verificationStatus: verificationStatus ??
+    verificationStatus:
+        verificationStatus ??
         CodeableConcept(
           coding: [
             Coding(

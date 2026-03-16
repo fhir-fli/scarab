@@ -47,10 +47,8 @@ class _ProblemsSection extends ConsumerWidget {
               ),
             ),
           ),
-          loading: () =>
-              const _SectionLoading(title: 'Active Problems'),
-          error: (e, _) =>
-              _SectionError(title: 'Active Problems', error: e),
+          loading: () => const _SectionLoading(title: 'Active Problems'),
+          error: (e, _) => _SectionError(title: 'Active Problems', error: e),
         ),
       ),
     );
@@ -78,8 +76,7 @@ class _MedicationsSection extends ConsumerWidget {
               );
             },
           ),
-          loading: () =>
-              const _SectionLoading(title: 'Current Medications'),
+          loading: () => const _SectionLoading(title: 'Current Medications'),
           error: (e, _) =>
               _SectionError(title: 'Current Medications', error: e),
         ),
@@ -128,8 +125,7 @@ class _AllergiesSection extends ConsumerWidget {
             ),
           ),
           loading: () => const _SectionLoading(title: 'Allergies'),
-          error: (e, _) =>
-              _SectionError(title: 'Allergies', error: e),
+          error: (e, _) => _SectionError(title: 'Allergies', error: e),
         ),
       ),
     );
@@ -160,20 +156,17 @@ class _VitalsSection extends ConsumerWidget {
                     Text(name),
                     Text(
                       value,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               );
             },
           ),
-          loading: () =>
-              const _SectionLoading(title: 'Recent Vitals'),
-          error: (e, _) =>
-              _SectionError(title: 'Recent Vitals', error: e),
+          loading: () => const _SectionLoading(title: 'Recent Vitals'),
+          error: (e, _) => _SectionError(title: 'Recent Vitals', error: e),
         ),
       ),
     );
@@ -216,10 +209,7 @@ class _CriticalityBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context)
-            .textTheme
-            .labelSmall
-            ?.copyWith(color: color),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
       ),
     );
   }
@@ -238,8 +228,8 @@ class _SectionLoading extends StatelessWidget {
         Text(
           title,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         const LinearProgressIndicator(),
@@ -262,8 +252,8 @@ class _SectionError extends StatelessWidget {
         Text(
           title,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         Text(

@@ -99,6 +99,9 @@ lib/
 - `Condition.subject` is `required Reference` (not nullable)
 - `OperationOutcomeIssue` severity/code use `IssueSeverity('error')` and `IssueType('not-found')` (not `FhirCode`)
 - Empty Bundle from server may have `entry: null` (not empty list) — always use `?? []` when checking
+- `MedicationRequest.status` is `MedicationrequestStatus` (note lowercase 'r'), `.intent` is `MedicationRequestIntent`
+- `Observation.status` is `ObservationStatus`
+- `AllergyIntolerance.patient` is `required Reference`
 - Riverpod 3.x `Override` type is not publicly exported — use `List<dynamic>` with `.cast()` in test helpers
 - Polymorphic fields: `value[x]` → `valueString`, `valueBoolean`, etc. with common `valueX` accessor
 - `CodeableConcept` display: use the `display` extension from `fhir_extensions.dart`

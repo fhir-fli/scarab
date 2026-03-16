@@ -7,7 +7,7 @@ import 'package:scarab/core/auth/auth_service.dart';
 /// can redirect to login.
 class AuthenticatedClient extends http.BaseClient {
   AuthenticatedClient({required this.authService, http.Client? inner})
-      : _inner = inner ?? http.Client();
+    : _inner = inner ?? http.Client();
 
   final AuthService authService;
   final http.Client _inner;

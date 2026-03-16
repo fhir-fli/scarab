@@ -5,8 +5,8 @@ import 'package:scarab/shared/providers/auth_provider.dart';
 /// The currently selected patient, set when navigating into a patient chart.
 final currentPatientProvider =
     AsyncNotifierProvider<CurrentPatientNotifier, Patient?>(
-  CurrentPatientNotifier.new,
-);
+      CurrentPatientNotifier.new,
+    );
 
 class CurrentPatientNotifier extends AsyncNotifier<Patient?> {
   @override

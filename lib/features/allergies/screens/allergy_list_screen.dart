@@ -33,8 +33,7 @@ class AllergyListScreen extends ConsumerWidget {
             },
           );
         },
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
       floatingActionButton: FloatingActionButton(
@@ -104,10 +103,9 @@ class _AllergyTile extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.warning_amber),
         title: Text(allergy.code?.display ?? 'Unknown allergen'),
-        subtitle:
-            reactions != null && reactions.isNotEmpty
-                ? Text('Reactions: $reactions')
-                : null,
+        subtitle: reactions != null && reactions.isNotEmpty
+            ? Text('Reactions: $reactions')
+            : null,
         trailing: allergy.criticality != null
             ? Text(
                 allergy.criticality!.valueString ?? '',

@@ -7,6 +7,7 @@ class AuthCredentials {
   const AuthCredentials({
     required this.token,
     required this.username,
+    this.refreshToken,
     this.role,
     this.scopes = const [],
   });
@@ -15,8 +16,10 @@ class AuthCredentials {
     return AuthCredentials(
       token: json['token'] as String,
       username: json['username'] as String,
+      refreshToken: json['refresh_token'] as String?,
       role: json['role'] as String?,
-      scopes: (json['scopes'] as List<dynamic>?)
+      scopes:
+          (json['scopes'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
           const [],
@@ -25,6 +28,7 @@ class AuthCredentials {
 
   final String token;
   final String username;
+  final String? refreshToken;
   final String? role;
   final List<String> scopes;
 }
@@ -34,14 +38,15 @@ class AuthService {
     required this.baseUrl,
     http.Client? httpClient,
     FlutterSecureStorage? storage,
-  })  : _httpClient = httpClient ?? http.Client(),
-        _storage = storage ?? const FlutterSecureStorage();
+  }) : _httpClient = httpClient ?? http.Client(),
+       _storage = storage ?? const FlutterSecureStorage();
 
   final Uri baseUrl;
   final http.Client _httpClient;
   final FlutterSecureStorage _storage;
 
   static const _tokenKey = 'scarab_jwt';
+  static const _refreshTokenKey = 'scarab_refresh_token';
   static const _usernameKey = 'scarab_username';
 
   AuthCredentials? _cached;
@@ -51,7 +56,12 @@ class AuthService {
     final token = await _storage.read(key: _tokenKey);
     final username = await _storage.read(key: _usernameKey);
     if (token == null || username == null) return null;
-    return _cached = AuthCredentials(token: token, username: username);
+    final refreshToken = await _storage.read(key: _refreshTokenKey);
+    return _cached = AuthCredentials(
+      token: token,
+      username: username,
+      refreshToken: refreshToken,
+    );
   }
 
   Future<AuthCredentials> login({
@@ -104,7 +114,7 @@ class AuthService {
       );
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
-        return json['userCount'] == 0;
+        return json['firstUser'] == true;
       }
     } catch (_) {
       // If endpoint doesn't exist, assume not first user.
@@ -115,12 +125,19 @@ class AuthService {
   Future<void> logout() async {
     _cached = null;
     await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _refreshTokenKey);
     await _storage.delete(key: _usernameKey);
   }
 
   Future<void> _persistCredentials(AuthCredentials credentials) async {
     _cached = credentials;
     await _storage.write(key: _tokenKey, value: credentials.token);
+    if (credentials.refreshToken != null) {
+      await _storage.write(
+        key: _refreshTokenKey,
+        value: credentials.refreshToken!,
+      );
+    }
     await _storage.write(key: _usernameKey, value: credentials.username);
   }
 }

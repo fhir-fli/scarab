@@ -8,28 +8,28 @@ const PatientShellTab = EmptyShellRoute('PatientShellTab');
 class AppRouter extends RootStackRouter {
   @override
   List<AutoRoute> get routes => [
-        AutoRoute(page: LoginRoute.page, path: '/login'),
+    AutoRoute(page: LoginRoute.page, path: '/login'),
+    AutoRoute(
+      page: PatientListHubRoute.page,
+      path: '/',
+      initial: true,
+    ),
+    AutoRoute(
+      page: PatientShellRoute.page,
+      path: '/patient/:patientId',
+      children: [
         AutoRoute(
-          page: PatientListRoute.page,
-          path: '/',
+          page: PatientSummaryRoute.page,
+          path: 'summary',
           initial: true,
         ),
-        AutoRoute(
-          page: PatientShellRoute.page,
-          path: '/patient/:patientId',
-          children: [
-            AutoRoute(
-              page: PatientSummaryRoute.page,
-              path: 'summary',
-              initial: true,
-            ),
-            AutoRoute(page: ProblemListRoute.page, path: 'problems'),
-            AutoRoute(page: MedicationListRoute.page, path: 'medications'),
-            AutoRoute(page: AllergyListRoute.page, path: 'allergies'),
-            AutoRoute(page: VitalsRoute.page, path: 'vitals'),
-            AutoRoute(page: NotesListRoute.page, path: 'notes'),
-          ],
-        ),
-        RedirectRoute(path: '*', redirectTo: '/'),
-      ];
+        AutoRoute(page: ProblemListRoute.page, path: 'problems'),
+        AutoRoute(page: MedicationListRoute.page, path: 'medications'),
+        AutoRoute(page: AllergyListRoute.page, path: 'allergies'),
+        AutoRoute(page: VitalsRoute.page, path: 'vitals'),
+        AutoRoute(page: NotesListRoute.page, path: 'notes'),
+      ],
+    ),
+    RedirectRoute(path: '*', redirectTo: '/'),
+  ];
 }
