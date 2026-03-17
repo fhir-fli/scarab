@@ -45,6 +45,23 @@ final recentPatientsProvider = Provider<List<RecentPatientEntry>>((ref) {
   return ref.watch(recentPatientsServiceProvider).getRecent();
 });
 
+// --- Patient Resolution ---
+
+/// Fetches and caches a Patient by ID. Used to resolve references in lists
+/// and recent patients.
+final patientByIdProvider =
+    FutureProvider.family<Patient, String>((ref, patientId) async {
+  final client = ref.watch(fhirClientProvider);
+  final resource = await client.read(resourceType: 'Patient', id: patientId);
+  return resource as Patient;
+});
+
+// --- Navigation ---
+
+/// Optional navigation log for testing. In production, navigation uses
+/// AutoRoute directly. In tests, this captures navigation calls.
+final navigationLogProvider = Provider<NavigationLog?>((ref) => null);
+
 // --- Search ---
 
 /// Current search query text.
@@ -78,3 +95,8 @@ final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
 
   return bundle.resources<Patient>();
 });
+
+/// Captures navigation calls for testing. Not used in production.
+class NavigationLog {
+  final List<String> pushedPatientIds = [];
+}

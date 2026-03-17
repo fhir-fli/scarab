@@ -122,6 +122,20 @@ Uses `very_good_analysis` with overrides:
 - `avoid_catches_without_on_clauses`: disabled
 - Generated files (`*.g.dart`, `*.gr.dart`) excluded from analysis
 
+## Context Hygiene
+
+- **One step per session.** Each PLAN.md step should be a fresh Claude session. Use `/clear` between steps.
+- **Compact early.** Run `/compact` before reaching 50% context usage — don't wait for degradation.
+- **Fresh-context reviews.** After completing a step, use `/review` in a new session (not the one that wrote the code).
+- **Load only what you need.** Don't read files speculatively. Read the specific files relevant to the current task.
+
+## Custom Commands
+
+- `/review` — Staff-engineer code review against project conventions
+- `/phase-gate` — Verify current step is complete (tests pass, plan updated, no loose ends)
+- `/update-plan` — Update PLAN.md with completed work and test counts
+- `/new-step` — Load context and plan for the next step (no code, planning only)
+
 ## Parent Monorepo
 
 This repo lives alongside other FHIR packages at `/home/grey/dev/fhir/`. See the parent `CLAUDE.md` at `/home/grey/dev/fhir/CLAUDE.md` for broader context on the FHIR package ecosystem.

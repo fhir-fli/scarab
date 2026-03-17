@@ -92,21 +92,27 @@ Test-Driven Development (TDD) with agentic coding. For each task:
 ---
 
 ## Status
-**Current step:** Phase 1.5 — Navigation Wiring (next session)
-**Last updated:** 2026-03-14
+**Current step:** Phase 1.5 — Step 8: End-to-End Testing Against Fhirant (next session)
+**Last updated:** 2026-03-16
 
 ## Phase 1.5: Navigation Wiring (Next)
 
 These are wiring tasks — connecting existing pieces, no new features.
 
-### Step 7: Wire Navigation & Patient Resolution
-- [ ] Tap search result → navigates to patient chart (via AutoRoute)
-- [ ] Tap list entry → resolves patient reference → navigates to chart
-- [ ] Back from chart → returns to hub
-- [ ] Resolve patient references in lists (fetch Patient resources, show names not raw IDs)
-- [ ] Add-to-list from search results (wire existing button to PatientListService.addPatientToList)
-- [ ] Track recent patients (call RecentPatientsService.addRecent when chart opens)
-- [ ] Tests for all of the above
+### Step 7: Wire Navigation & Patient Resolution ✅
+- [x] Tap search result → navigates to patient chart (via AutoRoute)
+- [x] Tap list entry → resolves patient reference → navigates to chart
+- [x] Back from chart → returns to hub (AutoLeadingButton, already wired)
+- [x] Resolve patient references in lists (fetch Patient resources, show names not raw IDs)
+  - New `patientByIdProvider` (FutureProvider.family) fetches and caches patients
+  - `_ResolvedPatientRow` widget resolves references in list entries, recent patients
+- [x] Add-to-list from search results (wire existing button to PatientListService.addPatientToList)
+- [x] Track recent patients (call RecentPatientsService.addRecent when chart opens)
+  - Wired in PatientShellScreen.initState + invalidates recentPatientsProvider
+- [x] Tests: 12 new tests (3 unit, 6 widget, 3 integration)
+  - `test/unit/shared/providers/patient_by_id_provider_test.dart`
+  - `test/widget/features/patient_list_hub/navigation_wiring_test.dart`
+  - `test/integration/navigation_flow_test.dart`
 
 ### Step 8: End-to-End Testing Against Fhirant
 - [ ] Start fhirant on localhost:8080
@@ -122,7 +128,7 @@ These are wiring tasks — connecting existing pieces, no new features.
 
 ## Summary
 
-Phase 1 delivered 167 tests across 6 steps + cleanup:
+Phase 1 + 1.5 delivered 179 tests across 7 steps + cleanup:
 - Step 0: Test infrastructure (6 tests)
 - Step 1: Auth tests (34 tests)
 - Step 2: FHIR client & extensions tests (27 tests)
@@ -132,3 +138,4 @@ Phase 1 delivered 167 tests across 6 steps + cleanup:
 - Step 6: Integration (4 tests, end-to-end provider flows)
 - Cleanup: +35 tests for pre-existing screens/dialogs/widgets, dead code deletion
 - Auth alignment: updated to match fhirant API (firstUser, refresh_token)
+- Step 7: Navigation wiring (12 tests, patient resolution + navigation + recent tracking)

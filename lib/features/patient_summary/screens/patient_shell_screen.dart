@@ -5,6 +5,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/widgets/patient_banner.dart';
 
@@ -30,6 +31,9 @@ class _PatientShellScreenState extends ConsumerState<PatientShellScreen> {
         await ref
             .read(currentPatientProvider.notifier)
             .select(widget.patientId);
+        // Track as recently opened patient.
+        ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
+        ref.invalidate(recentPatientsProvider);
       }),
     );
   }
