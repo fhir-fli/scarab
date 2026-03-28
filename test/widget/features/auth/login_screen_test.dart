@@ -91,25 +91,15 @@ void main() {
       expect(find.text('Required'), findsWidgets);
     });
 
-    testWidgets('toggle between sign in and register modes', (tester) async {
+    testWidgets('does not offer self-registration when server has users', (
+      tester,
+    ) async {
       await tester.pumpWidget(_buildLoginScreen(authService: authService));
       await tester.pumpAndSettle();
 
-      // Start in sign-in mode.
-      expect(find.text('Register new account'), findsOneWidget);
-
-      // Tap to switch to register.
-      await tester.tap(find.text('Register new account'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Create First Account'), findsOneWidget);
-      expect(find.text('Back to sign in'), findsOneWidget);
-
-      // Tap back.
-      await tester.tap(find.text('Back to sign in'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Sign In'), findsWidgets);
+      // Only admins can register new users — no toggle on login screen.
+      expect(find.text('Register new account'), findsNothing);
+      expect(find.text('Create Account'), findsNothing);
     });
 
     testWidgets('displays error from auth state', (tester) async {

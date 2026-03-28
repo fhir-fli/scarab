@@ -143,23 +143,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               _isRegistering ? 'Create Account' : 'Sign In',
                             ),
                     ),
-                    if (!_isRegistering) ...[
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => setState(
-                          () => _isRegistering = true,
-                        ),
-                        child: const Text('Register new account'),
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => setState(
-                          () => _isRegistering = false,
-                        ),
-                        child: const Text('Back to sign in'),
-                      ),
-                    ],
                   ],
                 ),
               ),

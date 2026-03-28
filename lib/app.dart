@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
+import 'package:scarab/shared/providers/auth_provider.dart';
 
 class ScarabApp extends ConsumerStatefulWidget {
   const ScarabApp({super.key});
@@ -16,7 +17,7 @@ class _ScarabAppState extends ConsumerState<ScarabApp> {
   @override
   void initState() {
     super.initState();
-    _router = AppRouter();
+    _router = AppRouter(authService: ref.read(authServiceProvider));
   }
 
   @override
