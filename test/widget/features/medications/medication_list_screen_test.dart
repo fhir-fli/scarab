@@ -30,7 +30,7 @@ void main() {
         buildScreen(
           meds: [
             MedicationRequest(
-              status: MedicationrequestStatus('active'),
+              status: MedicationRequestStatus('active'),
               intent: MedicationRequestIntent('order'),
               medicationX: CodeableConcept(
                 text: FhirString('Metformin 500mg'),
@@ -52,7 +52,7 @@ void main() {
         buildScreen(
           meds: [
             MedicationRequest(
-              status: MedicationrequestStatus('active'),
+              status: MedicationRequestStatus('active'),
               intent: MedicationRequestIntent('order'),
               medicationX: CodeableConcept(
                 text: FhirString('Aspirin'),
