@@ -49,8 +49,10 @@ final recentPatientsProvider = Provider<List<RecentPatientEntry>>((ref) {
 
 /// Fetches and caches a Patient by ID. Used to resolve references in lists
 /// and recent patients.
-final patientByIdProvider =
-    FutureProvider.family<Patient, String>((ref, patientId) async {
+final patientByIdProvider = FutureProvider.family<Patient, String>((
+  ref,
+  patientId,
+) async {
   final client = ref.watch(fhirClientProvider);
   final resource = await client.read(resourceType: 'Patient', id: patientId);
   return resource as Patient;

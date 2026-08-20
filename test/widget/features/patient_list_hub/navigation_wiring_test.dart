@@ -36,8 +36,7 @@ Widget _buildHub({
       fhirClientProvider.overrideWithValue(mockFhirClient),
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),
-      if (navLog != null)
-        navigationLogProvider.overrideWithValue(navLog),
+      if (navLog != null) navigationLogProvider.overrideWithValue(navLog),
     ],
     child: const MaterialApp(
       home: PatientListHubScreen(),
@@ -89,8 +88,9 @@ void main() {
         expect(navLog.pushedPatientIds, contains('p1'));
       });
 
-      testWidgets('add-to-list button adds patient to selected list',
-          (tester) async {
+      testWidgets('add-to-list button adds patient to selected list', (
+        tester,
+      ) async {
         final patient = buildPatient(id: 'p1', family: 'Smith');
         final bundle = buildBundle([patient]);
         final list = buildFhirList(
@@ -149,8 +149,9 @@ void main() {
     });
 
     group('list entries', () {
-      testWidgets('resolves patient reference and shows PatientRow',
-          (tester) async {
+      testWidgets('resolves patient reference and shows PatientRow', (
+        tester,
+      ) async {
         final patient = buildPatient(
           id: 'p1',
           family: 'Doe',
