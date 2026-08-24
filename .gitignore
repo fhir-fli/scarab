@@ -4,8 +4,10 @@
 .dart_tool/
 .packages
 build/
-# If you're building an application, you may want to check-in your pubspec.lock
+# Application packages check their lock in (dart.dev): the lock is the only
+# record of what an app actually built against. Library packages leave it out.
 pubspec.lock
+!/pubspec.lock
 
 # Directory created by dartdoc
 # If you don't generate documentation locally you can remove this line.
