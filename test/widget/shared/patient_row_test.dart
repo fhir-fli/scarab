@@ -33,8 +33,6 @@ void main() {
 
     testWidgets('displays phone when available', (tester) async {
       final patient = buildPatient(
-        family: 'Doe',
-        given: 'Jane',
         phone: '555-0100',
       );
 
@@ -53,7 +51,7 @@ void main() {
     });
 
     testWidgets('handles missing phone gracefully', (tester) async {
-      final patient = buildPatient(family: 'Doe', given: 'Jane');
+      final patient = buildPatient();
 
       await tester.pumpWidget(
         MaterialApp(

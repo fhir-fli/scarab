@@ -31,7 +31,6 @@ void main() {
           problems: [
             buildCondition(
               id: 'c1',
-              displayText: 'Hypertension',
               patientId: 'p1',
             ),
           ],

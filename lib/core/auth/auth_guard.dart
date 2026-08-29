@@ -7,14 +7,29 @@ class AuthGuard extends AutoRouteGuard {
 
   final AuthService _authService;
 
+  // The signature is fixed by AutoRouteGuard, so this cannot return a Future
+  // and nothing can await it. That makes the try/catch load-bearing: an
+  // uncaught throw here never reaches a resolver call, and navigation simply
+  // never resolves — the app sits on a blank screen with no error.
   @override
+  // ignore: avoid_void_async
   void onNavigation(NavigationResolver resolver, StackRouter router) async {
-    final credentials = await _authService.storedCredentials;
+    AuthCredentials? credentials;
+    try {
+      credentials = await _authService.storedCredentials;
+    } catch (_) {
+      // Reading secure storage fails for real on devices whose keystore has
+      // gone away, after an OS upgrade or a restore onto new hardware. Treat
+      // it as not signed in: it must never open the chart, and it must never
+      // hang.
+      credentials = null;
+    }
+
     if (credentials != null) {
       resolver.next();
-    } else {
-      await router.push(const LoginRoute());
-      resolver.next(false);
+      return;
     }
+    await router.push(const LoginRoute());
+    resolver.next(false);
   }
 }

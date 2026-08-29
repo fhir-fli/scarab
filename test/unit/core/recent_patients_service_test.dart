@@ -76,26 +76,31 @@ void main() {
     });
 
     test('clearOld removes entries older than 30 days', () {
-      service.addRecent('p1');
+      service
+        ..addRecent('p1')
+        // Manually inject an old entry for testing.
+        ..addRecentWithTimestamp(
+          'p-old',
+          DateTime.now().subtract(const Duration(days: 31)),
+        );
 
-      // Manually inject an old entry for testing.
-      service.addRecentWithTimestamp(
-        'p-old',
-        DateTime.now().subtract(const Duration(days: 31)),
-      );
-
+      // Deliberately not part of the cascade above: that is the arrangement,
+      // this is the call under test.
+      // ignore: cascade_invocations
       service.clearOld();
+
       final recent = service.getRecent();
       expect(recent, hasLength(1));
       expect(recent.first.patientId, 'p1');
     });
 
     test('getRecent filters out entries older than 30 days', () {
-      service.addRecent('p1');
-      service.addRecentWithTimestamp(
-        'p-old',
-        DateTime.now().subtract(const Duration(days: 31)),
-      );
+      service
+        ..addRecent('p1')
+        ..addRecentWithTimestamp(
+          'p-old',
+          DateTime.now().subtract(const Duration(days: 31)),
+        );
 
       // getRecent should automatically exclude old entries.
       final recent = service.getRecent();

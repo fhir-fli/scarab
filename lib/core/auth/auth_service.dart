@@ -135,7 +135,7 @@ class AuthService {
     if (credentials.refreshToken != null) {
       await _storage.write(
         key: _refreshTokenKey,
-        value: credentials.refreshToken!,
+        value: credentials.refreshToken,
       );
     }
     await _storage.write(key: _usernameKey, value: credentials.username);

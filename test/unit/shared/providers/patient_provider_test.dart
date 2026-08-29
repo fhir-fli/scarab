@@ -27,7 +27,7 @@ void main() {
     });
 
     test('select() loads patient by ID', () async {
-      final patient = buildPatient(id: 'p1', family: 'Doe');
+      final patient = buildPatient(id: 'p1');
       when(
         () => fhirClient.read(
           resourceType: any(named: 'resourceType'),

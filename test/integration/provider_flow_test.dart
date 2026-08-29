@@ -70,8 +70,6 @@ void main() {
       // 3. Patient chart: patient p1 exists.
       final patient = buildPatient(
         id: 'p1',
-        family: 'Doe',
-        given: 'Jane',
         mrn: 'MR-001',
         phone: '555-0100',
       );

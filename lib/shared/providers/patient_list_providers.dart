@@ -35,6 +35,10 @@ class SelectedListIndexNotifier extends Notifier<int> {
   @override
   int build() => 0;
 
+  // Riverpod 3.x makes the state setter @protected, so mutation is exposed
+  // as a named method. Documented in CLAUDE.md as this project's shape; a
+  // setter here would read as assignment to the notifier itself.
+  // ignore: use_setters_to_change_properties
   void update(int index) => state = index;
 }
 
@@ -49,6 +53,10 @@ final recentPatientsProvider = Provider<List<RecentPatientEntry>>((ref) {
 
 /// Fetches and caches a Patient by ID. Used to resolve references in lists
 /// and recent patients.
+// The inferred type is FutureProviderFamily, which riverpod does not export:
+// naming it would mean importing from its lib/src, which is worse than the
+// missing annotation.
+// ignore: specify_nonobvious_property_types
 final patientByIdProvider = FutureProvider.family<Patient, String>((
   ref,
   patientId,
@@ -76,6 +84,7 @@ class PatientSearchQueryNotifier extends Notifier<String> {
   @override
   String build() => '';
 
+  // ignore: use_setters_to_change_properties
   void update(String query) => state = query;
 }
 

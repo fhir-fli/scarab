@@ -9,8 +9,7 @@ void main() {
   group('PatientBanner', () {
     testWidgets('displays patient name', (tester) async {
       final patient = buildPatient(
-        given: 'Jane',
-        family: 'Doe',
+        
       );
 
       await tester.pumpWidget(
@@ -44,7 +43,7 @@ void main() {
     });
 
     testWidgets('shows avatar with first letter of name', (tester) async {
-      final patient = buildPatient(given: 'Jane', family: 'Doe');
+      final patient = buildPatient();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -59,7 +58,7 @@ void main() {
       const patient = Patient();
 
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(body: PatientBanner(patient: patient)),
         ),
       );

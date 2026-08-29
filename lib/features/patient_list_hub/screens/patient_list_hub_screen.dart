@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +103,10 @@ void _navigateToPatient(BuildContext context, WidgetRef ref, String patientId) {
   if (navLog != null) {
     navLog.pushedPatientIds.add(patientId);
   } else {
-    context.router.push(PatientShellRoute(patientId: patientId));
+    // Navigation is fire and forget here; the caller is a tap handler with
+    // nothing to await. unawaited says so deliberately rather than leaving a
+    // dropped Future that reads like an oversight.
+    unawaited(context.router.push(PatientShellRoute(patientId: patientId)));
   }
 }
 

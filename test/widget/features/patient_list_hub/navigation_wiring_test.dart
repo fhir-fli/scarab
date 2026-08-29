@@ -154,8 +154,6 @@ void main() {
       ) async {
         final patient = buildPatient(
           id: 'p1',
-          family: 'Doe',
-          given: 'Jane',
           mrn: 'MR-001',
         );
 
@@ -180,7 +178,7 @@ void main() {
       });
 
       testWidgets('tap navigates to patient chart', (tester) async {
-        final patient = buildPatient(id: 'p1', family: 'Doe');
+        final patient = buildPatient(id: 'p1');
         final navLog = NavigationLog();
 
         when(
@@ -210,7 +208,7 @@ void main() {
     group('recent patients', () {
       testWidgets('resolves patient and shows PatientRow', (tester) async {
         final recentService = RecentPatientsService()..addRecent('p1');
-        final patient = buildPatient(id: 'p1', family: 'Doe', given: 'Jane');
+        final patient = buildPatient(id: 'p1');
 
         when(
           () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
@@ -239,7 +237,7 @@ void main() {
 
       testWidgets('tap navigates to patient chart', (tester) async {
         final recentService = RecentPatientsService()..addRecent('p1');
-        final patient = buildPatient(id: 'p1', family: 'Doe');
+        final patient = buildPatient(id: 'p1');
         final navLog = NavigationLog();
 
         when(

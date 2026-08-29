@@ -27,7 +27,7 @@ void main() {
     });
 
     test('opening chart records recent patient', () async {
-      final patient = buildPatient(id: 'p1', family: 'Doe');
+      final patient = buildPatient(id: 'p1');
       when(
         () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
       ).thenAnswer((_) async => patient);
@@ -54,7 +54,7 @@ void main() {
     });
 
     test('recent list updates after multiple chart visits', () async {
-      final p1 = buildPatient(id: 'p1', family: 'Doe');
+      final p1 = buildPatient(id: 'p1');
       final p2 = buildPatient(id: 'p2', family: 'Smith');
       when(
         () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('patientByIdProvider resolves patient from list reference', () async {
-      final patient = buildPatient(id: 'p1', family: 'Doe', given: 'Jane');
+      final patient = buildPatient(id: 'p1');
       when(
         () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
       ).thenAnswer((_) async => patient);
