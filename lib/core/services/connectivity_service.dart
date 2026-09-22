@@ -18,7 +18,8 @@ class ConnectivityService {
         baseUrl.replace(path: '${baseUrl.path}/metadata'),
       );
       return response.statusCode == 200;
-    } catch (_) {
+    } on Exception catch (_) {
+      // Any failure to reach the server is "not connected".
       return false;
     }
   }

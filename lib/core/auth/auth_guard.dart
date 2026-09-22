@@ -17,7 +17,7 @@ class AuthGuard extends AutoRouteGuard {
     AuthCredentials? credentials;
     try {
       credentials = await _authService.storedCredentials;
-    } catch (_) {
+    } on Object catch (_) {
       // Reading secure storage fails for real on devices whose keystore has
       // gone away, after an OS upgrade or a restore onto new hardware. Treat
       // it as not signed in: it must never open the chart, and it must never

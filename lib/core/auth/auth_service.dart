@@ -116,8 +116,8 @@ class AuthService {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         return json['firstUser'] == true;
       }
-    } catch (_) {
-      // If endpoint doesn't exist, assume not first user.
+    } on Exception catch (_) {
+      // A failed request or a body that is not JSON: assume not first user.
     }
     return false;
   }
