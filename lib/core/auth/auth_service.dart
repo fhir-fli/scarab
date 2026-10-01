@@ -73,16 +73,7 @@ class AuthService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'username': username, 'password': password}),
     );
-    if (response.statusCode != 200) {
-      throw AuthException(
-        'Login failed: ${response.statusCode}',
-        statusCode: response.statusCode,
-      );
-    }
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
-    final credentials = AuthCredentials.fromJson(json);
-    await _persistCredentials(credentials);
-    return credentials;
+    return _credentialsFrom(response, what: 'Login', ok: const {200});
   }
 
   Future<AuthCredentials> register({
@@ -94,9 +85,24 @@ class AuthService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'username': username, 'password': password}),
     );
-    if (response.statusCode != 200 && response.statusCode != 201) {
+    return _credentialsFrom(
+      response,
+      what: 'Registration',
+      ok: const {200, 201},
+    );
+  }
+
+  /// The credentials an auth endpoint answered with, persisted; an
+  /// [AuthException] for any status outside [ok]. Login and register each
+  /// carried this until 2026-10-01.
+  Future<AuthCredentials> _credentialsFrom(
+    http.Response response, {
+    required String what,
+    required Set<int> ok,
+  }) async {
+    if (!ok.contains(response.statusCode)) {
       throw AuthException(
-        'Registration failed: ${response.statusCode}',
+        '$what failed: ${response.statusCode}',
         statusCode: response.statusCode,
       );
     }

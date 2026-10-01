@@ -41,9 +41,13 @@ class FhirClient {
       client: httpClient,
     );
     final response = await request.sendRequest();
-    return Bundle.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
+    final resource = _parseResource(response);
+    if (resource is! Bundle) {
+      throw FhirClientException(
+        'Search returned a ${resource.resourceTypeString}, not a Bundle',
+      );
+    }
+    return resource;
   }
 
   /// Create a new resource on the server.
