@@ -8,9 +8,7 @@ import '../../helpers/helpers.dart';
 void main() {
   group('PatientBanner', () {
     testWidgets('displays patient name', (tester) async {
-      final patient = buildPatient(
-        
-      );
+      final patient = buildPatient();
 
       await tester.pumpWidget(
         MaterialApp(
