@@ -67,13 +67,13 @@ flutter test test/specific_test.dart
 - **State management**: Riverpod 3.x (without codegen — riverpod_generator conflicts with auto_route_generator)
 - **Routing**: AutoRoute 11.x with code generation (`router.gr.dart`)
 - **FHIR**: fhir_r4 from pub.dev; `FhirStore` (`lib/core/fhir/fhir_store.dart`) over fhirant_db's `FhirAntDb`, opened in `main.dart` and given to the app by overriding `fhirStoreProvider`
-- **Auth**: JWT to fhirant server, stored in flutter_secure_storage (moves onto the device in PLAN Step 10)
+- **Sign-in**: on the device only (`lib/core/security/`): per-person PIN + the phone's screen lock lock the store key; `sessionProvider` opens and closes the store. No server sign-in.
 
 ### Structure
 
 ```
 lib/
-├── core/           # Infrastructure (auth, FHIR client, routing, theme)
+├── core/           # Infrastructure (security/sign-in, FHIR store, routing, theme)
 ├── features/       # Clinical modules, each with screens/, providers/, widgets/
 │   ├── auth/
 │   ├── patient_list/
@@ -84,7 +84,7 @@ lib/
 │   ├── vitals/
 │   └── notes/
 └── shared/         # Cross-feature providers, widgets, extensions
-    ├── providers/  # auth_provider, patient_provider, encounter_provider
+    ├── providers/  # store_provider, patient_provider, patient_list_providers
     └── widgets/    # patient_banner, resource_list, coding_display, fhir_date_display
 ```
 

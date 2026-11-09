@@ -33,6 +33,7 @@ Widget _buildHub({
   return ProviderScope(
     overrides: [
       patientListServiceProvider.overrideWithValue(mockListService),
+      currentPractitionerIdProvider.overrideWithValue('pr1'),
       fhirStoreProvider.overrideWithValue(mockStore),
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),

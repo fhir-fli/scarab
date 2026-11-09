@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -13,16 +12,12 @@ class MockPatientListService extends Mock implements PatientListService {}
 
 void main() {
   group('Navigation flow', () {
-    late MockAuthService authService;
     late MockPatientListService listService;
     late RecentPatientsService recentService;
 
     setUp(() {
-      authService = MockAuthService();
       listService = MockPatientListService();
       recentService = RecentPatientsService();
-
-      when(() => authService.storedCredentials).thenAnswer((_) async => null);
     });
 
     test('opening chart records recent patient', () async {
@@ -30,7 +25,6 @@ void main() {
 
       final container = createContainer(
         overrides: [
-          authServiceProvider.overrideWithValue(authService),
           fhirStoreProvider.overrideWithValue(store),
           patientListServiceProvider.overrideWithValue(listService),
           recentPatientsServiceProvider.overrideWithValue(recentService),
@@ -59,7 +53,6 @@ void main() {
 
       final container = createContainer(
         overrides: [
-          authServiceProvider.overrideWithValue(authService),
           fhirStoreProvider.overrideWithValue(store),
           patientListServiceProvider.overrideWithValue(listService),
           recentPatientsServiceProvider.overrideWithValue(recentService),

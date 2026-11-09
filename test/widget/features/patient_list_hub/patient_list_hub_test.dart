@@ -7,6 +7,7 @@ import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -27,6 +28,7 @@ Widget _buildHub({
   return ProviderScope(
     overrides: [
       patientListServiceProvider.overrideWithValue(mockService),
+      currentPractitionerIdProvider.overrideWithValue('pr1'),
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),
     ],
@@ -144,7 +146,7 @@ void main() {
       verify(
         () => mockService.createList(
           name: 'My New List',
-          practitionerId: any(named: 'practitionerId'),
+          practitionerId: 'pr1',
         ),
       ).called(1);
     });

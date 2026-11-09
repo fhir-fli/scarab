@@ -19,8 +19,9 @@ final recentPatientsServiceProvider = Provider<RecentPatientsService>((ref) {
 /// All patient lists for the current user.
 final patientListsProvider = FutureProvider<List<FhirList>>((ref) async {
   final service = ref.watch(patientListServiceProvider);
-  // TODO(grey): use actual practitioner ID from auth
-  return service.fetchLists(practitionerId: 'current');
+  return service.fetchLists(
+    practitionerId: ref.watch(currentPractitionerIdProvider),
+  );
 });
 
 /// Index of the currently selected list in the sidebar.

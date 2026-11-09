@@ -24,7 +24,10 @@ android {
         applicationId = "dev.fhirfli.scarab"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // 30: the phone's screen lock can confirm a single key use
+        // (BiometricPrompt CryptoObject with DEVICE_CREDENTIAL), the vault's
+        // design (KeyVault.kt).
+        minSdk = 30
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -41,4 +44,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
 }

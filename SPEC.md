@@ -21,12 +21,12 @@ Scarab is a lightweight, cross-platform Electronic Health Record (EHR) built wit
 - **UI:** Flutter (cross-platform: Linux, macOS, Windows, Android, iOS, Web)
 - **State:** Riverpod 3.x (no codegen — conflicts with AutoRoute generator)
 - **Routing:** AutoRoute 11.x with code generation
-- **FHIR:** fhir_r4 + fhir_r4_at_rest (local path deps)
-- **Auth:** JWT against fhirant server, stored in flutter_secure_storage
-- **Backend:** fhirant (Dart FHIR R4 server with Drift/SQLite)
+- **FHIR:** fhir_r4; records in an encrypted store on the device (fhirant_db)
+- **Sign-in:** on the device: each person's PIN plus the phone's screen lock unlock the store key
+- **Server:** fhirant, reached only by sync (not built yet)
 
 ### Data Model
-FHIR R4 resources are used directly — no intermediate domain entities. Extensions on FHIR types provide display helpers. Patient lists are stored as FHIR `List` resources on the server.
+FHIR R4 resources are used directly — no intermediate domain entities. Extensions on FHIR types provide display helpers. Patient lists are stored as FHIR `List` resources in the device store, owned by the signed-in practitioner.
 
 ### Folder Structure
 ```
@@ -62,40 +62,37 @@ These principles are derived from clinical usability research [1,2,5,12]:
 
 ---
 
-## Feature: Authentication
+## Feature: Sign-in on the device
 
 ### Description
-JWT-based login/register against fhirant backend. First-user bootstrap detection (if server has no users, show registration instead of login).
+Nobody signs in to a server. The records are in an encrypted store on the
+phone; its key is locked by the phone's security hardware (which needs the
+phone's screen lock at every use) and by each person's PIN. Sources and
+limits: `lib/core/security/session.dart`.
 
 ### Scenarios
 
 ```
-Given the server has no users
-When the app loads the login screen
-Then it shows "Create First Account" registration form
-
-Given the server has existing users
-When the app loads the login screen
-Then it shows "Sign In" login form
-
-Given valid credentials
-When the user submits login
-Then a JWT is received and stored securely
-And the user is navigated to the Patient List Hub
-
-Given invalid credentials
-When the user submits login
-Then an error message is displayed
-And the user remains on the login screen
-
-Given a stored JWT
+Given a phone with no screen lock, or with no security hardware
 When the app starts
-Then the user is automatically navigated to the Patient List Hub
+Then it says why it cannot keep records, and stores nothing
 
-Given a 401 response from the server
-When any authenticated request fails
-Then the JWT is cleared
-And the user is redirected to login
+Given a new phone
+When the app starts
+Then the first person enters their name and chooses a PIN twice
+And a PIN among the 2,035 most chosen six-digit PINs is refused
+
+Given a locked app
+When a person chooses their name, confirms the phone screen lock and enters the right PIN
+Then the store opens at the Patient List Hub, with only that person's lists
+
+Given a wrong PIN
+Then the app stays locked and says how many tries are left
+And the tenth wrong PIN in a row stops that PIN until a colleague sets a new one
+
+Given a signed-in person
+When nobody touches the app for 15 minutes, or 12 hours have passed since sign-in
+Then the store closes and the PIN is asked again
 ```
 
 ---
