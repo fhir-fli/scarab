@@ -69,6 +69,8 @@ class _PinPadState extends State<PinPad> {
               onPressed: widget.busy ? null : onTap,
               child: Semantics(
                 label: semantics ?? label,
+                // The label alone, not the label and the key's text.
+                excludeSemantics: true,
                 child: Text(
                   label,
                   style: Theme.of(context).textTheme.headlineSmall,

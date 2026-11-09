@@ -123,6 +123,9 @@ class SessionController extends Notifier<SessionState> {
     } on VaultKeyInvalidated catch (e) {
       state = current.withMessage(e.toString());
       return;
+    } on VaultFailure catch (e) {
+      state = current.withMessage("The phone's key store failed: ${e.message}");
+      return;
     }
     if (wrapped == null) {
       // Removed when the PIN was stopped on another run; record it so.

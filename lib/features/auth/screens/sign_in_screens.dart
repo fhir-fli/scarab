@@ -214,13 +214,13 @@ class _SignInState extends ConsumerState<SignInScreen> {
           ),
         _message(context, widget.locked.message),
         const SizedBox(height: 8),
-        if (chosen.disabled)
+        if (chosen.disabled && widget.locked.message == null)
           Text(
             "${chosen.name}'s PIN has stopped working. Ask a colleague who "
             'can sign in here to set a new one.',
             textAlign: TextAlign.center,
           )
-        else
+        else if (!chosen.disabled)
           PinPad(onSubmit: _unlock, busy: _busy),
       ],
     );
@@ -261,7 +261,11 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
   Future<List<DeviceAccount>> _read() =>
       ref.read(accountRegistryProvider).read();
 
-  void _reload() => setState(() => _accounts = _read());
+  // A block, not an arrow: an arrow would hand setState the Future, which
+  // setState refuses, and the list would not refresh.
+  void _reload() => setState(() {
+    _accounts = _read();
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(

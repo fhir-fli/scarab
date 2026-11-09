@@ -318,6 +318,23 @@ void main() {
       );
       expect((await rig.registry.read()).single.failures, 0);
     });
+
+    test(
+      'a vault failure is reported, not counted, and not left hanging',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        await _ctl(c).lock();
+        final id = _onlyAccountId(c);
+        rig.vault.nextFailure = const VaultFailure('keystore busy');
+        await _ctl(c).unlock(accountId: id, pin: goodPin);
+        expect(
+          (_state(c) as SessionLocked).message,
+          "The phone's key store failed: keystore busy",
+        );
+        expect((await rig.registry.read()).single.failures, 0);
+      },
+    );
   });
 
   group('colleagues', () {

@@ -186,6 +186,21 @@ option (2026-11-09).
 
 Android minSdk is now 30 (a single key use confirmed by the screen lock).
 
+Tested 2026-11-09 on an Android 16 (API 36) emulator, driven by
+`tool/emulator/`: no screen lock → refused; software-only keystore →
+refused (the emulator's; a debug build with
+`--dart-define=SCARAB_EMULATOR_KEYSTORE=true` accepts it to test the rest);
+first account; common PIN refused; the system screen-lock prompt at each
+vault use; wrong PIN counted (9 left), dismissed prompt not counted; ten
+wrong → stopped, vault entry deleted; a colleague added, signs in, sets a
+new PIN, the stopped person signs in with it; screen lock removed → refused,
+then re-set → "key is gone"; FLAG_SECURE on the window; store file header
+random, vault entry 89 bytes. Found and fixed on the device: the People list
+did not refresh, a destroyed key was silently replaced by a new one, and a
+vault error left the PIN pad disabled. Not checked on a device: the 15-minute
+and 12-hour locks (tested in widget and unit tests), StrongBox (none on the
+emulator), Argon2id time on a real low-end phone.
+
 ### Then, in order
 - [ ] First-screen rules from bumblebee: language-neutral layout and
       right-to-left (ADR-011, ADR-015), protected compartment (ADR-012)

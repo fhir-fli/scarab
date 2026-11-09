@@ -139,6 +139,45 @@ void main() {
     expect(_hub, findsNothing);
   });
 
+  testWidgets('adding a colleague lists them and they can sign in', (
+    tester,
+  ) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await tester.enterText(
+      find.byKey(const ValueKey('first-account-name')),
+      'Achieng',
+    );
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await _until(tester, _hub);
+
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.text('Add a person'));
+    await tester.tap(find.text('Add a person'));
+    await _until(tester, find.text('Their name'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Their name'),
+      'Okello',
+    );
+    await _typePin(tester, otherPin);
+    await _typePin(tester, otherPin);
+    // Back on the People screen, with both listed.
+    await _until(tester, find.widgetWithText(ListTile, 'Okello'));
+    expect(find.text('Their name'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Achieng'), findsOneWidget);
+
+    await tester.pageBack();
+    await _until(tester, _hub);
+    await tester.tap(find.byTooltip('Lock'));
+    await _until(tester, find.text('Who are you?'));
+    await tester.tap(find.text('Okello'));
+    await _until(tester, find.byType(PinPad));
+    await _typePin(tester, otherPin);
+    await _until(tester, _hub);
+  });
+
   test('PIN keys are about 10 mm', () {
     // 1 dp = 1/160 inch; 10 mm is 63 dp.
     expect(pinKeySize, closeTo(63, 0.1));

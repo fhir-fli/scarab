@@ -40,10 +40,36 @@ Future<void> main() async {
 /// Android has the hardware vault. iOS has none written yet, so it refuses
 /// to store records. A desktop debug build gets the development vault.
 KeyVault _vault(Directory dir) {
-  if (Platform.isAndroid) return const PlatformKeyVault();
+  if (Platform.isAndroid) {
+    // An emulator's keystore is software only, so the app refuses it. A
+    // debug build may be told to accept it, to test the rest of the vault
+    // there: `--dart-define=SCARAB_EMULATOR_KEYSTORE=true`. Never in a
+    // release build.
+    const emulator = bool.fromEnvironment('SCARAB_EMULATOR_KEYSTORE');
+    if (emulator && !kReleaseMode) return const _EmulatorKeyVault();
+    return const PlatformKeyVault();
+  }
   if (!kReleaseMode &&
       (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
     return DevelopmentKeyVault(Directory('${dir.path}/development_vault'));
   }
   return NoKeyVault(Platform.operatingSystem);
+}
+
+/// The platform vault, reporting a software-only key as a development one
+/// so a debug build runs on an emulator. Every other call is the real one.
+class _EmulatorKeyVault extends PlatformKeyVault {
+  const _EmulatorKeyVault();
+
+  @override
+  Future<VaultStatus> status() async {
+    final s = await super.status();
+    return s.securityLevel == VaultSecurityLevel.software
+        ? VaultStatus(
+            screenLockSet: s.screenLockSet,
+            securityLevel: VaultSecurityLevel.development,
+            platform: s.platform,
+          )
+        : s;
+  }
 }
