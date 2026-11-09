@@ -1,29 +1,27 @@
+import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/auth/auth_service.dart';
-import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
 import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../helpers/helpers.dart';
-
-class MockPatientListService extends Mock implements PatientListService {}
 
 void main() {
   group('Full provider flow', () {
     late MockAuthService authService;
-    late MockFhirClient fhirClient;
-    late MockPatientListService listService;
+    late FhirStore store;
     late RecentPatientsService recentService;
 
-    setUp(() {
+    setUp(() async {
       authService = MockAuthService();
-      fhirClient = MockFhirClient();
-      listService = MockPatientListService();
+      store = await memoryStore();
       recentService = RecentPatientsService();
 
       // Default stubs.
@@ -34,8 +32,7 @@ void main() {
       return createContainer(
         overrides: [
           authServiceProvider.overrideWithValue(authService),
-          fhirClientProvider.overrideWithValue(fhirClient),
-          patientListServiceProvider.overrideWithValue(listService),
+          fhirStoreProvider.overrideWithValue(store),
           recentPatientsServiceProvider.overrideWithValue(recentService),
         ],
       );
@@ -55,38 +52,26 @@ void main() {
         ),
       );
 
-      // 2. List hub: user has one list with one patient.
-      final patientList = buildFhirList(
-        id: 'l1',
-        title: 'My Patients',
-        patientIds: ['p1'],
-      );
-      when(
-        () => listService.fetchLists(
-          practitionerId: any(named: 'practitionerId'),
+      // 2. The device holds one list with one patient, and the patient's
+      // record: an active and a resolved problem, an active medication,
+      // an allergy and a heart rate. The list's owner is the placeholder
+      // practitioner the hub uses until sign-in names one.
+      for (final resource in <Resource>[
+        buildFhirList(
+          id: 'l1',
+          title: 'My Patients',
+          sourceReference: 'Practitioner/current',
+          patientIds: ['p1'],
         ),
-      ).thenAnswer((_) async => [patientList]);
-
-      // 3. Patient chart: patient p1 exists.
-      final patient = buildPatient(
-        id: 'p1',
-        mrn: 'MR-001',
-        phone: '555-0100',
-      );
-      when(
-        () => fhirClient.read(
-          resourceType: 'Patient',
-          id: 'p1',
-        ),
-      ).thenAnswer((_) async => patient);
-
-      // 4. Summary providers: return empty results.
-      when(
-        () => fhirClient.search(
-          resourceType: any(named: 'resourceType'),
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => buildBundle([]));
+        buildPatient(id: 'p1', mrn: 'MR-001', phone: '555-0100'),
+        buildCondition(id: 'c1', patientId: 'p1'),
+        buildCondition(id: 'c2', clinicalStatus: 'resolved', patientId: 'p1'),
+        buildMedicationRequest(id: 'm1', patientId: 'p1'),
+        buildAllergy(id: 'a1', patientId: 'p1'),
+        buildVitalSign(id: 'o1', patientId: 'p1', effective: '2026-11-09'),
+      ]) {
+        await store.create(resource);
+      }
 
       final container = buildContainer();
 
@@ -114,18 +99,18 @@ void main() {
       expect(selectedPatient, isNotNull);
       expect(selectedPatient!.name?.first.family?.valueString, 'Doe');
 
-      // Step 4: Summary providers should now return data.
+      // Step 4: The summary reads the patient's record from the store.
       final problems = await container.read(activeProblemsProvider.future);
-      expect(problems, isEmpty); // Empty because mock returns empty bundle.
+      expect(problems.map((c) => c.id?.valueString), ['c1']);
 
       final meds = await container.read(currentMedicationsProvider.future);
-      expect(meds, isEmpty);
+      expect(meds.map((m) => m.id?.valueString), ['m1']);
 
       final allergies = await container.read(allergiesProvider.future);
-      expect(allergies, isEmpty);
+      expect(allergies.map((a) => a.id?.valueString), ['a1']);
 
       final vitals = await container.read(recentVitalsProvider.future);
-      expect(vitals, isEmpty);
+      expect(vitals.map((o) => o.id?.valueString), ['o1']);
     });
 
     test('recent patients tracks opened charts', () {
@@ -184,15 +169,8 @@ void main() {
     });
 
     test('search query triggers results provider', () async {
-      final patients = [
-        buildPatient(id: 'p1', family: 'Smith'),
-      ];
-      when(
-        () => fhirClient.search(
-          resourceType: 'Patient',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => buildBundle(patients));
+      await store.create(buildPatient(id: 'p1', family: 'Smith'));
+      await store.create(buildPatient(id: 'p2', family: 'Okello'));
 
       final container = buildContainer();
 

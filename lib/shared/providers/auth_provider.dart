@@ -1,7 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:scarab/core/auth/auth_interceptor.dart';
 import 'package:scarab/core/auth/auth_service.dart';
-import 'package:scarab/core/fhir/fhir_client.dart';
 
 /// The base URL of the fhirant server.
 ///
@@ -12,15 +10,6 @@ final serverUrlProvider = Provider<Uri>(
 
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(baseUrl: ref.watch(serverUrlProvider));
-});
-
-final fhirClientProvider = Provider<FhirClient>((ref) {
-  final authService = ref.watch(authServiceProvider);
-  final httpClient = AuthenticatedClient(authService: authService);
-  return FhirClient(
-    base: ref.watch(serverUrlProvider),
-    httpClient: httpClient,
-  );
 });
 
 /// Holds the current authentication state.

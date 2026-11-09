@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Scarab is a lightweight, cross-platform EHR (Electronic Health Record) built in Dart/Flutter with a FHIR R4 backend. It targets the gap between heavy commercial EHRs (Epic/Cerner) and hard-to-manage open-source systems (OpenMRS). Clinician-first, FHIR-native. Billing is not a current priority (clinical workflows first).
 
-Backend: fhirant (Dart FHIR server with Drift/SQLite, JWT auth). Phase 1 is online-first; Phase 2 adds offline support.
+Data: the store on the device. Scarab reads and writes fhirant's own encrypted store (`fhirant_db`, git dependency) in its own process; a server is reached only by sync. Sign-in still calls a fhirant server until PLAN Step 10.
 
 ## Key Documents
 
@@ -36,7 +36,7 @@ All features are built test-first:
 **Test principles:**
 - One behavior per test
 - Descriptive test names (they serve as documentation)
-- Use fakes/mocks for external dependencies (FHIR server, secure storage)
+- Data tests run on a real store in memory (`memoryStore()` in `test/helpers/store_helpers.dart`), not a mock; widget tests may use `MockFhirStore`. Fakes/mocks for secure storage and HTTP
 - Keep tests fast — no real network calls in unit/widget tests
 
 ## Commands
@@ -66,8 +66,8 @@ flutter test test/specific_test.dart
 ### Stack
 - **State management**: Riverpod 3.x (without codegen — riverpod_generator conflicts with auto_route_generator)
 - **Routing**: AutoRoute 11.x with code generation (`router.gr.dart`)
-- **FHIR**: fhir_r4 + fhir_r4_at_rest (path deps to local packages)
-- **Auth**: JWT to fhirant server, stored in flutter_secure_storage
+- **FHIR**: fhir_r4 from pub.dev; `FhirStore` (`lib/core/fhir/fhir_store.dart`) over fhirant_db's `FhirAntDb`, opened in `main.dart` and given to the app by overriding `fhirStoreProvider`
+- **Auth**: JWT to fhirant server, stored in flutter_secure_storage (moves onto the device in PLAN Step 10)
 
 ### Structure
 
@@ -102,8 +102,7 @@ lib/
 - Resource `id` field is `FhirString?` (not `FhirId`) — use `FhirString(id)`
 - `Condition.subject` is `required Reference` (not nullable)
 - `OperationOutcomeIssue` severity/code use `IssueSeverity('error')` and `IssueType('not-found')` (not `FhirCode`)
-- Empty Bundle from server may have `entry: null` (not empty list) — always use `?? []` when checking
-- `MedicationRequest.status` is `MedicationrequestStatus` (note lowercase 'r'), `.intent` is `MedicationRequestIntent`
+- `MedicationRequest.status` is `MedicationRequestStatus` (the lowercase-r `MedicationrequestStatus` is deprecated since fhir_r4 0.7.0), `.intent` is `MedicationRequestIntent`
 - `Observation.status` is `ObservationStatus`
 - `AllergyIntolerance.patient` is `required Reference`
 - Riverpod 3.x `Override` type is not publicly exported — use `List<dynamic>` with `.cast()` in test helpers

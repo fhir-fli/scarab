@@ -1,25 +1,24 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhir_r4_at_rest/fhir_r4_at_rest.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 /// Active problems (Conditions) for the current patient.
 final activeProblemsProvider = FutureProvider<List<Condition>>((ref) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
-  final client = ref.watch(fhirClientProvider);
+  final store = ref.watch(fhirStoreProvider);
   final id = patient.id?.valueString;
   if (id == null) return [];
 
-  final bundle = await client.search(
+  final found = await store.search(
     resourceType: 'Condition',
-    parameters: RestfulParameters()
-      ..add('patient', id)
-      ..add('clinical-status', 'active'),
+    parameters: {
+      'patient': ['Patient/$id'],
+      'clinical-status': ['active'],
+    },
   );
-  return bundle.resources<Condition>();
+  return found.whereType<Condition>().toList();
 });
 
 /// Current medications for the current patient.
@@ -28,49 +27,53 @@ final currentMedicationsProvider = FutureProvider<List<MedicationRequest>>((
 ) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
-  final client = ref.watch(fhirClientProvider);
+  final store = ref.watch(fhirStoreProvider);
   final id = patient.id?.valueString;
   if (id == null) return [];
 
-  final bundle = await client.search(
+  final found = await store.search(
     resourceType: 'MedicationRequest',
-    parameters: RestfulParameters()
-      ..add('patient', id)
-      ..add('status', 'active'),
+    parameters: {
+      'patient': ['Patient/$id'],
+      'status': ['active'],
+    },
   );
-  return bundle.resources<MedicationRequest>();
+  return found.whereType<MedicationRequest>().toList();
 });
 
 /// Allergies for the current patient.
 final allergiesProvider = FutureProvider<List<AllergyIntolerance>>((ref) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
-  final client = ref.watch(fhirClientProvider);
+  final store = ref.watch(fhirStoreProvider);
   final id = patient.id?.valueString;
   if (id == null) return [];
 
-  final bundle = await client.search(
+  final found = await store.search(
     resourceType: 'AllergyIntolerance',
-    parameters: RestfulParameters()..add('patient', id),
+    parameters: {
+      'patient': ['Patient/$id'],
+    },
   );
-  return bundle.resources<AllergyIntolerance>();
+  return found.whereType<AllergyIntolerance>().toList();
 });
 
 /// Recent vital signs (last 10 observations in vital-signs category).
 final recentVitalsProvider = FutureProvider<List<Observation>>((ref) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
-  final client = ref.watch(fhirClientProvider);
+  final store = ref.watch(fhirStoreProvider);
   final id = patient.id?.valueString;
   if (id == null) return [];
 
-  final bundle = await client.search(
+  final found = await store.search(
     resourceType: 'Observation',
-    parameters: RestfulParameters()
-      ..add('patient', id)
-      ..add('category', 'vital-signs')
-      ..add('_sort', '-date')
-      ..addCount(10),
+    parameters: {
+      'patient': ['Patient/$id'],
+      'category': ['vital-signs'],
+    },
+    sort: ['-date'],
+    count: 10,
   );
-  return bundle.resources<Observation>();
+  return found.whereType<Observation>().toList();
 });

@@ -1,14 +1,12 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhir_r4_at_rest/fhir_r4_at_rest.dart';
-import 'package:scarab/core/fhir/fhir_client.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 
 /// Service for CRUD operations on FHIR List resources
 /// used as patient lists in Scarab.
 class PatientListService {
-  const PatientListService({required this.client});
+  const PatientListService({required this.store});
 
-  final FhirClient client;
+  final FhirStore store;
 
   static const _listTypeSystem = 'http://scarab.dev/list-type';
   static const _listTypeCode = 'patient-list';
@@ -17,16 +15,14 @@ class PatientListService {
   Future<List<FhirList>> fetchLists({
     required String practitionerId,
   }) async {
-    final params = RestfulParameters()
-      ..add('code', '$_listTypeSystem|$_listTypeCode')
-      ..add('source', 'Practitioner/$practitionerId');
-
-    final bundle = await client.search(
+    final found = await store.search(
       resourceType: 'List',
-      parameters: params,
+      parameters: {
+        'code': ['$_listTypeSystem|$_listTypeCode'],
+        'source': ['Practitioner/$practitionerId'],
+      },
     );
-
-    return bundle.resources<FhirList>();
+    return found.whereType<FhirList>().toList();
   }
 
   /// Create a new empty patient list.
@@ -51,11 +47,7 @@ class PatientListService {
       ),
     );
 
-    final result = await client.create(
-      resourceType: 'List',
-      resource: list,
-    );
-    return result as FhirList;
+    return await store.create(list) as FhirList;
   }
 
   /// Rename an existing list.
@@ -63,26 +55,16 @@ class PatientListService {
     required String listId,
     required String newName,
   }) async {
-    final existing =
-        await client.read(
-              resourceType: 'List',
-              id: listId,
-            )
-            as FhirList;
+    final existing = await _list(listId);
 
     final updated = existing.copyWith(title: FhirString(newName));
 
-    final result = await client.update(
-      resourceType: 'List',
-      id: listId,
-      resource: updated,
-    );
-    return result as FhirList;
+    return await store.update(updated) as FhirList;
   }
 
   /// Delete a list.
   Future<void> deleteList({required String listId}) async {
-    await client.delete(resourceType: 'List', id: listId);
+    await store.delete(resourceType: 'List', id: listId);
   }
 
   /// Add a patient to a list. No-op if already present.
@@ -90,12 +72,7 @@ class PatientListService {
     required String listId,
     required String patientId,
   }) async {
-    final existing =
-        await client.read(
-              resourceType: 'List',
-              id: listId,
-            )
-            as FhirList;
+    final existing = await _list(listId);
 
     final ref = 'Patient/$patientId';
     final entries = existing.entry ?? [];
@@ -104,15 +81,8 @@ class PatientListService {
     final alreadyPresent = entries.any(
       (e) => e.item.reference?.valueString == ref,
     );
-    if (alreadyPresent) {
-      // Return as-is — update to keep server in sync.
-      final result = await client.update(
-        resourceType: 'List',
-        id: listId,
-        resource: existing,
-      );
-      return result as FhirList;
-    }
+    // Already there: nothing changes, so no new version is written.
+    if (alreadyPresent) return existing;
 
     final newEntry = ListEntry(
       item: Reference(reference: FhirString(ref)),
@@ -121,12 +91,7 @@ class PatientListService {
       entry: [...entries, newEntry],
     );
 
-    final result = await client.update(
-      resourceType: 'List',
-      id: listId,
-      resource: updated,
-    );
-    return result as FhirList;
+    return await store.update(updated) as FhirList;
   }
 
   /// Remove a patient from a list.
@@ -134,12 +99,7 @@ class PatientListService {
     required String listId,
     required String patientId,
   }) async {
-    final existing =
-        await client.read(
-              resourceType: 'List',
-              id: listId,
-            )
-            as FhirList;
+    final existing = await _list(listId);
 
     final ref = 'Patient/$patientId';
     final entries = (existing.entry ?? [])
@@ -148,11 +108,14 @@ class PatientListService {
 
     final updated = existing.copyWith(entry: entries);
 
-    final result = await client.update(
-      resourceType: 'List',
-      id: listId,
-      resource: updated,
-    );
-    return result as FhirList;
+    return await store.update(updated) as FhirList;
+  }
+
+  Future<FhirList> _list(String listId) async {
+    final found = await store.read(resourceType: 'List', id: listId);
+    if (found is! FhirList) {
+      throw StateError('No patient list with id $listId');
+    }
+    return found;
   }
 }

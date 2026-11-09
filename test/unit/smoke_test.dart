@@ -83,7 +83,6 @@ void main() {
       // Verify all mock classes compile and can be created.
       expect(MockHttpClient.new, returnsNormally);
       expect(MockAuthService.new, returnsNormally);
-      expect(MockFhirClient.new, returnsNormally);
     });
   });
 }

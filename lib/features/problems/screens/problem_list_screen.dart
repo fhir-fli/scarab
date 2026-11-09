@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/problems/providers/problems_provider.dart';
 import 'package:scarab/features/problems/widgets/add_problem_dialog.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 @RoutePage()
 class ProblemListScreen extends ConsumerWidget {
@@ -90,9 +90,8 @@ class ProblemListScreen extends ConsumerWidget {
     final patientId = patient?.id?.valueString;
     if (patientId == null) return;
 
-    final client = ref.read(fhirClientProvider);
     await createCondition(
-      client: client,
+      store: ref.read(fhirStoreProvider),
       patientId: patientId,
       code: result,
     );

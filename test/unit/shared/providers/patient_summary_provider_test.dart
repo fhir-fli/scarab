@@ -1,79 +1,56 @@
+import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
 void main() {
-  late MockFhirClient fhirClient;
-
-  setUp(() {
-    fhirClient = MockFhirClient();
-  });
-
-  /// Helper: set up a container with a pre-selected patient.
-  Future<ProviderContainer> containerWithPatient() async {
-    final patient = buildPatient(id: 'p1');
-
-    when(
-      () => fhirClient.read(
-        resourceType: any(named: 'resourceType'),
-        id: any(named: 'id'),
-      ),
-    ).thenAnswer((_) async => patient);
-
-    final container = createContainer(
-      overrides: [
-        fhirClientProvider.overrideWithValue(fhirClient),
+  /// A container over a store holding [seed], with patient p1 selected.
+  /// p2 is in every store, so each test also checks another patient's
+  /// records stay out.
+  Future<ProviderContainer> containerWithPatient(List<Resource> seed) async {
+    final store = await memoryStore(
+      seed: [
+        buildPatient(id: 'p1'),
+        buildPatient(id: 'p2', family: 'Other'),
+        ...seed,
       ],
     );
-
-    // Select patient.
+    final container = createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    );
     await container.read(currentPatientProvider.future);
     await container.read(currentPatientProvider.notifier).select('p1');
-
     return container;
   }
 
+  List<String?> ids(List<Resource> resources) =>
+      resources.map((r) => r.id?.valueString).toList();
+
   group('activeProblemsProvider', () {
-    test('returns conditions for selected patient', () async {
-      final conditions = [
+    test("returns the patient's active conditions only", () async {
+      final container = await containerWithPatient([
         buildCondition(id: 'c1', patientId: 'p1'),
+        buildCondition(id: 'c2', displayText: 'Diabetes', patientId: 'p1'),
         buildCondition(
-          id: 'c2',
-          displayText: 'Diabetes',
+          id: 'c3',
+          clinicalStatus: 'resolved',
           patientId: 'p1',
         ),
-      ];
-      final bundle = buildBundle(conditions);
-
-      when(
-        () => fhirClient.search(
-          resourceType: 'Condition',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = await containerWithPatient();
+        buildCondition(id: 'c4', patientId: 'p2'),
+      ]);
 
       final result = await container.read(activeProblemsProvider.future);
-      expect(result, hasLength(2));
+      expect(ids(result)..sort(), ['c1', 'c2']);
     });
 
-    test('returns empty when search returns no results', () async {
-      final bundle = buildBundle([]);
-
-      when(
-        () => fhirClient.search(
-          resourceType: 'Condition',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = await containerWithPatient();
+    test('is empty when the patient has none', () async {
+      final container = await containerWithPatient([
+        buildCondition(id: 'c4', patientId: 'p2'),
+      ]);
 
       final result = await container.read(activeProblemsProvider.future);
       expect(result, isEmpty);
@@ -81,56 +58,61 @@ void main() {
   });
 
   group('currentMedicationsProvider', () {
-    test('returns medications for selected patient', () async {
-      final bundle = buildBundle([]);
-
-      when(
-        () => fhirClient.search(
-          resourceType: 'MedicationRequest',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = await containerWithPatient();
+    test("returns the patient's active medication requests only", () async {
+      final container = await containerWithPatient([
+        buildMedicationRequest(id: 'm1', patientId: 'p1'),
+        buildMedicationRequest(id: 'm2', patientId: 'p1', status: 'stopped'),
+        buildMedicationRequest(id: 'm3', patientId: 'p2'),
+      ]);
 
       final result = await container.read(currentMedicationsProvider.future);
-      expect(result, isEmpty);
+      expect(ids(result), ['m1']);
     });
   });
 
   group('allergiesProvider', () {
-    test('returns allergies for selected patient', () async {
-      final bundle = buildBundle([]);
-
-      when(
-        () => fhirClient.search(
-          resourceType: 'AllergyIntolerance',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = await containerWithPatient();
+    test("returns the patient's allergies only", () async {
+      final container = await containerWithPatient([
+        buildAllergy(id: 'a1', patientId: 'p1'),
+        buildAllergy(id: 'a2', patientId: 'p2'),
+      ]);
 
       final result = await container.read(allergiesProvider.future);
-      expect(result, isEmpty);
+      expect(ids(result), ['a1']);
     });
   });
 
   group('recentVitalsProvider', () {
-    test('returns vitals for selected patient', () async {
-      final bundle = buildBundle([]);
-
-      when(
-        () => fhirClient.search(
-          resourceType: 'Observation',
-          parameters: any(named: 'parameters'),
+    test('returns vital signs only, newest first', () async {
+      final container = await containerWithPatient([
+        buildVitalSign(id: 'o1', patientId: 'p1', effective: '2026-11-01'),
+        buildVitalSign(id: 'o2', patientId: 'p1', effective: '2026-11-03'),
+        buildVitalSign(id: 'o3', patientId: 'p1', effective: '2026-11-02'),
+        buildVitalSign(
+          id: 'lab',
+          patientId: 'p1',
+          effective: '2026-11-04',
+          category: 'laboratory',
         ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = await containerWithPatient();
+        buildVitalSign(id: 'other', patientId: 'p2', effective: '2026-11-05'),
+      ]);
 
       final result = await container.read(recentVitalsProvider.future);
-      expect(result, isEmpty);
+      expect(ids(result), ['o2', 'o3', 'o1']);
+    });
+
+    test('returns the newest ten', () async {
+      final container = await containerWithPatient([
+        for (var day = 1; day <= 12; day++)
+          buildVitalSign(
+            id: 'o$day',
+            patientId: 'p1',
+            effective: '2026-11-${day.toString().padLeft(2, '0')}',
+          ),
+      ]);
+
+      final result = await container.read(recentVitalsProvider.future);
+      expect(ids(result), [for (var day = 12; day >= 3; day--) 'o$day']);
     });
   });
 }

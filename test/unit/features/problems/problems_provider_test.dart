@@ -1,34 +1,17 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/features/problems/providers/problems_provider.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(buildCondition(patientId: 'fallback'));
-  });
-  late MockFhirClient fhirClient;
-
-  setUp(() {
-    fhirClient = MockFhirClient();
-  });
-
-  Future<ProviderContainer> containerWithPatient() async {
-    final patient = buildPatient(id: 'p1');
-    when(
-      () => fhirClient.read(
-        resourceType: any(named: 'resourceType'),
-        id: any(named: 'id'),
-      ),
-    ).thenAnswer((_) async => patient);
-
+  Future<ProviderContainer> containerWithPatient(FhirStore store) async {
     final container = createContainer(
-      overrides: [fhirClientProvider.overrideWithValue(fhirClient)],
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
     );
     await container.read(currentPatientProvider.future);
     await container.read(currentPatientProvider.notifier).select('p1');
@@ -36,35 +19,36 @@ void main() {
   }
 
   group('allProblemsProvider', () {
-    test('returns all conditions for selected patient', () async {
-      final conditions = [
-        buildCondition(id: 'c1', patientId: 'p1'),
-        buildCondition(
-          id: 'c2',
-          displayText: 'Resolved Issue',
-          clinicalStatus: 'resolved',
-          patientId: 'p1',
-        ),
-      ];
-      when(
-        () => fhirClient.search(
-          resourceType: 'Condition',
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => buildBundle(conditions));
+    test("returns all the patient's conditions, any status", () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          buildCondition(id: 'c1', patientId: 'p1'),
+          buildCondition(
+            id: 'c2',
+            displayText: 'Resolved Issue',
+            clinicalStatus: 'resolved',
+            patientId: 'p1',
+          ),
+          buildCondition(id: 'c3', patientId: 'p2'),
+        ],
+      );
 
-      final container = await containerWithPatient();
+      final container = await containerWithPatient(store);
       final result = await container.read(allProblemsProvider.future);
-      expect(result, hasLength(2));
+      expect(result.map((c) => c.id?.valueString).toList()..sort(), [
+        'c1',
+        'c2',
+      ]);
     });
 
     test('returns empty when no patient selected', () async {
-      final container = createContainer(
-        overrides: [fhirClientProvider.overrideWithValue(fhirClient)],
+      final store = await memoryStore(
+        seed: [buildCondition(id: 'c1', patientId: 'p1')],
       );
-      // Don't select a patient — provider should return [] immediately
-      // but it watches currentPatientProvider which is AsyncLoading initially.
-      // We need to wait for it to settle.
+      final container = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
       await container.read(currentPatientProvider.future);
       final result = await container.read(allProblemsProvider.future);
       expect(result, isEmpty);
@@ -72,31 +56,43 @@ void main() {
   });
 
   group('createCondition', () {
-    test('creates a condition with correct defaults', () async {
-      final created = buildCondition(
-        id: 'c-new',
-        patientId: 'p1',
-      );
-      when(
-        () => fhirClient.create(
-          resourceType: 'Condition',
-          resource: any(named: 'resource'),
-        ),
-      ).thenAnswer((_) async => created);
+    test('stores a confirmed, active condition with a new id', () async {
+      final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
 
       final result = await createCondition(
-        client: fhirClient,
+        store: store,
         patientId: 'p1',
         code: CodeableConcept(text: FhirString('Hypertension')),
       );
 
-      expect(result.id?.valueString, 'c-new');
-      verify(
-        () => fhirClient.create(
-          resourceType: 'Condition',
-          resource: any(named: 'resource'),
-        ),
-      ).called(1);
+      final id = result.id?.valueString;
+      expect(id, isNotNull);
+      final stored = await store.read(resourceType: 'Condition', id: id!);
+      expect(stored, isA<Condition>());
+      final condition = stored! as Condition;
+      expect(condition.subject.reference?.valueString, 'Patient/p1');
+      expect(condition.code?.text?.valueString, 'Hypertension');
+      expect(
+        condition.clinicalStatus?.coding?.single.code?.valueString,
+        'active',
+      );
+      expect(
+        condition.verificationStatus?.coding?.single.code?.valueString,
+        'confirmed',
+      );
+    });
+
+    test('the new condition is found by the problem list', () async {
+      final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
+      await createCondition(
+        store: store,
+        patientId: 'p1',
+        code: CodeableConcept(text: FhirString('Hypertension')),
+      );
+
+      final container = await containerWithPatient(store);
+      final result = await container.read(allProblemsProvider.future);
+      expect(result, hasLength(1));
     });
   });
 }

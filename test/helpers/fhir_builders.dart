@@ -111,3 +111,71 @@ Condition buildCondition({
     subject: Reference(reference: FhirString('Patient/$patientId')),
   );
 }
+
+/// Builds a MedicationRequest for [patientId] with [status].
+MedicationRequest buildMedicationRequest({
+  required String id,
+  required String patientId,
+  String status = 'active',
+  String text = 'Amoxicillin 500 mg',
+}) {
+  return MedicationRequest(
+    id: FhirString(id),
+    status: MedicationRequestStatus(status),
+    intent: MedicationRequestIntent('order'),
+    medicationX: CodeableConcept(text: FhirString(text)),
+    subject: Reference(reference: FhirString('Patient/$patientId')),
+  );
+}
+
+/// Builds an AllergyIntolerance for [patientId].
+AllergyIntolerance buildAllergy({
+  required String id,
+  required String patientId,
+  String text = 'Penicillin',
+}) {
+  return AllergyIntolerance(
+    id: FhirString(id),
+    code: CodeableConcept(text: FhirString(text)),
+    patient: Reference(reference: FhirString('Patient/$patientId')),
+  );
+}
+
+/// Builds a vital-signs Observation for [patientId] taken at [effective]
+/// (a FHIR dateTime). [category] is the observation-category code.
+Observation buildVitalSign({
+  required String id,
+  required String patientId,
+  required String effective,
+  String category = 'vital-signs',
+  String loinc = '8867-4',
+  String display = 'Heart rate',
+}) {
+  return Observation(
+    id: FhirString(id),
+    status: ObservationStatus('final'),
+    category: [
+      CodeableConcept(
+        coding: [
+          Coding(
+            system: FhirUri(
+              'http://terminology.hl7.org/CodeSystem/observation-category',
+            ),
+            code: FhirCode(category),
+          ),
+        ],
+      ),
+    ],
+    code: CodeableConcept(
+      coding: [
+        Coding(
+          system: FhirUri('http://loinc.org'),
+          code: FhirCode(loinc),
+          display: FhirString(display),
+        ),
+      ],
+    ),
+    subject: Reference(reference: FhirString('Patient/$patientId')),
+    effectiveDateTime: FhirDateTime.fromString(effective),
+  );
+}

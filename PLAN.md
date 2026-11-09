@@ -92,8 +92,8 @@ Test-Driven Development (TDD) with agentic coding. For each task:
 ---
 
 ## Status
-**Current step:** Phase 1.5 — Step 8: End-to-End Testing Against Fhirant (next session)
-**Last updated:** 2026-03-16
+**Current step:** Phase 3 — Step 10: Sign-in on the device
+**Last updated:** 2026-11-09
 
 ## Phase 1.5: Navigation Wiring (Next)
 
@@ -114,7 +114,9 @@ These are wiring tasks — connecting existing pieces, no new features.
   - `test/widget/features/patient_list_hub/navigation_wiring_test.dart`
   - `test/integration/navigation_flow_test.dart`
 
-### Step 8: End-to-End Testing Against Fhirant
+### Step 8: End-to-End Testing Against Fhirant (superseded 2026-11-09)
+Scarab no longer reads its data over HTTP (Phase 3, Step 9). A server is
+reached only by sync, so this step becomes the sync test (Phase 3).
 - [ ] Start fhirant on localhost:8080
 - [ ] Run scarab (flutter run -d linux)
 - [ ] Test: first-user registration flow
@@ -123,6 +125,57 @@ These are wiring tasks — connecting existing pieces, no new features.
 - [ ] Test: open patient chart from list, verify data loads
 - [ ] Test: back navigation returns to hub with recent patient tracked
 - [ ] Fix any bugs found during real testing
+
+---
+
+## Phase 3: One app on the device (decided 2026-10-30, go 2026-11-09)
+
+Scarab is the clinician app; bumblebee becomes its emergency deployment. The
+device is a complete system (bumblebee `docs/spec/ARCHITECTURE.md` §1): every
+screen reads and writes the store on the device, and a server is reached
+only by sync. Screens are designed interface-first from `UI-EVIDENCE.md`.
+
+Proof of the phase: a full visit on a tablet in airplane mode; then
+bumblebee's 1,000-visit Cyclone Idai test day reproduces its report from
+scarab's records.
+
+### Step 9: The store on the device ✅ (2026-11-09)
+- [x] `FhirStore` (`lib/core/fhir/fhir_store.dart`) over fhirant's own
+      `FhirAntDb` (git dependency), in the app's process; no HTTP between a
+      screen and its data
+- [x] Opened before `runApp` (`device_store.dart`): SQLCipher via sqlite3mc,
+      a 32-byte random key kept in the platform keystore, the file under the
+      documents directory, opened through fhirant_db `openStoreFile`
+- [x] Ids made on the device (store-assigned UUID v4; ARCHITECTURE §3 item 1)
+- [x] Every provider, service and screen moved off `FhirClient`; the client
+      and `fhir_r4_at_rest` removed
+- [x] Tests run on a real store in memory, not a mock of it (widget tests
+      excepted); filters, sort and count proven by removing each and seeing
+      the tests fail
+- [x] Checked by hand on Linux: the store file is encrypted and reopens with
+      the kept key on a second launch
+- Known: with no keystore reachable (a Linux session with no keyring) the
+  app waits forever on a blank screen. Android and iOS always have one.
+
+### Step 10: Sign-in on the device
+- [ ] Sign-in no longer needs a server: accounts in the device store
+      (fhirant_db `users`); PIN or password, never biometrics
+      (ARCHITECTURE §7)
+- [ ] The practitioner who signs in owns their lists (replaces the
+      `'current'` placeholder in `patientListsProvider`)
+
+### Then, in order
+- [ ] First-screen rules from bumblebee: language-neutral layout and
+      right-to-left (ADR-011, ADR-015), protected compartment (ADR-012)
+- [ ] Register a patient
+- [ ] Search (fuzzy by default, ARCHITECTURE §3 item 5)
+- [ ] Vital signs
+- [ ] Questionnaires (katydid)
+- [ ] Physical exam
+- [ ] Assessment and plan, problem-based
+- [ ] Consult packet (ADR-016)
+- [ ] Drug and lab orders
+- [ ] Sync with a server (the old Step 8)
 
 ---
 

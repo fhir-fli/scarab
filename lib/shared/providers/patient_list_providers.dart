@@ -1,15 +1,13 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhir_r4_at_rest/fhir_r4_at_rest.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 // --- Services ---
 
 final patientListServiceProvider = Provider<PatientListService>((ref) {
-  return PatientListService(client: ref.watch(fhirClientProvider));
+  return PatientListService(store: ref.watch(fhirStoreProvider));
 });
 
 final recentPatientsServiceProvider = Provider<RecentPatientsService>((ref) {
@@ -61,9 +59,12 @@ final patientByIdProvider = FutureProvider.family<Patient, String>((
   ref,
   patientId,
 ) async {
-  final client = ref.watch(fhirClientProvider);
-  final resource = await client.read(resourceType: 'Patient', id: patientId);
-  return resource as Patient;
+  final store = ref.watch(fhirStoreProvider);
+  final resource = await store.read(resourceType: 'Patient', id: patientId);
+  if (resource is! Patient) {
+    throw StateError('No patient with id $patientId');
+  }
+  return resource;
 });
 
 // --- Navigation ---
@@ -94,17 +95,16 @@ final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
   final query = ref.watch(patientSearchQueryProvider);
   if (query.length < 2) return [];
 
-  final client = ref.watch(fhirClientProvider);
-  final params = RestfulParameters()
-    ..add('name', query)
-    ..add('_count', '50');
-
-  final bundle = await client.search(
-    resourceType: 'Patient',
-    parameters: params,
-  );
-
-  return bundle.resources<Patient>();
+  final found = await ref
+      .watch(fhirStoreProvider)
+      .search(
+        resourceType: 'Patient',
+        parameters: {
+          'name': [query],
+        },
+        count: 50,
+      );
+  return found.whereType<Patient>().toList();
 });
 
 /// Captures navigation calls for testing. Not used in production.

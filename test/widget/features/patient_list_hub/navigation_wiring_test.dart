@@ -6,8 +6,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 import 'package:scarab/shared/widgets/patient_row.dart';
 
 import '../../../helpers/helpers.dart';
@@ -18,11 +18,11 @@ Widget _buildHub({
   List<FhirList> lists = const [],
   RecentPatientsService? recentService,
   MockPatientListService? listService,
-  MockFhirClient? fhirClient,
+  MockFhirStore? store,
   NavigationLog? navLog,
 }) {
   final mockListService = listService ?? MockPatientListService();
-  final mockFhirClient = fhirClient ?? MockFhirClient();
+  final mockStore = store ?? MockFhirStore();
 
   when(
     () => mockListService.fetchLists(
@@ -33,7 +33,7 @@ Widget _buildHub({
   return ProviderScope(
     overrides: [
       patientListServiceProvider.overrideWithValue(mockListService),
-      fhirClientProvider.overrideWithValue(mockFhirClient),
+      fhirStoreProvider.overrideWithValue(mockStore),
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),
       if (navLog != null) navigationLogProvider.overrideWithValue(navLog),
@@ -46,11 +46,11 @@ Widget _buildHub({
 
 void main() {
   group('Navigation wiring', () {
-    late MockFhirClient fhirClient;
+    late MockFhirStore store;
     late MockPatientListService listService;
 
     setUp(() {
-      fhirClient = MockFhirClient();
+      store = MockFhirStore();
       listService = MockPatientListService();
       registerFallbackValues();
     });
@@ -58,19 +58,20 @@ void main() {
     group('search results', () {
       testWidgets('tap navigates to patient chart', (tester) async {
         final patient = buildPatient(id: 'p1', family: 'Smith');
-        final bundle = buildBundle([patient]);
         final navLog = NavigationLog();
 
         when(
-          () => fhirClient.search(
+          () => store.search(
             resourceType: any(named: 'resourceType'),
             parameters: any(named: 'parameters'),
+            sort: any(named: 'sort'),
+            count: any(named: 'count'),
           ),
-        ).thenAnswer((_) async => bundle);
+        ).thenAnswer((_) async => [patient]);
 
         await tester.pumpWidget(
           _buildHub(
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
             navLog: navLog,
           ),
@@ -92,7 +93,6 @@ void main() {
         tester,
       ) async {
         final patient = buildPatient(id: 'p1', family: 'Smith');
-        final bundle = buildBundle([patient]);
         final list = buildFhirList(
           id: 'l1',
           title: 'My List',
@@ -100,11 +100,13 @@ void main() {
         );
 
         when(
-          () => fhirClient.search(
+          () => store.search(
             resourceType: any(named: 'resourceType'),
             parameters: any(named: 'parameters'),
+            sort: any(named: 'sort'),
+            count: any(named: 'count'),
           ),
-        ).thenAnswer((_) async => bundle);
+        ).thenAnswer((_) async => [patient]);
 
         when(
           () => listService.fetchLists(
@@ -125,7 +127,7 @@ void main() {
         await tester.pumpWidget(
           _buildHub(
             lists: [list],
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
           ),
         );
@@ -158,7 +160,7 @@ void main() {
         );
 
         when(
-          () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
+          () => store.read(resourceType: 'Patient', id: 'p1'),
         ).thenAnswer((_) async => patient);
 
         await tester.pumpWidget(
@@ -166,7 +168,7 @@ void main() {
             lists: [
               buildFhirList(id: 'l1', title: 'My List', patientIds: ['p1']),
             ],
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
           ),
         );
@@ -182,7 +184,7 @@ void main() {
         final navLog = NavigationLog();
 
         when(
-          () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
+          () => store.read(resourceType: 'Patient', id: 'p1'),
         ).thenAnswer((_) async => patient);
 
         await tester.pumpWidget(
@@ -190,7 +192,7 @@ void main() {
             lists: [
               buildFhirList(id: 'l1', title: 'My List', patientIds: ['p1']),
             ],
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
             navLog: navLog,
           ),
@@ -211,13 +213,13 @@ void main() {
         final patient = buildPatient(id: 'p1');
 
         when(
-          () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
+          () => store.read(resourceType: 'Patient', id: 'p1'),
         ).thenAnswer((_) async => patient);
 
         await tester.pumpWidget(
           _buildHub(
             recentService: recentService,
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
           ),
         );
@@ -241,13 +243,13 @@ void main() {
         final navLog = NavigationLog();
 
         when(
-          () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
+          () => store.read(resourceType: 'Patient', id: 'p1'),
         ).thenAnswer((_) async => patient);
 
         await tester.pumpWidget(
           _buildHub(
             recentService: recentService,
-            fhirClient: fhirClient,
+            store: store,
             listService: listService,
             navLog: navLog,
           ),

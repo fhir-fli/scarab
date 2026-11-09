@@ -1,53 +1,57 @@
-import 'dart:convert';
-
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scarab/core/fhir/fhir_client.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 
 import '../../../helpers/helpers.dart';
 
 void main() {
-  final base = Uri.parse('http://localhost:8080');
-
-  late FhirClient fhirClient;
+  List<String?> refs(FhirList list) =>
+      (list.entry ?? []).map((e) => e.item.reference?.valueString).toList();
 
   group('PatientListService', () {
     group('fetchLists', () {
-      test('returns all patient lists for the current user', () async {
-        final list1 = buildFhirList(
-          id: 'l1',
-          title: 'Monday Clinic',
-          patientIds: ['p1', 'p2'],
+      test("returns the practitioner's patient lists only", () async {
+        final store = await memoryStore(
+          seed: [
+            buildFhirList(
+              id: 'l1',
+              title: 'Monday Clinic',
+              sourceReference: 'Practitioner/pr1',
+              patientIds: ['p1', 'p2'],
+            ),
+            buildFhirList(
+              id: 'l2',
+              title: 'Follow-ups',
+              sourceReference: 'Practitioner/pr1',
+              patientIds: ['p3'],
+            ),
+            buildFhirList(
+              id: 'l3',
+              title: "Someone else's",
+              sourceReference: 'Practitioner/pr2',
+            ),
+            // A List from pr1 that is not a scarab patient list.
+            FhirList(
+              id: FhirString('l4'),
+              status: ListStatus('current'),
+              mode: ListMode('working'),
+              title: FhirString('Not a patient list'),
+              source: Reference(reference: FhirString('Practitioner/pr1')),
+            ),
+          ],
         );
-        final list2 = buildFhirList(
-          id: 'l2',
-          title: 'Follow-ups',
-          patientIds: ['p3'],
-        );
-        final bundle = buildBundle([list1, list2]);
-
-        final httpClient = fakeHttpClient({
-          '/List': (_) async => jsonResponse(bundle.toJson()),
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+        final service = PatientListService(store: store);
 
         final lists = await service.fetchLists(practitionerId: 'pr1');
 
-        expect(lists, hasLength(2));
-        expect(lists[0].title?.valueString, 'Monday Clinic');
-        expect(lists[1].title?.valueString, 'Follow-ups');
+        expect(
+          lists.map((l) => l.title?.valueString).toList()..sort(),
+          ['Follow-ups', 'Monday Clinic'],
+        );
       });
 
       test('returns empty list when user has no lists', () async {
-        final bundle = buildBundle([]);
-
-        final httpClient = fakeHttpClient({
-          '/List': (_) async => jsonResponse(bundle.toJson()),
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+        final service = PatientListService(store: await memoryStore());
 
         final lists = await service.fetchLists(practitionerId: 'pr1');
 
@@ -56,184 +60,127 @@ void main() {
     });
 
     group('createList', () {
-      test('creates a FHIR List and returns it', () async {
-        final created = buildFhirList(
-          id: 'server-id',
-          title: 'New List',
-          sourceReference: 'Practitioner/pr1',
-        );
-
-        final httpClient = fakeHttpClient({
-          '/List': (req) async {
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            expect(body['title'], 'New List');
-            expect(body['resourceType'], 'List');
-            expect(body['status'], 'current');
-            expect(body['mode'], 'working');
-            return jsonResponse(created.toJson(), statusCode: 201);
-          },
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+      test('stores a current, working patient list with a new id', () async {
+        final store = await memoryStore();
+        final service = PatientListService(store: store);
 
         final result = await service.createList(
           name: 'New List',
           practitionerId: 'pr1',
         );
 
-        expect(result, isA<FhirList>());
         expect(result.title?.valueString, 'New List');
-        expect(result.id?.valueString, 'server-id');
+        final id = result.id?.valueString;
+        expect(id, isNotNull);
+        final stored =
+            await store.read(resourceType: 'List', id: id!) as FhirList?;
+        expect(stored?.status.valueString, 'current');
+        expect(stored?.mode.valueString, 'working');
+        expect(stored?.source?.reference?.valueString, 'Practitioner/pr1');
+      });
+
+      test('the new list is found by fetchLists', () async {
+        final service = PatientListService(store: await memoryStore());
+
+        await service.createList(name: 'New List', practitionerId: 'pr1');
+
+        final lists = await service.fetchLists(practitionerId: 'pr1');
+        expect(lists.single.title?.valueString, 'New List');
       });
     });
 
     group('renameList', () {
-      test('updates the list title', () async {
-        final existing = buildFhirList(id: 'l1', title: 'Old Name');
-        final updated = buildFhirList(id: 'l1', title: 'New Name');
-
-        final httpClient = fakeHttpClient({
-          '/List/l1': (req) async {
-            if (req.method == 'GET') {
-              return jsonResponse(existing.toJson());
-            }
-            // PUT
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            expect(body['title'], 'New Name');
-            return jsonResponse(updated.toJson());
-          },
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+      test('updates the list title as a new version', () async {
+        final store = await memoryStore(
+          seed: [buildFhirList(id: 'l1', title: 'Old Name')],
+        );
+        final service = PatientListService(store: store);
 
         final result = await service.renameList(
           listId: 'l1',
           newName: 'New Name',
         );
 
-        expect(result, isA<FhirList>());
         expect(result.title?.valueString, 'New Name');
+        expect(result.meta?.versionId?.valueString, '2');
+      });
+
+      test('fails when there is no such list', () async {
+        final service = PatientListService(store: await memoryStore());
+
+        await expectLater(
+          service.renameList(listId: 'missing', newName: 'x'),
+          throwsA(isA<StateError>()),
+        );
       });
     });
 
     group('deleteList', () {
-      test('deletes the list without error', () async {
-        final httpClient = fakeHttpClient({
-          '/List/l1': (_) async => jsonResponse({}, statusCode: 204),
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+      test('removes the list', () async {
+        final store = await memoryStore(seed: [buildFhirList(id: 'l1')]);
+        final service = PatientListService(store: store);
 
-        await expectLater(
-          service.deleteList(listId: 'l1'),
-          completes,
-        );
+        await service.deleteList(listId: 'l1');
+
+        expect(await store.read(resourceType: 'List', id: 'l1'), isNull);
       });
     });
 
     group('addPatientToList', () {
       test('adds patient reference to list entries', () async {
-        final existing = buildFhirList(
-          id: 'l1',
-          title: 'My List',
-          patientIds: ['p1'],
+        final store = await memoryStore(
+          seed: [
+            buildFhirList(id: 'l1', patientIds: ['p1']),
+          ],
         );
-
-        final httpClient = fakeHttpClient({
-          '/List/l1': (req) async {
-            if (req.method == 'GET') {
-              return jsonResponse(existing.toJson());
-            }
-            // PUT — verify p2 was added
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            final entries = body['entry'] as List;
-            expect(entries, hasLength(2));
-            final refs = entries
-                .cast<Map<String, dynamic>>()
-                .map((e) => (e['item'] as Map<String, dynamic>)['reference'])
-                .toList();
-            expect(refs, contains('Patient/p1'));
-            expect(refs, contains('Patient/p2'));
-            return jsonResponse(body);
-          },
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+        final service = PatientListService(store: store);
 
         final result = await service.addPatientToList(
           listId: 'l1',
           patientId: 'p2',
         );
 
-        expect(result.entry, hasLength(2));
+        expect(refs(result), ['Patient/p1', 'Patient/p2']);
+        final stored =
+            await store.read(resourceType: 'List', id: 'l1') as FhirList?;
+        expect(refs(stored!), ['Patient/p1', 'Patient/p2']);
       });
 
-      test('does not add duplicate patient', () async {
-        final existing = buildFhirList(
-          id: 'l1',
-          title: 'My List',
-          patientIds: ['p1'],
+      test('does not add a duplicate or write a new version', () async {
+        final store = await memoryStore(
+          seed: [
+            buildFhirList(id: 'l1', patientIds: ['p1']),
+          ],
         );
-
-        final httpClient = fakeHttpClient({
-          '/List/l1': (req) async {
-            if (req.method == 'GET') {
-              return jsonResponse(existing.toJson());
-            }
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            final entries = body['entry'] as List;
-            // Should still be 1 — no duplicate added.
-            expect(entries, hasLength(1));
-            return jsonResponse(body);
-          },
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+        final service = PatientListService(store: store);
 
         final result = await service.addPatientToList(
           listId: 'l1',
           patientId: 'p1',
         );
 
-        expect(result.entry, hasLength(1));
+        expect(refs(result), ['Patient/p1']);
+        final stored =
+            await store.read(resourceType: 'List', id: 'l1') as FhirList?;
+        expect(stored?.meta?.versionId?.valueString, '1');
       });
     });
 
     group('removePatientFromList', () {
       test('removes patient reference from list entries', () async {
-        final existing = buildFhirList(
-          id: 'l1',
-          title: 'My List',
-          patientIds: ['p1', 'p2', 'p3'],
+        final store = await memoryStore(
+          seed: [
+            buildFhirList(id: 'l1', patientIds: ['p1', 'p2', 'p3']),
+          ],
         );
-
-        final httpClient = fakeHttpClient({
-          '/List/l1': (req) async {
-            if (req.method == 'GET') {
-              return jsonResponse(existing.toJson());
-            }
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            final entries = body['entry'] as List;
-            expect(entries, hasLength(2));
-            final refs = entries
-                .cast<Map<String, dynamic>>()
-                .map((e) => (e['item'] as Map<String, dynamic>)['reference'])
-                .toList();
-            expect(refs, contains('Patient/p1'));
-            expect(refs, contains('Patient/p3'));
-            expect(refs, isNot(contains('Patient/p2')));
-            return jsonResponse(body);
-          },
-        });
-        fhirClient = FhirClient(base: base, httpClient: httpClient);
-        final service = PatientListService(client: fhirClient);
+        final service = PatientListService(store: store);
 
         final result = await service.removePatientFromList(
           listId: 'l1',
           patientId: 'p2',
         );
 
-        expect(result.entry, hasLength(2));
+        expect(refs(result), ['Patient/p1', 'Patient/p3']);
       });
     });
   });

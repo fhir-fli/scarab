@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 @RoutePage()
 class AllergyListScreen extends ConsumerWidget {
@@ -58,7 +58,6 @@ class AllergyListScreen extends ConsumerWidget {
     final patientId = patient?.id?.valueString;
     if (patientId == null) return;
 
-    final client = ref.read(fhirClientProvider);
     final allergy = AllergyIntolerance(
       patient: Reference(
         reference: FhirString('Patient/$patientId'),
@@ -79,10 +78,7 @@ class AllergyListScreen extends ConsumerWidget {
       recordedDate: FhirDateTime.fromDateTime(DateTime.now()),
     );
 
-    await client.create(
-      resourceType: 'AllergyIntolerance',
-      resource: allergy,
-    );
+    await ref.read(fhirStoreProvider).create(allergy);
     ref.invalidate(allergiesProvider);
   }
 }

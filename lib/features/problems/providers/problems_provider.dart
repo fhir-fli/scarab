@@ -1,29 +1,29 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhir_r4_at_rest/fhir_r4_at_rest.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:scarab/core/fhir/fhir_client.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 /// All conditions for the current patient (active + inactive).
 final allProblemsProvider = FutureProvider<List<Condition>>((ref) async {
   final patient = ref.watch(currentPatientProvider).value;
   if (patient == null) return [];
-  final client = ref.watch(fhirClientProvider);
+  final store = ref.watch(fhirStoreProvider);
   final id = patient.id?.valueString;
   if (id == null) return [];
 
-  final bundle = await client.search(
+  final found = await store.search(
     resourceType: 'Condition',
-    parameters: RestfulParameters()..add('patient', id),
+    parameters: {
+      'patient': ['Patient/$id'],
+    },
   );
-  return bundle.resources<Condition>();
+  return found.whereType<Condition>().toList();
 });
 
 /// Creates a new Condition linked to the current patient.
 Future<Condition> createCondition({
-  required FhirClient client,
+  required FhirStore store,
   required String patientId,
   required CodeableConcept code,
   CodeableConcept? clinicalStatus,
@@ -65,9 +65,5 @@ Future<Condition> createCondition({
     recordedDate: FhirDateTime.fromDateTime(DateTime.now()),
   );
 
-  final created = await client.create(
-    resourceType: 'Condition',
-    resource: condition,
-  );
-  return created as Condition;
+  return await store.create(condition) as Condition;
 }

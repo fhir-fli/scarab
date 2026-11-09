@@ -1,9 +1,11 @@
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -11,11 +13,9 @@ class MockPatientListService extends Mock implements PatientListService {}
 
 void main() {
   late MockPatientListService listService;
-  late MockFhirClient fhirClient;
 
   setUp(() {
     listService = MockPatientListService();
-    fhirClient = MockFhirClient();
   });
 
   group('patientListsProvider', () {
@@ -89,39 +89,48 @@ void main() {
   });
 
   group('patientSearchResultsProvider', () {
-    test('returns empty when query is less than 2 chars', () async {
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
+    Future<ProviderContainer> containerOver(String query) async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1', family: 'Smith', given: 'John'),
+          buildPatient(id: 'p2', family: 'Smithers', given: 'Ann'),
+          buildPatient(id: 'p3', family: 'Okello', given: 'Grace'),
         ],
       );
+      final container = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
+      container.read(patientSearchQueryProvider.notifier).update(query);
+      return container;
+    }
 
-      // Default query is '' (less than 2 chars).
+    List<String?> ids(List<Patient> patients) =>
+        patients.map((p) => p.id?.valueString).toList()..sort();
+
+    test('returns empty when query is less than 2 chars', () async {
+      final container = await containerOver('s');
+
       final result = await container.read(patientSearchResultsProvider.future);
       expect(result, isEmpty);
     });
 
-    test('searches when query has 2+ characters', () async {
-      final patients = [buildPatient(id: 'p1', family: 'Smith')];
-      final bundle = buildBundle(patients);
-
-      when(
-        () => fhirClient.search(
-          resourceType: any(named: 'resourceType'),
-          parameters: any(named: 'parameters'),
-        ),
-      ).thenAnswer((_) async => bundle);
-
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
-      );
-
-      container.read(patientSearchQueryProvider.notifier).update('sm');
+    test('matches the start of a name, any case', () async {
+      // R4B search.html 3.1.1.4.8 string, verbatim (read 2026-11-09 at
+      // hl7.org/fhir/R4B/search.html): "By default, a field matches a
+      // string query if the value of the field equals or starts with the
+      // supplied parameter value, after both have been normalized by case
+      // and combining characters."
+      final container = await containerOver('sm');
 
       final result = await container.read(patientSearchResultsProvider.future);
-      expect(result, hasLength(1));
+      expect(ids(result), ['p1', 'p2']);
+    });
+
+    test('matches a given name', () async {
+      final container = await containerOver('grace');
+
+      final result = await container.read(patientSearchResultsProvider.future);
+      expect(ids(result), ['p3']);
     });
   });
 }

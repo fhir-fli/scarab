@@ -5,6 +5,7 @@ import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../helpers/helpers.dart';
 
@@ -13,13 +14,11 @@ class MockPatientListService extends Mock implements PatientListService {}
 void main() {
   group('Navigation flow', () {
     late MockAuthService authService;
-    late MockFhirClient fhirClient;
     late MockPatientListService listService;
     late RecentPatientsService recentService;
 
     setUp(() {
       authService = MockAuthService();
-      fhirClient = MockFhirClient();
       listService = MockPatientListService();
       recentService = RecentPatientsService();
 
@@ -27,15 +26,12 @@ void main() {
     });
 
     test('opening chart records recent patient', () async {
-      final patient = buildPatient(id: 'p1');
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).thenAnswer((_) async => patient);
+      final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
 
       final container = createContainer(
         overrides: [
           authServiceProvider.overrideWithValue(authService),
-          fhirClientProvider.overrideWithValue(fhirClient),
+          fhirStoreProvider.overrideWithValue(store),
           patientListServiceProvider.overrideWithValue(listService),
           recentPatientsServiceProvider.overrideWithValue(recentService),
         ],
@@ -54,19 +50,17 @@ void main() {
     });
 
     test('recent list updates after multiple chart visits', () async {
-      final p1 = buildPatient(id: 'p1');
-      final p2 = buildPatient(id: 'p2', family: 'Smith');
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).thenAnswer((_) async => p1);
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p2'),
-      ).thenAnswer((_) async => p2);
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          buildPatient(id: 'p2', family: 'Smith'),
+        ],
+      );
 
       final container = createContainer(
         overrides: [
           authServiceProvider.overrideWithValue(authService),
-          fhirClientProvider.overrideWithValue(fhirClient),
+          fhirStoreProvider.overrideWithValue(store),
           patientListServiceProvider.overrideWithValue(listService),
           recentPatientsServiceProvider.overrideWithValue(recentService),
         ],
@@ -92,14 +86,11 @@ void main() {
     });
 
     test('patientByIdProvider resolves patient from list reference', () async {
-      final patient = buildPatient(id: 'p1');
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).thenAnswer((_) async => patient);
+      final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
 
       final container = createContainer(
         overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
+          fhirStoreProvider.overrideWithValue(store),
         ],
       );
 

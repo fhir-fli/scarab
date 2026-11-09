@@ -1,70 +1,40 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
 void main() {
-  late MockFhirClient fhirClient;
-
-  setUp(() {
-    fhirClient = MockFhirClient();
-  });
+  Future<ProviderContainer> containerOver(List<Resource> seed) async {
+    final store = await memoryStore(seed: seed);
+    return createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    );
+  }
 
   group('CurrentPatientNotifier', () {
     test('build() starts with null', () async {
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
-      );
+      final container = await containerOver([]);
 
       final state = await container.read(currentPatientProvider.future);
       expect(state, isNull);
     });
 
-    test('select() loads patient by ID', () async {
-      final patient = buildPatient(id: 'p1');
-      when(
-        () => fhirClient.read(
-          resourceType: any(named: 'resourceType'),
-          id: any(named: 'id'),
-        ),
-      ).thenAnswer((_) async => patient);
-
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
-      );
+    test('select() loads the patient from the store', () async {
+      final container = await containerOver([buildPatient(id: 'p1')]);
 
       await container.read(currentPatientProvider.future);
       await container.read(currentPatientProvider.notifier).select('p1');
 
       final state = container.read(currentPatientProvider);
       expect(state.value, isA<Patient>());
-      expect(
-        state.value!.name?.first.family?.valueString,
-        'Doe',
-      );
+      expect(state.value!.name?.first.family?.valueString, 'Doe');
     });
 
-    test('select() sets error on failure', () async {
-      when(
-        () => fhirClient.read(
-          resourceType: any(named: 'resourceType'),
-          id: any(named: 'id'),
-        ),
-      ).thenThrow(Exception('not found'));
-
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
-      );
+    test('select() is an error when the store holds no such patient', () async {
+      final container = await containerOver([buildPatient(id: 'p1')]);
 
       await container.read(currentPatientProvider.future);
       await container.read(currentPatientProvider.notifier).select('bad-id');
@@ -74,19 +44,7 @@ void main() {
     });
 
     test('clear() resets to null', () async {
-      final patient = buildPatient(id: 'p1');
-      when(
-        () => fhirClient.read(
-          resourceType: any(named: 'resourceType'),
-          id: any(named: 'id'),
-        ),
-      ).thenAnswer((_) async => patient);
-
-      final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
-      );
+      final container = await containerOver([buildPatient(id: 'p1')]);
 
       await container.read(currentPatientProvider.future);
       final notifier = container.read(currentPatientProvider.notifier);

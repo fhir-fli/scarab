@@ -1,30 +1,21 @@
+import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
 void main() {
-  late MockFhirClient fhirClient;
-
-  setUp(() {
-    fhirClient = MockFhirClient();
-  });
-
   group('patientByIdProvider', () {
-    test('fetches and returns patient', () async {
-      final patient = buildPatient(id: 'p1', family: 'Smith', given: 'John');
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).thenAnswer((_) async => patient);
-
+    test('reads the patient from the store', () async {
+      final store = await memoryStore(
+        seed: [buildPatient(id: 'p1', family: 'Smith', given: 'John')],
+      );
       final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
       );
 
       final result = await container.read(patientByIdProvider('p1').future);
@@ -32,53 +23,34 @@ void main() {
       expect(result.name?.first.family?.valueString, 'Smith');
     });
 
-    test('handles fetch error', () async {
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'bad-id'),
-      ).thenAnswer((_) async => throw Exception('not found'));
-
+    test('is an error when the store holds no such patient', () async {
+      final store = await memoryStore();
       final container = ProviderContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
       );
       addTearDown(container.dispose);
 
-      // Wait for the provider to settle by using when() on the AsyncValue.
-      AsyncValue<Patient>? settled;
-      container.listen(
-        patientByIdProvider('bad-id'),
-        (_, next) => settled = next,
-        fireImmediately: true,
+      await expectLater(
+        container.read(patientByIdProvider('bad-id').future),
+        throwsA(isA<StateError>()),
       );
-
-      // Pump the event loop so the async provider resolves.
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(settled, isNotNull);
-      expect(settled!.error, isA<Exception>());
     });
 
-    test('caches results for same ID', () async {
-      final patient = buildPatient(id: 'p1', family: 'Smith');
-      when(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).thenAnswer((_) async => patient);
+    test('reads the store once for the same id', () async {
+      final db = FhirAntDb(NativeDatabase.memory());
+      await db.initialize();
+      addTearDown(db.close);
+      final store = CountingStore(db);
+      await store.create(buildPatient(id: 'p1', family: 'Smith'));
 
       final container = createContainer(
-        overrides: [
-          fhirClientProvider.overrideWithValue(fhirClient),
-        ],
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
       );
 
       await container.read(patientByIdProvider('p1').future);
       await container.read(patientByIdProvider('p1').future);
 
-      // Should only fetch once due to Riverpod caching.
-      verify(
-        () => fhirClient.read(resourceType: 'Patient', id: 'p1'),
-      ).called(1);
+      expect(store.reads, ['Patient/p1']);
     });
   });
 }
