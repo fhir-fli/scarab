@@ -34,10 +34,13 @@ void main() {
       final container = createContainer(
         overrides: [
           patientListServiceProvider.overrideWithValue(listService),
+          currentPractitionerIdProvider.overrideWithValue('pr1'),
         ],
       );
 
       final result = await container.read(patientListsProvider.future);
+      // The signed-in person's lists, nobody else's.
+      verify(() => listService.fetchLists(practitionerId: 'pr1')).called(1);
       expect(result, hasLength(2));
       expect(result[0].title?.valueString, 'Monday');
     });

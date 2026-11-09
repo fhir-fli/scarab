@@ -1,12 +1,10 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:scarab/core/auth/auth_service.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
-import 'package:scarab/shared/providers/auth_provider.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -15,52 +13,47 @@ import '../helpers/helpers.dart';
 
 void main() {
   group('Full provider flow', () {
-    late MockAuthService authService;
     late FhirStore store;
     late RecentPatientsService recentService;
 
     setUp(() async {
-      authService = MockAuthService();
       store = await memoryStore();
       recentService = RecentPatientsService();
-
-      // Default stubs.
-      when(() => authService.storedCredentials).thenAnswer((_) async => null);
     });
 
     ProviderContainer buildContainer() {
       return createContainer(
         overrides: [
-          authServiceProvider.overrideWithValue(authService),
           fhirStoreProvider.overrideWithValue(store),
           recentPatientsServiceProvider.overrideWithValue(recentService),
         ],
       );
     }
 
-    test('auth → list hub → select patient → summary providers fire', () async {
-      // 1. Auth: login succeeds.
-      when(
-        () => authService.login(
-          username: any(named: 'username'),
-          password: any(named: 'password'),
-        ),
-      ).thenAnswer(
-        (_) async => const AuthCredentials(
-          token: 'jwt',
-          username: 'doc1',
-        ),
-      );
+    test('sign in → own lists → select patient → summary', () async {
+      // The real session on a real encrypted store file.
+      final rig = await SessionRig.create();
+      final container = rig.container();
+      final session = container.read(sessionProvider.notifier);
+      await session.start();
+      await session.createFirstAccount(name: 'Achieng', pin: goodPin);
+      final me = (container.read(sessionProvider) as SessionUnlocked).account;
+      final signedIn = container.read(fhirStoreProvider);
 
-      // 2. The device holds one list with one patient, and the patient's
-      // record: an active and a resolved problem, an active medication,
-      // an allergy and a heart rate. The list's owner is the placeholder
-      // practitioner the hub uses until sign-in names one.
+      // The device holds Achieng's list with one patient, a colleague's
+      // list, and the patient's record: an active and a resolved problem,
+      // an active medication, an allergy and a heart rate.
       for (final resource in <Resource>[
         buildFhirList(
           id: 'l1',
           title: 'My Patients',
-          sourceReference: 'Practitioner/current',
+          sourceReference: 'Practitioner/${me.practitionerId}',
+          patientIds: ['p1'],
+        ),
+        buildFhirList(
+          id: 'l2',
+          title: 'Ward B',
+          sourceReference: 'Practitioner/someone-else',
           patientIds: ['p1'],
         ),
         buildPatient(id: 'p1', mrn: 'MR-001', phone: '555-0100'),
@@ -70,36 +63,20 @@ void main() {
         buildAllergy(id: 'a1', patientId: 'p1'),
         buildVitalSign(id: 'o1', patientId: 'p1', effective: '2026-11-09'),
       ]) {
-        await store.create(resource);
+        await signedIn.create(resource);
       }
 
-      final container = buildContainer();
-
-      // --- Flow ---
-
-      // Step 1: Login.
-      await container.read(authStateProvider.future);
-      await container
-          .read(authStateProvider.notifier)
-          .login(
-            username: 'doc1',
-            password: 'pass',
-          );
-      final authState = container.read(authStateProvider);
-      expect(authState.value?.token, 'jwt');
-
-      // Step 2: Fetch lists.
+      // Only the signed-in person's lists.
       final lists = await container.read(patientListsProvider.future);
-      expect(lists, hasLength(1));
-      expect(lists.first.title?.valueString, 'My Patients');
+      expect(lists.map((l) => l.title?.valueString), ['My Patients']);
 
-      // Step 3: Select patient (simulates tapping a patient).
+      // Select patient (simulates tapping a patient).
       await container.read(currentPatientProvider.notifier).select('p1');
       final selectedPatient = container.read(currentPatientProvider).value;
       expect(selectedPatient, isNotNull);
       expect(selectedPatient!.name?.first.family?.valueString, 'Doe');
 
-      // Step 4: The summary reads the patient's record from the store.
+      // The summary reads the patient's record from the store.
       final problems = await container.read(activeProblemsProvider.future);
       expect(problems.map((c) => c.id?.valueString), ['c1']);
 
@@ -111,6 +88,13 @@ void main() {
 
       final vitals = await container.read(recentVitalsProvider.future);
       expect(vitals.map((o) => o.id?.valueString), ['o1']);
+
+      // Locking takes the lists away with the store.
+      await session.lock();
+      await expectLater(
+        container.read(patientListsProvider.future),
+        throwsA(anything),
+      );
     });
 
     test('recent patients tracks opened charts', () {
@@ -135,37 +119,6 @@ void main() {
       final updated = container.read(recentPatientsProvider);
       expect(updated[0].patientId, 'p1');
       expect(updated[1].patientId, 'p3');
-    });
-
-    test('auth logout clears state', () async {
-      when(
-        () => authService.login(
-          username: any(named: 'username'),
-          password: any(named: 'password'),
-        ),
-      ).thenAnswer(
-        (_) async => const AuthCredentials(
-          token: 'jwt',
-          username: 'doc1',
-        ),
-      );
-      when(() => authService.logout()).thenAnswer((_) async {});
-
-      final container = buildContainer();
-
-      // Login.
-      await container.read(authStateProvider.future);
-      await container
-          .read(authStateProvider.notifier)
-          .login(
-            username: 'doc1',
-            password: 'pass',
-          );
-      expect(container.read(authStateProvider).value, isNotNull);
-
-      // Logout.
-      await container.read(authStateProvider.notifier).logout();
-      expect(container.read(authStateProvider).value, isNull);
     });
 
     test('search query triggers results provider', () async {

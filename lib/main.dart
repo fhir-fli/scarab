@@ -1,16 +1,75 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:scarab/app.dart';
-import 'package:scarab/core/fhir/device_store.dart';
-import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:scarab/core/security/account_registry.dart';
+import 'package:scarab/core/security/development_key_vault.dart';
+import 'package:scarab/core/security/file_store_opener.dart';
+import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/core/security/pin_rules.dart';
+import 'package:scarab/core/security/platform_key_vault.dart';
+import 'package:scarab/core/security/session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = await openDeviceStore();
+  // App-private storage, never the user-visible documents folder.
+  final dir = await getApplicationSupportDirectory();
+  final blocklist = await rootBundle.loadString('assets/pin_blocklist.txt');
+
   runApp(
     ProviderScope(
-      overrides: [fhirStoreProvider.overrideWithValue(store)],
+      overrides: [
+        keyVaultProvider.overrideWithValue(_vault(dir)),
+        accountRegistryProvider.overrideWithValue(
+          AccountRegistry(File('${dir.path}/accounts.json')),
+        ),
+        storeOpenerProvider.overrideWithValue(
+          FileStoreOpener(File('${dir.path}/scarab_data/scarab.db')),
+        ),
+        pinRulesProvider.overrideWithValue(PinRules.fromAsset(blocklist)),
+      ],
       child: const ScarabApp(),
     ),
   );
+}
+
+/// Android has the hardware vault. iOS has none written yet, so it refuses
+/// to store records. A desktop debug build gets the development vault.
+KeyVault _vault(Directory dir) {
+  if (Platform.isAndroid) {
+    // An emulator's keystore is software only, so the app refuses it. A
+    // debug build may be told to accept it, to test the rest of the vault
+    // there: `--dart-define=SCARAB_EMULATOR_KEYSTORE=true`. Never in a
+    // release build.
+    const emulator = bool.fromEnvironment('SCARAB_EMULATOR_KEYSTORE');
+    if (emulator && !kReleaseMode) return const _EmulatorKeyVault();
+    return const PlatformKeyVault();
+  }
+  if (!kReleaseMode &&
+      (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
+    return DevelopmentKeyVault(Directory('${dir.path}/development_vault'));
+  }
+  return NoKeyVault(Platform.operatingSystem);
+}
+
+/// The platform vault, reporting a software-only key as a development one
+/// so a debug build runs on an emulator. Every other call is the real one.
+class _EmulatorKeyVault extends PlatformKeyVault {
+  const _EmulatorKeyVault();
+
+  @override
+  Future<VaultStatus> status() async {
+    final s = await super.status();
+    return s.securityLevel == VaultSecurityLevel.software
+        ? VaultStatus(
+            screenLockSet: s.screenLockSet,
+            securityLevel: VaultSecurityLevel.development,
+            platform: s.platform,
+          )
+        : s;
+  }
 }

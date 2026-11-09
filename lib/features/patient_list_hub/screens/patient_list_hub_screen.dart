@@ -5,9 +5,12 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 import 'package:scarab/shared/widgets/patient_row.dart';
 
 @RoutePage()
@@ -30,6 +33,19 @@ class PatientListHubScreen extends ConsumerWidget {
             icon: const Icon(Icons.add),
             tooltip: 'New List',
             onPressed: () => _showCreateDialog(context, ref),
+          ),
+          IconButton(
+            icon: const Icon(Icons.people_outline),
+            tooltip: 'People on this device',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PeopleScreen()),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.lock_outline),
+            tooltip: 'Lock',
+            onPressed: () =>
+                unawaited(ref.read(sessionProvider.notifier).lock()),
           ),
         ],
       ),
@@ -89,7 +105,7 @@ class PatientListHubScreen extends ConsumerWidget {
       final service = ref.read(patientListServiceProvider);
       await service.createList(
         name: name,
-        practitionerId: 'current',
+        practitionerId: ref.read(currentPractitionerIdProvider),
       );
       ref.invalidate(patientListsProvider);
     }

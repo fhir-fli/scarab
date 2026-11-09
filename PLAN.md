@@ -92,7 +92,7 @@ Test-Driven Development (TDD) with agentic coding. For each task:
 ---
 
 ## Status
-**Current step:** Phase 3 — Step 10: Sign-in on the device
+**Current step:** Phase 3 — first-screen rules (after Step 10)
 **Last updated:** 2026-11-09
 
 ## Phase 1.5: Navigation Wiring (Next)
@@ -157,12 +157,49 @@ scarab's records.
 - Known: with no keystore reachable (a Linux session with no keyring) the
   app waits forever on a blank screen. Android and iOS always have one.
 
-### Step 10: Sign-in on the device
-- [ ] Sign-in no longer needs a server: accounts in the device store
-      (fhirant_db `users`); PIN or password, never biometrics
-      (ARCHITECTURE §7)
-- [ ] The practitioner who signs in owns their lists (replaces the
-      `'current'` placeholder in `patientListsProvider`)
+### Step 10: Sign-in on the device ✅
+Researched from OWASP MASVS/MASWE, NIST SP 800-63B rev 4, HIPAA 164.312
+and the OpenSRP, CommCare and DHIS2 sources; Grey chose the strongest
+option (2026-11-09).
+- [x] Refuses to run without a phone screen lock, or with the key held in
+      software only (`SessionUnavailable`)
+- [x] The store key is locked twice: by a hardware Keystore key that needs
+      the phone's screen lock for every use (Android, `KeyVault.kt`), and
+      by each person's PIN (Argon2id 19 MiB/2/1 → AES-256-GCM, `PinWrap`)
+- [x] One account per person (`accounts.json`, outside the store because it
+      is read before the store opens); 6–12 digit PIN; the 2,035 most
+      chosen 6-digit PINs refused (`assets/pin_blocklist.txt`,
+      `tool/pin_blocklist.py`)
+- [x] 10 wrong PINs stop the PIN and delete its locked key; a signed-in
+      colleague sets a new one. The count is written before each try.
+- [x] Locks after 15 minutes idle; PIN again after 12 hours
+- [x] No screenshots, blank in recent apps (FLAG_SECURE); no cloud backup
+      or device transfer
+- [x] The signed-in practitioner owns their lists (`currentPractitionerIdProvider`)
+- [x] Server sign-in removed (AuthService, interceptor, guard, login screen)
+- [ ] Emergency access: draft in `EMERGENCY-ACCESS.md`, Grey decides
+- [ ] iOS vault (Keychain, `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`
+      + `applicationPassword`): needs a Mac to build. iOS refuses to store
+      records until then.
+- [ ] Screen lock removed → the vault key is destroyed and the app can only
+      say so; no "start over" yet (would erase the unreadable store)
+
+Android minSdk is now 30 (a single key use confirmed by the screen lock).
+
+Tested 2026-11-09 on an Android 16 (API 36) emulator, driven by
+`tool/emulator/`: no screen lock → refused; software-only keystore →
+refused (the emulator's; a debug build with
+`--dart-define=SCARAB_EMULATOR_KEYSTORE=true` accepts it to test the rest);
+first account; common PIN refused; the system screen-lock prompt at each
+vault use; wrong PIN counted (9 left), dismissed prompt not counted; ten
+wrong → stopped, vault entry deleted; a colleague added, signs in, sets a
+new PIN, the stopped person signs in with it; screen lock removed → refused,
+then re-set → "key is gone"; FLAG_SECURE on the window; store file header
+random, vault entry 89 bytes. Found and fixed on the device: the People list
+did not refresh, a destroyed key was silently replaced by a new one, and a
+vault error left the PIN pad disabled. Not checked on a device: the 15-minute
+and 12-hour locks (tested in widget and unit tests), StrongBox (none on the
+emulator), Argon2id time on a real low-end phone.
 
 ### Then, in order
 - [ ] First-screen rules from bumblebee: language-neutral layout and

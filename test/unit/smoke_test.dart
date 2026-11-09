@@ -82,7 +82,7 @@ void main() {
     test('mocks can be instantiated', () {
       // Verify all mock classes compile and can be created.
       expect(MockHttpClient.new, returnsNormally);
-      expect(MockAuthService.new, returnsNormally);
+      expect(MockFhirStore.new, returnsNormally);
     });
   });
 }
