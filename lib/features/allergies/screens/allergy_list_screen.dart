@@ -1,7 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';

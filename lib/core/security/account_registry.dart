@@ -20,19 +20,45 @@ class AccountRegistry {
   final File file;
 
   /// Every account, in the order they were made.
-  Future<List<DeviceAccount>> read() async {
-    if (!file.existsSync()) return const [];
+  Future<List<DeviceAccount>> read() async => (await _readAll()).accounts;
+
+  /// The saved recovery code's record, or null when none was made (a
+  /// device set up before recovery codes existed).
+  Future<RecoveryRecord?> readRecovery() async => (await _readAll()).recovery;
+
+  /// Replaces the whole account list, keeping the recovery record.
+  Future<void> write(List<DeviceAccount> accounts) async =>
+      writeAll(accounts, (await _readAll()).recovery);
+
+  /// Replaces the recovery record, keeping the accounts.
+  Future<void> writeRecovery(RecoveryRecord? recovery) async =>
+      writeAll((await _readAll()).accounts, recovery);
+
+  Future<({List<DeviceAccount> accounts, RecoveryRecord? recovery})>
+  _readAll() async {
+    if (!file.existsSync()) {
+      return (accounts: <DeviceAccount>[], recovery: null);
+    }
     final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    return [
-      for (final a in json['accounts'] as List<dynamic>)
-        DeviceAccount.fromJson(a as Map<String, dynamic>),
-    ];
+    final recovery = json['recovery'] as Map<String, dynamic>?;
+    return (
+      accounts: [
+        for (final a in json['accounts'] as List<dynamic>)
+          DeviceAccount.fromJson(a as Map<String, dynamic>),
+      ],
+      recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
+    );
   }
 
-  /// Replaces the whole list. Written to a new file then renamed over the
-  /// old, so a crash mid-write leaves the old list, never half of one; a
-  /// wrong-PIN count must never be lost that way.
-  Future<void> write(List<DeviceAccount> accounts) async {
+  /// Replaces both in one write.
+  ///
+  /// Written to a new file then renamed over the old, so a crash mid-write
+  /// leaves the old list, never half of one; a wrong-PIN count must never
+  /// be lost that way.
+  Future<void> writeAll(
+    List<DeviceAccount> accounts,
+    RecoveryRecord? recovery,
+  ) async {
     file.parent.createSync(recursive: true);
     final tmp = File('${file.path}.tmp');
     tmp.openSync(mode: FileMode.write)
@@ -40,6 +66,7 @@ class AccountRegistry {
         jsonEncode({
           'version': 1,
           'accounts': [for (final a in accounts) a.toJson()],
+          if (recovery != null) 'recovery': recovery.toJson(),
         }),
       )
       ..flushSync()
@@ -72,6 +99,7 @@ class DeviceAccount {
     required this.kdf,
     this.failures = 0,
     this.disabled = false,
+    this.acknowledged = const [],
   });
 
   factory DeviceAccount.fromJson(Map<String, dynamic> json) => DeviceAccount(
@@ -82,6 +110,10 @@ class DeviceAccount {
     kdf: KdfParams.fromJson(json['kdf'] as Map<String, dynamic>),
     failures: json['failures'] as int,
     disabled: json['disabled'] as bool,
+    acknowledged: [
+      for (final id in json['acknowledged'] as List<dynamic>? ?? const [])
+        id as String,
+    ],
   );
 
   final String id;
@@ -102,6 +134,9 @@ class DeviceAccount {
   /// set a new one.
   final bool disabled;
 
+  /// Ids of the recovery AuditEvents this person has been shown.
+  final List<String> acknowledged;
+
   /// Where this account's locked store key is kept in the vault.
   String get vaultName => 'account-$id';
 
@@ -110,6 +145,7 @@ class DeviceAccount {
     bool? disabled,
     List<int>? salt,
     KdfParams? kdf,
+    List<String>? acknowledged,
   }) => DeviceAccount(
     id: id,
     name: name,
@@ -118,6 +154,7 @@ class DeviceAccount {
     kdf: kdf ?? this.kdf,
     failures: failures ?? this.failures,
     disabled: disabled ?? this.disabled,
+    acknowledged: acknowledged ?? this.acknowledged,
   );
 
   Map<String, dynamic> toJson() => {
@@ -128,5 +165,60 @@ class DeviceAccount {
     'kdf': kdf.toJson(),
     'failures': failures,
     'disabled': disabled,
+    'acknowledged': acknowledged,
+  };
+}
+
+/// The saved recovery code's record. Like an account's, it holds no
+/// secret: the salt, the Argon2id settings and the count of wrong codes.
+/// The store key locked under the code is in the vault as [vaultName].
+class RecoveryRecord {
+  const RecoveryRecord({
+    required this.salt,
+    required this.kdf,
+    this.failures = 0,
+    this.disabled = false,
+    this.recorded = false,
+  });
+
+  factory RecoveryRecord.fromJson(Map<String, dynamic> json) => RecoveryRecord(
+    salt: base64Decode(json['salt'] as String),
+    kdf: KdfParams.fromJson(json['kdf'] as Map<String, dynamic>),
+    failures: json['failures'] as int,
+    disabled: json['disabled'] as bool,
+    recorded: json['recorded'] as bool,
+  );
+
+  /// The vault entry, and the name bound into its encryption.
+  static const vaultName = 'recovery';
+
+  final List<int> salt;
+  final KdfParams kdf;
+
+  /// Wrong codes since the last right one.
+  final int failures;
+
+  /// Stopped after too many wrong codes; its locked key is deleted.
+  final bool disabled;
+
+  /// Someone typed its last characters back when it was shown. False when
+  /// the app closed while it was on screen: nobody may have it.
+  final bool recorded;
+
+  RecoveryRecord copyWith({int? failures, bool? disabled, bool? recorded}) =>
+      RecoveryRecord(
+        salt: salt,
+        kdf: kdf,
+        failures: failures ?? this.failures,
+        disabled: disabled ?? this.disabled,
+        recorded: recorded ?? this.recorded,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'salt': base64Encode(salt),
+    'kdf': kdf.toJson(),
+    'failures': failures,
+    'disabled': disabled,
+    'recorded': recorded,
   };
 }

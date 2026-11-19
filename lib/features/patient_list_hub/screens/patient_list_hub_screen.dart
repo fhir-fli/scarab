@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';

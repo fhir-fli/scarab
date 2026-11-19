@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 
 /// Scrollable, centred, at most phone width: every sign-in screen.
-class _Frame extends StatelessWidget {
-  const _Frame({required this.children});
+class SignInFrame extends StatelessWidget {
+  const SignInFrame({required this.children, super.key});
 
   final List<Widget> children;
 
@@ -32,7 +33,7 @@ class _Frame extends StatelessWidget {
   );
 }
 
-Widget _title(BuildContext context, String text) => Text(
+Widget signInTitle(BuildContext context, String text) => Text(
   text,
   style: Theme.of(context).textTheme.headlineSmall,
   textAlign: TextAlign.center,
@@ -66,9 +67,9 @@ class UnavailableScreen extends StatelessWidget {
   final VaultStatus status;
 
   @override
-  Widget build(BuildContext context) => _Frame(
+  Widget build(BuildContext context) => SignInFrame(
     children: [
-      _title(context, 'This phone cannot keep records safe yet'),
+      signInTitle(context, 'This phone cannot keep records safe yet'),
       const SizedBox(height: 16),
       if (!status.screenLockSet)
         const Text(
@@ -134,9 +135,9 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => _Frame(
+  Widget build(BuildContext context) => SignInFrame(
     children: [
-      _title(context, 'Set up this device'),
+      signInTitle(context, 'Set up this device'),
       const SizedBox(height: 8),
       const Text(
         'You will be its first user. You can add colleagues after.',
@@ -170,8 +171,24 @@ class SignInScreen extends ConsumerStatefulWidget {
 class _SignInState extends ConsumerState<SignInScreen> {
   String? _chosenId;
   bool _busy = false;
+  bool _useCode = false;
+
+  /// The last message came from a recovery code try. A message belongs to
+  /// the place it was made: a PIN message is not shown with the code box,
+  /// nor a code message on the PIN pad.
+  bool _lastTryWasCode = false;
+
+  String? get _pinMessage => _lastTryWasCode ? null : widget.locked.message;
+  String? get _codeMessage => _lastTryWasCode ? widget.locked.message : null;
+
+  Widget get _codeLink => TextButton(
+    key: const ValueKey('use-recovery-code'),
+    onPressed: _busy ? null : () => setState(() => _useCode = true),
+    child: const Text('Nobody can sign in? Use the recovery code'),
+  );
 
   Future<void> _unlock(String pin) async {
+    _lastTryWasCode = false;
     final id = _chosenId;
     if (id == null) return;
     setState(() => _busy = true);
@@ -187,11 +204,28 @@ class _SignInState extends ConsumerState<SignInScreen> {
         (accounts.length == 1 ? accounts.single : null);
     if (chosen != null && _chosenId != chosen.id) _chosenId = chosen.id;
 
-    if (chosen == null) {
-      return _Frame(
+    if (_useCode) {
+      return SignInFrame(
         children: [
-          _title(context, 'Who are you?'),
-          _message(context, widget.locked.message),
+          signInTitle(context, 'Recovery code'),
+          _message(context, _codeMessage),
+          const SizedBox(height: 8),
+          RecoveryEntry(
+            onTry: () => _lastTryWasCode = true,
+            onCancel: () => setState(() {
+              _useCode = false;
+              _lastTryWasCode = false;
+            }),
+          ),
+        ],
+      );
+    }
+
+    if (chosen == null) {
+      return SignInFrame(
+        children: [
+          signInTitle(context, 'Who are you?'),
+          _message(context, _pinMessage),
           const SizedBox(height: 8),
           for (final a in accounts)
             _AccountRow(
@@ -200,21 +234,23 @@ class _SignInState extends ConsumerState<SignInScreen> {
                 setState(() => _chosenId = a.id);
               },
             ),
+          const SizedBox(height: 8),
+          _codeLink,
         ],
       );
     }
 
-    return _Frame(
+    return SignInFrame(
       children: [
-        _title(context, chosen.name),
+        signInTitle(context, chosen.name),
         if (accounts.length > 1)
           TextButton(
             onPressed: _busy ? null : () => setState(() => _chosenId = null),
             child: const Text('Not you? Choose another person'),
           ),
-        _message(context, widget.locked.message),
+        _message(context, _pinMessage),
         const SizedBox(height: 8),
-        if (chosen.disabled && widget.locked.message == null)
+        if (chosen.disabled && _pinMessage == null)
           Text(
             "${chosen.name}'s PIN has stopped working. Ask a colleague who "
             'can sign in here to set a new one.',
@@ -222,6 +258,8 @@ class _SignInState extends ConsumerState<SignInScreen> {
           )
         else if (!chosen.disabled)
           PinPad(onSubmit: _unlock, busy: _busy),
+        const SizedBox(height: 8),
+        _codeLink,
       ],
     );
   }
@@ -257,15 +295,66 @@ class PeopleScreen extends ConsumerStatefulWidget {
 
 class _PeopleState extends ConsumerState<PeopleScreen> {
   late Future<List<DeviceAccount>> _accounts = _read();
+  late Future<RecoveryRecord?> _recovery = _readRecovery();
 
   Future<List<DeviceAccount>> _read() =>
       ref.read(accountRegistryProvider).read();
+
+  Future<RecoveryRecord?> _readRecovery() =>
+      ref.read(accountRegistryProvider).readRecovery();
 
   // A block, not an arrow: an arrow would hand setState the Future, which
   // setState refuses, and the list would not refresh.
   void _reload() => setState(() {
     _accounts = _read();
+    _recovery = _readRecovery();
   });
+
+  Future<void> _newCode() async {
+    try {
+      await ref.read(sessionProvider.notifier).replaceRecoveryCode();
+    } on VaultCancelled {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The phone screen lock was not confirmed.'),
+          ),
+        );
+      }
+    }
+    _reload();
+  }
+
+  Widget _recoveryCard() => FutureBuilder(
+    future: _recovery,
+    builder: (context, snap) {
+      final r = snap.data;
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.key_outlined),
+          title: const Text('Recovery code'),
+          subtitle: Text(
+            snap.connectionState != ConnectionState.done
+                ? ''
+                : r == null
+                ? 'None on this phone. Make one.'
+                : r.disabled
+                ? 'Stopped after too many wrong tries. Make a new one.'
+                : !r.recorded
+                ? 'Never written down. Make a new one.'
+                : r.failures > 0
+                ? 'Works. ${r.failures} wrong tries since last use.'
+                : 'Works.',
+          ),
+          trailing: TextButton(
+            key: const ValueKey('make-recovery-code'),
+            onPressed: _newCode,
+            child: const Text('Make a new code'),
+          ),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -275,7 +364,13 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
       label: const Text('Add a person'),
       onPressed: () async {
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const _AddPersonScreen()),
+          MaterialPageRoute<void>(
+            builder: (_) => AddPersonScreen(
+              onAdd: (name, pin) => ref
+                  .read(sessionProvider.notifier)
+                  .addAccount(name: name, pin: pin),
+            ),
+          ),
         );
         _reload();
       },
@@ -287,6 +382,8 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _recoveryCard(),
+            const SizedBox(height: 8),
             for (final a in accounts)
               Card(
                 child: ListTile(
@@ -302,7 +399,12 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                     onPressed: () async {
                       await Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => _ResetPinScreen(account: a),
+                          builder: (_) => ResetPinScreen(
+                            account: a,
+                            onReset: (pin) => ref
+                                .read(sessionProvider.notifier)
+                                .resetPin(accountId: a.id, newPin: pin),
+                          ),
                         ),
                       );
                       _reload();
@@ -318,14 +420,17 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
   );
 }
 
-class _AddPersonScreen extends ConsumerStatefulWidget {
-  const _AddPersonScreen();
+/// Adds a person; [onAdd] does the work (signed in, or in recovery).
+class AddPersonScreen extends ConsumerStatefulWidget {
+  const AddPersonScreen({required this.onAdd, super.key});
+
+  final Future<void> Function(String name, String pin) onAdd;
 
   @override
-  ConsumerState<_AddPersonScreen> createState() => _AddPersonState();
+  ConsumerState<AddPersonScreen> createState() => _AddPersonState();
 }
 
-class _AddPersonState extends ConsumerState<_AddPersonScreen> {
+class _AddPersonState extends ConsumerState<AddPersonScreen> {
   final _name = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -344,7 +449,7 @@ class _AddPersonState extends ConsumerState<_AddPersonScreen> {
     }
     setState(() => _busy = true);
     try {
-      await ref.read(sessionProvider.notifier).addAccount(name: name, pin: pin);
+      await widget.onAdd(name, pin);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -386,25 +491,30 @@ class _AddPersonState extends ConsumerState<_AddPersonScreen> {
   );
 }
 
-class _ResetPinScreen extends ConsumerStatefulWidget {
-  const _ResetPinScreen({required this.account});
+/// Sets a new PIN for [account]; [onReset] does the work (signed in, or in
+/// recovery).
+class ResetPinScreen extends ConsumerStatefulWidget {
+  const ResetPinScreen({
+    required this.account,
+    required this.onReset,
+    super.key,
+  });
 
   final DeviceAccount account;
+  final Future<void> Function(String pin) onReset;
 
   @override
-  ConsumerState<_ResetPinScreen> createState() => _ResetPinState();
+  ConsumerState<ResetPinScreen> createState() => _ResetPinState();
 }
 
-class _ResetPinState extends ConsumerState<_ResetPinScreen> {
+class _ResetPinState extends ConsumerState<ResetPinScreen> {
   bool _busy = false;
   String? _error;
 
   Future<void> _reset(String pin) async {
     setState(() => _busy = true);
     try {
-      await ref
-          .read(sessionProvider.notifier)
-          .resetPin(accountId: widget.account.id, newPin: pin);
+      await widget.onReset(pin);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {

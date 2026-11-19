@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Renders a FHIR date/dateTime string in a human-friendly format.
 class FhirDateDisplay extends StatelessWidget {

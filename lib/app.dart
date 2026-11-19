@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
+import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 
 /// The app shows records only while someone is signed in. Otherwise it is
@@ -42,7 +43,17 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
-    if (session is SessionUnlocked) {
+    // A new recovery code, or recovery notices not yet read, come before
+    // any screen with records.
+    final Widget? cover = switch (session) {
+      SessionUnlocked(:final recoveryCode?) => RecoveryCodeScreen(
+        code: recoveryCode,
+      ),
+      SessionUnlocked(:final notices) when notices.isNotEmpty =>
+        RecoveryNoticesScreen(notices: notices),
+      _ => null,
+    };
+    if (session is SessionUnlocked && cover == null) {
       // Keyed by the sign-in, so every sign-in starts at the hub with a
       // fresh router and nothing left from the last person's screens.
       return _SignedInApp(key: ValueKey(session.signedInAt));
@@ -52,12 +63,20 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       theme: ScarabTheme.light(),
       darkTheme: ScarabTheme.dark(),
       debugShowCheckedModeBanner: false,
+      // A touch is use while signed in or recovering (touch ignores the
+      // rest), so writing a code down does not run into the idle lock.
+      builder: (context, child) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
+        child: child,
+      ),
       home: switch (session) {
         SessionStarting() => const StartingScreen(),
         SessionUnavailable(:final status) => UnavailableScreen(status: status),
         SessionNeedsFirstAccount() => const FirstAccountScreen(),
         final SessionLocked locked => SignInScreen(locked: locked),
-        SessionUnlocked() => const StartingScreen(),
+        final SessionRecovering r => RecoveryScreen(session: r),
+        SessionUnlocked() => cover!,
       },
     );
   }
