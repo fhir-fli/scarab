@@ -95,6 +95,7 @@ void main() {
       );
       await _typePin(tester, goodPin);
       await _typePin(tester, goodPin);
+      await recordRecoveryCode(tester);
       await _until(tester, _hub);
 
       await tester.tap(find.byTooltip('Lock'));
@@ -122,6 +123,7 @@ void main() {
     );
     await _typePin(tester, goodPin);
     await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
     // The phone slept: no timer ran, the clock moved on, the app resumed.
@@ -151,6 +153,7 @@ void main() {
     );
     await _typePin(tester, goodPin);
     await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
     await tester.tap(find.byTooltip('People on this device'));

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
@@ -260,7 +261,8 @@ void main() {
         await _ctl(c).unlock(accountId: id, pin: otherPin);
         final account = (await rig.registry.read()).single;
         expect(account.disabled, isTrue);
-        expect(rig.vault.secrets, isEmpty);
+        // The PIN's locked key is gone; only the recovery code's copy is left.
+        expect(rig.vault.secrets.keys, [RecoveryRecord.vaultName]);
 
         await _ctl(c).unlock(accountId: id, pin: goodPin);
         expect(_state(c), isA<SessionLocked>());

@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/app.dart';
+import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+
+import '../../../helpers/helpers.dart';
+
+Future<void> _typePin(WidgetTester tester, String pin) async {
+  for (final d in pin.split('')) {
+    await tester.tap(find.byKey(ValueKey('pin-key-$d')));
+    await tester.pump();
+  }
+  await tester.tap(find.byKey(const ValueKey('pin-key-OK')));
+  await tester.pump();
+}
+
+Finder get _hub => find.byType(PatientListHubScreen);
+
+Future<void> _tapVisible(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pump();
+  await tester.tap(f);
+  await tester.pump();
+}
+
+void main() {
+  testWidgets(
+    'locked out: the paper code, a new code, a new PIN, and the notice',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      final rig = (await tester.runAsync(SessionRig.create))!;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: rig.overrides().cast(),
+          child: const ScarabApp(),
+        ),
+      );
+
+      // Setup: the code must be typed back before the records show.
+      await pumpUntil(tester, find.text('Set up this device'));
+      await tester.enterText(
+        find.byKey(const ValueKey('first-account-name')),
+        'Achieng',
+      );
+      await _typePin(tester, goodPin);
+      await _typePin(tester, goodPin);
+      await pumpUntil(tester, find.byKey(const ValueKey('recovery-code')));
+      final button = find.byKey(const ValueKey('recovery-code-recorded'));
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(_hub, findsNothing);
+      final paper = await recordRecoveryCode(tester);
+      await pumpUntil(tester, _hub);
+
+      // Locked out.
+      await tester.tap(find.byTooltip('Lock'));
+      await pumpUntil(tester, find.text('Achieng'));
+      for (var left = 9; left > 0; left--) {
+        await _typePin(tester, otherPin);
+        await pumpUntil(
+          tester,
+          find.text('Wrong PIN. $left ${left == 1 ? 'try' : 'tries'} left.'),
+        );
+      }
+      await _typePin(tester, otherPin);
+      await pumpUntil(tester, find.textContaining('PIN has stopped working'));
+
+      // The code from paper, after one wrong one.
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('use-recovery-code')),
+      );
+      // The PIN pad's message stays with the PIN pad.
+      expect(find.textContaining('PIN has stopped working'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('recovery-code-entry')),
+        'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA',
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recovery-code-submit')),
+      );
+      await pumpUntil(tester, find.text('Wrong recovery code. 9 tries left.'));
+      await tester.enterText(
+        find.byKey(const ValueKey('recovery-code-entry')),
+        paper.toLowerCase(),
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recovery-code-submit')),
+      );
+
+      // A new code first, different from the paper one.
+      final next = await recordRecoveryCode(tester);
+      expect(next, isNot(paper));
+
+      // Then a new PIN for Achieng, and finish.
+      await pumpUntil(tester, find.text('Recovery'));
+      final setPin = find.textContaining('Set new PIN');
+      await _tapVisible(tester, setPin);
+      await pumpUntil(tester, find.text('New PIN for Achieng'));
+      await _typePin(tester, otherPin);
+      await _typePin(tester, otherPin);
+      await pumpUntil(tester, find.text('Can sign in'));
+      await _tapVisible(tester, find.byKey(const ValueKey('recovery-finish')));
+      await pumpUntil(
+        tester,
+        find.text('Recovery finished. Sign in with your PIN.'),
+      );
+
+      // Signing in shows what happened before any record.
+      await _typePin(tester, otherPin);
+      await pumpUntil(tester, find.text('The recovery code was used'));
+      expect(_hub, findsNothing);
+      expect(
+        find.textContaining('a new PIN was set for Achieng'),
+        findsOneWidget,
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('recovery-notices-read')),
+      );
+      await pumpUntil(tester, _hub);
+    },
+  );
+}

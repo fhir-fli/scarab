@@ -177,7 +177,8 @@ option (2026-11-09).
       or device transfer
 - [x] The signed-in practitioner owns their lists (`currentPractitionerIdProvider`)
 - [x] Server sign-in removed (AuthService, interceptor, guard, login screen)
-- [ ] Emergency access: saved recovery code per NIST SP 800-63B-4 §4.2.1.1, design in `EMERGENCY-ACCESS.md` (2026-11-19), not built
+- [x] Emergency access: saved recovery code per NIST SP 800-63B-4 §4.2.1.1
+      (`EMERGENCY-ACCESS.md`, built and checked on the emulator 2026-11-19)
 - [ ] iOS vault (Keychain, `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`
       + `applicationPassword`): needs a Mac to build. iOS refuses to store
       records until then.

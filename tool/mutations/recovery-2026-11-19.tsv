@@ -1,0 +1,10 @@
+caught	used code is not replaced
+caught	wrong code counted after the try
+caught	no stop after ten wrong codes
+caught	malformed input counted
+caught	acknowledged notices shown again
+caught	no audit for a PIN set in recovery
+caught	recovery session never times out
+caught	first account gets no code
+caught	written-down mark never set
+caught	recovery may reset PINs as if signed in

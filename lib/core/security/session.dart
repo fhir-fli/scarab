@@ -10,6 +10,8 @@ import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
+import 'package:scarab/core/security/recovery_audit.dart';
+import 'package:scarab/core/security/recovery_code.dart';
 
 /// Opens the device's store under a passphrase, and destroys it.
 abstract interface class StoreOpener {
@@ -92,8 +94,9 @@ class SessionController extends Notifier<SessionState> {
     final store = await _opener.open(_passphrase(storeKey));
     try {
       final account = await _newAccount(store, storeKey, name, pin);
-      await _registry.write([account]);
-      _signIn(account, store, storeKey);
+      final (code, recovery) = await _lockUnderNewCode(storeKey);
+      await _registry.writeAll([account], recovery);
+      _signIn(account, store, storeKey, recoveryCode: code);
     } catch (_) {
       await store.db.close();
       await _opener.destroy();
@@ -114,19 +117,8 @@ class SessionController extends Notifier<SessionState> {
 
     // The phone's screen lock first: until it is confirmed no PIN is tried,
     // so a dismissed prompt is not a wrong PIN.
-    final Uint8List? wrapped;
-    try {
-      wrapped = await _vault.get(account.vaultName);
-    } on VaultCancelled {
-      state = current.withMessage('The phone screen lock was not confirmed.');
-      return;
-    } on VaultKeyInvalidated catch (e) {
-      state = current.withMessage(e.toString());
-      return;
-    } on VaultFailure catch (e) {
-      state = current.withMessage("The phone's key store failed: ${e.message}");
-      return;
-    }
+    final (ok, wrapped) = await _vaultGet(current, account.vaultName);
+    if (!ok) return;
     if (wrapped == null) {
       // Removed when the PIN was stopped on another run; record it so.
       account = await _registry.update(
@@ -182,18 +174,212 @@ class SessionController extends Notifier<SessionState> {
       (a) => a.copyWith(failures: 0),
     );
     final store = await _opener.open(_passphrase(storeKey));
-    _signIn(account, store, storeKey);
+    _signIn(
+      account,
+      store,
+      storeKey,
+      notices: await _unseenNotices(store, account),
+    );
   }
 
-  /// Ends the session: closes the store and forgets its key.
+  /// Ends the session, or a recovery session: closes the store and forgets
+  /// its key.
   Future<void> lock({String? message}) async {
-    final current = state;
-    if (current is! SessionUnlocked) return;
+    final FhirStore store;
+    final Uint8List storeKey;
+    switch (state) {
+      case SessionUnlocked(store: final s, storeKey: final k):
+      case SessionRecovering(store: final s, storeKey: final k):
+        store = s;
+        storeKey = k;
+      default:
+        return;
+    }
     _timer?.cancel();
     _lastActivity = null;
-    current.storeKey.fillRange(0, current.storeKey.length, 0);
+    storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
-    await current.store.db.close();
+    await store.db.close();
+  }
+
+  /// The person has written the recovery code down; it is not shown again.
+  Future<void> recoveryCodeRecorded() async {
+    final record = await _registry.readRecovery();
+    if (record != null) {
+      await _registry.writeRecovery(record.copyWith(recorded: true));
+    }
+    switch (state) {
+      case final SessionUnlocked s:
+        state = s.copyWith(clearRecoveryCode: true);
+      case final SessionRecovering s:
+        state = s.copyWith(clearRecoveryCode: true);
+      default:
+    }
+    touch();
+  }
+
+  /// The recovery notices have been read by the person signed in.
+  Future<void> acknowledgeNotices() async {
+    final current = _requireUnlocked();
+    if (current.notices.isEmpty) return;
+    final account = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(
+        acknowledged: [
+          ...a.acknowledged,
+          for (final n in current.notices) n.id!.valueString!,
+        ],
+      ),
+    );
+    state = current.copyWith(account: account, notices: const []);
+    touch();
+  }
+
+  /// Issues a new recovery code in place of the old one, which stops
+  /// working. Only someone signed in can. Every other account is told at
+  /// its next sign-in (NIST SP 800-63B-4 §4.2.1.1: a replacement code
+  /// results in a recovery notification).
+  Future<void> replaceRecoveryCode() async {
+    final current = _requireUnlocked();
+    final (code, recovery) = await _lockUnderNewCode(current.storeKey);
+    await _registry.writeRecovery(recovery);
+    final event = await current.store.create(
+      RecoveryAudit.replaced(
+        at: _now(),
+        practitionerId: current.account.practitionerId,
+        name: current.account.name,
+      ),
+    );
+    // The one who replaced it needs no notice of it.
+    final account = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(
+        acknowledged: [...a.acknowledged, event.id!.valueString!],
+      ),
+    );
+    state = current.copyWith(account: account, recoveryCode: code);
+    touch();
+  }
+
+  /// Opens a recovery session with the saved recovery code [input], as
+  /// typed. A right code is used up at once: a new one is locked in its
+  /// place and must be written down before anything else (NIST SP
+  /// 800-63B-4 §4.2.1.1: after use, the code is invalidated and a new one
+  /// issued). Wrong codes are counted like wrong PINs.
+  Future<void> recover(String input) async {
+    final current = state;
+    if (current is! SessionLocked) return;
+    final code = RecoveryCode.normalize(input);
+    if (code == null) {
+      // Not counted: it cannot be a code, so it is not a guess at one.
+      state = current.withMessage(
+        'A recovery code has ${RecoveryCode.length} letters and digits.',
+      );
+      return;
+    }
+    var record = await _registry.readRecovery();
+    if (record == null) {
+      state = current.withMessage('This device has no recovery code.');
+      return;
+    }
+    if (record.disabled) {
+      state = current.withMessage(_recoveryDisabledMessage);
+      return;
+    }
+
+    final (ok, wrapped) = await _vaultGet(current, RecoveryRecord.vaultName);
+    if (!ok) return;
+    if (wrapped == null) {
+      await _registry.writeRecovery(record.copyWith(disabled: true));
+      state = current.withMessage(_recoveryDisabledMessage);
+      return;
+    }
+
+    // Counted before the try, as for a PIN.
+    record = record.copyWith(failures: record.failures + 1);
+    await _registry.writeRecovery(record);
+    final storeKey = await _pinWrap.unwrap(
+      params: record.kdf,
+      wrapped: wrapped,
+      pin: code,
+      salt: record.salt,
+      accountId: RecoveryRecord.vaultName,
+    );
+
+    if (storeKey == null) {
+      if (record.failures >= maxFailures) {
+        await _vault.remove(RecoveryRecord.vaultName);
+        await _registry.writeRecovery(record.copyWith(disabled: true));
+        state = current.withMessage(_recoveryDisabledMessage);
+        return;
+      }
+      final left = maxFailures - record.failures;
+      state = current.withMessage(
+        'Wrong recovery code. $left ${left == 1 ? 'try' : 'tries'} left.',
+      );
+      return;
+    }
+
+    final store = await _opener.open(_passphrase(storeKey));
+    final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
+    await _registry.writeRecovery(newRecord);
+    await store.create(RecoveryAudit.used(at: _now()));
+    final now = _now();
+    _lastActivity = now;
+    state = SessionRecovering(
+      accounts: await _registry.read(),
+      store: store,
+      storeKey: storeKey,
+      startedAt: now,
+      recoveryCode: newCode,
+    );
+    _schedule();
+  }
+
+  /// In a recovery session: gives [accountId] a new PIN.
+  Future<void> recoverySetPin({
+    required String accountId,
+    required String newPin,
+  }) async {
+    final current = _requireRecovering();
+    _requireGoodPin(newPin);
+    final account = await _setPin(current.storeKey, accountId, newPin);
+    await current.store.create(
+      RecoveryAudit.changed(
+        at: _now(),
+        practitionerId: account.practitionerId,
+        name: account.name,
+        added: false,
+      ),
+    );
+    state = current.copyWith(accounts: await _registry.read());
+    touch();
+  }
+
+  /// In a recovery session: adds a person to this device.
+  Future<void> recoveryAddAccount({
+    required String name,
+    required String pin,
+  }) async {
+    final current = _requireRecovering();
+    _requireGoodPin(pin);
+    final account = await _newAccount(
+      current.store,
+      current.storeKey,
+      name,
+      pin,
+    );
+    await _registry.write([...await _registry.read(), account]);
+    await current.store.create(
+      RecoveryAudit.changed(
+        at: _now(),
+        practitionerId: account.practitionerId,
+        name: account.name,
+        added: true,
+      ),
+    );
+    state = current.copyWith(accounts: await _registry.read());
+    touch();
   }
 
   /// Adds a colleague to this device. Only someone signed in can.
@@ -222,9 +408,18 @@ class SessionController extends Notifier<SessionState> {
   }) async {
     final current = _requireUnlocked();
     _requireGoodPin(newPin);
+    await _setPin(current.storeKey, accountId, newPin);
+    touch();
+  }
+
+  Future<DeviceAccount> _setPin(
+    List<int> storeKey,
+    String accountId,
+    String newPin,
+  ) async {
     final salt = _randomBytes(16);
     final wrapped = await _pinWrap.wrap(
-      storeKey: current.storeKey,
+      storeKey: storeKey,
       pin: newPin,
       salt: salt,
       accountId: accountId,
@@ -234,16 +429,15 @@ class SessionController extends Notifier<SessionState> {
       (a) => a.id == accountId,
     );
     await _vault.put(account.vaultName, wrapped);
-    await _registry.update(
+    return _registry.update(
       accountId,
       (a) => a.copyWith(salt: salt, kdf: _kdf, failures: 0, disabled: false),
     );
-    touch();
   }
 
   /// Records that the person is using the app.
   void touch() {
-    if (state is! SessionUnlocked) return;
+    if (state is! SessionUnlocked && state is! SessionRecovering) return;
     _lastActivity = _now();
     _schedule();
   }
@@ -253,6 +447,16 @@ class SessionController extends Notifier<SessionState> {
   /// run while the phone sleeps.
   Future<void> checkLimits() async {
     final current = state;
+    if (current is SessionRecovering) {
+      final now = _now();
+      if (now.difference(current.startedAt) >= overallLimit ||
+          now.difference(_lastActivity ?? current.startedAt) >= idleLimit) {
+        await lock(message: 'The recovery session ended.');
+      } else {
+        _schedule();
+      }
+      return;
+    }
     if (current is! SessionUnlocked) return;
     final now = _now();
     if (now.difference(current.signedInAt) >= overallLimit) {
@@ -265,7 +469,13 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  void _signIn(DeviceAccount account, FhirStore store, Uint8List storeKey) {
+  void _signIn(
+    DeviceAccount account,
+    FhirStore store,
+    Uint8List storeKey, {
+    String? recoveryCode,
+    List<AuditEvent> notices = const [],
+  }) {
     final now = _now();
     _lastActivity = now;
     state = SessionUnlocked(
@@ -273,16 +483,25 @@ class SessionController extends Notifier<SessionState> {
       store: store,
       storeKey: storeKey,
       signedInAt: now,
+      recoveryCode: recoveryCode,
+      notices: notices,
     );
     _schedule();
   }
 
   void _schedule() {
-    final current = state;
-    if (current is! SessionUnlocked) return;
+    final DateTime started;
+    switch (state) {
+      case SessionUnlocked(:final signedInAt):
+        started = signedInAt;
+      case SessionRecovering(:final startedAt):
+        started = startedAt;
+      default:
+        return;
+    }
     final now = _now();
     final idleAt = (_lastActivity ?? now).add(idleLimit);
-    final overallAt = current.signedInAt.add(overallLimit);
+    final overallAt = started.add(overallLimit);
     final next = idleAt.isBefore(overallAt) ? idleAt : overallAt;
     _timer?.cancel();
     _timer = Timer(next.difference(now), checkLimits);
@@ -320,6 +539,75 @@ class SessionController extends Notifier<SessionState> {
     return account;
   }
 
+  /// A new recovery code, and the store key locked under it in the vault
+  /// in place of any old one, which stops working.
+  Future<(String, RecoveryRecord)> _lockUnderNewCode(List<int> storeKey) async {
+    final code = RecoveryCode.generate();
+    final record = RecoveryRecord(salt: _randomBytes(16), kdf: _kdf);
+    final wrapped = await _pinWrap.wrap(
+      storeKey: storeKey,
+      pin: code,
+      salt: record.salt,
+      accountId: RecoveryRecord.vaultName,
+      params: record.kdf,
+    );
+    await _vault.put(RecoveryRecord.vaultName, wrapped);
+    return (code, record);
+  }
+
+  /// Recovery events [account] has not been shown, oldest first.
+  Future<List<AuditEvent>> _unseenNotices(
+    FhirStore store,
+    DeviceAccount account,
+  ) async {
+    final seen = account.acknowledged.toSet();
+    final events = await store.search(
+      resourceType: 'AuditEvent',
+      parameters: const {
+        'type': [RecoveryAudit.typeSearch],
+      },
+    );
+    return [
+      for (final e in events.cast<AuditEvent>())
+        if (!seen.contains(e.id!.valueString)) e,
+    ]..sort((a, b) {
+      final byRecorded = a.recorded.valueDateTime!.compareTo(
+        b.recorded.valueDateTime!,
+      );
+      if (byRecorded != 0) return byRecorded;
+      // Same instant: the order the store saved them.
+      final la = a.meta?.lastUpdated?.valueDateTime;
+      final lb = b.meta?.lastUpdated?.valueDateTime;
+      return la == null || lb == null ? 0 : la.compareTo(lb);
+    });
+  }
+
+  /// Reads [name] from the vault. On a vault error, puts the reason on the
+  /// locked screen and returns ok false.
+  Future<(bool, Uint8List?)> _vaultGet(
+    SessionLocked current,
+    String name,
+  ) async {
+    try {
+      return (true, await _vault.get(name));
+    } on VaultCancelled {
+      state = current.withMessage('The phone screen lock was not confirmed.');
+    } on VaultKeyInvalidated catch (e) {
+      state = current.withMessage(e.toString());
+    } on VaultFailure catch (e) {
+      state = current.withMessage("The phone's key store failed: ${e.message}");
+    }
+    return (false, null);
+  }
+
+  SessionRecovering _requireRecovering() {
+    final current = state;
+    if (current is! SessionRecovering) {
+      throw StateError('Only a recovery session can do this');
+    }
+    return current;
+  }
+
   SessionUnlocked _requireUnlocked() {
     final current = state;
     if (current is! SessionUnlocked) {
@@ -334,6 +622,10 @@ class SessionController extends Notifier<SessionState> {
       throw ArgumentError.value('****', 'pin', problem.message);
     }
   }
+
+  static const _recoveryDisabledMessage =
+      'The recovery code has stopped working after $maxFailures wrong tries. '
+      'Someone who can sign in here must make a new one (People).';
 
   static String _disabledMessage(DeviceAccount a) =>
       "${a.name}'s PIN has stopped working after $maxFailures wrong tries. "
@@ -399,6 +691,8 @@ class SessionUnlocked extends SessionState {
     required this.store,
     required this.storeKey,
     required this.signedInAt,
+    this.recoveryCode,
+    this.notices = const [],
   });
 
   final DeviceAccount account;
@@ -407,6 +701,59 @@ class SessionUnlocked extends SessionState {
   /// Held only while signed in; zeroed at lock.
   final Uint8List storeKey;
   final DateTime signedInAt;
+
+  /// A new recovery code to show once, until it is written down.
+  final String? recoveryCode;
+
+  /// Recovery events this person has not yet been shown.
+  final List<AuditEvent> notices;
+
+  SessionUnlocked copyWith({
+    DeviceAccount? account,
+    String? recoveryCode,
+    bool clearRecoveryCode = false,
+    List<AuditEvent>? notices,
+  }) => SessionUnlocked(
+    account: account ?? this.account,
+    store: store,
+    storeKey: storeKey,
+    signedInAt: signedInAt,
+    recoveryCode: clearRecoveryCode ? null : recoveryCode ?? this.recoveryCode,
+    notices: notices ?? this.notices,
+  );
+}
+
+/// Opened with the recovery code. The store is open, but the only things
+/// allowed are a new PIN for someone or a new person (EMERGENCY-ACCESS.md).
+class SessionRecovering extends SessionState {
+  const SessionRecovering({
+    required this.accounts,
+    required this.store,
+    required this.storeKey,
+    required this.startedAt,
+    this.recoveryCode,
+  });
+
+  final List<DeviceAccount> accounts;
+  final FhirStore store;
+
+  /// Held only during the session; zeroed when it ends.
+  final Uint8List storeKey;
+  final DateTime startedAt;
+
+  /// The code that replaced the one just used, shown until written down.
+  final String? recoveryCode;
+
+  SessionRecovering copyWith({
+    List<DeviceAccount>? accounts,
+    bool clearRecoveryCode = false,
+  }) => SessionRecovering(
+    accounts: accounts ?? this.accounts,
+    store: store,
+    storeKey: storeKey,
+    startedAt: startedAt,
+    recoveryCode: clearRecoveryCode ? null : recoveryCode,
+  );
 }
 
 // --- Providers. Each is overridden in main.dart for the device and in

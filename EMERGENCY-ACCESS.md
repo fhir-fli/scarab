@@ -43,8 +43,10 @@ needs a network; neither has an on-phone code (sources read 2026-11-09).
 
 1. **Saved recovery code at setup.** When the first account is made, the
    app shows a code once: 24 characters of base32 from the system random
-   generator (120 bits), also as a QR code. The supervisor keeps it on
-   paper, off the phone.
+   generator (120 bits), typed by hand. The supervisor keeps it on paper,
+   off the phone. It goes away only when its last four characters are
+   typed back. (No QR code: reading one needs the camera and its
+   permission, and §4.2.1.1 lets the code be entered by hand.)
 2. **Stored one-way.** The code is never stored. It locks a further copy
    of the store key exactly as a PIN does (Argon2id, then the hardware
    vault). Without the code, the stored copy gives nothing.
@@ -63,6 +65,33 @@ needs a network; neither has an on-phone code (sources read 2026-11-09).
    next sign-in until it acknowledges it.
 7. **Replace on request.** A signed-in account may ask for a new code; the
    old one is destroyed and the replacement is notified as in 6.
+
+## Built (2026-11-19)
+
+`lib/core/security/recovery_code.dart`, `recovery_audit.dart`,
+`session.dart` (`recover`, `recoverySetPin`, `recoveryAddAccount`,
+`replaceRecoveryCode`, `acknowledgeNotices`),
+`lib/features/auth/screens/recovery_screens.dart`. Tests:
+`test/unit/core/security/recovery_test.dart` (21),
+`test/widget/features/auth/recovery_flow_test.dart` (1). Ten mutations,
+one rule removed each, all caught (`tool/mutations/`).
+
+Checked on an Android 16 emulator (screen lock 1357): setup shows the
+code after two screen-lock prompts (one for the PIN's copy, one for the
+code's); ten wrong PINs stop the account; a wrong code says 9 tries left;
+the paper code typed in lower case with dashes opens recovery after two
+prompts and shows a new code; a new PIN set there signs in; both notices
+show at that sign-in; a code made on the People screen voids the one
+before it.
+
+Known limits:
+- The used code is void the moment it opens recovery. If the app closes
+  while the new code is on screen, nobody has a working code; the People
+  screen then says "Never written down. Make a new one."
+- Making a code from the People screen returns to the patient list
+  afterwards, not to People.
+- Each use of the vault asks for the phone's screen lock, so setup and
+  recovery each ask twice.
 
 ## Not covered
 
