@@ -1,6 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/recovery_code.dart';

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';

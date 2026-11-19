@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A generic list widget for displaying FHIR resources with a header,
 /// optional empty state, and item builder.

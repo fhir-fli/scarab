@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 
 /// Touch targets of about 10 mm: 60–64 dp by the dp definition

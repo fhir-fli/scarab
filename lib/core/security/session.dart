@@ -513,14 +513,12 @@ class SessionController extends Notifier<SessionState> {
     String name,
     String pin,
   ) async {
-    final practitioner =
-        await store.create(
-              Practitioner(
-                active: FhirBoolean(true),
-                name: [HumanName(text: FhirString(name))],
-              ),
-            )
-            as Practitioner;
+    final practitioner = await store.create(
+      Practitioner(
+        active: FhirBoolean(true),
+        name: [HumanName(text: FhirString(name))],
+      ),
+    ) as Practitioner;
     final account = DeviceAccount(
       id: _uuid(),
       name: name,
