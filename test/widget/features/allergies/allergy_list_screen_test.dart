@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/allergies/screens/allergy_list_screen.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 void main() {
   group('AllergyListScreen', () {
@@ -14,7 +15,11 @@ void main() {
         overrides: [
           allergiesProvider.overrideWith((_) async => allergies),
         ],
-        child: const MaterialApp(home: AllergyListScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AllergyListScreen(),
+        ),
       );
     }
 

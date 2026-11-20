@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -20,9 +22,7 @@ class AllergyListScreen extends ConsumerWidget {
       body: allergiesAsync.when(
         data: (allergies) {
           if (allergies.isEmpty) {
-            return const Center(
-              child: Text('No allergies recorded.'),
-            );
+            return Center(child: Text(context.l10n.noAllergies));
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -34,11 +34,14 @@ class AllergyListScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(context.l10n.errorDetail('$e'))),
       ),
       floatingActionButton: FloatingActionButton(
+        // Each tab keeps its page alive in the chart, so two buttons with
+        // the default hero tag would meet when the chart is closed.
+        heroTag: 'add-allergy',
         onPressed: () => _showAddDialog(context, ref),
-        tooltip: 'Add allergy',
+        tooltip: context.l10n.addAllergyTooltip,
         child: const Icon(Icons.add),
       ),
     );
@@ -94,17 +97,19 @@ class _AllergyTile extends StatelessWidget {
         .map((m) => m.display)
         .where((d) => d.isNotEmpty)
         .join(', ');
+    final l10n = context.l10n;
+    final criticality = l10n.criticalityOf(allergy);
 
     return Card(
       child: ListTile(
         leading: const Icon(Icons.warning_amber),
-        title: Text(allergy.code?.display ?? 'Unknown allergen'),
+        title: Text(allergy.code?.display ?? l10n.unknownAllergen),
         subtitle: reactions != null && reactions.isNotEmpty
-            ? Text('Reactions: $reactions')
+            ? Text(l10n.reactions(reactions))
             : null,
-        trailing: allergy.criticality != null
+        trailing: criticality != null
             ? Text(
-                allergy.criticality!.valueString ?? '',
+                criticality,
                 style: TextStyle(
                   color: allergy.criticality?.valueString == 'high'
                       ? Theme.of(context).colorScheme.error

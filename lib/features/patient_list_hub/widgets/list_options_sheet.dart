@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 
 class ListOptionsSheet extends ConsumerWidget {
@@ -10,7 +11,7 @@ class ListOptionsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final title = list.title?.valueString ?? 'Untitled';
+    final title = list.title?.valueString ?? context.l10n.untitled;
     final listId = list.id?.valueString;
 
     return SafeArea(
@@ -23,7 +24,7 @@ class ListOptionsSheet extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.edit),
-            title: const Text('Rename'),
+            title: Text(context.l10n.rename),
             onTap: () async {
               Navigator.pop(context);
               if (listId == null) return;
@@ -44,7 +45,7 @@ class ListOptionsSheet extends ConsumerWidget {
               color: Theme.of(context).colorScheme.error,
             ),
             title: Text(
-              'Delete',
+              context.l10n.delete,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
               ),
@@ -73,20 +74,22 @@ class ListOptionsSheet extends ConsumerWidget {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename List'),
+        title: Text(ctx.l10n.renameListTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'New name'),
+          decoration: InputDecoration(
+            labelText: ctx.l10n.renameListLabel,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Rename'),
+            child: Text(ctx.l10n.rename),
           ),
         ],
       ),
@@ -100,19 +103,19 @@ class ListOptionsSheet extends ConsumerWidget {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete List'),
-        content: Text('Delete "$title"? This cannot be undone.'),
+        title: Text(ctx.l10n.deleteListTitle),
+        content: Text(ctx.l10n.deleteListBody(title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(ctx.l10n.delete),
           ),
         ],
       ),

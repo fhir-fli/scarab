@@ -1,5 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// A simple dialog for adding a new problem by entering a text description.
 ///
@@ -24,12 +25,12 @@ class _AddProblemDialogState extends State<AddProblemDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add Problem'),
+      title: Text(context.l10n.addProblemTitle),
       content: TextField(
         controller: _controller,
-        decoration: const InputDecoration(
-          labelText: 'Problem description',
-          hintText: 'e.g. Type 2 Diabetes Mellitus',
+        decoration: InputDecoration(
+          labelText: context.l10n.addProblemLabel,
+          hintText: context.l10n.addProblemHint,
         ),
         autofocus: true,
         textInputAction: TextInputAction.done,
@@ -38,11 +39,11 @@ class _AddProblemDialogState extends State<AddProblemDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Add'),
+          child: Text(context.l10n.add),
         ),
       ],
     );

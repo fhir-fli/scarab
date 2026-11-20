@@ -79,6 +79,12 @@ Future<String> _recover(ProviderContainer c, String code) async {
   return newCode;
 }
 
+/// What the notice says happened, and to whom: read from its codes.
+(RecoveryNoticeKind, String?) _notice(AuditEvent n) {
+  final r = RecoveryAudit.notice(n);
+  return (r.kind, r.name);
+}
+
 void main() {
   group('the code', () {
     test('is 24 base32 characters, 120 bits, each one new', () {
@@ -174,7 +180,10 @@ void main() {
       await _ctl(c).lock();
 
       await _ctl(c).recover(code);
-      expect((_state(c) as SessionLocked).message, startsWith('Wrong'));
+      expect(
+        englishText((_state(c) as SessionLocked).message),
+        startsWith('Wrong'),
+      );
       await _ctl(c).recover(newCode);
       expect(_state(c), isA<SessionRecovering>());
     });
@@ -185,7 +194,7 @@ void main() {
       final (c, code) = await _setUp(rig, pinWrap: wrap);
       await _ctl(c).recover(RecoveryCode.generate());
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'Wrong recovery code. 9 tries left.',
       );
       await _ctl(c).recover(code);
@@ -197,7 +206,7 @@ void main() {
       final (c, _) = await _setUp(rig);
       await _ctl(c).recover('12345');
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'A recovery code has 24 letters and digits.',
       );
       expect((await rig.registry.readRecovery())!.failures, 0);
@@ -216,7 +225,10 @@ void main() {
 
       await _ctl(c).recover(code);
       expect(_state(c), isA<SessionLocked>());
-      expect((_state(c) as SessionLocked).message, contains('stopped'));
+      expect(
+        englishText((_state(c) as SessionLocked).message),
+        contains('stopped'),
+      );
     });
 
     test('a device set up before codes existed says it has none', () async {
@@ -225,7 +237,7 @@ void main() {
       await rig.registry.writeRecovery(null);
       await _ctl(c).recover(code);
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'This device has no recovery code.',
       );
     });
@@ -311,7 +323,7 @@ void main() {
       rig.clock.advance(const Duration(seconds: 1));
       await _ctl(c).checkLimits();
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'The recovery session ended.',
       );
     });
@@ -330,10 +342,10 @@ void main() {
       await _ctl(c).unlock(accountId: id, pin: otherPin);
       final s = _state(c) as SessionUnlocked;
       expect(
-        [for (final n in s.notices) n.outcomeDesc!.valueString],
+        [for (final n in s.notices) _notice(n)],
         [
-          'The recovery code was used. A new code was issued.',
-          'With the recovery code, a new PIN was set for Achieng.',
+          (RecoveryNoticeKind.used, null),
+          (RecoveryNoticeKind.pinSet, 'Achieng'),
         ],
       );
       await _ctl(c).acknowledgeNotices();
@@ -369,16 +381,16 @@ void main() {
       );
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       expect(
-        [
-          for (final n in (_state(c) as SessionUnlocked).notices)
-            n.outcomeDesc!.valueString,
-        ],
-        ['Recovery code replaced by Achieng.'],
+        [for (final n in (_state(c) as SessionUnlocked).notices) _notice(n)],
+        [(RecoveryNoticeKind.replaced, 'Achieng')],
       );
       await _ctl(c).lock();
 
       await _ctl(c).recover(oldCode);
-      expect((_state(c) as SessionLocked).message, startsWith('Wrong'));
+      expect(
+        englishText((_state(c) as SessionLocked).message),
+        startsWith('Wrong'),
+      );
       await _ctl(c).recover(newCode);
       expect(_state(c), isA<SessionRecovering>());
     });

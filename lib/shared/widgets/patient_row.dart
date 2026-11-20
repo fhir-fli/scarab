@@ -1,6 +1,8 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 
 /// A row displaying patient summary info: name, DOB/age, sex, MRN, phone.
 ///
@@ -19,6 +21,8 @@ class PatientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final name = l10n.patientName(patient);
     final phone = patient.telecom
         ?.where((t) => t.system == ContactPointSystem.phone)
         .firstOrNull
@@ -28,22 +32,23 @@ class PatientRow extends StatelessWidget {
     return ListTile(
       leading: CircleAvatar(
         child: Text(
-          patient.displayName.isNotEmpty
-              ? patient.displayName[0].toUpperCase()
+          patient.displayName?.isNotEmpty ?? false
+              ? patient.displayName![0].toUpperCase()
               : '?',
         ),
       ),
-      title: Text(patient.displayName),
-      subtitle: _buildSubtitle(phone),
+      title: Text(name),
+      subtitle: _buildSubtitle(l10n, phone),
       trailing: trailing ?? const Icon(Icons.chevron_right),
       onTap: onTap,
     );
   }
 
-  Widget _buildSubtitle(String? phone) {
+  Widget _buildSubtitle(AppLocalizations l10n, String? phone) {
+    final gender = l10n.genderOf(patient);
     final parts = <String>[
       if (patient.birthDateDisplay != null) patient.birthDateDisplay!,
-      if (patient.genderDisplay.isNotEmpty) patient.genderDisplay,
+      ?gender,
       if (patient.mrn != null) patient.mrn!,
     ];
 

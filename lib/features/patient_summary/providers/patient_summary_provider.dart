@@ -1,5 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -15,10 +16,11 @@ final activeProblemsProvider = FutureProvider<List<Condition>>((ref) async {
     resourceType: 'Condition',
     parameters: {
       'patient': ['Patient/$id'],
-      'clinical-status': ['active'],
     },
   );
-  return found.whereType<Condition>().toList();
+  // The same rule as the problem list: recurrence and relapse are kinds of
+  // active, which a search on the code `active` alone would miss.
+  return found.whereType<Condition>().where(isActiveCondition).toList();
 });
 
 /// Current medications for the current patient.

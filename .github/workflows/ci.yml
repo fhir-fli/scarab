@@ -36,6 +36,10 @@ jobs:
               done
               flutter analyze || exit 1
               if [ -d test ]; then flutter test || exit 1; fi
+              # A language is added by its translation file alone (ADR-015).
+              if [ -x tool/l10n/add_language_check.sh ]; then
+                tool/l10n/add_language_check.sh || exit 1
+              fi
             ); then
               failed="${failed} ${d}"
               echo "::error::${d} failed"

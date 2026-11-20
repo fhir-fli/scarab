@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
 import 'package:scarab/features/vitals/screens/vitals_screen.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 void main() {
   group('VitalsScreen', () {
@@ -12,7 +13,11 @@ void main() {
         overrides: [
           recentVitalsProvider.overrideWith((_) async => vitals),
         ],
-        child: const MaterialApp(home: VitalsScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: VitalsScreen(),
+        ),
       );
     }
 

@@ -2,12 +2,17 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 void main() {
   group('AddAllergyDialog', () {
     testWidgets('shows title and input field', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: AddAllergyDialog())),
+        const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AddAllergyDialog()),
+        ),
       );
 
       expect(find.text('Add Allergy'), findsOneWidget);
@@ -22,6 +27,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
@@ -53,6 +60,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(

@@ -2,18 +2,19 @@ import 'package:fhir_r4/fhir_r4.dart';
 
 /// Convenience extensions on FHIR resources used throughout the app.
 extension PatientDisplay on Patient {
-  /// Returns the best available display name.
-  String get displayName {
+  /// The best available name, or null when none is recorded; the screen
+  /// says "unknown" in the reader's language.
+  String? get displayName {
     final official = name?.where((n) => n.use == NameUse.official).firstOrNull;
     final hn = official ?? name?.firstOrNull;
-    if (hn == null) return 'Unknown';
+    if (hn == null) return null;
     final parts = <String>[
       ...?hn.prefix?.map((p) => p.valueString ?? ''),
       ...?hn.given?.map((g) => g.valueString ?? ''),
       if (hn.family?.valueString != null) hn.family!.valueString!,
       ...?hn.suffix?.map((s) => s.valueString ?? ''),
     ];
-    if (parts.isEmpty) return hn.text?.valueString ?? 'Unknown';
+    if (parts.isEmpty) return hn.text?.valueString;
     return parts.where((p) => p.isNotEmpty).join(' ');
   }
 
@@ -34,17 +35,6 @@ extension PatientDisplay on Patient {
 
   /// Returns formatted birth date string or null.
   String? get birthDateDisplay => birthDate?.valueString;
-
-  /// Returns gender display string.
-  String get genderDisplay {
-    return switch (gender?.valueString) {
-      'male' => 'Male',
-      'female' => 'Female',
-      'other' => 'Other',
-      'unknown' => 'Unknown',
-      _ => '',
-    };
-  }
 }
 
 extension CodeableConceptDisplay on CodeableConcept {

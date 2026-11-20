@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// Asks for a new PIN twice and checks it against the PIN rules before
 /// handing it on.
@@ -18,14 +20,16 @@ class NewPinForm extends ConsumerStatefulWidget {
 
 class _NewPinFormState extends ConsumerState<NewPinForm> {
   String? _first;
-  String? _problem;
+  PinProblem? _problem;
+  bool _different = false;
 
   void _entered(String pin) {
     final first = _first;
     if (first == null) {
       final problem = ref.read(pinRulesProvider).check(pin);
       setState(() {
-        _problem = problem?.message;
+        _problem = problem;
+        _different = false;
         _first = problem == null ? pin : null;
       });
       return;
@@ -33,13 +37,15 @@ class _NewPinFormState extends ConsumerState<NewPinForm> {
     if (pin != first) {
       setState(() {
         _first = null;
-        _problem = 'The two PINs were different. Start again.';
+        _problem = null;
+        _different = true;
       });
       return;
     }
     setState(() {
       _first = null;
       _problem = null;
+      _different = false;
     });
     widget.onChosen(pin);
   }
@@ -47,21 +53,27 @@ class _NewPinFormState extends ConsumerState<NewPinForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final problem = switch (_problem) {
+      PinProblem.notDigits => l10n.pinNotDigits,
+      PinProblem.tooShort => l10n.pinTooShort(PinRules.minLength),
+      PinProblem.tooLong => l10n.pinTooLong(PinRules.maxLength),
+      PinProblem.common => l10n.pinCommon,
+      null => _different ? l10n.pinDifferent : null,
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          _first == null
-              ? 'Choose a PIN of 6 or more digits'
-              : 'Enter it again',
+          _first == null ? l10n.pinChoose(PinRules.minLength) : l10n.pinAgain,
           style: theme.textTheme.titleMedium,
           textAlign: TextAlign.center,
         ),
-        if (_problem != null)
+        if (problem != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              _problem!,
+              problem,
               key: const ValueKey('pin-problem'),
               style: TextStyle(color: theme.colorScheme.error),
               textAlign: TextAlign.center,

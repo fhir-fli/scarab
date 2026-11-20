@@ -12,6 +12,9 @@ import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/recovery_code.dart';
+import 'package:scarab/core/security/session_message.dart';
+
+export 'package:scarab/core/security/session_message.dart';
 
 /// Opens the device's store under a passphrase, and destroys it.
 abstract interface class StoreOpener {
@@ -111,7 +114,7 @@ class SessionController extends Notifier<SessionState> {
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
     if (account.disabled) {
-      state = current.withMessage(_disabledMessage(account));
+      state = current.withMessage(PinStopped(account.name, maxFailures));
       return;
     }
 
@@ -127,7 +130,7 @@ class SessionController extends Notifier<SessionState> {
       );
       state = SessionLocked(
         await _registry.read(),
-        message: _disabledMessage(account),
+        message: PinStopped(account.name, maxFailures),
       );
       return;
     }
@@ -157,14 +160,14 @@ class SessionController extends Notifier<SessionState> {
         );
         state = SessionLocked(
           await _registry.read(),
-          message: _disabledMessage(account),
+          message: PinStopped(account.name, maxFailures),
         );
         return;
       }
       final left = maxFailures - account.failures;
       state = SessionLocked(
         await _registry.read(),
-        message: 'Wrong PIN. $left ${left == 1 ? 'try' : 'tries'} left.',
+        message: WrongPin(left),
       );
       return;
     }
@@ -184,7 +187,7 @@ class SessionController extends Notifier<SessionState> {
 
   /// Ends the session, or a recovery session: closes the store and forgets
   /// its key.
-  Future<void> lock({String? message}) async {
+  Future<void> lock({SessionMessage? message}) async {
     final FhirStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -273,17 +276,17 @@ class SessionController extends Notifier<SessionState> {
     if (code == null) {
       // Not counted: it cannot be a code, so it is not a guess at one.
       state = current.withMessage(
-        'A recovery code has ${RecoveryCode.length} letters and digits.',
+        const RecoveryCodeMalformed(RecoveryCode.length),
       );
       return;
     }
     var record = await _registry.readRecovery();
     if (record == null) {
-      state = current.withMessage('This device has no recovery code.');
+      state = current.withMessage(const NoRecoveryCode());
       return;
     }
     if (record.disabled) {
-      state = current.withMessage(_recoveryDisabledMessage);
+      state = current.withMessage(const RecoveryCodeStopped(maxFailures));
       return;
     }
 
@@ -291,7 +294,7 @@ class SessionController extends Notifier<SessionState> {
     if (!ok) return;
     if (wrapped == null) {
       await _registry.writeRecovery(record.copyWith(disabled: true));
-      state = current.withMessage(_recoveryDisabledMessage);
+      state = current.withMessage(const RecoveryCodeStopped(maxFailures));
       return;
     }
 
@@ -310,13 +313,11 @@ class SessionController extends Notifier<SessionState> {
       if (record.failures >= maxFailures) {
         await _vault.remove(RecoveryRecord.vaultName);
         await _registry.writeRecovery(record.copyWith(disabled: true));
-        state = current.withMessage(_recoveryDisabledMessage);
+        state = current.withMessage(const RecoveryCodeStopped(maxFailures));
         return;
       }
       final left = maxFailures - record.failures;
-      state = current.withMessage(
-        'Wrong recovery code. $left ${left == 1 ? 'try' : 'tries'} left.',
-      );
+      state = current.withMessage(WrongRecoveryCode(left));
       return;
     }
 
@@ -451,7 +452,7 @@ class SessionController extends Notifier<SessionState> {
       final now = _now();
       if (now.difference(current.startedAt) >= overallLimit ||
           now.difference(_lastActivity ?? current.startedAt) >= idleLimit) {
-        await lock(message: 'The recovery session ended.');
+        await lock(message: const RecoveryEnded());
       } else {
         _schedule();
       }
@@ -460,10 +461,10 @@ class SessionController extends Notifier<SessionState> {
     if (current is! SessionUnlocked) return;
     final now = _now();
     if (now.difference(current.signedInAt) >= overallLimit) {
-      await lock(message: 'Signed out after 12 hours. Enter your PIN.');
+      await lock(message: SignedOutAfter(overallLimit.inHours));
     } else if (now.difference(_lastActivity ?? current.signedInAt) >=
         idleLimit) {
-      await lock(message: 'Locked after 15 minutes without use.');
+      await lock(message: LockedIdle(idleLimit.inMinutes));
     } else {
       _schedule();
     }
@@ -589,11 +590,11 @@ class SessionController extends Notifier<SessionState> {
     try {
       return (true, await _vault.get(name));
     } on VaultCancelled {
-      state = current.withMessage('The phone screen lock was not confirmed.');
-    } on VaultKeyInvalidated catch (e) {
-      state = current.withMessage(e.toString());
+      state = current.withMessage(const ScreenLockNotConfirmed());
+    } on VaultKeyInvalidated {
+      state = current.withMessage(const VaultKeyGone());
     } on VaultFailure catch (e) {
-      state = current.withMessage("The phone's key store failed: ${e.message}");
+      state = current.withMessage(VaultFailed(e.message));
     }
     return (false, null);
   }
@@ -617,17 +618,9 @@ class SessionController extends Notifier<SessionState> {
   void _requireGoodPin(String pin) {
     final problem = _rules.check(pin);
     if (problem != null) {
-      throw ArgumentError.value('****', 'pin', problem.message);
+      throw ArgumentError.value('****', 'pin', problem.name);
     }
   }
-
-  static const _recoveryDisabledMessage =
-      'The recovery code has stopped working after $maxFailures wrong tries. '
-      'Someone who can sign in here must make a new one (People).';
-
-  static String _disabledMessage(DeviceAccount a) =>
-      "${a.name}'s PIN has stopped working after $maxFailures wrong tries. "
-      'Ask a colleague who can sign in here to set a new one.';
 
   static final _random = Random.secure();
 
@@ -676,9 +669,9 @@ class SessionLocked extends SessionState {
   final List<DeviceAccount> accounts;
 
   /// Why the last attempt failed, or why the app locked.
-  final String? message;
+  final SessionMessage? message;
 
-  SessionLocked withMessage(String message) =>
+  SessionLocked withMessage(SessionMessage message) =>
       SessionLocked(accounts, message: message);
 }
 

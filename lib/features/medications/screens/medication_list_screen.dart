@@ -2,8 +2,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 
 @RoutePage()
 class MedicationListScreen extends ConsumerWidget {
@@ -17,9 +18,7 @@ class MedicationListScreen extends ConsumerWidget {
       body: medsAsync.when(
         data: (meds) {
           if (meds.isEmpty) {
-            return const Center(
-              child: Text('No medications recorded.'),
-            );
+            return Center(child: Text(context.l10n.noMedications));
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -31,7 +30,7 @@ class MedicationListScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(context.l10n.errorDetail('$e'))),
       ),
     );
   }
@@ -43,15 +42,7 @@ class _MedicationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final medX = medication.medicationX;
-    String name;
-    if (medX is CodeableConcept) {
-      name = medX.display;
-    } else if (medX is Reference) {
-      name = medX.display?.valueString ?? 'Medication';
-    } else {
-      name = 'Medication';
-    }
+    final name = context.l10n.medicationName(medication);
 
     final dosage = medication.dosageInstruction?.firstOrNull;
     final dosageText = dosage?.text?.valueString ?? '';
@@ -63,6 +54,7 @@ class _MedicationTile extends StatelessWidget {
         subtitle: dosageText.isNotEmpty ? Text(dosageText) : null,
         trailing: _StatusChip(
           status: medication.status.valueString ?? '',
+          label: context.l10n.medicationStatusOf(medication),
         ),
       ),
     );
@@ -70,8 +62,13 @@ class _MedicationTile extends StatelessWidget {
 }
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+  const _StatusChip({required this.status, required this.label});
+
+  /// The status code, which picks the colour.
   final String status;
+
+  /// The status in the reader's language.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +85,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        status,
+        label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
       ),
     );

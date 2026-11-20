@@ -1,0 +1,499 @@
+{
+  "@@locale": "en",
+  "appTitle": "Scarab",
+  "@appTitle": {
+    "description": "The app's name, shown by the phone in the app switcher."
+  },
+  "msgWrongPin": "Wrong PIN. {left, plural, =1{1 try} other{{left} tries}} left.",
+  "@msgWrongPin": {
+    "description": "After a wrong PIN.",
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "msgPinStopped": "{name}'s PIN has stopped working after {tries} wrong tries. Ask a colleague who can sign in here to set a new one.",
+  "@msgPinStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "msgRecoveryCodeMalformed": "A recovery code has {length} letters and digits.",
+  "@msgRecoveryCodeMalformed": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "msgNoRecoveryCode": "This device has no recovery code.",
+  "msgWrongRecoveryCode": "Wrong recovery code. {left, plural, =1{1 try} other{{left} tries}} left.",
+  "@msgWrongRecoveryCode": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "msgRecoveryCodeStopped": "The recovery code has stopped working after {tries} wrong tries. Someone who can sign in here must make a new one (People).",
+  "@msgRecoveryCodeStopped": {
+    "placeholders": {
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "msgRecoveryEnded": "The recovery session ended.",
+  "msgRecoveryFinished": "Recovery finished. Sign in with your PIN.",
+  "msgSignedOutAfter": "Signed out after {hours} hours. Enter your PIN.",
+  "@msgSignedOutAfter": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "msgLockedIdle": "Locked after {minutes} minutes without use.",
+  "@msgLockedIdle": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "msgScreenLockNotConfirmed": "The phone screen lock was not confirmed.",
+  "msgVaultKeyGone": "This phone's screen lock was removed or reset, so the key that protected the records is gone.",
+  "msgVaultFailed": "The phone's key store failed: {detail}",
+  "@msgVaultFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "pinNotDigits": "Use digits only.",
+  "pinTooShort": "Use at least {min} digits.",
+  "@pinTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "pinTooLong": "Use at most {max} digits.",
+  "@pinTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "pinCommon": "This PIN is one of the most often chosen. Pick another.",
+  "pinDifferent": "The two PINs were different. Start again.",
+  "pinChoose": "Choose a PIN of {min} or more digits",
+  "@pinChoose": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "pinAgain": "Enter it again",
+  "pinDelete": "Delete",
+  "@pinDelete": {
+    "description": "PIN pad key that removes the last digit."
+  },
+  "pinOk": "OK",
+  "@pinOk": {
+    "description": "PIN pad key that submits the PIN."
+  },
+  "pinEntered": "{count, plural, =0{No digits entered} =1{1 digit entered} other{{count} digits entered}}",
+  "@pinEntered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unavailableTitle": "This phone cannot keep records safe yet",
+  "unavailableNoScreenLock": "Set a screen lock (a PIN, pattern or password) in the phone settings, then open Scarab again.",
+  "unavailableNoHardware": "This phone has no security hardware to hold the key that protects the records. Use another phone.",
+  "unavailableNoHardwareOn": "This phone has no security hardware to hold the key that protects the records ({platform}). Use another phone.",
+  "@unavailableNoHardwareOn": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTitle": "Set up this device",
+  "setupBody": "You will be its first user. You can add colleagues after.",
+  "setupYourName": "Your name",
+  "setupNameFirst": "Enter your name first.",
+  "screenLockTryAgain": "The phone screen lock was not confirmed. Try again.",
+  "setupFailed": "Could not create the account: {detail}",
+  "@setupFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "signInWhoAreYou": "Who are you?",
+  "signInNotYou": "Not you? Choose another person",
+  "signInPinStopped": "{name}'s PIN has stopped working. Ask a colleague who can sign in here to set a new one.",
+  "@signInPinStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signInPinStoppedShort": "PIN stopped",
+  "signInUseRecoveryCode": "Nobody can sign in? Use the recovery code",
+  "recoveryCodeTitle": "Recovery code",
+  "peopleTitle": "People on this device",
+  "peopleRecoveryNone": "None on this phone. Make one.",
+  "peopleRecoveryStopped": "Stopped after too many wrong tries. Make a new one.",
+  "peopleRecoveryNotRecorded": "Never written down. Make a new one.",
+  "peopleRecoveryWorksFailures": "Works. {count, plural, =1{1 wrong try} other{{count} wrong tries}} since last use.",
+  "@peopleRecoveryWorksFailures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peopleRecoveryWorks": "Works.",
+  "peopleMakeCode": "Make a new code",
+  "peopleAddPerson": "Add a person",
+  "peoplePinStopped": "PIN stopped after too many wrong tries",
+  "peopleWrongPins": "{count, plural, =1{1 wrong PIN try} other{{count} wrong PIN tries}}",
+  "@peopleWrongPins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peopleCanSignIn": "Can sign in",
+  "peopleSetNewPin": "Set new PIN",
+  "addPersonBody": "Hand the phone to them to choose their own PIN.",
+  "addPersonTheirName": "Their name",
+  "addPersonNameFirst": "Enter their name first.",
+  "addPersonFailed": "Could not add them: {detail}",
+  "@addPersonFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPinTitle": "New PIN for {name}",
+  "@resetPinTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPinBody": "Hand the phone to {name} to choose their PIN.",
+  "@resetPinBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPinFailed": "Could not set the PIN: {detail}",
+  "@resetPinFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "languageName": "English",
+  "@languageName": {
+    "description": "This language's name, written in this language (its endonym). Shown in the language list so a reader finds their own language."
+  },
+  "languageNameOf": "{code, select, en{English} es{Spanish} ar{Arabic} fr{French} other{{code}}}",
+  "@languageNameOf": {
+    "description": "The name, in this language, of the language with this code. Add a case for every language the app has.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "languageTitle": "Language",
+  "recoveryWriteTitle": "Write down the recovery code",
+  "recoveryWriteBody": "If nobody can sign in on this phone, this code is the only way back to its records. Write it on paper and give it to your supervisor. Keep it away from the phone. It is shown only now.",
+  "recoveryWriteCheck": "Type the last {count} characters from your paper",
+  "@recoveryWriteCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recoveryWriteDone": "I have written it down",
+  "noticesTitle": "The recovery code was used",
+  "noticesSince": "Since you last signed in, on this phone:",
+  "noticeUsed": "The recovery code was used. A new code was issued.",
+  "noticePinSet": "With the recovery code, a new PIN was set for {name}.",
+  "@noticePinSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeAdded": "With the recovery code, {name} was added.",
+  "@noticeAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeReplaced": "Recovery code replaced by {name}.",
+  "@noticeReplaced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeOther": "Recovery code event.",
+  "noticeAt": "{what} ({when})",
+  "@noticeAt": {
+    "description": "A notice followed by the date and time it happened.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesTellSupervisor": "If you do not know why, tell your supervisor.",
+  "noticesRead": "I have read this",
+  "recoveryEntryBody": "Use this only when nobody can sign in. Every person on this phone will be told it was used.",
+  "recoveryEntryOpen": "Open with the code",
+  "recoveryEntryBack": "Back to sign in",
+  "recoveryTitle": "Recovery",
+  "recoveryBody": "Set a new PIN for someone, or add a person. Then finish, and sign in as usual.",
+  "recoveryFinish": "Finish",
+  "someone": "someone",
+  "@someone": {
+    "description": "Stands for a person whose name was not recorded."
+  },
+  "errorDetail": "Error: {detail}",
+  "@errorDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "loading": "Loading...",
+  "cancel": "Cancel",
+  "add": "Add",
+  "create": "Create",
+  "rename": "Rename",
+  "delete": "Delete",
+  "untitled": "Untitled",
+  "unknownName": "Unknown",
+  "@unknownName": {
+    "description": "Shown for a patient with no recorded name."
+  },
+  "gender": "{code, select, male{Male} female{Female} unknown{Unknown} other{Other}}",
+  "@gender": {
+    "description": "AdministrativeGender display (hl7.org/fhir/administrative-gender). The code 'other' falls to the select's own other case.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "dobLabel": "DOB: {date}",
+  "@dobLabel": {
+    "description": "Date of birth, in the patient banner.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mrnLabel": "MRN: {mrn}",
+  "@mrnLabel": {
+    "description": "Medical record number, in the patient banner.",
+    "placeholders": {
+      "mrn": {
+        "type": "String"
+      }
+    }
+  },
+  "noneRecorded": "None recorded",
+  "addItem": "Add {title}",
+  "@addItem": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "tabSummary": "Summary",
+  "tabProblems": "Problems",
+  "tabMeds": "Meds",
+  "tabAllergies": "Allergies",
+  "tabVitals": "Vitals",
+  "tabNotes": "Notes",
+  "patientTitle": "Patient",
+  "patientLoadFailed": "Error loading patient: {detail}",
+  "@patientLoadFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTitle": "Clinical Notes",
+  "notesComing": "Coming in Phase 2 — APSO note editor.",
+  "noVitals": "No vitals recorded.",
+  "noProblems": "No problems recorded.",
+  "problemsActive": "Active",
+  "problemsResolved": "Resolved",
+  "addProblemTooltip": "Add problem",
+  "unknownCondition": "Unknown condition",
+  "recordedOn": "Recorded: {date}",
+  "@recordedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "conditionStatus": "{code, select, active{Active} recurrence{Recurrence} relapse{Relapse} inactive{Inactive} remission{Remission} resolved{Resolved} other{{code}}}",
+  "@conditionStatus": {
+    "description": "Condition clinical status (CodeSystem condition-clinical, R4B).",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "addProblemTitle": "Add Problem",
+  "addProblemLabel": "Problem description",
+  "addProblemHint": "e.g. Type 2 Diabetes Mellitus",
+  "noMedications": "No medications recorded.",
+  "medication": "Medication",
+  "@medication": {
+    "description": "Shown for a medication with no name recorded."
+  },
+  "medicationStatus": "{code, select, active{Active} on_hold{On Hold} cancelled{Cancelled} completed{Completed} entered_in_error{Entered in Error} stopped{Stopped} draft{Draft} unknown{Unknown} other{{code}}}",
+  "@medicationStatus": {
+    "description": "MedicationRequest status (CodeSystem medicationrequest-status, R4B); a hyphen in a code is passed as an underscore.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "noAllergies": "No allergies recorded.",
+  "addAllergyTooltip": "Add allergy",
+  "unknownAllergen": "Unknown allergen",
+  "reactions": "Reactions: {list}",
+  "@reactions": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "addAllergyTitle": "Add Allergy",
+  "addAllergyLabel": "Allergen",
+  "addAllergyHint": "e.g. Penicillin",
+  "summaryActiveProblems": "Active Problems",
+  "summaryCurrentMedications": "Current Medications",
+  "summaryAllergies": "Allergies",
+  "summaryRecentVitals": "Recent Vitals",
+  "criticalityHighShort": "High",
+  "criticalityLowShort": "Low",
+  "loadFailed": "Failed to load: {detail}",
+  "@loadFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "hubNewList": "New List",
+  "hubPeople": "People on this device",
+  "hubLock": "Lock",
+  "hubSearchHint": "Search patients...",
+  "hubFirstList": "Create your first patient list",
+  "hubMyLists": "My Lists",
+  "hubRecent": "Recent",
+  "hubSelectList": "Select a list",
+  "hubListEmpty": "No patients in \"{title}\".\nSearch for patients and add them.",
+  "@hubListEmpty": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "hubListEmptyShort": "No patients in \"{title}\"",
+  "@hubListEmptyShort": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "hubThisList": "this list",
+  "hubNoRecent": "No recent patients.\nOpen a patient chart to see them here.",
+  "hubSearchError": "Search error: {detail}",
+  "@hubSearchError": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "hubNoResults": "No results found",
+  "hubAddToList": "Add to list",
+  "hubSelectListFirst": "Select a list first",
+  "createListTitle": "New Patient List",
+  "createListLabel": "List name",
+  "createListHint": "e.g. Monday Clinic",
+  "renameListTitle": "Rename List",
+  "renameListLabel": "New name",
+  "deleteListTitle": "Delete List",
+  "deleteListBody": "Delete \"{title}\"? This cannot be undone.",
+  "@deleteListBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyCriticality": "{code, select, low{Low Risk} high{High Risk} unable_to_assess{Unable to Assess Risk} other{{code}}}",
+  "@allergyCriticality": {
+    "description": "AllergyIntolerance criticality (CodeSystem allergy-intolerance-criticality, R4B); a hyphen in a code is passed as an underscore.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -20,8 +20,14 @@ dependencies:
       path: packages/fhirant_db
   flutter:
     sdk: flutter
+  # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
+  # The generated code imports flutter_localizations; the app itself takes
+  # its Material and widget localizations from material_ui.
+  flutter_localizations:
+    sdk: flutter
   flutter_riverpod: ^3.2.1
   http: ^1.6.0
+  intl: ^0.20.2
   material_ui: ^1.11.1
   path_provider: ^2.1.5
   sqlite3: ^3.1.5
@@ -44,6 +50,7 @@ hooks:
       source: sqlite3mc
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/pin_blocklist.txt

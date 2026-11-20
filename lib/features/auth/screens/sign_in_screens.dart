@@ -4,8 +4,11 @@ import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
+import 'package:scarab/features/auth/session_message_text.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
+import 'package:scarab/features/language/language_screen.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// Scrollable, centred, at most phone width: every sign-in screen.
 class SignInFrame extends StatelessWidget {
@@ -67,26 +70,23 @@ class UnavailableScreen extends StatelessWidget {
   final VaultStatus status;
 
   @override
-  Widget build(BuildContext context) => SignInFrame(
-    children: [
-      signInTitle(context, 'This phone cannot keep records safe yet'),
-      const SizedBox(height: 16),
-      if (!status.screenLockSet)
-        const Text(
-          'Set a screen lock (a PIN, pattern or password) in the phone '
-          'settings, then open Scarab again.',
-          textAlign: TextAlign.center,
-        )
-      else
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SignInFrame(
+      children: [
+        signInTitle(context, l10n.unavailableTitle),
+        const SizedBox(height: 16),
         Text(
-          'This phone has no security hardware to hold the key that '
-          'protects the records'
-          '${status.platform.isEmpty ? '' : ' (${status.platform})'}. '
-          'Use another phone.',
+          !status.screenLockSet
+              ? l10n.unavailableNoScreenLock
+              : status.platform.isEmpty
+              ? l10n.unavailableNoHardware
+              : l10n.unavailableNoHardwareOn(status.platform),
           textAlign: TextAlign.center,
         ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// A new device: the first person makes their account.
@@ -109,9 +109,10 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
   }
 
   Future<void> _create(String pin) async {
+    final l10n = context.l10n;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter your name first.');
+      setState(() => _error = l10n.setupNameFirst);
       return;
     }
     setState(() {
@@ -127,35 +128,36 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
         setState(() {
           _busy = false;
           _error = e is VaultCancelled
-              ? 'The phone screen lock was not confirmed. Try again.'
-              : 'Could not create the account: $e';
+              ? l10n.screenLockTryAgain
+              : l10n.setupFailed('$e');
         });
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => SignInFrame(
-    children: [
-      signInTitle(context, 'Set up this device'),
-      const SizedBox(height: 8),
-      const Text(
-        'You will be its first user. You can add colleagues after.',
-        textAlign: TextAlign.center,
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        key: const ValueKey('first-account-name'),
-        controller: _name,
-        enabled: !_busy,
-        decoration: const InputDecoration(labelText: 'Your name'),
-        textCapitalization: TextCapitalization.words,
-      ),
-      _message(context, _error),
-      const SizedBox(height: 16),
-      NewPinForm(onChosen: _create, busy: _busy),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SignInFrame(
+      children: [
+        const LanguageButton(),
+        signInTitle(context, l10n.setupTitle),
+        const SizedBox(height: 8),
+        Text(l10n.setupBody, textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('first-account-name'),
+          controller: _name,
+          enabled: !_busy,
+          decoration: InputDecoration(labelText: l10n.setupYourName),
+          textCapitalization: TextCapitalization.words,
+        ),
+        _message(context, _error),
+        const SizedBox(height: 16),
+        NewPinForm(onChosen: _create, busy: _busy),
+      ],
+    );
+  }
 }
 
 /// Choose who you are, then enter your PIN.
@@ -178,13 +180,18 @@ class _SignInState extends ConsumerState<SignInScreen> {
   /// nor a code message on the PIN pad.
   bool _lastTryWasCode = false;
 
-  String? get _pinMessage => _lastTryWasCode ? null : widget.locked.message;
-  String? get _codeMessage => _lastTryWasCode ? widget.locked.message : null;
+  String? _text(SessionMessage? m) =>
+      m == null ? null : sessionMessageText(context.l10n, m);
+
+  String? get _pinMessage =>
+      _lastTryWasCode ? null : _text(widget.locked.message);
+  String? get _codeMessage =>
+      _lastTryWasCode ? _text(widget.locked.message) : null;
 
   Widget get _codeLink => TextButton(
     key: const ValueKey('use-recovery-code'),
     onPressed: _busy ? null : () => setState(() => _useCode = true),
-    child: const Text('Nobody can sign in? Use the recovery code'),
+    child: Text(context.l10n.signInUseRecoveryCode),
   );
 
   Future<void> _unlock(String pin) async {
@@ -198,6 +205,7 @@ class _SignInState extends ConsumerState<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final accounts = widget.locked.accounts;
     final chosen =
         accounts.where((a) => a.id == _chosenId).firstOrNull ??
@@ -207,7 +215,7 @@ class _SignInState extends ConsumerState<SignInScreen> {
     if (_useCode) {
       return SignInFrame(
         children: [
-          signInTitle(context, 'Recovery code'),
+          signInTitle(context, l10n.recoveryCodeTitle),
           _message(context, _codeMessage),
           const SizedBox(height: 8),
           RecoveryEntry(
@@ -224,7 +232,8 @@ class _SignInState extends ConsumerState<SignInScreen> {
     if (chosen == null) {
       return SignInFrame(
         children: [
-          signInTitle(context, 'Who are you?'),
+          const LanguageButton(),
+          signInTitle(context, l10n.signInWhoAreYou),
           _message(context, _pinMessage),
           const SizedBox(height: 8),
           for (final a in accounts)
@@ -246,14 +255,13 @@ class _SignInState extends ConsumerState<SignInScreen> {
         if (accounts.length > 1)
           TextButton(
             onPressed: _busy ? null : () => setState(() => _chosenId = null),
-            child: const Text('Not you? Choose another person'),
+            child: Text(l10n.signInNotYou),
           ),
         _message(context, _pinMessage),
         const SizedBox(height: 8),
         if (chosen.disabled && _pinMessage == null)
           Text(
-            "${chosen.name}'s PIN has stopped working. Ask a colleague who "
-            'can sign in here to set a new one.',
+            l10n.signInPinStopped(chosen.name),
             textAlign: TextAlign.center,
           )
         else if (!chosen.disabled)
@@ -278,7 +286,9 @@ class _AccountRow extends StatelessWidget {
       minVerticalPadding: 16,
       leading: const Icon(Icons.person_outline),
       title: Text(account.name),
-      subtitle: account.disabled ? const Text('PIN stopped') : null,
+      subtitle: account.disabled
+          ? Text(context.l10n.signInPinStoppedShort)
+          : null,
       onTap: onTap,
     ),
   );
@@ -316,9 +326,7 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
     } on VaultCancelled {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('The phone screen lock was not confirmed.'),
-          ),
+          SnackBar(content: Text(context.l10n.msgScreenLockNotConfirmed)),
         );
       }
     }
@@ -329,28 +337,25 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
     future: _recovery,
     builder: (context, snap) {
       final r = snap.data;
-      return Card(
-        child: ListTile(
-          leading: const Icon(Icons.key_outlined),
-          title: const Text('Recovery code'),
-          subtitle: Text(
-            snap.connectionState != ConnectionState.done
-                ? ''
-                : r == null
-                ? 'None on this phone. Make one.'
-                : r.disabled
-                ? 'Stopped after too many wrong tries. Make a new one.'
-                : !r.recorded
-                ? 'Never written down. Make a new one.'
-                : r.failures > 0
-                ? 'Works. ${r.failures} wrong tries since last use.'
-                : 'Works.',
-          ),
-          trailing: TextButton(
-            key: const ValueKey('make-recovery-code'),
-            onPressed: _newCode,
-            child: const Text('Make a new code'),
-          ),
+      final l10n = context.l10n;
+      return ActionCard(
+        leading: const Icon(Icons.key_outlined),
+        title: l10n.recoveryCodeTitle,
+        subtitle: snap.connectionState != ConnectionState.done
+            ? ''
+            : r == null
+            ? l10n.peopleRecoveryNone
+            : r.disabled
+            ? l10n.peopleRecoveryStopped
+            : !r.recorded
+            ? l10n.peopleRecoveryNotRecorded
+            : r.failures > 0
+            ? l10n.peopleRecoveryWorksFailures(r.failures)
+            : l10n.peopleRecoveryWorks,
+        action: TextButton(
+          key: const ValueKey('make-recovery-code'),
+          onPressed: _newCode,
+          child: Text(l10n.peopleMakeCode),
         ),
       );
     },
@@ -358,10 +363,13 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('People on this device')),
+    appBar: AppBar(
+      title: Text(context.l10n.peopleTitle),
+      actions: const [LanguageButton()],
+    ),
     floatingActionButton: FloatingActionButton.extended(
       icon: const Icon(Icons.person_add_alt),
-      label: const Text('Add a person'),
+      label: Text(context.l10n.peopleAddPerson),
       onPressed: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -385,32 +393,28 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
             _recoveryCard(),
             const SizedBox(height: 8),
             for (final a in accounts)
-              Card(
-                child: ListTile(
-                  title: Text(a.name),
-                  subtitle: Text(
-                    a.disabled
-                        ? 'PIN stopped after too many wrong tries'
-                        : a.failures > 0
-                        ? '${a.failures} wrong PIN tries'
-                        : 'Can sign in',
-                  ),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ResetPinScreen(
-                            account: a,
-                            onReset: (pin) => ref
-                                .read(sessionProvider.notifier)
-                                .resetPin(accountId: a.id, newPin: pin),
-                          ),
+              ActionCard(
+                title: a.name,
+                subtitle: a.disabled
+                    ? context.l10n.peoplePinStopped
+                    : a.failures > 0
+                    ? context.l10n.peopleWrongPins(a.failures)
+                    : context.l10n.peopleCanSignIn,
+                action: TextButton(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ResetPinScreen(
+                          account: a,
+                          onReset: (pin) => ref
+                              .read(sessionProvider.notifier)
+                              .resetPin(accountId: a.id, newPin: pin),
                         ),
-                      );
-                      _reload();
-                    },
-                    child: const Text('Set new PIN'),
-                  ),
+                      ),
+                    );
+                    _reload();
+                  },
+                  child: Text(context.l10n.peopleSetNewPin),
                 ),
               ),
           ],
@@ -442,9 +446,10 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
   }
 
   Future<void> _add(String pin) async {
+    final l10n = context.l10n;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter their name first.');
+      setState(() => _error = l10n.addPersonNameFirst);
       return;
     }
     setState(() => _busy = true);
@@ -456,8 +461,8 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
         setState(() {
           _busy = false;
           _error = e is VaultCancelled
-              ? 'The phone screen lock was not confirmed. Try again.'
-              : 'Could not add them: $e';
+              ? l10n.screenLockTryAgain
+              : l10n.addPersonFailed('$e');
         });
       }
     }
@@ -465,21 +470,20 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Add a person')),
+    appBar: AppBar(title: Text(context.l10n.peopleAddPerson)),
     body: SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Hand the phone to them to choose their own PIN.',
-            textAlign: TextAlign.center,
-          ),
+          Text(context.l10n.addPersonBody, textAlign: TextAlign.center),
           const SizedBox(height: 12),
           TextField(
             controller: _name,
             enabled: !_busy,
-            decoration: const InputDecoration(labelText: 'Their name'),
+            decoration: InputDecoration(
+              labelText: context.l10n.addPersonTheirName,
+            ),
             textCapitalization: TextCapitalization.words,
           ),
           _message(context, _error),
@@ -512,6 +516,7 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
   String? _error;
 
   Future<void> _reset(String pin) async {
+    final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       await widget.onReset(pin);
@@ -521,8 +526,8 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
         setState(() {
           _busy = false;
           _error = e is VaultCancelled
-              ? 'The phone screen lock was not confirmed. Try again.'
-              : 'Could not set the PIN: $e';
+              ? l10n.screenLockTryAgain
+              : l10n.resetPinFailed('$e');
         });
       }
     }
@@ -530,14 +535,16 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('New PIN for ${widget.account.name}')),
+    appBar: AppBar(
+      title: Text(context.l10n.resetPinTitle(widget.account.name)),
+    ),
     body: SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Hand the phone to ${widget.account.name} to choose their PIN.',
+            context.l10n.resetPinBody(widget.account.name),
             textAlign: TextAlign.center,
           ),
           _message(context, _error),
@@ -545,6 +552,46 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
           NewPinForm(onChosen: _reset, busy: _busy),
         ],
       ),
+    ),
+  );
+}
+
+/// A card with a title, a line under it, and an action. The action sits
+/// below, not beside, so a long label in any language leaves the title its
+/// width (a ListTile's trailing button took the whole row in Spanish on a
+/// 360-wide phone).
+class ActionCard extends StatelessWidget {
+  const ActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    this.leading,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget action;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: leading,
+          title: Text(title),
+          subtitle: Text(subtitle),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: action,
+          ),
+        ),
+      ],
     ),
   );
 }

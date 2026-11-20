@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 class CreateListDialog extends StatefulWidget {
   const CreateListDialog({super.key});
@@ -19,24 +20,24 @@ class _CreateListDialogState extends State<CreateListDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('New Patient List'),
+      title: Text(context.l10n.createListTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'List name',
-          hintText: 'e.g. Monday Clinic',
+        decoration: InputDecoration(
+          labelText: context.l10n.createListLabel,
+          hintText: context.l10n.createListHint,
         ),
         onSubmitted: (_) => _submit(),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Create'),
+          child: Text(context.l10n.create),
         ),
       ],
     );

@@ -18,6 +18,12 @@ import 'package:fhir_r4/fhir_r4.dart';
 /// - subtype DCM 110129 "Security Configuration" for a replaced code.
 /// Shape follows the base example `audit-event-example-logout.json`
 /// (agent type extra-security-role-type `humanuser`, action E, outcome 0).
+///
+/// No sentence is stored: what happened is in the codes, and each reader
+/// is told it in their own language (bumblebee ADR-015). Whether a person
+/// was added or given a new PIN is `entity.lifecycle`, from the bound value
+/// set `object-lifecycle-events` (`CodeSystem-dicom-audit-lifecycle.json`,
+/// read 2026-11-20): 1 "Origination / Creation", 3 "Amendment".
 abstract final class RecoveryAudit {
   static const dcm = 'http://dicom.nema.org/resources/ontology/DCM';
 
@@ -32,9 +38,6 @@ abstract final class RecoveryAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    outcomeDesc: FhirString(
-      'The recovery code was used. A new code was issued.',
-    ),
     agent: [_holder],
     source: _source,
   );
@@ -52,14 +55,15 @@ abstract final class RecoveryAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    outcomeDesc: FhirString(
-      added
-          ? 'With the recovery code, $name was added.'
-          : 'With the recovery code, a new PIN was set for $name.',
-    ),
     agent: [_holder],
     source: _source,
-    entity: [_person(practitionerId, name)],
+    entity: [
+      _person(
+        practitionerId,
+        name,
+        added ? _lifecycle('1', 'Origination / Creation') : _amended,
+      ),
+    ],
   );
 
   /// The code was replaced by [practitionerId], who was signed in.
@@ -73,7 +77,6 @@ abstract final class RecoveryAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    outcomeDesc: FhirString('Recovery code replaced by $name.'),
     agent: [
       AuditEventAgent(
         type: _humanUser,
@@ -88,18 +91,44 @@ abstract final class RecoveryAudit {
     source: _source,
   );
 
-  /// What a person is told about [event] at sign-in.
-  static String describe(AuditEvent event) {
-    final when = event.recorded.valueDateTime?.toLocal();
-    final what = event.outcomeDesc?.valueString ?? 'Recovery code event.';
-    return when == null ? what : '$what (${_date(when)})';
+  /// What a person is told about [event] at sign-in, read from its codes.
+  static RecoveryNotice notice(AuditEvent event) {
+    final subtype = event.subtype
+        ?.where((c) => c.system?.valueString == dcm)
+        .map((c) => c.code?.valueString)
+        .firstOrNull;
+    final entity = event.entity?.firstOrNull;
+    final agent = event.agent.firstOrNull;
+    final lifecycle = entity?.lifecycle;
+    final kind = switch (subtype) {
+      '110127' => RecoveryNoticeKind.used,
+      '110129' => RecoveryNoticeKind.replaced,
+      '110137'
+          when lifecycle?.system?.valueString == _lifecycleSystem &&
+              lifecycle?.code?.valueString == '1' =>
+        RecoveryNoticeKind.added,
+      '110137' => RecoveryNoticeKind.pinSet,
+      _ => RecoveryNoticeKind.other,
+    };
+    return RecoveryNotice(
+      kind: kind,
+      at: event.recorded.valueDateTime?.toLocal(),
+      name: kind == RecoveryNoticeKind.replaced
+          ? agent?.who?.display?.valueString ?? agent?.name?.valueString
+          : entity?.what?.display?.valueString,
+    );
   }
 
-  static String _date(DateTime t) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${t.year}-${two(t.month)}-${two(t.day)} '
-        '${two(t.hour)}:${two(t.minute)}';
-  }
+  static const _lifecycleSystem =
+      'http://terminology.hl7.org/CodeSystem/dicom-audit-lifecycle';
+
+  static Coding _lifecycle(String code, String display) => Coding(
+    system: FhirUri(_lifecycleSystem),
+    code: FhirCode(code),
+    display: FhirString(display),
+  );
+
+  static final Coding _amended = _lifecycle('3', 'Amendment');
 
   static Coding _coding(String code, String display) => Coding(
     system: FhirUri(dcm),
@@ -138,11 +167,28 @@ abstract final class RecoveryAudit {
     ],
   );
 
-  static AuditEventEntity _person(String practitionerId, String name) =>
-      AuditEventEntity(
-        what: Reference(
-          reference: FhirString('Practitioner/$practitionerId'),
-          display: FhirString(name),
-        ),
-      );
+  static AuditEventEntity _person(
+    String practitionerId,
+    String name,
+    Coding lifecycle,
+  ) => AuditEventEntity(
+    what: Reference(
+      reference: FhirString('Practitioner/$practitionerId'),
+      display: FhirString(name),
+    ),
+    lifecycle: lifecycle,
+  );
+}
+
+/// What a recovery AuditEvent says happened.
+enum RecoveryNoticeKind { used, pinSet, added, replaced, other }
+
+/// A recovery AuditEvent, read for showing: [name] is the person a PIN was
+/// set for or who was added, or who replaced the code.
+class RecoveryNotice {
+  const RecoveryNotice({required this.kind, this.at, this.name});
+
+  final RecoveryNoticeKind kind;
+  final DateTime? at;
+  final String? name;
 }

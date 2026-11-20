@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/widgets/resource_list.dart';
 
 @RoutePage()
@@ -38,17 +40,21 @@ class _ProblemsSection extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: problemsAsync.when(
           data: (problems) => ResourceListSection<Condition>(
-            title: 'Active Problems',
+            title: context.l10n.summaryActiveProblems,
             items: problems,
             itemBuilder: (context, condition) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
-                condition.code?.display ?? 'Unknown condition',
+                condition.code?.display ?? context.l10n.unknownCondition,
               ),
             ),
           ),
-          loading: () => const _SectionLoading(title: 'Active Problems'),
-          error: (e, _) => _SectionError(title: 'Active Problems', error: e),
+          loading: () =>
+              _SectionLoading(title: context.l10n.summaryActiveProblems),
+          error: (e, _) => _SectionError(
+            title: context.l10n.summaryActiveProblems,
+            error: e,
+          ),
         ),
       ),
     );
@@ -66,31 +72,25 @@ class _MedicationsSection extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: medsAsync.when(
           data: (meds) => ResourceListSection<MedicationRequest>(
-            title: 'Current Medications',
+            title: context.l10n.summaryCurrentMedications,
             items: meds,
             itemBuilder: (context, med) {
-              final display = _medicationDisplay(med);
+              final display = context.l10n.medicationName(med);
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(display),
               );
             },
           ),
-          loading: () => const _SectionLoading(title: 'Current Medications'),
-          error: (e, _) =>
-              _SectionError(title: 'Current Medications', error: e),
+          loading: () =>
+              _SectionLoading(title: context.l10n.summaryCurrentMedications),
+          error: (e, _) => _SectionError(
+            title: context.l10n.summaryCurrentMedications,
+            error: e,
+          ),
         ),
       ),
     );
-  }
-
-  String _medicationDisplay(MedicationRequest med) {
-    final medX = med.medicationX;
-    if (medX is CodeableConcept) return medX.display;
-    if (medX is Reference) {
-      return medX.display?.valueString ?? 'Medication';
-    }
-    return 'Medication';
   }
 }
 
@@ -105,7 +105,7 @@ class _AllergiesSection extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: allergiesAsync.when(
           data: (allergies) => ResourceListSection<AllergyIntolerance>(
-            title: 'Allergies',
+            title: context.l10n.summaryAllergies,
             items: allergies,
             itemBuilder: (context, allergy) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -113,7 +113,7 @@ class _AllergiesSection extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      allergy.code?.display ?? 'Unknown allergen',
+                      allergy.code?.display ?? context.l10n.unknownAllergen,
                     ),
                   ),
                   if (allergy.criticality != null)
@@ -124,8 +124,9 @@ class _AllergiesSection extends ConsumerWidget {
               ),
             ),
           ),
-          loading: () => const _SectionLoading(title: 'Allergies'),
-          error: (e, _) => _SectionError(title: 'Allergies', error: e),
+          loading: () => _SectionLoading(title: context.l10n.summaryAllergies),
+          error: (e, _) =>
+              _SectionError(title: context.l10n.summaryAllergies, error: e),
         ),
       ),
     );
@@ -143,7 +144,7 @@ class _VitalsSection extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: vitalsAsync.when(
           data: (vitals) => ResourceListSection<Observation>(
-            title: 'Recent Vitals',
+            title: context.l10n.summaryRecentVitals,
             items: vitals,
             itemBuilder: (context, obs) {
               final name = obs.code.display;
@@ -165,8 +166,10 @@ class _VitalsSection extends ConsumerWidget {
               );
             },
           ),
-          loading: () => const _SectionLoading(title: 'Recent Vitals'),
-          error: (e, _) => _SectionError(title: 'Recent Vitals', error: e),
+          loading: () =>
+              _SectionLoading(title: context.l10n.summaryRecentVitals),
+          error: (e, _) =>
+              _SectionError(title: context.l10n.summaryRecentVitals, error: e),
         ),
       ),
     );
@@ -195,8 +198,14 @@ class _CriticalityBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final critValue = criticality.valueString;
     final (label, color) = switch (critValue) {
-      'high' => ('High', Theme.of(context).colorScheme.error),
-      'low' => ('Low', Theme.of(context).colorScheme.tertiary),
+      'high' => (
+        context.l10n.criticalityHighShort,
+        Theme.of(context).colorScheme.error,
+      ),
+      'low' => (
+        context.l10n.criticalityLowShort,
+        Theme.of(context).colorScheme.tertiary,
+      ),
       _ => ('', Theme.of(context).colorScheme.outline),
     };
     if (label.isEmpty) return const SizedBox.shrink();
@@ -257,7 +266,7 @@ class _SectionError extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Failed to load: $error',
+          context.l10n.loadFailed('$error'),
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
       ],

@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/language/language_screen.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// The app shows records only while someone is signed in. Otherwise it is
 /// one of the sign-in screens, and no screen that reads records exists.
@@ -43,6 +46,17 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
+    final chosen = ref.watch(languageChoiceProvider);
+    // No language is first (bumblebee ADR-015): with no choice made and
+    // none of the phone's languages here, the reader picks one before
+    // anything else.
+    final pickFirst =
+        chosen == null &&
+        matchSupported(
+              WidgetsBinding.instance.platformDispatcher.locales,
+              AppLocalizations.supportedLocales,
+            ) ==
+            null;
     // A new recovery code, or recovery notices not yet read, come before
     // any screen with records.
     final Widget? cover = switch (session) {
@@ -53,16 +67,19 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
         RecoveryNoticesScreen(notices: notices),
       _ => null,
     };
-    if (session is SessionUnlocked && cover == null) {
+    if (session is SessionUnlocked && cover == null && !pickFirst) {
       // Keyed by the sign-in, so every sign-in starts at the hub with a
       // fresh router and nothing left from the last person's screens.
       return _SignedInApp(key: ValueKey(session.signedInAt));
     }
     return MaterialApp(
-      title: 'Scarab',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       theme: ScarabTheme.light(),
       darkTheme: ScarabTheme.dark(),
       debugShowCheckedModeBanner: false,
+      locale: chosen,
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       // A touch is use while signed in or recovering (touch ignores the
       // rest), so writing a code down does not run into the idle lock.
       builder: (context, child) => Listener(
@@ -70,14 +87,18 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
         onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
         child: child,
       ),
-      home: switch (session) {
-        SessionStarting() => const StartingScreen(),
-        SessionUnavailable(:final status) => UnavailableScreen(status: status),
-        SessionNeedsFirstAccount() => const FirstAccountScreen(),
-        final SessionLocked locked => SignInScreen(locked: locked),
-        final SessionRecovering r => RecoveryScreen(session: r),
-        SessionUnlocked() => cover!,
-      },
+      home: pickFirst
+          ? const LanguageScreen()
+          : switch (session) {
+              SessionStarting() => const StartingScreen(),
+              SessionUnavailable(:final status) => UnavailableScreen(
+                status: status,
+              ),
+              SessionNeedsFirstAccount() => const FirstAccountScreen(),
+              final SessionLocked locked => SignInScreen(locked: locked),
+              final SessionRecovering r => RecoveryScreen(session: r),
+              SessionUnlocked() => cover!,
+            },
     );
   }
 }
@@ -94,9 +115,12 @@ class _SignedInAppState extends ConsumerState<_SignedInApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'Scarab',
+    onGenerateTitle: (context) => context.l10n.appTitle,
     theme: ScarabTheme.light(),
     darkTheme: ScarabTheme.dark(),
+    locale: ref.watch(languageChoiceProvider),
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     routerConfig: _router.config(),
     debugShowCheckedModeBanner: false,
     // Any touch anywhere is use: it restarts the 15-minute idle clock.

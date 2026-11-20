@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/problems/providers/problems_provider.dart';
 import 'package:scarab/features/problems/screens/problem_list_screen.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -14,7 +15,11 @@ void main() {
         overrides: [
           allProblemsProvider.overrideWith((_) async => problems),
         ],
-        child: const MaterialApp(home: ProblemListScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProblemListScreen(),
+        ),
       );
     }
 
@@ -38,7 +43,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Active'), findsOneWidget);
+      // The section heading, and the problem's own clinical status.
+      expect(find.text('Active'), findsNWidgets(2));
       expect(find.text('Hypertension'), findsOneWidget);
     });
 
@@ -57,7 +63,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Resolved'), findsOneWidget);
+      // The section heading, and the problem's own clinical status.
+      expect(find.text('Resolved'), findsNWidgets(2));
       expect(find.text('Old Issue'), findsOneWidget);
     });
 
@@ -81,9 +88,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Active'), findsOneWidget);
+      // The section heading, and the problem's own clinical status.
+      expect(find.text('Active'), findsNWidgets(2));
       expect(find.text('Active One'), findsOneWidget);
-      expect(find.text('Resolved'), findsOneWidget);
+      // The section heading, and the problem's own clinical status.
+      expect(find.text('Resolved'), findsNWidgets(2));
       expect(find.text('Resolved One'), findsOneWidget);
     });
 

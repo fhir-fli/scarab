@@ -214,7 +214,7 @@ void main() {
 
         await _ctl(c).unlock(accountId: id, pin: otherPin);
         final s = _state(c) as SessionLocked;
-        expect(s.message, 'Wrong PIN. 9 tries left.');
+        expect(englishText(s.message), 'Wrong PIN. 9 tries left.');
         expect((await rig.registry.read()).single.failures, 1);
       },
     );
@@ -267,7 +267,7 @@ void main() {
         await _ctl(c).unlock(accountId: id, pin: goodPin);
         expect(_state(c), isA<SessionLocked>());
         expect(
-          (_state(c) as SessionLocked).message,
+          englishText((_state(c) as SessionLocked).message),
           contains('stopped working'),
         );
       },
@@ -315,7 +315,7 @@ void main() {
       rig.vault.nextFailure = const VaultKeyInvalidated();
       await _ctl(c).unlock(accountId: id, pin: goodPin);
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         contains('removed or reset'),
       );
       expect((await rig.registry.read()).single.failures, 0);
@@ -331,7 +331,7 @@ void main() {
         rig.vault.nextFailure = const VaultFailure('keystore busy');
         await _ctl(c).unlock(accountId: id, pin: goodPin);
         expect(
-          (_state(c) as SessionLocked).message,
+          englishText((_state(c) as SessionLocked).message),
           "The phone's key store failed: keystore busy",
         );
         expect((await rig.registry.read()).single.failures, 0);
@@ -407,7 +407,7 @@ void main() {
       rig.clock.advance(const Duration(seconds: 1));
       await _ctl(c).checkLimits();
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'Locked after 15 minutes without use.',
       );
     });
@@ -438,7 +438,7 @@ void main() {
       _ctl(c).touch();
       await _ctl(c).checkLimits();
       expect(
-        (_state(c) as SessionLocked).message,
+        englishText((_state(c) as SessionLocked).message),
         'Signed out after 12 hours. Enter your PIN.',
       );
     });

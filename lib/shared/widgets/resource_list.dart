@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// A generic list widget for displaying FHIR resources with a header,
 /// optional empty state, and item builder.
@@ -7,7 +8,7 @@ class ResourceListSection<T> extends StatelessWidget {
     required this.title,
     required this.items,
     required this.itemBuilder,
-    this.emptyMessage = 'None recorded',
+    this.emptyMessage,
     this.onAdd,
     super.key,
   });
@@ -15,7 +16,9 @@ class ResourceListSection<T> extends StatelessWidget {
   final String title;
   final List<T> items;
   final Widget Function(BuildContext context, T item) itemBuilder;
-  final String emptyMessage;
+
+  /// Shown when [items] is empty; "none recorded" when null.
+  final String? emptyMessage;
   final VoidCallback? onAdd;
 
   @override
@@ -40,7 +43,7 @@ class ResourceListSection<T> extends StatelessWidget {
                 icon: const Icon(Icons.add, size: 20),
                 onPressed: onAdd,
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Add $title',
+                tooltip: context.l10n.addItem(title),
               ),
           ],
         ),
@@ -49,7 +52,7 @@ class ResourceListSection<T> extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              emptyMessage,
+              emptyMessage ?? context.l10n.noneRecorded,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:scarab/app.dart';
+import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/development_key_vault.dart';
 import 'package:scarab/core/security/file_store_opener.dart';
@@ -31,6 +32,9 @@ Future<void> main() async {
           FileStoreOpener(File('${dir.path}/scarab_data/scarab.db')),
         ),
         pinRulesProvider.overrideWithValue(PinRules.fromAsset(blocklist)),
+        languageStoreProvider.overrideWithValue(
+          FileLanguageStore(File('${dir.path}/language.json')),
+        ),
       ],
       child: const ScarabApp(),
     ),

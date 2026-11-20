@@ -2,12 +2,17 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/problems/widgets/add_problem_dialog.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 void main() {
   group('AddProblemDialog', () {
     testWidgets('shows title and input field', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: AddProblemDialog())),
+        const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AddProblemDialog()),
+        ),
       );
 
       expect(find.text('Add Problem'), findsOneWidget);
@@ -19,7 +24,11 @@ void main() {
 
     testWidgets('has cancel and add buttons', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: AddProblemDialog())),
+        const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AddProblemDialog()),
+        ),
       );
 
       expect(find.text('Cancel'), findsOneWidget);
@@ -31,6 +40,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
@@ -63,6 +74,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(

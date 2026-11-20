@@ -9,6 +9,7 @@ import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
+import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 import 'package:scarab/shared/widgets/patient_row.dart';
@@ -27,23 +28,23 @@ class PatientListHubScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scarab'),
+        title: Text(context.l10n.appTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: 'New List',
+            tooltip: context.l10n.hubNewList,
             onPressed: () => _showCreateDialog(context, ref),
           ),
           IconButton(
             icon: const Icon(Icons.people_outline),
-            tooltip: 'People on this device',
+            tooltip: context.l10n.hubPeople,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const PeopleScreen()),
             ),
           ),
           IconButton(
             icon: const Icon(Icons.lock_outline),
-            tooltip: 'Lock',
+            tooltip: context.l10n.hubLock,
             onPressed: () =>
                 unawaited(ref.read(sessionProvider.notifier).lock()),
           ),
@@ -55,10 +56,10 @@ class PatientListHubScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search patients...',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.hubSearchHint,
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (value) =>
                   ref.read(patientSearchQueryProvider.notifier).update(value),
@@ -73,7 +74,8 @@ class PatientListHubScreen extends ConsumerWidget {
           Expanded(
             child: listsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              error: (e, _) =>
+                  Center(child: Text(context.l10n.errorDetail('$e'))),
               data: (lists) {
                 if (lists.isEmpty && recentEntries.isEmpty) {
                   return _EmptyState(
@@ -151,12 +153,12 @@ class _EmptyState extends StatelessWidget {
             color: Theme.of(context).colorScheme.outline,
           ),
           const SizedBox(height: 16),
-          const Text('Create your first patient list'),
+          Text(context.l10n.hubFirstList),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: onCreateList,
             icon: const Icon(Icons.add),
-            label: const Text('New List'),
+            label: Text(context.l10n.hubNewList),
           ),
         ],
       ),
@@ -221,15 +223,15 @@ class _ListSidebar extends ConsumerWidget {
       children: [
         if (lists.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
             child: Text(
-              'My Lists',
+              context.l10n.hubMyLists,
               style: Theme.of(context).textTheme.labelMedium,
             ),
           ),
         for (var i = 0; i < lists.length; i++)
           ListTile(
-            title: Text(lists[i].title?.valueString ?? 'Untitled'),
+            title: Text(lists[i].title?.valueString ?? context.l10n.untitled),
             selected: i == selectedIndex,
             onTap: () => ref.read(selectedListIndexProvider.notifier).update(i),
             onLongPress: () => _showListOptions(context, ref, lists[i]),
@@ -237,7 +239,7 @@ class _ListSidebar extends ConsumerWidget {
         const Divider(),
         ListTile(
           leading: const Icon(Icons.history),
-          title: const Text('Recent'),
+          title: Text(context.l10n.hubRecent),
           trailing: recentCount > 0 ? Badge.count(count: recentCount) : null,
           onTap: () => ref.read(selectedListIndexProvider.notifier).update(-1),
           selected: selectedIndex == -1,
@@ -273,7 +275,7 @@ class _SelectedListDetail extends ConsumerWidget {
     }
 
     if (selectedIndex >= lists.length) {
-      return const Center(child: Text('Select a list'));
+      return Center(child: Text(context.l10n.hubSelectList));
     }
 
     final list = lists[selectedIndex];
@@ -282,8 +284,9 @@ class _SelectedListDetail extends ConsumerWidget {
     if (entries.isEmpty) {
       return Center(
         child: Text(
-          'No patients in "${list.title?.valueString ?? "this list"}".\n'
-          'Search for patients and add them.',
+          context.l10n.hubListEmpty(
+            list.title?.valueString ?? context.l10n.hubThisList,
+          ),
           textAlign: TextAlign.center,
         ),
       );
@@ -314,14 +317,14 @@ class _ResolvedPatientRow extends ConsumerWidget {
         patient: patient,
         onTap: () => _navigateToPatient(context, ref, patientId),
       ),
-      loading: () => const ListTile(
-        leading: CircleAvatar(child: Icon(Icons.person)),
-        title: Text('Loading...'),
+      loading: () => ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.person)),
+        title: Text(context.l10n.loading),
       ),
       error: (e, _) => ListTile(
         leading: const CircleAvatar(child: Icon(Icons.error)),
-        title: Text('Patient/$patientId'),
-        subtitle: Text('Error: $e'),
+        title: Text(patientId),
+        subtitle: Text(context.l10n.errorDetail('$e')),
       ),
     );
   }
@@ -335,12 +338,8 @@ class _RecentPatientsView extends ConsumerWidget {
     final recent = ref.watch(recentPatientsProvider);
 
     if (recent.isEmpty) {
-      return const Center(
-        child: Text(
-          'No recent patients.\n'
-          'Open a patient chart to see them here.',
-          textAlign: TextAlign.center,
-        ),
+      return Center(
+        child: Text(context.l10n.hubNoRecent, textAlign: TextAlign.center),
       );
     }
 
@@ -373,8 +372,8 @@ class _NarrowLayout extends ConsumerWidget {
             isScrollable: true,
             tabs: [
               for (final list in lists)
-                Tab(text: list.title?.valueString ?? 'Untitled'),
-              const Tab(text: 'Recent'),
+                Tab(text: list.title?.valueString ?? context.l10n.untitled),
+              Tab(text: context.l10n.hubRecent),
             ],
           ),
           Expanded(
@@ -404,7 +403,9 @@ class _NarrowListView extends ConsumerWidget {
     if (entries.isEmpty) {
       return Center(
         child: Text(
-          'No patients in "${list.title?.valueString ?? "this list"}"',
+          context.l10n.hubListEmptyShort(
+            list.title?.valueString ?? context.l10n.hubThisList,
+          ),
         ),
       );
     }
@@ -434,13 +435,13 @@ class _SearchResults extends ConsumerWidget {
       ),
       error: (e, _) => Padding(
         padding: const EdgeInsets.all(8),
-        child: Text('Search error: $e'),
+        child: Text(context.l10n.hubSearchError('$e')),
       ),
       data: (patients) {
         if (patients.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(8),
-            child: Text('No results found'),
+          return Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(context.l10n.hubNoResults),
           );
         }
         return ConstrainedBox(
@@ -456,7 +457,7 @@ class _SearchResults extends ConsumerWidget {
                 onTap: () => _navigateToPatient(context, ref, patientId),
                 trailing: IconButton(
                   icon: const Icon(Icons.playlist_add),
-                  tooltip: 'Add to list',
+                  tooltip: context.l10n.hubAddToList,
                   onPressed: () => _addToCurrentList(context, ref, patientId),
                 ),
               );
@@ -478,7 +479,7 @@ class _SearchResults extends ConsumerWidget {
 
     if (selectedIndex < 0 || selectedIndex >= lists.length) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a list first')),
+        SnackBar(content: Text(context.l10n.hubSelectListFirst)),
       );
       return;
     }

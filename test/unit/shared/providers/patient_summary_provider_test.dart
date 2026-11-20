@@ -47,6 +47,26 @@ void main() {
       expect(ids(result)..sort(), ['c1', 'c2']);
     });
 
+    test('counts recurrence and relapse as active, as the problem list '
+        'does', () async {
+      // In CodeSystem condition-clinical, recurrence and relapse are
+      // children of active.
+      final container = await containerWithPatient([
+        for (final s in [
+          'active',
+          'recurrence',
+          'relapse',
+          'inactive',
+          'remission',
+          'resolved',
+        ])
+          buildCondition(id: s, clinicalStatus: s, patientId: 'p1'),
+      ]);
+
+      final result = await container.read(activeProblemsProvider.future);
+      expect(ids(result)..sort(), ['active', 'recurrence', 'relapse']);
+    });
+
     test('is empty when the patient has none', () async {
       final container = await containerWithPatient([
         buildCondition(id: 'c4', patientId: 'p2'),

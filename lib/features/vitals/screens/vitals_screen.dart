@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 @RoutePage()
 class VitalsScreen extends ConsumerWidget {
@@ -17,7 +18,7 @@ class VitalsScreen extends ConsumerWidget {
       body: vitalsAsync.when(
         data: (vitals) {
           if (vitals.isEmpty) {
-            return const Center(child: Text('No vitals recorded.'));
+            return Center(child: Text(context.l10n.noVitals));
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -29,7 +30,7 @@ class VitalsScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(context.l10n.errorDetail('$e'))),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/pin_rules.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 /// Touch targets of about 10 mm: 60–64 dp by the dp definition
 /// (1 dp = 1/160 inch; 10 mm = 0.394 in = 63 dp, derived), the size
@@ -11,14 +12,16 @@ const double pinKeySize = 10 / 25.4 * 160;
 class PinPad extends StatefulWidget {
   const PinPad({
     required this.onSubmit,
-    this.submitLabel = 'OK',
+    this.submitLabel,
     this.busy = false,
     super.key,
   });
 
   /// Called with the PIN when OK is pressed. The pad clears itself.
   final ValueChanged<String> onSubmit;
-  final String submitLabel;
+
+  /// The submit key's text; the reader's word for OK when null.
+  final String? submitLabel;
 
   /// Disables the keys while the caller works.
   final bool busy;
@@ -55,36 +58,42 @@ class _PinPadState extends State<PinPad> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget key(String label, VoidCallback? onTap, {String? semantics}) =>
-        Padding(
-          padding: const EdgeInsets.all(6),
-          child: SizedBox.square(
-            dimension: pinKeySize,
-            child: FilledButton.tonal(
-              key: ValueKey('pin-key-$label'),
-              style: FilledButton.styleFrom(
-                padding: EdgeInsets.zero,
-                shape: const CircleBorder(),
-              ),
-              onPressed: widget.busy ? null : onTap,
-              child: Semantics(
-                label: semantics ?? label,
-                // The label alone, not the label and the key's text.
-                excludeSemantics: true,
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
+    final l10n = context.l10n;
+    // [id] names the key for tests and never changes with the language.
+    Widget key(
+      String id,
+      String label,
+      VoidCallback? onTap, {
+      String? semantics,
+    }) => Padding(
+      padding: const EdgeInsets.all(6),
+      child: SizedBox.square(
+        dimension: pinKeySize,
+        child: FilledButton.tonal(
+          key: ValueKey('pin-key-$id'),
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+          onPressed: widget.busy ? null : onTap,
+          child: Semantics(
+            label: semantics ?? label,
+            // The label alone, not the label and the key's text.
+            excludeSemantics: true,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
-          label: '${_digits.length} digits entered',
+          label: l10n.pinEntered(_digits.length),
           child: SizedBox(
             height: pinKeySize / 2,
             child: Text(
@@ -97,22 +106,35 @@ class _PinPadState extends State<PinPad> {
             ),
           ),
         ),
-        for (final row in const [
-          ['1', '2', '3'],
-          ['4', '5', '6'],
-          ['7', '8', '9'],
-        ])
-          Row(
+        // The keypad keeps 1-2-3 from the left in every language. Material
+        // (m1.material.io/usability/bidirectionality.html, read 2026-11-20):
+        // "Numbers, such as the clock and phone numbers" and "physical
+        // keyboards ... should not be mirrored". A keypad is not named there;
+        // treating it as both is our reading.
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [for (final d in row) key(d, () => _press(d))],
+            children: [
+              for (final row in const [
+                ['1', '2', '3'],
+                ['4', '5', '6'],
+                ['7', '8', '9'],
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [for (final d in row) key(d, d, () => _press(d))],
+                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  key('⌫', '⌫', _back, semantics: l10n.pinDelete),
+                  key('0', '0', () => _press('0')),
+                  key('OK', widget.submitLabel ?? l10n.pinOk, _submit),
+                ],
+              ),
+            ],
           ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            key('⌫', _back, semantics: 'Delete'),
-            key('0', () => _press('0')),
-            key(widget.submitLabel, _submit),
-          ],
         ),
       ],
     );

@@ -62,7 +62,7 @@ MUTATIONS = [
      """    final account = await _setPin(current.storeKey, accountId, newPin);
     if (account.id.isEmpty) await current.store.create("""),
     ('recovery session never times out',
-     """        await lock(message: 'The recovery session ended.');""",
+     """        await lock(message: const RecoveryEnded());""",
      """        _schedule();"""),
     ('first account gets no code',
      """      _signIn(account, store, storeKey, recoveryCode: code);""",

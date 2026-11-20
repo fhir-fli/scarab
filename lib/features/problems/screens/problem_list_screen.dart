@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/problems/providers/problems_provider.dart';
 import 'package:scarab/features/problems/widgets/add_problem_dialog.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -20,20 +22,20 @@ class ProblemListScreen extends ConsumerWidget {
       body: problemsAsync.when(
         data: (problems) {
           if (problems.isEmpty) {
-            return const Center(
-              child: Text('No problems recorded.'),
-            );
+            return Center(child: Text(context.l10n.noProblems));
           }
 
-          final active = problems.where(_isActive).toList();
-          final resolved = problems.where((c) => !_isActive(c)).toList();
+          final active = problems.where(isActiveCondition).toList();
+          final resolved = problems
+              .where((c) => !isActiveCondition(c))
+              .toList();
 
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               if (active.isNotEmpty) ...[
                 Text(
-                  'Active',
+                  context.l10n.problemsActive,
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
@@ -46,7 +48,7 @@ class ProblemListScreen extends ConsumerWidget {
               if (resolved.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Resolved',
+                  context.l10n.problemsResolved,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -61,19 +63,17 @@ class ProblemListScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text(context.l10n.errorDetail('$e'))),
       ),
       floatingActionButton: FloatingActionButton(
+        // Each tab keeps its page alive in the chart, so two buttons with
+        // the default hero tag would meet when the chart is closed.
+        heroTag: 'add-problem',
         onPressed: () => _showAddDialog(context, ref),
-        tooltip: 'Add problem',
+        tooltip: context.l10n.addProblemTooltip,
         child: const Icon(Icons.add),
       ),
     );
-  }
-
-  bool _isActive(Condition c) {
-    final code = c.clinicalStatus?.coding?.firstOrNull?.code?.valueString;
-    return code == 'active' || code == null;
   }
 
   Future<void> _showAddDialog(
@@ -105,14 +105,14 @@ class _ConditionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status =
-        condition.clinicalStatus?.coding?.firstOrNull?.code?.valueString ?? '';
-    final isActive = status == 'active' || status.isEmpty;
+    final l10n = context.l10n;
+    final status = l10n.conditionStatusOf(condition);
+    final isActive = isActiveCondition(condition);
 
     return Card(
       child: ListTile(
         title: Text(
-          condition.code?.display ?? 'Unknown condition',
+          condition.code?.display ?? l10n.unknownCondition,
           style: isActive
               ? null
               : TextStyle(
@@ -121,9 +121,9 @@ class _ConditionTile extends StatelessWidget {
         ),
         subtitle: Text(
           [
-            if (status.isNotEmpty) status,
+            ?status,
             if (condition.recordedDate?.valueString != null)
-              'Recorded: ${condition.recordedDate!.valueString}',
+              l10n.recordedOn(condition.recordedDate!.valueString!),
           ].join(' · '),
         ),
         leading: Icon(

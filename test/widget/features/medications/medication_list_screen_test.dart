@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/medications/screens/medication_list_screen.dart';
 import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 void main() {
   group('MedicationListScreen', () {
@@ -14,7 +15,11 @@ void main() {
         overrides: [
           currentMedicationsProvider.overrideWith((_) async => meds),
         ],
-        child: const MaterialApp(home: MedicationListScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MedicationListScreen(),
+        ),
       );
     }
 
@@ -66,7 +71,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('active'), findsOneWidget);
+      // The status's display in CodeSystem medicationrequest-status.
+      expect(find.text('Active'), findsOneWidget);
     });
   });
 }

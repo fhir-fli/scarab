@@ -1,0 +1,10 @@
+# Flutter gen_l10n (docs.flutter.dev/ui/internationalization). The ARB files
+# are the languages; adding one is adding a file (bumblebee ADR-015: "Adding a
+# language is a data change, never a code change").
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+# A message missing from any language fails the test that reads this list.
+untranslated-messages-file: build/untranslated_messages.json
+nullable-getter: false

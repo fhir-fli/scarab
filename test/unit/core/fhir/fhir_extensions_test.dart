@@ -1,8 +1,13 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
 
 import '../../../helpers/helpers.dart';
+
+final AppLocalizations en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   group('PatientDisplay', () {
@@ -25,9 +30,10 @@ void main() {
         expect(patient.displayName, 'Johnny Quick');
       });
 
-      test('returns Unknown when no names', () {
+      test('is null when no names, and the screen says unknown', () {
         const patient = Patient();
-        expect(patient.displayName, 'Unknown');
+        expect(patient.displayName, isNull);
+        expect(en.patientName(patient), 'Unknown');
       });
 
       test('includes prefix and suffix', () {
@@ -94,30 +100,30 @@ void main() {
       });
     });
 
-    group('genderDisplay', () {
+    group('genderOf', () {
       test('returns Male for male', () {
         final patient = buildPatient(gender: 'male');
-        expect(patient.genderDisplay, 'Male');
+        expect(en.genderOf(patient), 'Male');
       });
 
       test('returns Female for female', () {
         final patient = buildPatient(gender: 'female');
-        expect(patient.genderDisplay, 'Female');
+        expect(en.genderOf(patient), 'Female');
       });
 
       test('returns Other for other', () {
         final patient = buildPatient(gender: 'other');
-        expect(patient.genderDisplay, 'Other');
+        expect(en.genderOf(patient), 'Other');
       });
 
       test('returns Unknown for unknown', () {
         final patient = buildPatient(gender: 'unknown');
-        expect(patient.genderDisplay, 'Unknown');
+        expect(en.genderOf(patient), 'Unknown');
       });
 
-      test('returns empty string when no gender', () {
+      test('is null when no gender', () {
         final patient = buildPatient();
-        expect(patient.genderDisplay, '');
+        expect(en.genderOf(patient), isNull);
       });
     });
   });

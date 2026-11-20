@@ -92,8 +92,8 @@ Test-Driven Development (TDD) with agentic coding. For each task:
 ---
 
 ## Status
-**Current step:** Phase 3 — first-screen rules (after Step 10)
-**Last updated:** 2026-11-09
+**Current step:** Phase 3 — protected compartment (ADR-012), after Step 11
+**Last updated:** 2026-11-20
 
 ## Phase 1.5: Navigation Wiring (Next)
 
@@ -202,9 +202,44 @@ vault error left the PIN pad disabled. Not checked on a device: the 15-minute
 and 12-hour locks (tested in widget and unit tests), StrongBox (none on the
 emulator), Argon2id time on a real low-end phone.
 
+### Step 11: Languages and right-to-left ✅ (2026-11-20)
+bumblebee ADR-011 (externalised strings, layout that survives any
+language) and ADR-015 (no language is first).
+- [x] Every on-screen string is in `lib/l10n/app_*.arb` (gen-l10n, 159
+      messages). The sign-in code sends typed messages (`SessionMessage`,
+      `PinProblem`); recovery notices are read from the AuditEvent's codes
+      (`entity.lifecycle`, dicom-audit-lifecycle), not a stored sentence.
+- [x] English, Spanish, Arabic. Spanish and Arabic are DRAFTS written by
+      Claude, marked `@@x-review` in their files: a native speaker and a
+      clinician must check them before use.
+- [x] Language picker, each language in its own name; shown first when
+      none of the phone's languages is here; a button on the sign-in and
+      People screens. One choice per device (`language.json`).
+- [x] The PIN pad and the recovery code stay left to right (Material:
+      numbers and keyboards are not mirrored).
+- [x] Proofs: no text in screen code (`no_ui_literals_test`); every ARB has
+      every message, placeholder and select case (`arb_test`); every screen,
+      in every language, at 360×640 and 800×1280, driven through the real
+      app, with no overflow and the right direction (`every_screen_test`);
+      a fourth language by its file alone (`tool/l10n/add_language_check.sh`,
+      in CI).
+- [x] Record ids made on the device, random UUIDs that never change
+      (ADR-004): pinned by `record_id_test`.
+- [x] Found by the tour and fixed: the patient chart could not open (no
+      `AutoTabsRouter` above its tabs); closing a chart after the Problems
+      and Allergies tabs threw (two buttons with one hero tag); People and
+      Recovery buttons took the whole row in Spanish on a phone; the
+      summary left out recurrence and relapse from active problems.
+- [ ] Not done: Haitian Creole (Material has no strings for it; needs the
+      subclass step in ADR-015); dates of birth and recorded dates still
+      show as ISO; the PIN pad shows Western digits; the AuditEvent agent
+      and observer names stay as typed; name order and transliteration wait
+      for patient registration; renaming or deleting a list cannot be
+      reached on a phone (lists are tabs there, with no long press).
+
 ### Then, in order
-- [ ] First-screen rules from bumblebee: language-neutral layout and
-      right-to-left (ADR-011, ADR-015), protected compartment (ADR-012)
+- [ ] Protected compartment (bumblebee ADR-012): ask Grey first, it
+      touches consent
 - [ ] Register a patient
 - [ ] Search (fuzzy by default, ARCHITECTURE §3 item 5)
 - [ ] Vital signs

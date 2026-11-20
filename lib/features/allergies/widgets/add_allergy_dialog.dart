@@ -1,5 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/l10n.dart';
 
 class AddAllergyDialog extends StatefulWidget {
   const AddAllergyDialog({super.key});
@@ -20,12 +21,12 @@ class _AddAllergyDialogState extends State<AddAllergyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add Allergy'),
+      title: Text(context.l10n.addAllergyTitle),
       content: TextField(
         controller: _controller,
-        decoration: const InputDecoration(
-          labelText: 'Allergen',
-          hintText: 'e.g. Penicillin',
+        decoration: InputDecoration(
+          labelText: context.l10n.addAllergyLabel,
+          hintText: context.l10n.addAllergyHint,
         ),
         autofocus: true,
         textInputAction: TextInputAction.done,
@@ -34,11 +35,11 @@ class _AddAllergyDialogState extends State<AddAllergyDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Add'),
+          child: Text(context.l10n.add),
         ),
       ],
     );

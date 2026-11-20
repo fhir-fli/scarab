@@ -41,14 +41,6 @@ class PinRules {
   }
 }
 
-/// Why a chosen PIN was refused.
-enum PinProblem {
-  notDigits('Use digits only.'),
-  tooShort('Use at least ${PinRules.minLength} digits.'),
-  tooLong('Use at most ${PinRules.maxLength} digits.'),
-  common('This PIN is one of the most often chosen. Pick another.');
-
-  const PinProblem(this.message);
-
-  final String message;
-}
+/// Why a chosen PIN was refused. The screen says it in the reader's
+/// language.
+enum PinProblem { notDigits, tooShort, tooLong, common }
