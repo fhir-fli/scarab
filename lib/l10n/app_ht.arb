@@ -116,7 +116,7 @@
   "addProblemTooltip": "Ajoute yon pwoblèm",
   "unknownCondition": "Pwoblèm enkoni",
   "recordedOn": "Anrejistre: {date}",
-  "conditionStatus": "{code, select, active{Aktif} recurrence{Retounen} relapse{Rechit} inactive{Inaktif} remission{Remisyon} resolved{Rezoud} other{{code}}}",
+  "conditionStatus": "{code, select, active{Aktif} recurrence{Retounen} relapse{Tonbe malad ankò} inactive{Inaktif} remission{Remisyon} resolved{Rezoud} other{{code}}}",
   "addProblemTitle": "Ajoute yon pwoblèm",
   "addProblemLabel": "Deskripsyon pwoblèm nan",
   "addProblemHint": "egz. dyabèt tip 2",
