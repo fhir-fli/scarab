@@ -61,7 +61,7 @@
   "resetPinBody": "سلّم الهاتف إلى {name} ليختار رقم PIN الخاص به.",
   "resetPinFailed": "تعذّر تعيين رقم PIN: {detail}",
   "languageName": "العربية",
-  "languageNameOf": "{code, select, en{الإنجليزية} es{الإسبانية} ar{العربية} fr{الفرنسية} ht{الكريولية الهايتية} pt{البرتغالية} it{الإيطالية} scn{الصقلية} other{{code}}}",
+  "languageNameOf": "{code, select, en{الإنجليزية} es{الإسبانية} ar{العربية} fr{الفرنسية} ht{الكريولية الهايتية} pt{البرتغالية} it{الإيطالية} other{{code}}}",
   "borrowedLanguage": "ar",
   "languageTitle": "اللغة",
   "recoveryWriteTitle": "اكتب رمز الاسترداد",

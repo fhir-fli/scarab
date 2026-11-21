@@ -9,7 +9,7 @@ export 'package:scarab/l10n/app_localizations.dart';
 ///
 /// Material has its own text (the back button's tooltip, the copy and paste
 /// menu, the date picker) in about eighty languages. A language of ours it
-/// lacks, Haitian Creole or Sicilian, borrows that text from the language
+/// lacks, such as Haitian Creole, borrows that text from the language
 /// its translation file names in `borrowedLanguage`, so adding a language
 /// stays a file and no code (bumblebee ADR-015).
 final List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates = [

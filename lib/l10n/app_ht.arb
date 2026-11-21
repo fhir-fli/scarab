@@ -61,7 +61,7 @@
   "resetPinBody": "Bay {name} telefòn nan pou li chwazi PIN li.",
   "resetPinFailed": "Nou pa t ka mete PIN lan: {detail}",
   "languageName": "Kreyòl ayisyen",
-  "languageNameOf": "{code, select, en{Angle} es{Panyòl} ar{Arab} fr{Franse} ht{Kreyòl ayisyen} pt{Pòtigè} it{Italyen} scn{Sisilyen} other{{code}}}",
+  "languageNameOf": "{code, select, en{Angle} es{Panyòl} ar{Arab} fr{Franse} ht{Kreyòl ayisyen} pt{Pòtigè} it{Italyen} other{{code}}}",
   "borrowedLanguage": "fr",
   "languageTitle": "Lang",
   "recoveryWriteTitle": "Ekri kòd rekiperasyon an",

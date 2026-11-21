@@ -61,7 +61,7 @@
   "resetPinBody": "Entregue o telefone a {name} para escolher o PIN.",
   "resetPinFailed": "Não foi possível definir o PIN: {detail}",
   "languageName": "Português",
-  "languageNameOf": "{code, select, en{Inglês} es{Espanhol} ar{Árabe} fr{Francês} ht{Crioulo haitiano} pt{Português} it{Italiano} scn{Siciliano} other{{code}}}",
+  "languageNameOf": "{code, select, en{Inglês} es{Espanhol} ar{Árabe} fr{Francês} ht{Crioulo haitiano} pt{Português} it{Italiano} other{{code}}}",
   "borrowedLanguage": "pt",
   "languageTitle": "Idioma",
   "recoveryWriteTitle": "Anote o código de recuperação",

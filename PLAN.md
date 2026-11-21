@@ -231,10 +231,12 @@ language) and ADR-015 (no language is first).
       Recovery buttons took the whole row in Spanish on a phone; the
       summary left out recurrence and relapse from active problems.
 - [x] 2026-11-21: French, Haitian Creole, Portuguese (Brazilian), Italian
-      and Sicilian, all drafts by Claude. A language Material lacks (ht, scn)
+      and Sicilian, all drafts by Claude. A language Material lacks (ht)
       borrows Material's text from the language its file names in
-      `borrowedLanguage` (ht from fr, scn from it); dates in the notices do
+      `borrowedLanguage` (ht from fr); dates in the notices do
       the same. The add-language check now adds German and Maori.
+- [x] 2026-11-21: Sicilian removed (Grey: only languages actually written
+      in healthcare; Sicilian healthcare is written in Italian).
 - [ ] Not done: a Portuguese file for Mozambique and Angola (European
       spelling and words); dates of birth and recorded dates still
       show as ISO; the PIN pad shows Western digits; the AuditEvent agent
