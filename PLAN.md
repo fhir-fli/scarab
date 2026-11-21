@@ -241,6 +241,10 @@ language) and ADR-015 (no language is first).
       date patterns; keyboard key names and the 24-hour clock stay French.
       Draft by Claude. `flutter_text_test` checks every member against
       Flutter's own English and French classes.
+- [x] 2026-11-21: the 24-hour clock everywhere, in every language
+      (Grey: healthcare uses 24 hours even in the US). `clinicalClock` in
+      both apps; the tour checks it on every screen; `clock_test` bars
+      12-hour patterns from lib.
 - [x] 2026-11-21: Sicilian removed (Grey: only languages actually written
       in healthcare; Sicilian healthcare is written in Italian).
 - [ ] Not done: a Portuguese file for Mozambique and Angola (European

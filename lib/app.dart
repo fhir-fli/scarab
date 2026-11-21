@@ -6,6 +6,7 @@ import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
+import 'package:scarab/core/time/clinical_clock.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/language/language_screen.dart';
@@ -82,10 +83,13 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       supportedLocales: AppLocalizations.supportedLocales,
       // A touch is use while signed in or recovering (touch ignores the
       // rest), so writing a code down does not run into the idle lock.
-      builder: (context, child) => Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
-        child: child,
+      builder: (context, child) => clinicalClock(
+        context,
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
+          child: child,
+        ),
       ),
       home: pickFirst
           ? const LanguageScreen()
@@ -124,10 +128,13 @@ class _SignedInAppState extends ConsumerState<_SignedInApp> {
     routerConfig: _router.config(),
     debugShowCheckedModeBanner: false,
     // Any touch anywhere is use: it restarts the 15-minute idle clock.
-    builder: (context, child) => Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
-      child: child,
+    builder: (context, child) => clinicalClock(
+      context,
+      Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
+        child: child,
+      ),
     ),
   );
 }

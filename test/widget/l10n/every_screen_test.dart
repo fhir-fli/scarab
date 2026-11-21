@@ -203,8 +203,9 @@ class _Tour {
   AppLocalizations get l => lookupAppLocalizations(locale);
 
   /// Waits for [screen], then checks it laid out: no overflow, and the
-  /// direction the language reads in.
-  Future<void> at(Type screen) async {
+  /// direction the language reads in, and, inside the real app (not the
+  /// two screens pumped on their own), the 24-hour clock.
+  Future<void> at(Type screen, {bool inApp = true}) async {
     _trace('${locale.toLanguageTag()} $screen');
     await _until(tester, find.byType(screen));
     // Past any page transition, so the layout checked is the one at rest.
@@ -228,6 +229,14 @@ class _Tour {
           : TextDirection.ltr,
       reason: '$screen in ${shown.toLanguageTag()}',
     );
+    // The 24-hour clock on every screen, in every language.
+    if (inApp) {
+      expect(
+        MediaQuery.alwaysUse24HourFormatOf(element),
+        isTrue,
+        reason: '$screen in ${shown.toLanguageTag()}',
+      );
+    }
     seen.add('$screen');
   }
 
@@ -264,7 +273,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
       ),
     ),
   );
-  await t.at(UnavailableScreen);
+  await t.at(UnavailableScreen, inApp: false);
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
@@ -273,7 +282,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
       home: const StartingScreen(),
     ),
   );
-  await t.at(StartingScreen);
+  await t.at(StartingScreen, inApp: false);
 
   final rig = (await tester.runAsync(SessionRig.create))!;
   await tester.pumpWidget(
