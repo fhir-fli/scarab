@@ -234,7 +234,7 @@
   },
   "borrowedLanguage": "en",
   "@borrowedLanguage": {
-    "description": "Not shown. The code of the language whose built-in Flutter text (the back button's tooltip, the copy and paste menu, the date picker, dates) this language uses when Flutter has none of its own: Haitian Creole borrows French. A language Flutter has gives its own code. Must be written in the same direction as this language."
+    "description": "Not shown. The code of the language whose built-in Flutter text (the back button's tooltip, the copy and paste menu, the date picker, dates) this language uses when neither Flutter nor lib/l10n/flutter_text has any of its own. Haitian Creole has its own there and names French only as the last resort. A language Flutter has gives its own code. Must be written in the same direction as this language."
   },
   "languageTitle": "Language",
   "recoveryWriteTitle": "Write down the recovery code",

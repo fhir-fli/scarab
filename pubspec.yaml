@@ -9,6 +9,8 @@ environment:
 dependencies:
   auto_route: ^11.2.0
   cryptography: ^2.9.0
+  # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
+  cupertino_ui: ^1.1.7
   fhir_r4: ^0.14.0
   fhir_r4_path: ^0.14.0
   # The device's own FHIR store: the same encrypted SQLite store, schema and

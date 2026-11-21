@@ -235,6 +235,12 @@ language) and ADR-015 (no language is first).
       borrows Material's text from the language its file names in
       `borrowedLanguage` (ht from fr); dates in the notices do
       the same. The add-language check now adds German and Maori.
+- [x] 2026-11-21: Haitian Creole has its own text for what Flutter draws
+      itself (232 members: Material 159, Cupertino 57, Widgets 16, in
+      lib/l10n/flutter_text/), with Kreyòl month and day names on French
+      date patterns; keyboard key names and the 24-hour clock stay French.
+      Draft by Claude. `flutter_text_test` checks every member against
+      Flutter's own English and French classes.
 - [x] 2026-11-21: Sicilian removed (Grey: only languages actually written
       in healthcare; Sicilian healthcare is written in Italian).
 - [ ] Not done: a Portuguese file for Mozambique and Angola (European

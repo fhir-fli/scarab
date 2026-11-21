@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/l10n/app_localizations.dart';
+import 'package:scarab/l10n/flutter_text/flutter_text.dart';
 
 export 'package:scarab/l10n/app_localizations.dart';
 
@@ -8,8 +10,9 @@ export 'package:scarab/l10n/app_localizations.dart';
 /// generated list, which names flutter_localizations' deprecated ones).
 ///
 /// Material has its own text (the back button's tooltip, the copy and paste
-/// menu, the date picker) in about eighty languages. A language of ours it
-/// lacks, such as Haitian Creole, borrows that text from the language
+/// menu, the date picker) in about eighty languages. For a language of ours
+/// it lacks, we write that text ourselves where we can (Haitian Creole, in
+/// flutter_text/); a language with neither borrows the text of the language
 /// its translation file names in `borrowedLanguage`, so adding a language
 /// stays a file and no code (bumblebee ADR-015).
 final List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates = [
@@ -17,8 +20,9 @@ final List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates = [
   for (final d in GlobalMaterialLocalizations.delegates) _Borrowing(d),
 ];
 
-/// Loads [inner]'s localizations for every language of ours: its own where
-/// it has them, else those of the language ours borrows from. The widgets
+/// Loads [inner]'s localizations for every language of ours: Flutter's own
+/// where it has them, else ours, else those of the language ours borrows
+/// from. The widgets
 /// set carries the text direction; the every-screen test checks that each
 /// language's direction is its own, so a right-to-left language borrowing
 /// from a left-to-right one fails there.
@@ -32,11 +36,12 @@ class _Borrowing extends LocalizationsDelegate<dynamic> {
       AppLocalizations.delegate.isSupported(locale);
 
   @override
-  Future<dynamic> load(Locale locale) => inner.load(
-    inner.isSupported(locale)
-        ? locale
-        : Locale(lookupAppLocalizations(locale).borrowedLanguage),
-  );
+  Future<dynamic> load(Locale locale) {
+    if (inner.isSupported(locale)) return inner.load(locale);
+    final own = ownFlutterText(locale, inner.type);
+    if (own != null) return SynchronousFuture<dynamic>(own);
+    return inner.load(Locale(lookupAppLocalizations(locale).borrowedLanguage));
+  }
 
   @override
   bool shouldReload(_Borrowing old) => false;
