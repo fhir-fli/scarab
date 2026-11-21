@@ -12,7 +12,6 @@ dependencies:
   # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
   cupertino_ui: ^1.1.7
   fhir_r4: ^0.14.0
-  fhir_r4_path: ^0.14.0
   # The device's own FHIR store: the same encrypted SQLite store, schema and
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
@@ -32,7 +31,6 @@ dependencies:
   intl: ^0.20.2
   material_ui: ^1.11.1
   path_provider: ^2.1.5
-  sqlite3: ^3.1.5
 
 dev_dependencies:
   auto_route_generator: ^10.4.0
