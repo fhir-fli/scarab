@@ -15,10 +15,10 @@ void main() {
         overrides: [
           currentMedicationsProvider.overrideWith((_) async => meds),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: MedicationListScreen(),
+          home: const MedicationListScreen(),
         ),
       );
     }

@@ -230,8 +230,13 @@ language) and ADR-015 (no language is first).
       and Allergies tabs threw (two buttons with one hero tag); People and
       Recovery buttons took the whole row in Spanish on a phone; the
       summary left out recurrence and relapse from active problems.
-- [ ] Not done: Haitian Creole (Material has no strings for it; needs the
-      subclass step in ADR-015); dates of birth and recorded dates still
+- [x] 2026-11-21: French, Haitian Creole, Portuguese (Brazilian), Italian
+      and Sicilian, all drafts by Claude. A language Material lacks (ht, scn)
+      borrows Material's text from the language its file names in
+      `borrowedLanguage` (ht from fr, scn from it); dates in the notices do
+      the same. The add-language check now adds German and Maori.
+- [ ] Not done: a Portuguese file for Mozambique and Angola (European
+      spelling and words); dates of birth and recorded dates still
       show as ISO; the PIN pad shows Western digits; the AuditEvent agent
       and observer names stay as typed; name order and transliteration wait
       for patient registration; renaming or deleting a list cannot be

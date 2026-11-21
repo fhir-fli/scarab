@@ -8,10 +8,10 @@ void main() {
   group('AddProblemDialog', () {
     testWidgets('shows title and input field', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: AddProblemDialog()),
+          home: const Scaffold(body: AddProblemDialog()),
         ),
       );
 
@@ -24,10 +24,10 @@ void main() {
 
     testWidgets('has cancel and add buttons', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: AddProblemDialog()),
+          home: const Scaffold(body: AddProblemDialog()),
         ),
       );
 

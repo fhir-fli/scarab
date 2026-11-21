@@ -15,10 +15,10 @@ void main() {
         overrides: [
           allProblemsProvider.overrideWith((_) async => problems),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ProblemListScreen(),
+          home: const ProblemListScreen(),
         ),
       );
     }

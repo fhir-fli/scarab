@@ -63,10 +63,10 @@ void main() {
       const patient = Patient();
 
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: PatientBanner(patient: patient)),
+          home: const Scaffold(body: PatientBanner(patient: patient)),
         ),
       );
 

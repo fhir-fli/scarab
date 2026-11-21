@@ -15,10 +15,10 @@ void main() {
         overrides: [
           allergiesProvider.overrideWith((_) async => allergies),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AllergyListScreen(),
+          home: const AllergyListScreen(),
         ),
       );
     }

@@ -8,10 +8,10 @@ void main() {
   group('AddAllergyDialog', () {
     testWidgets('shows title and input field', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: AddAllergyDialog()),
+          home: const Scaffold(body: AddAllergyDialog()),
         ),
       );
 

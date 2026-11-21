@@ -40,10 +40,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [languageStoreProvider.overrideWithValue(store)],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: LanguageScreen(),
+          home: const LanguageScreen(),
         ),
       ),
     );

@@ -117,11 +117,7 @@ class RecoveryNoticesScreen extends ConsumerWidget {
             child: ListTile(
               leading: const Icon(Icons.warning_amber_outlined),
               title: Text(
-                noticeText(
-                  l10n,
-                  Localizations.localeOf(context),
-                  RecoveryAudit.notice(n),
-                ),
+                noticeText(l10n, RecoveryAudit.notice(n)),
               ),
             ),
           ),
@@ -139,9 +135,9 @@ class RecoveryNoticesScreen extends ConsumerWidget {
   }
 }
 
-/// [n] in the reader's language, with its date and time in their
-/// [locale]'s form.
-String noticeText(AppLocalizations l10n, Locale locale, RecoveryNotice n) {
+/// [n] in the reader's language, with its date and time in that
+/// language's form.
+String noticeText(AppLocalizations l10n, RecoveryNotice n) {
   final name = n.name ?? l10n.someone;
   final what = switch (n.kind) {
     RecoveryNoticeKind.used => l10n.noticeUsed,
@@ -152,7 +148,7 @@ String noticeText(AppLocalizations l10n, Locale locale, RecoveryNotice n) {
   };
   final at = n.at;
   if (at == null) return what;
-  final when = DateFormat.yMd(locale.toLanguageTag()).add_Hm().format(at);
+  final when = DateFormat.yMd(l10n.formatLocale).add_Hm().format(at);
   return l10n.noticeAt(what, when);
 }
 

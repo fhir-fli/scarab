@@ -8,11 +8,11 @@ void main() {
   group('NotesListScreen', () {
     testWidgets('shows placeholder text', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
+        ProviderScope(
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: NotesListScreen(),
+            home: const NotesListScreen(),
           ),
         ),
       );

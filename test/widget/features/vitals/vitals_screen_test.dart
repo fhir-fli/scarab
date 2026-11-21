@@ -13,10 +13,10 @@ void main() {
         overrides: [
           recentVitalsProvider.overrideWith((_) async => vitals),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: VitalsScreen(),
+          home: const VitalsScreen(),
         ),
       );
     }

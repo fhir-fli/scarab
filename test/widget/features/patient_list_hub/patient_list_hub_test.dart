@@ -33,10 +33,10 @@ Widget _buildHub({
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: PatientListHubScreen(),
+      home: const PatientListHubScreen(),
     ),
   );
 }

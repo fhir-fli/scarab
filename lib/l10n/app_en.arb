@@ -223,7 +223,7 @@
   "@languageName": {
     "description": "This language's name, written in this language (its endonym). Shown in the language list so a reader finds their own language."
   },
-  "languageNameOf": "{code, select, en{English} es{Spanish} ar{Arabic} fr{French} other{{code}}}",
+  "languageNameOf": "{code, select, en{English} es{Spanish} ar{Arabic} fr{French} ht{Haitian Creole} pt{Portuguese} it{Italian} scn{Sicilian} other{{code}}}",
   "@languageNameOf": {
     "description": "The name, in this language, of the language with this code. Add a case for every language the app has.",
     "placeholders": {
@@ -231,6 +231,10 @@
         "type": "String"
       }
     }
+  },
+  "borrowedLanguage": "en",
+  "@borrowedLanguage": {
+    "description": "Not shown. The code of the language whose built-in Flutter text (the back button's tooltip, the copy and paste menu, the date picker, dates) this language uses when Flutter has none of its own: Haitian Creole borrows French, Sicilian borrows Italian. A language Flutter has gives its own code. Must be written in the same direction as this language."
   },
   "languageTitle": "Language",
   "recoveryWriteTitle": "Write down the recovery code",

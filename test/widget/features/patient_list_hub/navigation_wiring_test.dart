@@ -40,10 +40,10 @@ Widget _buildHub({
         recentPatientsServiceProvider.overrideWithValue(recentService),
       if (navLog != null) navigationLogProvider.overrideWithValue(navLog),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: PatientListHubScreen(),
+      home: const PatientListHubScreen(),
     ),
   );
 }

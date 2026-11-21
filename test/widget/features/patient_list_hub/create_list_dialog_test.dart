@@ -7,10 +7,10 @@ void main() {
   group('CreateListDialog', () {
     testWidgets('shows title and input', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: CreateListDialog()),
+          home: const Scaffold(body: CreateListDialog()),
         ),
       );
 
@@ -23,10 +23,10 @@ void main() {
 
     testWidgets('has cancel and create buttons', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: CreateListDialog()),
+          home: const Scaffold(body: CreateListDialog()),
         ),
       );
 
