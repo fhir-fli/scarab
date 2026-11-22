@@ -17,6 +17,7 @@ Data: the store on the device. Scarab reads and writes fhirant's own encrypted s
 - **SPEC.md** — Feature specifications with Given/When/Then scenarios. The source of truth for what to build.
 - **PLAN.md** — Ordered task breakdown with checkboxes. Update after completing each step.
 - **DEVELOPMENT.md** — Development methodology and evidence-based guidance.
+- **UI-EVIDENCE.md** — Phone interaction evidence. Every screen is designed from it first (Grey, 2026-11-01); section 0 is the rule list.
 
 ## Development Workflow (TDD)
 
