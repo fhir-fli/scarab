@@ -99,6 +99,8 @@ Then the store closes and the PIN is asked again
 
 ## Feature: Patient List Hub (Post-Login Landing Page)
 
+> **Not designed (2026-11-21).** Built from vendor examples, not measured evidence; the Tinkering landing evidence pass (EVIDENCE §L) and `landing-v6` came later and have not been reconciled with it. See CLAUDE.md "Where a screen comes from".
+
 ### Description
 The first screen after login. Provides clinicians with organized access to their patients through personal lists, recent patients, and search. This is the primary navigation hub of the application.
 
@@ -332,6 +334,8 @@ And previously loaded data remains visible (read-only)
 ---
 
 ## Feature: Patient Chart (Existing Shell)
+
+> **Not designed (2026-11-21).** These six tabs are the 2026-02-25 scaffold, adopted here unreviewed; no cited source supports splitting the chart into tabs. The patient screen is being redesigned from the Tinkering shell (`main-v3`, `full-clinic-v1`, `visit-v2`). See CLAUDE.md "Where a screen comes from".
 
 ### Description
 After selecting a patient from any list/search/recent, the patient chart opens with a banner and tabbed navigation. This already exists in the scaffold and needs to be verified/fixed to work correctly.

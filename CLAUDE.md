@@ -19,6 +19,26 @@ Data: the store on the device. Scarab reads and writes fhirant's own encrypted s
 - **DEVELOPMENT.md** — Development methodology and evidence-based guidance.
 - **UI-EVIDENCE.md** — Phone interaction evidence. Every screen is designed from it first (Grey, 2026-11-01); section 0 is the rule list.
 
+## Where a screen comes from
+
+A screen is built only from a design that has been decided: a prototype in
+`../the-tinkering/prototypes/` that Grey (and John, where it is his thread)
+reacted to, checked against `UI-EVIDENCE.md` and the Tinkering evidence, with
+the decision logged in `the-tinkering/docs/DESIGN-LOG.md`. SPEC.md cites that
+prototype and log entry. No new workflow or feature is designed on top of a
+screen without one (Grey, 2026-11-21: designing on screens with no data, no
+evidence and no review "is going to produce wrong code").
+
+Screens on main with no such design (checked 2026-11-21, first commit in
+brackets): patient shell and its six tabs, summary, problems, medications,
+allergies, vitals, notes, add-problem and add-allergy dialogs (50aa733,
+2026-02-25 scaffold); patient list hub, create-list dialog, list-options sheet
+(9cb50e9, 2026-03-16, "from Epic/OpenMRS research", which is vendor examples,
+not measurement). Sign-in, recovery and the language screen follow security
+and language rules (NIST, OWASP, bumblebee ADR-011/015) for what they do; how
+they are laid out was not designed either. Until each is redesigned it is
+scaffolding: keep it working, build nothing new on it.
+
 ## Development Workflow (TDD)
 
 All features are built test-first:
