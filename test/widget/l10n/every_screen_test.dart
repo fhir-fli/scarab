@@ -12,6 +12,7 @@ import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/theme/scarab_theme.dart';
 import 'package:scarab/features/allergies/screens/allergy_list_screen.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
@@ -34,10 +35,22 @@ import 'package:scarab/shared/widgets/patient_row.dart';
 import '../../helpers/helpers.dart';
 
 /// Every screen, in every language the app ships, at a phone and a tablet
-/// size, with the real app driving: nothing may overflow, and in a
-/// right-to-left language every screen lays out right to left
-/// (bumblebee ADR-011, ADR-015).
-const _sizes = {'phone': Size(360, 640), 'tablet': Size(800, 1280)};
+/// size and at a phone with text at 200%, with the real app driving: nothing
+/// may overflow, and in a right-to-left language every screen lays out right
+/// to left (bumblebee ADR-011, ADR-015). Each screen also meets the rules of
+/// UI-EVIDENCE.md section 0 that a test can check.
+const _sizes = {
+  'phone': (Size(360, 640), 1.0),
+  'tablet': (Size(800, 1280), 1.0),
+  // UI-EVIDENCE.md 11: text enlarged to 200% loses nothing (WCAG 1.4.4).
+  'phone, text 200%': (Size(360, 640), 2.0),
+};
+
+/// UI-EVIDENCE.md 1 and 13: every tappable thing about 9.5 mm across.
+const _clinicalTapTarget = MinimumTapTargetGuideline(
+  size: Size.square(ScarabTheme.tapTarget),
+  link: 'UI-EVIDENCE.md sections 1 and 13',
+);
 
 /// The public screens, dialogs and sheets in lib: the tour must reach each.
 Set<String> _screensInLib() {
@@ -236,6 +249,30 @@ class _Tour {
         isTrue,
         reason: '$screen in ${shown.toLanguageTag()}',
       );
+      // Dark text on a light background, though the phone is set to dark
+      // (UI-EVIDENCE.md 4.1).
+      expect(
+        Theme.of(element).brightness,
+        Brightness.light,
+        reason: '$screen',
+      );
+    }
+    // UI-EVIDENCE.md section 0: targets big enough for a thumb on the move
+    // (1, 13), each with a label (6, 8), text readable against its
+    // background (4.1), and no more than five destinations always on
+    // screen (6.1).
+    await expectLater(tester, meetsGuideline(_clinicalTapTarget));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    for (final bar in tester.widgetList<NavigationBar>(
+      find.byType(NavigationBar),
+    )) {
+      expect(bar.destinations.length, lessThanOrEqualTo(5), reason: '$screen');
+    }
+    for (final rail in tester.widgetList<NavigationRail>(
+      find.byType(NavigationRail),
+    )) {
+      expect(rail.destinations.length, lessThanOrEqualTo(5), reason: '$screen');
     }
     seen.add('$screen');
   }
@@ -248,10 +285,21 @@ class _Tour {
   );
 }
 
-Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
+Future<Set<String>> _run(
+  WidgetTester tester,
+  Locale locale,
+  Size size,
+  double textScale,
+) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // The phone is set to dark; the app stays light (UI-EVIDENCE.md 4.1).
+  tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  final semantics = tester.ensureSemantics();
   // A phone language the app does not have, so the language comes first.
   tester.platformDispatcher.localesTestValue = const [Locale('sw')];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -462,6 +510,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   // Close the store before the app goes.
   await _settle(tester, container.read(sessionProvider.notifier).lock());
   await tester.pumpWidget(const SizedBox());
+  semantics.dispose();
   return t.seen;
 }
 
@@ -489,6 +538,31 @@ void main() {
     );
   });
 
+  testWidgets('the target check finds a small target and passes a big one', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> button(double side) => tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: side,
+            child: Semantics(
+              button: true,
+              label: 'x',
+              child: GestureDetector(onTap: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await button(48);
+    expect((await _clinicalTapTarget.evaluate(tester)).passed, isFalse);
+    await button(ScarabTheme.tapTarget);
+    expect((await _clinicalTapTarget.evaluate(tester)).passed, isTrue);
+    semantics.dispose();
+  });
+
   final everyScreen = _screensInLib();
   test('the list of screens is found', () {
     // Proven by members named, from each kind of file it reads.
@@ -505,11 +579,11 @@ void main() {
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+    for (final MapEntry(key: name, value: (size, scale)) in _sizes.entries) {
       testWidgets('every screen, ${locale.toLanguageTag()}, $name', (
         tester,
       ) async {
-        final seen = await _run(tester, locale, size);
+        final seen = await _run(tester, locale, size, scale);
         expect(everyScreen.difference(seen), isEmpty);
       });
     }

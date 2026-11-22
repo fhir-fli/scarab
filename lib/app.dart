@@ -77,6 +77,9 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       onGenerateTitle: (context) => context.l10n.appTitle,
       theme: ScarabTheme.light(),
       darkTheme: ScarabTheme.dark(),
+      // Light even when the phone is dark (UI-EVIDENCE.md 4.1); dark is
+      // for a person to choose, never the default.
+      themeMode: ThemeMode.light,
       debugShowCheckedModeBanner: false,
       locale: chosen,
       localizationsDelegates: appLocalizationsDelegates,
@@ -122,6 +125,9 @@ class _SignedInAppState extends ConsumerState<_SignedInApp> {
     onGenerateTitle: (context) => context.l10n.appTitle,
     theme: ScarabTheme.light(),
     darkTheme: ScarabTheme.dark(),
+    // Light even when the phone is dark (UI-EVIDENCE.md 4.1); dark is
+    // for a person to choose, never the default.
+    themeMode: ThemeMode.light,
     locale: ref.watch(languageChoiceProvider),
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

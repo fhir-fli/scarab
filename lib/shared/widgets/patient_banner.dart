@@ -60,7 +60,7 @@ class PatientBanner extends StatelessWidget {
                     if (patient.mrn != null) l10n.mrnLabel(patient.mrn!),
                   ].where((s) => s.isNotEmpty).join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onPrimaryContainer.withAlpha(180),
+                    color: colorScheme.onPrimaryContainer,
                   ),
                 ),
               ],
