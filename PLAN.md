@@ -76,21 +76,6 @@ Test-Driven Development (TDD) with agentic coding. For each task:
 
 ---
 
-## Phase 2: Clinical Features (Future)
-- Problems CRUD with search-before-add (prevent duplicates) [3,4]
-- Medications CRUD
-- Allergies CRUD
-- Vitals entry with time-series trends [2]
-- Clinical notes (APSO editor, communication-first) [13]
-- Full offline-first with sync and conflict resolution [8,11]
-- Customizable column visibility [2]
-- Visual prioritization grid [5]
-- SNOMED CT / UMLS terminology search [6]
-- Semantic search with synonym expansion [7]
-- List sharing between clinicians with permissions
-
----
-
 ## Status
 **Current step:** Phase 3 — protected compartment (ADR-012), after Step 11
 **Last updated:** 2026-11-20

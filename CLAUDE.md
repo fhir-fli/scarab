@@ -14,9 +14,8 @@ Data: the store on the device. Scarab reads and writes fhirant's own encrypted s
 
 ## Key Documents
 
-- **SPEC.md** — Feature specifications with Given/When/Then scenarios. The source of truth for what to build.
+- **REBUILD-PLAN.md** — How work is gated (G1 decided, G2 sourced, G3 designed, G4 measured, G5 test-first, G6 reviewed). What to build comes from Grey's decisions and the decided Tinkering designs, never from a document Claude wrote.
 - **PLAN.md** — Ordered task breakdown with checkboxes. Update after completing each step.
-- **DEVELOPMENT.md** — Development methodology and evidence-based guidance.
 - **UI-EVIDENCE.md** — Phone interaction evidence. Every screen is designed from it first (Grey, 2026-11-01); section 0 is the rule list.
 
 ## Where a screen comes from
@@ -24,7 +23,7 @@ Data: the store on the device. Scarab reads and writes fhirant's own encrypted s
 A screen is built only from a design that has been decided: a prototype in
 `../the-tinkering/prototypes/` that Grey (and John, where it is his thread)
 reacted to, checked against `UI-EVIDENCE.md` and the Tinkering evidence, with
-the decision logged in `the-tinkering/docs/DESIGN-LOG.md`. SPEC.md cites that
+the decision logged in `the-tinkering/docs/DESIGN-LOG.md`. The pull request cites that
 prototype and log entry. No new workflow or feature is designed on top of a
 screen without one (Grey, 2026-11-21: designing on screens with no data, no
 evidence and no review "is going to produce wrong code").
@@ -42,7 +41,7 @@ scaffolding: keep it working, build nothing new on it.
 ## Development Workflow (TDD)
 
 All features are built test-first:
-1. Read the relevant feature spec in SPEC.md
+1. Read the decided design: the Tinkering prototype, its DESIGN-LOG entry, and Grey's signed requirements
 2. Write failing tests (red) — tests are specs, be descriptive
 3. Implement minimal code to pass tests (green)
 4. Refactor if needed (keep tests green)

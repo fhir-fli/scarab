@@ -14,7 +14,7 @@ You are reviewing code as a fresh pair of eyes — a staff engineer who did NOT 
 
 For each changed file, check:
 
-- [ ] **Correctness**: Does it do what the spec (SPEC.md) says? Are edge cases handled?
+- [ ] **Correctness**: Does it do what the decided design and Grey's signed requirements say? Are edge cases handled?
 - [ ] **FHIR patterns**: Correct use of `valueString`, enum constructors, null-safe `entry ?? []`, etc. (see CLAUDE.md)
 - [ ] **Riverpod patterns**: No `StateProvider`, proper `Notifier` subclasses, `@protected state` not leaked
 - [ ] **Test coverage**: Every new behavior has a test. Tests are descriptive and test one thing.

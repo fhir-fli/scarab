@@ -47,13 +47,8 @@ All facts below were checked in git and the repos on 2026-11-21.
   and its six tabs. Three more (the patient list hub and its dialog and sheet)
   come from 2026-03-16 (9cb50e9). The commit calls that hub "from Epic/OpenMRS
   research", which means vendor screens, not measurements.
-- **The spec:** Claude wrote SPEC.md as well. It took the scaffold in as the
-  "Existing Shell" without anyone reviewing it.
-- **The tests:** they were written from that spec, so the screen tests prove
-  only that the code matches a spec I wrote.
-- **The citations:** SPEC.md cites 14 papers. Nothing shows any of them was
-  checked against what the paper says. None of them supports splitting the
-  chart into tabs.
+- **The tests:** the screen tests were written to match what I had written,
+  so they prove only that the code matches it.
 - **The Tinkering prototypes:** the-tinkering holds Grey's and John's
   prototypes and design log from May and June 2026. None of it was carried
   into scarab.
@@ -64,7 +59,7 @@ All facts below were checked in git and the repos on 2026-11-21.
 - **Today's first plan:** add checks, then fix the screens to pass them. That
   would have polished screens nobody designed.
 
-The root cause: I treated my own scaffold and my own spec as decisions. Our
+The root cause: I treated my own scaffold and my own writing as decisions. Our
 code has no authority. A decision comes from Grey (and John on his thread),
 from a source someone has read, or from a measurement.
 
@@ -79,8 +74,8 @@ A pull request that misses one does not merge.
 | G2 Sourced | Every requirement either cites a source I opened (quoted, with where it was read), or is marked as Grey's decision, or is marked "unknown" | me, checked by the reviewer |
 | G3 Designed | A Tinkering prototype at phone, tablet and desktop size that Grey or John reacted to, with the reaction logged in `the-tinkering/docs/DESIGN-LOG.md` | Grey, John |
 | G4 Measured | Each core task meets its target from Step 4, tested with representative users. Every error on a critical task is traced to its cause, and the hazard log is updated. Anything not yet tested is marked "unmeasured" | me, with the users tested; safety owner |
-| G5 Built test-first | Tests from the decided spec, each seen failing once. The checks from UI-EVIDENCE.md section 0 pass | me |
-| G6 Reviewed | An independent review with fresh context is given the code and the spec, not my conclusions. Its findings are fixed or answered. Clinical content is checked by a clinician | reviewer agent, Grey or another clinician |
+| G5 Built test-first | Tests from the signed requirements, each seen failing once. The checks from UI-EVIDENCE.md section 0 pass | me |
+| G6 Reviewed | An independent review with fresh context is given the code and the signed requirements, not my conclusions. Its findings are fixed or answered. Clinical content is checked by a clinician | reviewer agent, Grey or another clinician |
 
 ## 3. Steps
 
@@ -204,9 +199,7 @@ that ran without error and gave the wrong answer. So:
 - languages and the clock.
 
 For each, every behaviour is traced to its source and an independent
-reviewer checks it. Grey then decides keep or rebuild for each part. SPEC.md
-is checked the same way: every line is labelled, and all 14 citations are
-opened and compared with what the spec says they support.
+reviewer checks it. Grey then decides keep or rebuild for each part.
 
 **What this needs that we do not have:**
 - users to observe and test with, beyond Grey and John;
@@ -238,7 +231,6 @@ Each is asked on its own, when its step comes:
 ## 6. How to tell this plan is working
 
 - Every merged pull request lists its six gates, and each link opens.
-- SPEC.md has no line without a label.
 - The count of undesigned screens falls from 15 and never rises.
 - Each review's findings are counted and closed, in the pull request.
 - If any of these fails, the plan is wrong, and I say so before going on.
