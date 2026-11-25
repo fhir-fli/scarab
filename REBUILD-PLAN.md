@@ -36,6 +36,12 @@ scaffolding.
   questionnaires, exam, assessment and plan, consult packet, orders.
 - **How we work:** screen by screen. I build the prototype, Grey tests the
   workflow and gives feedback, and I change it until it is right.
+- **Amended 2026-11-24 (Grey):** one researched roadmap first
+  (ROADMAP.md), then screens one at a time, sign-in first, then search.
+  Prototypes are built in scarab to real-code standard and improved in
+  place, not in the-tinkering and not thrown away: "often times they can be
+  iterated on, and that's what should happen." Step 5 and gate G3 read with
+  that change.
 
 
 ## 1. What went wrong

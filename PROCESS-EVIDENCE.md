@@ -226,3 +226,141 @@ Anchors:
   most errors. Not checked.
 
 Starting target: no slower than our own measured paper baseline.
+
+## 9. How to plan a large project: the roadmap (read 2026-11-24)
+
+Grey, 2026-11-24: one researched roadmap first, checked with OpenEvidence,
+then screens one at a time. These are the sources for how that roadmap is
+built.
+
+**UK Government Digital Service, *Service Manual* [READ]** (gov.uk/service-manual,
+"Developing a roadmap", "How the discovery phase works", "How the alpha phase
+works"):
+- A roadmap "takes you towards a vision, in iterations"; each iteration has
+  "a clear goal each time (often a problem to be solved) and an explanation of
+  how you'll measure progress".
+- "a roadmap also explains what you're not doing."
+- "Roadmaps are not the same as backlogs"; they "capture intent, not
+  solutions", and "the further into the future a mission will take place, the
+  more uncertain it is."
+- Order of phases: discovery (understand users and constraints; "You should
+  not start building your service in discovery"), alpha (prototypes that test
+  "your riskiest assumptions"; "Expect to throw away any code"), then beta (the
+  real build).
+
+**US Digital Service, *Digital Services Playbook* [READ]** (playbook.cio.gov),
+Play 4: "Ship a functioning 'minimum viable product' (MVP) that solves a core
+user need as soon as possible, no longer than three months from the beginning
+of the project".
+
+**What an EHR covers: HL7 EHR System Functional Model R2.1.1 [READ, package]**
+(ISO/HL7 10781; FHIR package hl7.ehrs.uv.ehrsfmr2 2.1.1). 349 functions with
+2,411 conformance criteria in seven sections: Overarching (2), Care Provision
+(48), Care Provision Support (79), Population Health Support (20),
+Administrative Support (57), Record Infrastructure (68), Trust Infrastructure
+(75). The full list is `tool/ehrsfm/functions.tsv` (`tool/ehrsfm/functions.py`
+rebuilds it). The model's own way to scope a product is a *functional profile*:
+a chosen subset of functions. This is how the roadmap stays complete without
+being endless: every function is marked in, later, or not ours.
+
+**What a regulator expects a plan to contain: FDA, *Content of Premarket
+Submissions for Device Software Functions* (2023) [READ]**, Table 1: a
+software description, a risk management file (plan, assessment, report), a
+software requirements specification traceable to risk, design and tests, an
+architecture, a development plan and configuration management, and testing. A
+declaration of conformity to IEC 62304 may stand in for the development
+practices, "including subclauses 5.1.1-5.1.3, 5.1.6-5.1.9" (software
+development planning). IEC 62304 itself is paywalled and not read.
+
+**Why large health IT projects fail [abstracts READ]:**
+- England's national EHR programme, 12 early-adopter hospitals over 2.5
+  years (Sheikh 2011, *BMJ* 343:d6054, PMID 22006942): "slower, with a
+  narrower scope and substantially less clinical functionality than was
+  originally planned". Delays came from "unrealistic expectations about the
+  capabilities of systems; the time needed to build, configure, and customise
+  the software; the work needed to ensure that systems were supporting
+  provision of care; and the needs of end users for training and support."
+- NASSS framework (Greenhalgh 2017, *J Med Internet Res* 19:e367, PMID
+  29092808; 400 hours of observation, 165 interviews): programmes with
+  complexity "in multiple NASSS domains rarely, if ever, became mainstreamed."
+  Seven domains: the condition, the technology, the value proposition, the
+  adopters, the organisation, the wider context, and how they adapt over time.
+
+**What this means for scarab's roadmap:**
+1. It states the vision and, for each stage, one goal and how it is measured.
+2. Its scope is a functional profile of the HL7 model: each of the 349
+   functions is marked now, later, or not ours, so nothing is silently left
+   out and nothing is added without a reason.
+3. The first stage is the smallest thing a clinician can use for a real
+   visit, in users' hands within three months, not a complete EHR.
+4. Its risks are named per NASSS domain, and the plan keeps the number of
+   complex domains low.
+5. It carries the plan elements FDA lists (risk file, requirements with
+   traceability, architecture, development and configuration plan, testing),
+   at a size that fits a two-person team.
+
+**Grey, 2026-11-24, on throwaway prototypes:** "I don't 100% believe in
+throaway protoypes ... Sometimes they're necessary, but often times they can be
+iterated on, and that's what should happen." Grey also asked for current research, not 1995.
+What was found, newest first:
+- **Bjarnason, Lang, Mjöberg 2023** (*Empirical Software Engineering*,
+  doi:10.1007/s10664-023-10331-w): a mapping study plus a multi-case study of
+  prototyping. Open access, but the publisher refused automated download on
+  2026-11-24, so its findings are **not read**.
+- **Nguyen-Duc, Wang, Abrahamsson 2017** (XP 2017, 20 European startups; read
+  in full, arXiv 1712.00674): "both throw-away and evolutionary prototypes"
+  were used. The risk it names is building the early version carelessly:
+  "quick and dirty experiments without proper architectural designs,
+  appropriate coding practices and documents" mean that later changes "could
+  lead to the increase of technical debts in later phase." That supports
+  Grey's point: build the first version properly, then iterate on it.
+- Gordon & Bieman 1995 (*IEEE Software* 12(1):85–95) is the older study often
+  cited (22 of 39 cases iterated, 8 threw away; secondary summary only). Too
+  old to carry weight on its own. GDS's "expect to throw away
+any code" is one government's practice for alpha, not a finding. **Rule for
+scarab:** a screen's prototype is built in scarab itself, to the standard of
+real code, and iterated until it is right. A throwaway sketch is used only
+when it answers a question faster than real code can (for example, a paper
+layout before the first build), and is labelled as such.
+
+## 10. OpenEvidence on the roadmap's order and scope (2026-11-25)
+
+Ruling, summarised; the question has been deleted from OPENEVIDENCE.md.
+Numbers marked [checked] were matched to the PubMed abstract on 2026-11-25.
+
+- **No guideline sets a build order, and no study compares staged with
+  complete release.** McAlearney 2013 (PMID: not checked) found no best
+  approach. The risk specific to staging is the paper-plus-EHR hybrid
+  (Boonstra 2021), so each stage must close a whole workflow, gated on
+  readiness, not a date (Kiazolu 2026, *BMC Health Serv Res*; not found in
+  PubMed, untested framework). Go-live: no change in mortality or adverse
+  events across 17 US hospitals (Barnett 2016, PMID 27471242); serious
+  radiology incidents rose "from 1 before to 12" after one 2026 go-live
+  (Jämsä 2026, PMID 42296876) [checked].
+- **Moved earlier:** triage and acuity and a physical identifier to Stage
+  1 (WIISARD, Lenert 2011, PMID 21709162: missing or duplicated identifiers
+  "0% vs 47%" [checked]; OpenMRS emergency build, Mamlin 2021; Beirut,
+  Hitti 2025). Duplicate prevention at registration to Stage 1: name plus
+  date of birth matched "0.16% to 15.47%" of records across five
+  organisations (McCoy 2013, PMID 23362505 [checked]); merge stays Stage 3.
+  Photograph in the banner: wrong-patient orders "odds ratio, 0.57; 95% CI,
+  0.52-0.61" (Salmasian 2020, PMID 33175173 [checked]). Two identifiers,
+  never location (Joint Commission 2026 goals; not opened). Allergies,
+  medications, weight to Stage 2 (AAAAI, Guyer 2022, PMID 36151034).
+  Backup before first use (SAFER 2025, PMID 40220287). Downtime reports:
+  lab orders and results "48.7%", medication "14.5%" (Larsen 2018, PMID
+  28575417 [checked]).
+- **One open record at a time:** recommended by ONC and the Joint
+  Commission on expert opinion; the randomised trial did not show a
+  significant reduction (Adelman 2019, PMID 31087021).
+- **EMT Minimum Data Set:** activated first for Cyclone Idai, 13 teams,
+  18,468 consultations (Kubo 2022, PMID 36325992 [checked]). OE's "85
+  items" and tick-box capture are not in the abstract: unverified. OE
+  advised tick boxes in the assessment screen. **Not adopted:** the report
+  is derived from the clinical record, per Grey's standing rule that
+  bumblebee is an EHR, not a report; bumblebee already derives it.
+- **Exclusions:** billing, insurance, donor, research and bed assignment
+  are not required by humanitarian guidance. Legal hold may go, but record
+  immutability and an audit trail may not (survivor care).
+- **Until sync ships:** one device per site, since two unsynced devices
+  will create duplicates.
