@@ -1,0 +1,135 @@
+# Screen 1: sign-in (deep dive)
+
+Roadmap stage 1, screen 1 (ROADMAP.md, approved 2026-11-25). Started
+2026-11-25. Every line names its source; "unknown" means unknown.
+
+## 1. What this screen has to do
+
+The flows, each a separate path through the screen:
+
+1. First use of a device: make the first account, write down the recovery
+   code.
+2. Sign in: pick yourself, enter your PIN, confirm the phone's screen lock.
+3. Wrong PIN; ten wrong in a row stops that PIN.
+4. Idle lock (15 min) and overall limit (12 h), then sign in again.
+5. Hand the tablet to a colleague: lock, they sign in.
+6. Add a colleague to the device.
+7. Reset a colleague's PIN.
+8. Forgotten PIN with nobody else on the device: the recovery code.
+9. Sign out.
+10. Notices: someone used the recovery code or reset your PIN.
+11. The phone cannot protect the key (no screen lock): the app refuses.
+12. Emergency access to a record the user is not normally allowed to see
+    (HL7 TI.1.3.1). Not needed until restricted records exist (bumblebee
+    ADR-012, roadmap stage 3); written down now so sign-in does not block
+    it later.
+
+## 2. Who uses it, where
+
+- Disaster-relief partner team: a tablet, likely shared, remote consult
+  (Grey 2026-10-30). How many clinicians share one tablet: unknown.
+  Hardware unknown until December 2026.
+- Bumblebee: phones, offline, possibly one per clinician: unknown.
+- Gloves, sunlight, noise, interruptions: likely in the field; not
+  measured.
+
+## 3. Evidence
+
+**How clinicians actually sign in [abstracts read 2026-11-25]:**
+- When sign-in is slow, people share sessions and work around it.
+  "Dozens of ways workers ingeniously circumvent security rules", from
+  interviews and shadowing of "hundreds of medical workers" (Koppel 2015,
+  PMID 25676976). In an Australian emergency department, "Time to login
+  was relatively long for the needs of the ED", and "Workarounds led to
+  users being automatically logged out mid-task" (Baysari 2026, PMID
+  41794736; 17 interviews). Nurses used "the physician's login account
+  for medication access" (Kweon 2021, PMID 34623339; 50 nurses).
+- Faster sign-in reduced shared sessions: proximity cards gave "a
+  significant decrease in the self-reported occurrence of shared login
+  sessions" (Fontaine 2016, PMID 27318066; 71 and 33 survey responses).
+- Size of the delay: single sign-on cut a nurse's reconnect by 20.4 s
+  (69.9%) and first-of-shift sign-in by 5.3 s (15.3%) (Gellert 2020,
+  PMID 32826515). Gellert's studies are written with the vendor's
+  employees (2025 paper, PMID 41333334, declares Imprivata authors), so
+  the money figures are not used here.
+- Shared sign-on fitted offices, not clinical areas, where "the workflow,
+  activities, and physical environment ... create increased security
+  vulnerabilities" (Heckle 2011, PMID 21398174).
+
+**What this means for the screen:** switching person on a shared tablet
+has to be quick, and the screen must always show who is signed in, or
+people will use each other's sessions. Time to switch is measured in the
+walkthrough.
+
+**Rules [read 2026-11-25 unless marked]:**
+- NIST SP 800-63B-4 (pages.nist.gov/800-63-4): PINs at least 6 digits
+  SHOULD, blocklist SHOULD, 10 failures then disabled (§3.2.10, read
+  2026-11-09); "Verifiers and CSPs SHALL NOT impose other composition
+  rules"; "SHALL NOT require subscribers to change passwords
+  periodically. However, verifiers SHALL force a change if there is
+  evidence that the authenticator has been compromised"; biometrics "SHALL
+  only be used as part of multi-factor authentication with a physical
+  authenticator" and "An alternative non-biometric authentication option
+  SHALL always be provided"; timeouts at AAL3 12 h and 15 min (Grey chose
+  these 2026-11-09; settled).
+- HIPAA Security Rule: the 2025 proposal that would require multi-factor
+  authentication is still only proposed (Federal Register, RIN 0945-AA22:
+  one document, "Proposed Rule", 2025-01-06; checked 2026-11-25). Current
+  rule: automatic logoff, emergency access procedure, audit controls (45
+  CFR 164.312).
+- HL7 EHR-S FM 2.1.1 (package read 2026-11-25): sign-in audit (TI.2.1.2.2
+  start, .5 end with "how the session ended", .7 denied, .8 break-glass
+  with "the rationale"); log "persistent, indelible" (TI.2.2.1); "manage
+  password reset as an administrative function" (TI.1.1-08); after an
+  administrator sets a password, "update password at the next successful
+  logon" (TI.1.1-09); "manage roles (e.g., clinician versus administrator)"
+  (TI.1.2-03); "limited feedback" during authentication (TI.1.1-10).
+- Field systems: OpenSRP and CommCare send a locked-out worker to their
+  supervisor (read 2026-11-09, EMERGENCY-ACCESS.md).
+
+**Where HL7 and NIST disagree, NIST wins** (newer, 2025, and a SHALL NOT):
+- HL7 TI.1.1-04/05/06 ask for password reuse periods and "alpha-numeric
+  complexity". NIST forbids composition rules and periodic change. We
+  follow NIST.
+- HL7 TI.2.1.2.3-08 and TI.2.1.2.4-09 say to "capture the new password"
+  in the audit log. We record that the PIN changed, never its value.
+
+## 4. What exists, and what is missing
+
+Existing code: `lib/core/security/`, `lib/features/auth/`. It follows the
+rules above for what it does; its layout was never designed (CLAUDE.md).
+
+| Need | Source | Now |
+|---|---|---|
+| PIN 6–12 digits, blocklist | NIST §3.2.10 | built |
+| PIN plus phone screen lock (hardware vault) | NIST multi-factor | built |
+| 10 wrong PINs stop it | NIST §3.2.10 | built |
+| 15 min idle, 12 h overall | NIST AAL3, Grey 2026-11-09 | built |
+| Recovery code, single use, notified | NIST §4.2 | built (EMERGENCY-ACCESS.md) |
+| Audit of sign-in, sign-out (and how it ended), wrong PIN, PIN stopped | HL7 TI.2.1.2.2/.5/.7; HIPAA 164.312(b) | **missing**: only recovery is audited |
+| Audit of adding a person and resetting a PIN | HL7 TI.1.2-02 | **missing** |
+| Reset PIN: the person must choose a new one at next sign-in | HL7 TI.1.1-09 | **missing** |
+| Reset PIN: the person is told | NIST §4.2.3 (recovery notice), by analogy | **missing** |
+| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08 | **missing**: anyone signed in can reset anyone's PIN |
+| Who is signed in, visible on every screen | Koppel, Fontaine, Heckle | not designed |
+| Quick switch to another person | same | not designed; time unmeasured |
+| Warning before idle lock | NIST §5.2 "MAY alert the subscriber" | missing |
+| Work in progress kept across an idle lock | Baysari 2026 (logged out mid-task) | unknown; to test |
+| Emergency access to restricted records, with reason and after-action list | HL7 TI.1.3.1, TI.2.1.2.8 | stage 3, with restricted records |
+
+## 5. Hazards (for the hazard log)
+
+| Hazard | Cause | Mitigation, design first |
+|---|---|---|
+| Entries recorded under the wrong clinician | shared session on a shared tablet | quick switch; name always visible; idle lock |
+| A colleague resets your PIN and signs in as you | any signed-in person may reset any PIN, unaudited | roles; audit; you are told; new PIN at next sign-in |
+| Work lost at idle lock | lock mid-task | warning before lock; keep the draft (to test) |
+| Locked out when care is needed | forgotten PIN, PIN stopped | colleague reset; recovery code (built) |
+| All records lost | phone's screen lock removed (Android destroys the key) | sync (stage 3); until then written in deployment instructions (EMERGENCY-ACCESS.md) |
+
+## 6. Decisions
+
+Asked one at a time.
+
+1. **Who may add people and reset PINs on a device** (open, asked
+   2026-11-25).
