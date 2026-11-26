@@ -128,6 +128,7 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 | Quick switch to another person | same | not designed; time unmeasured |
 | Warning before idle lock | NIST §5.2 "MAY alert the subscriber" | missing |
 | Work in progress kept across an idle lock | Baysari 2026 (logged out mid-task) | unknown; to test |
+| Works on iPhone (key vault) | Grey 2026-11-25: personal devices; StatCounter | **missing**: iOS refused |
 | Emergency access to restricted records, with reason and after-action list | HL7 TI.1.3.1, TI.2.1.2.8 | stage 3, with restricted records |
 
 ## 5. Hazards (for the hazard log)
@@ -149,7 +150,21 @@ Asked one at a time.
    can make others leads; only leads add people or reset PINs; every reset
    is audited, the person is told, and they choose a new PIN at their next
    sign-in.
-2. **Whose device it is: issued by the organisation, or the clinician's
-   own phone** (open, asked 2026-11-25). It decides who the lead is, who
-   keeps the paper recovery code, and whether anyone else may wipe the
-   device.
+2. **Whose device it is.** Grey, 2026-11-25: "Probably personal devices."
+   What follows:
+   - the clinician is their own device's lead, and keeps their own paper
+     recovery code, off the phone;
+   - nobody else can wipe the phone. A lost phone is protected by the
+     encryption (app PIN plus the phone's hardware key, 10 tries).
+     Revoking a lost phone needs a server, so it comes with sync (stage
+     3); until then deployment instructions say so;
+   - family members may know the phone's unlock. The app's own PIN keeps
+     the record closed to them, which is why sign-in asks for both;
+   - **iPhones must work in stage 1.** In the US, iOS was 58.35% of mobile
+     use in June 2026 (StatCounter, web traffic, not sales). Scarab has no
+     iOS key vault yet (`lib/main.dart` refuses iOS), so on an iPhone it
+     will not open. Building one needs a Mac with Xcode to compile and
+     test; it cannot be built on this Linux machine;
+   - already done on Android: app data excluded from backups
+     (`allowBackup="false"`) and screenshots and the recent-apps preview
+     blocked (`FLAG_SECURE`). The iOS equivalents come with the iOS vault.
