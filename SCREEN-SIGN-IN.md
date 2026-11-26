@@ -119,16 +119,18 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 | 10 wrong PINs stop it | NIST §3.2.10 | built |
 | 15 min idle, 12 h overall | NIST AAL3, Grey 2026-11-09 | built |
 | Recovery code, single use, notified | NIST §4.2 | built (EMERGENCY-ACCESS.md) |
-| Audit of sign-in, sign-out (and how it ended), wrong PIN, PIN stopped | HL7 TI.2.1.2.2/.5/.7; HIPAA 164.312(b) | **missing**: only recovery is audited |
-| Audit of adding a person and resetting a PIN | HL7 TI.1.2-02 | **missing** |
-| Reset PIN: the person must choose a new one at next sign-in | HL7 TI.1.1-09 | **missing** |
-| Reset PIN: the person is told | NIST §4.2.3 (recovery notice), by analogy | **missing** |
-| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08 | **missing**: anyone signed in can reset anyone's PIN |
+| Audit of sign-in, sign-out (and how it ended), wrong PIN, PIN stopped | HL7 TI.2.1.2.2/.5/.7; HIPAA 164.312(b) | built 2026-11-25 (`sign_in_audit.dart`). Wrong PINs wait in the account list until the store next opens; a session the app never closed is recorded at the next sign-in as "not-recorded" |
+| Audit of adding a person, resetting a PIN, making a lead | HL7 TI.1.2-02 | built 2026-11-25 |
+| Reset PIN: the person must choose a new one at next sign-in | HL7 TI.1.1-09 | built 2026-11-25 (`ChangePinScreen`) |
+| Reset PIN: the person is told, with who did it | NIST §4.2.3 (recovery notice), by analogy | built 2026-11-25 |
+| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08; Grey 2026-11-25 | built 2026-11-25: leads. A device made before leads has its first account as lead |
 | Who is signed in, visible on every screen | Koppel, Fontaine, Heckle | not designed |
 | Quick switch to another person | same | not designed; time unmeasured |
+| Audit entries never changed or deleted | HL7 TI.2.2.1 | built 2026-11-25: the store refuses update and delete of an AuditEvent |
+| A person just added is not shown older notices | (found while building) | built 2026-11-25 |
 | Warning before idle lock | NIST §5.2 "MAY alert the subscriber" | missing |
 | Work in progress kept across an idle lock | Baysari 2026 (logged out mid-task) | unknown; to test |
-| Works on iPhone (key vault) | Grey 2026-11-25: personal devices; StatCounter | **missing**: iOS refused |
+| Works on iPhone (key vault) | Grey 2026-11-25: personal devices; StatCounter | written 2026-11-25, **not built or run** (needs a Mac) |
 | Emergency access to restricted records, with reason and after-action list | HL7 TI.1.3.1, TI.2.1.2.8 | stage 3, with restricted records |
 
 ## 5. Hazards (for the hazard log)
@@ -168,3 +170,50 @@ Asked one at a time.
    - already done on Android: app data excluded from backups
      (`allowBackup="false"`) and screenshots and the recent-apps preview
      blocked (`FLAG_SECURE`). The iOS equivalents come with the iOS vault.
+
+## 7. Built 2026-11-25, and its limits
+
+Code: `lib/core/security/sign_in_audit.dart`, `session.dart`,
+`account_registry.dart`, `recovery_audit.dart`, `lib/core/fhir/fhir_store.dart`,
+`lib/features/auth/screens/sign_in_screens.dart` (People, `ChangePinScreen`).
+Messages in all seven languages by `tool/l10n/sign_in_leads_2026_11_25.py`
+(non-English drafts by Claude, unreviewed, as the rest of those files).
+Tests: `test/unit/core/security/sign_in_audit_test.dart` (15), plus changes
+to the session, registry, recovery-flow and every-screen tests. Mutations:
+`tool/mutations/sign_in_mutations.py`, results in
+`tool/mutations/sign-in-2026-11-25.tsv`.
+
+Found on the emulator and fixed the same day: a person who was not a lead
+could still make a new recovery code. That code can set anyone's PIN, and
+the lead keeps its paper, so replacing it is now a lead's act too
+(`replaceRecoveryCode`; the button is hidden for others).
+
+Emulator check, 2026-11-25 (Android 16 image, debug build with the
+emulator keystore allowed): set up as Achieng (shown as Lead), wrote down
+the code, added Okello, reset his PIN, locked; Okello entered a wrong PIN
+("9 tries left"), then the reset PIN; he was told "Achieng set a new PIN
+for Okello", made to choose his own PIN, and saw only "Change my PIN" on
+People. The audit entries themselves were checked by the tests, not read
+off the device. The notice showed the time as "11/25/2026 23:31": the
+date order follows the phone's locale (US English here); that was so
+before this work.
+
+Limits:
+- Wrong-PIN events wait unencrypted in the account list (no secret in
+  them: kind, account, time) until the store next opens. Someone with
+  root on the phone could delete them before then.
+- How a session ended uses Scarab's own code system: no standard code was
+  found (R4B audit sub-types; IHE BALP).
+- The HL7 "identity of the location (network address)" is not recorded:
+  the device works offline and has no stable address. The source is
+  recorded as "Scarab on this device".
+- The one-account device already opened straight to its PIN before this
+  work; nothing changed there.
+- iPhone: the vault is written (`ios/Runner/KeyVault.swift`: a Secure
+  Enclave key that needs the iPhone's passcode for each use, removed by
+  iOS if the passcode is removed, never backed up) and added to the Xcode
+  project, with a cover over the app-switcher snapshot
+  (`AppDelegate.swift`). **None of it has been compiled or run**: Swift
+  for iOS cannot be built on this Linux machine. It needs a Mac with
+  Xcode, then an iPhone, before any use. Apple's wording for the keychain
+  settings is to be read and quoted then.

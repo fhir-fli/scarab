@@ -144,7 +144,19 @@ String noticeText(AppLocalizations l10n, RecoveryNotice n) {
     RecoveryNoticeKind.pinSet => l10n.noticePinSet(name),
     RecoveryNoticeKind.added => l10n.noticeAdded(name),
     RecoveryNoticeKind.replaced => l10n.noticeReplaced(name),
-    RecoveryNoticeKind.other => l10n.noticeOther,
+    RecoveryNoticeKind.addedBy => l10n.noticeAddedBy(
+      n.by ?? l10n.someone,
+      name,
+    ),
+    RecoveryNoticeKind.pinResetBy => l10n.noticePinResetBy(
+      n.by ?? l10n.someone,
+      name,
+    ),
+    RecoveryNoticeKind.madeLeadBy => l10n.noticeMadeLeadBy(
+      n.by ?? l10n.someone,
+      name,
+    ),
+    RecoveryNoticeKind.ownPin || RecoveryNoticeKind.other => l10n.noticeOther,
   };
   final at = n.at;
   if (at == null) return what;

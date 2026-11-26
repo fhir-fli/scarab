@@ -112,7 +112,7 @@ void main() {
 
       // Signing in shows what happened before any record.
       await _typePin(tester, otherPin);
-      await pumpUntil(tester, find.text('The recovery code was used'));
+      await pumpUntil(tester, find.text('Changes to who can sign in'));
       expect(_hub, findsNothing);
       expect(
         find.textContaining('a new PIN was set for Achieng'),

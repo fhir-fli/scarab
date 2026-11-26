@@ -1,0 +1,232 @@
+import 'package:fhir_r4/fhir_r4.dart';
+
+/// The AuditEvents written for signing in and out, and for changes to who
+/// may sign in.
+///
+/// What must be recorded, HL7 EHR System Functional Model R2.1.1 (package
+/// `hl7.ehrs.uv.ehrsfmr2` 2.1.1, read 2026-11-25):
+/// - TI.2.1.2.2-01: "audit each occurrence of user authentication at logon
+///   (start session)", with the user, the date and time, and "the method of
+///   user authentication";
+/// - TI.2.1.2.5-01: "audit each occurrence of user logout (end session)";
+///   -08 SHOULD "capture how the session ended (e.g., user logout,
+///   timeout, loss of connection, administrator logout, system failure)";
+/// - TI.2.1.2.7-01: "audit each occurrence when user access is
+///   unsuccessful (denied)";
+/// - TI.1.2-02: authorization actions audited as security events.
+/// HL7 TI.2.1.2.3-08 and TI.2.1.2.4-09 also say to "capture the new
+/// password". That is not done: a PIN is never written anywhere, only that
+/// it changed (SCREEN-SIGN-IN.md section 3).
+///
+/// Codes, from the R4B core package (`hl7.fhir.r4b.core#4.3.0`,
+/// `ValueSet-audit-event-type.json`, `ValueSet-audit-event-sub-type.json`,
+/// displays from `CodeSystem-dicom-dcim.json`, read 2026-11-25):
+/// - sign-in: type DCM 110114 "User Authentication", subtype 110122
+///   "Login", as in the base example `audit-event-example-login.json`;
+/// - sign-out: the same type, subtype 110123 "Logout"
+///   (`audit-event-example-logout.json`);
+/// - outcome (`audit-event-outcome`): 0 success, 4 "Minor failure" for a
+///   wrong PIN, 8 "Serious failure" for the wrong PIN that stopped it;
+/// - a person added, a PIN set, a lead made: type 110113 "Security Alert",
+///   subtype 110137 "User security Attributes Changed", as the recovery
+///   events are (`RecoveryAudit`), so each person on the device is told.
+///
+/// How a session ended has no code in the R4B audit sub-type value set
+/// (DICOM 110120–110142 and restful-interaction, read) nor in IHE Basic
+/// Audit Log Patterns (package `ihe.iti.balp`, 43 files, no logout pattern;
+/// read 2026-11-25). The sub-type binding is extensible, so it is a second
+/// subtype coding from [sessionEndSystem].
+abstract final class SignInAudit {
+  static const dcm = 'http://dicom.nema.org/resources/ontology/DCM';
+
+  /// The `type` search value for sign-in and sign-out events.
+  static const typeSearch = '$dcm|110114';
+
+  /// Scarab's own codes for how a session ended (see the class comment).
+  static const sessionEndSystem =
+      'https://fhirfli.dev/scarab/CodeSystem/session-end';
+
+  /// A sign-in attempt by [practitionerId].
+  static AuditEvent signIn({
+    required DateTime at,
+    required String practitionerId,
+    required String name,
+    required SignInOutcome outcome,
+  }) => AuditEvent(
+    type: _dcm('110114', 'User Authentication'),
+    subtype: [_dcm('110122', 'Login')],
+    action: AuditEventAction.e,
+    recorded: FhirInstant.fromDateTime(at.toUtc()),
+    outcome: switch (outcome) {
+      SignInOutcome.success => AuditEventOutcome.value0,
+      SignInOutcome.wrongPin => AuditEventOutcome.value4,
+      SignInOutcome.pinStopped => AuditEventOutcome.value8,
+    },
+    agent: [_user(practitionerId, name)],
+    source: source,
+    entity: [_method],
+  );
+
+  /// [practitionerId]'s session ended, as [ended].
+  static AuditEvent signOut({
+    required DateTime at,
+    required String practitionerId,
+    required String name,
+    required SessionEnd ended,
+  }) => AuditEvent(
+    type: _dcm('110114', 'User Authentication'),
+    subtype: [
+      _dcm('110123', 'Logout'),
+      Coding(
+        system: FhirUri(sessionEndSystem),
+        code: FhirCode(ended.code),
+        display: FhirString(ended.display),
+      ),
+    ],
+    action: AuditEventAction.e,
+    recorded: FhirInstant.fromDateTime(at.toUtc()),
+    outcome: AuditEventOutcome.value0,
+    agent: [_user(practitionerId, name)],
+    source: source,
+  );
+
+  /// [byPractitionerId], signed in, changed [targetPractitionerId]'s sign-in
+  /// as [change].
+  static AuditEvent changed({
+    required DateTime at,
+    required String byPractitionerId,
+    required String byName,
+    required String targetPractitionerId,
+    required String targetName,
+    required AccountChange change,
+  }) => AuditEvent(
+    type: _dcm('110113', 'Security Alert'),
+    subtype: [_dcm('110137', 'User security Attributes Changed')],
+    action: AuditEventAction.e,
+    recorded: FhirInstant.fromDateTime(at.toUtc()),
+    outcome: AuditEventOutcome.value0,
+    agent: [_user(byPractitionerId, byName)],
+    source: source,
+    entity: [
+      AuditEventEntity(
+        what: Reference(
+          reference: FhirString('Practitioner/$targetPractitionerId'),
+          display: FhirString(targetName),
+        ),
+        lifecycle: Coding(
+          system: FhirUri(lifecycleSystem),
+          code: FhirCode(change == AccountChange.added ? '1' : '3'),
+          display: FhirString(
+            change == AccountChange.added
+                ? 'Origination / Creation'
+                : 'Amendment',
+          ),
+        ),
+        detail: [
+          AuditEventDetail(
+            type: FhirString(changeDetailType),
+            valueX: FhirString(change.name),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  /// `entity.detail.type` naming what changed: [AccountChange.name].
+  static const changeDetailType = 'scarab-account-change';
+
+  static const lifecycleSystem =
+      'http://terminology.hl7.org/CodeSystem/dicom-audit-lifecycle';
+
+  static final source = AuditEventSource(
+    observer: Reference(display: FhirString('Scarab on this device')),
+    type: [
+      Coding(
+        system: FhirUri(
+          'http://terminology.hl7.org/CodeSystem/security-source-type',
+        ),
+        code: FhirCode('1'),
+        display: FhirString('User Device'),
+      ),
+    ],
+  );
+
+  /// The method of authentication (HL7 TI.2.1.2.2-08): the person's PIN and
+  /// the phone's screen lock, through the phone's key store.
+  static final _method = AuditEventEntity(
+    detail: [
+      AuditEventDetail(
+        type: FhirString('authentication-method'),
+        valueX: FhirString('pin+device-screen-lock'),
+      ),
+    ],
+  );
+
+  static AuditEventAgent _user(
+    String practitionerId,
+    String name,
+  ) => AuditEventAgent(
+    type: CodeableConcept(
+      coding: [
+        Coding(
+          system: FhirUri(
+            'http://terminology.hl7.org/CodeSystem/extra-security-role-type',
+          ),
+          code: FhirCode('humanuser'),
+          display: FhirString('Human User'),
+        ),
+      ],
+    ),
+    who: Reference(
+      reference: FhirString('Practitioner/$practitionerId'),
+      display: FhirString(name),
+    ),
+    name: FhirString(name),
+    requestor: FhirBoolean(true),
+  );
+
+  static Coding _dcm(String code, String display) => Coding(
+    system: FhirUri(dcm),
+    code: FhirCode(code),
+    display: FhirString(display),
+  );
+}
+
+/// How a sign-in attempt ended.
+enum SignInOutcome { success, wrongPin, pinStopped }
+
+/// How a session ended (HL7 TI.2.1.2.5-08).
+enum SessionEnd {
+  /// The person locked the app or signed out.
+  signedOut('signed-out', 'Signed out'),
+
+  /// No touch for the idle limit.
+  idle('idle-timeout', 'Inactivity timeout'),
+
+  /// The overall limit since sign-in passed.
+  overall('overall-timeout', 'Overall timeout'),
+
+  /// The app was closed, or failed, with the person signed in; found at
+  /// the next start, so the time is when it was found, not when it ended.
+  notRecorded('not-recorded', 'Ended without being recorded');
+
+  const SessionEnd(this.code, this.display);
+
+  final String code;
+  final String display;
+}
+
+/// What a signed-in lead, or a person themselves, changed.
+enum AccountChange {
+  /// A person was added.
+  added,
+
+  /// A PIN was set by someone else.
+  pinReset,
+
+  /// A person chose a new PIN for themselves.
+  ownPin,
+
+  /// A person was made a lead.
+  madeLead,
+}

@@ -41,9 +41,11 @@ Future<void> main() async {
   );
 }
 
-/// Android has the hardware vault. iOS has none written yet, so it refuses
-/// to store records. A desktop debug build gets the development vault.
+/// Android and iOS have the hardware vault (the iOS one,
+/// `ios/Runner/KeyVault.swift`, written 2026-11-25 and not yet built or run
+/// on an iPhone). A desktop debug build gets the development vault.
 KeyVault _vault(Directory dir) {
+  if (Platform.isIOS) return const PlatformKeyVault();
   if (Platform.isAndroid) {
     // An emulator's keystore is software only, so the app refuses it. A
     // debug build may be told to accept it, to test the rest of the vault

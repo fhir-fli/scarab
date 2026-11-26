@@ -147,7 +147,7 @@
   },
   "signInWhoAreYou": "Who are you?",
   "signInNotYou": "Not you? Choose another person",
-  "signInPinStopped": "{name}'s PIN has stopped working. Ask a colleague who can sign in here to set a new one.",
+  "signInPinStopped": "{name}'s PIN has stopped working. Ask a lead on this phone to set a new one, or use the recovery code.",
   "@signInPinStopped": {
     "placeholders": {
       "name": {
@@ -238,7 +238,7 @@
   },
   "languageTitle": "Language",
   "recoveryWriteTitle": "Write down the recovery code",
-  "recoveryWriteBody": "If nobody can sign in on this phone, this code is the only way back to its records. Write it on paper and give it to your supervisor. Keep it away from the phone. It is shown only now.",
+  "recoveryWriteBody": "If nobody can sign in on this phone, this code is the only way back to its records. Write it on paper and keep the paper yourself, away from the phone. It is shown only now.",
   "recoveryWriteCheck": "Type the last {count} characters from your paper",
   "@recoveryWriteCheck": {
     "placeholders": {
@@ -248,7 +248,7 @@
     }
   },
   "recoveryWriteDone": "I have written it down",
-  "noticesTitle": "The recovery code was used",
+  "noticesTitle": "Changes to who can sign in",
   "noticesSince": "Since you last signed in, on this phone:",
   "noticeUsed": "The recovery code was used. A new code was issued.",
   "noticePinSet": "With the recovery code, a new PIN was set for {name}.",
@@ -276,6 +276,56 @@
     }
   },
   "noticeOther": "Recovery code event.",
+  "noticeAddedBy": "{by} added {name}.",
+  "@noticeAddedBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticePinResetBy": "{by} set a new PIN for {name}.",
+  "@noticePinResetBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeMadeLeadBy": "{by} made {name} a lead.",
+  "@noticeMadeLeadBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "peopleLead": "Lead",
+  "@peopleLead": {
+    "description": "A person who may add people and set PINs on this device."
+  },
+  "peopleMakeLead": "Make lead",
+  "peopleOnlyLeads": "Only a lead can add people or set PINs.",
+  "peopleChangeMyPin": "Change my PIN",
+  "changePinTitle": "Choose a new PIN",
+  "changePinBody": "Someone else set your PIN, so they know it. Choose a new one that only you know.",
+  "changePinFailed": "Could not change the PIN: {detail}",
+  "@changePinFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "noticeAt": "{what} ({when})",
   "@noticeAt": {
     "description": "A notice followed by the date and time it happened.",

@@ -1,0 +1,20 @@
+caught	sign-in not audited
+caught	wrong PIN not kept for the audit
+caught	stopped PIN recorded as a plain wrong PIN
+caught	waiting events never written
+caught	waiting events never cleared
+caught	sign-out not audited
+caught	idle lock recorded as a sign-out
+caught	unclosed session not found
+caught	first account not a lead
+caught	anyone may act as a lead
+caught	reset PIN need not be changed
+caught	own change does not clear the flag
+caught	own PIN change told to others
+caught	no lead on an old device
+caught	audit events can be deleted
+caught	audit events can be changed
+caught	wrong PIN recorded as success
+caught	new person shown old notices (missed in the full run; its test was added, then rerun alone)
+caught	anyone may replace the recovery code
+caught	non-lead shown the new-code button
