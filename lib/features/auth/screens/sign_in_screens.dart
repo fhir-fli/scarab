@@ -333,7 +333,7 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
     _reload();
   }
 
-  Widget _recoveryCard() => FutureBuilder(
+  Widget _recoveryCard({required bool lead}) => FutureBuilder(
     future: _recovery,
     builder: (context, snap) {
       final r = snap.data;
@@ -352,76 +352,179 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
             : r.failures > 0
             ? l10n.peopleRecoveryWorksFailures(r.failures)
             : l10n.peopleRecoveryWorks,
-        action: TextButton(
-          key: const ValueKey('make-recovery-code'),
-          onPressed: _newCode,
-          child: Text(l10n.peopleMakeCode),
-        ),
+        // Only a lead may replace the code (SessionController
+        // .replaceRecoveryCode).
+        action: lead
+            ? TextButton(
+                key: const ValueKey('make-recovery-code'),
+                onPressed: _newCode,
+                child: Text(l10n.peopleMakeCode),
+              )
+            : null,
       );
     },
   );
 
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    _reload();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(context.l10n.peopleTitle),
-      actions: const [LanguageButton()],
-    ),
-    floatingActionButton: FloatingActionButton.extended(
-      icon: const Icon(Icons.person_add_alt),
-      label: Text(context.l10n.peopleAddPerson),
-      onPressed: () async {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => AddPersonScreen(
-              onAdd: (name, pin) => ref
-                  .read(sessionProvider.notifier)
-                  .addAccount(name: name, pin: pin),
-            ),
-          ),
-        );
-        _reload();
-      },
-    ),
-    body: FutureBuilder(
-      future: _accounts,
-      builder: (context, snap) {
-        final accounts = snap.data ?? const <DeviceAccount>[];
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _recoveryCard(),
-            const SizedBox(height: 8),
-            for (final a in accounts)
-              ActionCard(
-                title: a.name,
-                subtitle: a.disabled
-                    ? context.l10n.peoplePinStopped
-                    : a.failures > 0
-                    ? context.l10n.peopleWrongPins(a.failures)
-                    : context.l10n.peopleCanSignIn,
-                action: TextButton(
-                  onPressed: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ResetPinScreen(
-                          account: a,
-                          onReset: (pin) => ref
-                              .read(sessionProvider.notifier)
-                              .resetPin(accountId: a.id, newPin: pin),
-                        ),
-                      ),
-                    );
-                    _reload();
-                  },
-                  child: Text(context.l10n.peopleSetNewPin),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final session = ref.watch(sessionProvider);
+    final me = session is SessionUnlocked ? session.account : null;
+    final lead = me?.lead ?? false;
+    final ctl = ref.read(sessionProvider.notifier);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.peopleTitle),
+        actions: const [LanguageButton()],
+      ),
+      // Only a lead adds people or sets PINs (Grey, 2026-11-25).
+      floatingActionButton: lead
+          ? FloatingActionButton.extended(
+              key: const ValueKey('add-person'),
+              icon: const Icon(Icons.person_add_alt),
+              label: Text(l10n.peopleAddPerson),
+              onPressed: () => _push(
+                AddPersonScreen(
+                  onAdd: (name, pin) => ctl.addAccount(name: name, pin: pin),
                 ),
               ),
-          ],
-        );
-      },
-    ),
-  );
+            )
+          : null,
+      body: FutureBuilder(
+        future: _accounts,
+        builder: (context, snap) {
+          final accounts = snap.data ?? const <DeviceAccount>[];
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _recoveryCard(lead: lead),
+              const SizedBox(height: 8),
+              if (!lead)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    l10n.peopleOnlyLeads,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              for (final a in accounts)
+                ActionCard(
+                  key: ValueKey('person-${a.id}'),
+                  leading: a.lead
+                      ? Tooltip(
+                          message: l10n.peopleLead,
+                          child: const Icon(Icons.verified_user_outlined),
+                        )
+                      : null,
+                  title: a.name,
+                  subtitle: [
+                    if (a.lead) l10n.peopleLead,
+                    if (a.disabled)
+                      l10n.peoplePinStopped
+                    else if (a.failures > 0)
+                      l10n.peopleWrongPins(a.failures)
+                    else
+                      l10n.peopleCanSignIn,
+                  ].join(' · '),
+                  action: Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      if (a.id == me?.id)
+                        TextButton(
+                          key: const ValueKey('change-my-pin'),
+                          onPressed: () => _push(const ChangePinScreen()),
+                          child: Text(l10n.peopleChangeMyPin),
+                        )
+                      else if (lead)
+                        TextButton(
+                          key: ValueKey('set-pin-${a.id}'),
+                          onPressed: () => _push(
+                            ResetPinScreen(
+                              account: a,
+                              onReset: (pin) =>
+                                  ctl.resetPin(accountId: a.id, newPin: pin),
+                            ),
+                          ),
+                          child: Text(l10n.peopleSetNewPin),
+                        ),
+                      if (lead && !a.lead)
+                        TextButton(
+                          key: ValueKey('make-lead-${a.id}'),
+                          onPressed: () async {
+                            await ctl.makeLead(a.id);
+                            _reload();
+                          },
+                          child: Text(l10n.peopleMakeLead),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The person signed in chooses a new PIN: when someone else set theirs
+/// (HL7 EHR-S FM TI.1.1-09), or whenever they want to.
+class ChangePinScreen extends ConsumerStatefulWidget {
+  const ChangePinScreen({super.key});
+
+  @override
+  ConsumerState<ChangePinScreen> createState() => _ChangePinState();
+}
+
+class _ChangePinState extends ConsumerState<ChangePinScreen> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _change(String pin) async {
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref.read(sessionProvider.notifier).changeOwnPin(pin);
+      // Pushed from People: go back there. Shown in place of the app when
+      // the change was required: the app replaces it once the flag clears.
+      if (mounted && navigator.canPop()) navigator.pop();
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e is VaultCancelled
+              ? l10n.screenLockTryAgain
+              : l10n.changePinFailed('$e');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final session = ref.watch(sessionProvider);
+    final required =
+        session is SessionUnlocked && session.account.mustChangePin;
+    return SignInFrame(
+      children: [
+        signInTitle(context, l10n.changePinTitle),
+        const SizedBox(height: 8),
+        if (required) Text(l10n.changePinBody, textAlign: TextAlign.center),
+        _message(context, _error),
+        const SizedBox(height: 16),
+        NewPinForm(onChosen: _change, busy: _busy),
+      ],
+    );
+  }
 }
 
 /// Adds a person; [onAdd] does the work (signed in, or in recovery).
@@ -564,14 +667,14 @@ class ActionCard extends StatelessWidget {
   const ActionCard({
     required this.title,
     required this.subtitle,
-    required this.action,
+    this.action,
     this.leading,
     super.key,
   });
 
   final String title;
   final String subtitle;
-  final Widget action;
+  final Widget? action;
   final Widget? leading;
 
   @override
@@ -584,13 +687,14 @@ class ActionCard extends StatelessWidget {
           title: Text(title),
           subtitle: Text(subtitle),
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: action,
+        if (action != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: action,
+            ),
           ),
-        ),
       ],
     ),
   );

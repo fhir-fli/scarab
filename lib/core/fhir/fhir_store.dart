@@ -50,7 +50,12 @@ class FhirStore {
   Future<Resource> create(Resource resource) => db.saveResource(resource);
 
   /// Stores [resource] as the next version of the record with its id.
+  ///
+  /// An AuditEvent is never changed or deleted: HL7 EHR-S FM TI.2.2.1-01,
+  /// "manage each Audit Log entry as a persistent, indelible (unalterable)
+  /// data object including all metadata" (package read 2026-11-25).
   Future<Resource> update(Resource resource) {
+    _refuseAudit(resource.resourceType.toString());
     if (resource.id?.valueString == null) {
       throw ArgumentError.value(resource, 'resource', 'has no id to update');
     }
@@ -62,7 +67,17 @@ class FhirStore {
   Future<bool> delete({
     required String resourceType,
     required String id,
-  }) => db.deleteResource(_type(resourceType), id);
+  }) {
+    _refuseAudit(resourceType);
+    return db.deleteResource(_type(resourceType), id);
+  }
+
+  static void _refuseAudit(String resourceType) {
+    if (resourceType == 'AuditEvent' ||
+        resourceType == R4ResourceType.AuditEvent.toString()) {
+      throw StateError('An AuditEvent is never changed or deleted');
+    }
+  }
 
   static R4ResourceType _type(String name) =>
       R4ResourceType.fromString(name) ??

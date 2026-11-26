@@ -179,6 +179,19 @@ void main() {
     await _until(tester, find.byType(PinPad));
     await _typePin(tester, otherPin);
     await _until(tester, _hub);
+
+    // Okello is not a lead: he may change his own PIN, nothing else.
+    await tester.tap(find.byTooltip('People on this device'));
+    // The list of people is read from disk; wait for it.
+    await _until(tester, find.text('Change my PIN'));
+    expect(
+      find.text('Only a lead can add people or set PINs.'),
+      findsOneWidget,
+    );
+    expect(find.text('Add a person'), findsNothing);
+    expect(find.byKey(const ValueKey('make-recovery-code')), findsNothing);
+    expect(find.text('Make lead'), findsNothing);
+    expect(find.text('Set new PIN'), findsNothing);
   });
 
   test('PIN keys are about 10 mm', () {

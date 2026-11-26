@@ -13,6 +13,7 @@ import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/recovery_code.dart';
 import 'package:scarab/core/security/session_message.dart';
+import 'package:scarab/core/security/sign_in_audit.dart';
 
 export 'package:scarab/core/security/session_message.dart';
 
@@ -96,10 +97,16 @@ class SessionController extends Notifier<SessionState> {
     final storeKey = _randomBytes(32);
     final store = await _opener.open(_passphrase(storeKey));
     try {
-      final account = await _newAccount(store, storeKey, name, pin);
+      // Grey, 2026-11-25: whoever sets up the device is its lead.
+      final account = (await _newAccount(
+        store,
+        storeKey,
+        name,
+        pin,
+      )).copyWith(lead: true);
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
-      _signIn(account, store, storeKey, recoveryCode: code);
+      await _signIn(account, store, storeKey, recoveryCode: code);
     } catch (_) {
       await store.db.close();
       await _opener.destroy();
@@ -150,7 +157,19 @@ class SessionController extends Notifier<SessionState> {
     );
 
     if (storeKey == null) {
-      if (account.failures >= maxFailures) {
+      final stopped = account.failures >= maxFailures;
+      // The store is locked, so the event waits in the account list until
+      // someone next opens it.
+      await _registry.addPending(
+        PendingSignInEvent(
+          kind: stopped
+              ? PendingSignInKind.pinStopped
+              : PendingSignInKind.wrongPin,
+          accountId: account.id,
+          at: _now(),
+        ),
+      );
+      if (stopped) {
         // Disabling removes the locked key, so even a copy of the list with
         // the count reset cannot bring this PIN back.
         await _vault.remove(account.vaultName);
@@ -177,12 +196,7 @@ class SessionController extends Notifier<SessionState> {
       (a) => a.copyWith(failures: 0),
     );
     final store = await _opener.open(_passphrase(storeKey));
-    _signIn(
-      account,
-      store,
-      storeKey,
-      notices: await _unseenNotices(store, account),
-    );
+    await _signIn(account, store, storeKey);
   }
 
   /// Ends the session, or a recovery session: closes the store and forgets
@@ -200,6 +214,22 @@ class SessionController extends Notifier<SessionState> {
     }
     _timer?.cancel();
     _lastActivity = null;
+    final current = state;
+    if (current is SessionUnlocked) {
+      await store.create(
+        SignInAudit.signOut(
+          at: _now(),
+          practitionerId: current.account.practitionerId,
+          name: current.account.name,
+          ended: switch (message) {
+            LockedIdle() => SessionEnd.idle,
+            SignedOutAfter() => SessionEnd.overall,
+            _ => SessionEnd.signedOut,
+          },
+        ),
+      );
+      await _registry.writeOpenSession(null);
+    }
     storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
     await store.db.close();
@@ -242,8 +272,11 @@ class SessionController extends Notifier<SessionState> {
   /// working. Only someone signed in can. Every other account is told at
   /// its next sign-in (NIST SP 800-63B-4 §4.2.1.1: a replacement code
   /// results in a recovery notification).
+  /// Only a lead: the code can set anyone's PIN, and its paper is kept by
+  /// the lead who wrote it down (Grey, 2026-11-25: leads hold the power to
+  /// reset).
   Future<void> replaceRecoveryCode() async {
-    final current = _requireUnlocked();
+    final current = _requireLead();
     final (code, recovery) = await _lockUnderNewCode(current.storeKey);
     await _registry.writeRecovery(recovery);
     final event = await current.store.create(
@@ -322,6 +355,7 @@ class SessionController extends Notifier<SessionState> {
     }
 
     final store = await _opener.open(_passphrase(storeKey));
+    await _writePending(store);
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
     await _registry.writeRecovery(newRecord);
     await store.create(RecoveryAudit.used(at: _now()));
@@ -364,12 +398,14 @@ class SessionController extends Notifier<SessionState> {
   }) async {
     final current = _requireRecovering();
     _requireGoodPin(pin);
-    final account = await _newAccount(
+    // The holder of the recovery code holds the device (personal devices,
+    // Grey 2026-11-25), so whoever they add may run it.
+    final account = (await _newAccount(
       current.store,
       current.storeKey,
       name,
       pin,
-    );
+    )).copyWith(lead: true);
     await _registry.write([...await _registry.read(), account]);
     await current.store.create(
       RecoveryAudit.changed(
@@ -379,16 +415,17 @@ class SessionController extends Notifier<SessionState> {
         added: true,
       ),
     );
+    await _seenAll(current.store, account);
     state = current.copyWith(accounts: await _registry.read());
     touch();
   }
 
-  /// Adds a colleague to this device. Only someone signed in can.
+  /// Adds a colleague to this device. Only a lead can (Grey, 2026-11-25).
   Future<DeviceAccount> addAccount({
     required String name,
     required String pin,
   }) async {
-    final current = _requireUnlocked();
+    final current = _requireLead();
     _requireGoodPin(pin);
     final account = await _newAccount(
       current.store,
@@ -397,27 +434,94 @@ class SessionController extends Notifier<SessionState> {
       pin,
     );
     await _registry.write([...await _registry.read(), account]);
-    touch();
+    await _recordChange(current, account, AccountChange.added);
     return account;
   }
 
-  /// Gives [accountId] a new PIN and lets it sign in again. Only someone
-  /// signed in can, because only they hold the store key to lock under it.
+  /// Gives [accountId] a new PIN and lets it sign in again. Only a lead can
+  /// (HL7 TI.1.1-08), and only while signed in, because only then is the
+  /// store key held to lock under it. Someone else's PIN set this way is
+  /// known to the lead, so its owner must choose a new one at their next
+  /// sign-in (HL7 TI.1.1-09), and is told (as for recovery, NIST SP
+  /// 800-63B-4 §4.2.3).
   Future<void> resetPin({
     required String accountId,
     required String newPin,
   }) async {
+    final current = _requireLead();
+    _requireGoodPin(newPin);
+    final own = accountId == current.account.id;
+    final account = await _setPin(
+      current.storeKey,
+      accountId,
+      newPin,
+      mustChange: !own,
+    );
+    await _recordChange(
+      current,
+      account,
+      own ? AccountChange.ownPin : AccountChange.pinReset,
+    );
+  }
+
+  /// The person signed in chooses a new PIN for themselves. Clears a
+  /// required change.
+  Future<void> changeOwnPin(String newPin) async {
     final current = _requireUnlocked();
     _requireGoodPin(newPin);
-    await _setPin(current.storeKey, accountId, newPin);
+    final account = await _setPin(
+      current.storeKey,
+      current.account.id,
+      newPin,
+    );
+    await _recordChange(current, account, AccountChange.ownPin);
+  }
+
+  /// Makes [accountId] a lead. Only a lead can.
+  Future<void> makeLead(String accountId) async {
+    final current = _requireLead();
+    final account = await _registry.update(
+      accountId,
+      (a) => a.copyWith(lead: true),
+    );
+    await _recordChange(current, account, AccountChange.madeLead);
+  }
+
+  /// Writes [change] to [target] as an AuditEvent, which tells everyone
+  /// else on the device at their next sign-in; the one who made it needs
+  /// no notice of it.
+  Future<void> _recordChange(
+    SessionUnlocked current,
+    DeviceAccount target,
+    AccountChange change,
+  ) async {
+    final event = await current.store.create(
+      SignInAudit.changed(
+        at: _now(),
+        byPractitionerId: current.account.practitionerId,
+        byName: current.account.name,
+        targetPractitionerId: target.practitionerId,
+        targetName: target.name,
+        change: change,
+      ),
+    );
+    final me = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(
+        acknowledged: [...a.acknowledged, event.id!.valueString!],
+      ),
+    );
+    if (change == AccountChange.added) await _seenAll(current.store, target);
+    state = (state as SessionUnlocked).copyWith(account: me);
     touch();
   }
 
   Future<DeviceAccount> _setPin(
     List<int> storeKey,
     String accountId,
-    String newPin,
-  ) async {
+    String newPin, {
+    bool mustChange = false,
+  }) async {
     final salt = _randomBytes(16);
     final wrapped = await _pinWrap.wrap(
       storeKey: storeKey,
@@ -432,7 +536,13 @@ class SessionController extends Notifier<SessionState> {
     await _vault.put(account.vaultName, wrapped);
     return _registry.update(
       accountId,
-      (a) => a.copyWith(salt: salt, kdf: _kdf, failures: 0, disabled: false),
+      (a) => a.copyWith(
+        salt: salt,
+        kdf: _kdf,
+        failures: 0,
+        disabled: false,
+        mustChangePin: mustChange,
+      ),
     );
   }
 
@@ -470,14 +580,27 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  void _signIn(
+  /// Opens the session: writes what waited while the store was locked, the
+  /// end of a session that was never closed, and this sign-in.
+  Future<void> _signIn(
     DeviceAccount account,
     FhirStore store,
     Uint8List storeKey, {
     String? recoveryCode,
-    List<AuditEvent> notices = const [],
-  }) {
+  }) async {
+    await _writePending(store);
     final now = _now();
+    await store.create(
+      SignInAudit.signIn(
+        at: now,
+        practitionerId: account.practitionerId,
+        name: account.name,
+        outcome: SignInOutcome.success,
+      ),
+    );
+    await _registry.writeOpenSession(
+      OpenSession(accountId: account.id, since: now),
+    );
     _lastActivity = now;
     state = SessionUnlocked(
       account: account,
@@ -485,9 +608,46 @@ class SessionController extends Notifier<SessionState> {
       storeKey: storeKey,
       signedInAt: now,
       recoveryCode: recoveryCode,
-      notices: notices,
+      notices: await _unseenNotices(store, account),
     );
     _schedule();
+  }
+
+  /// Writes the sign-in events that waited in the account list, and the end
+  /// of a session the app never closed, then empties the list.
+  Future<void> _writePending(FhirStore store) async {
+    final accounts = {for (final a in await _registry.read()) a.id: a};
+    final open = await _registry.readOpenSession();
+    if (open != null) {
+      final a = accounts[open.accountId];
+      if (a != null) {
+        await store.create(
+          SignInAudit.signOut(
+            at: _now(),
+            practitionerId: a.practitionerId,
+            name: a.name,
+            ended: SessionEnd.notRecorded,
+          ),
+        );
+      }
+      await _registry.writeOpenSession(null);
+    }
+    for (final e in await _registry.readPending()) {
+      final a = accounts[e.accountId];
+      if (a == null) continue;
+      await store.create(
+        SignInAudit.signIn(
+          at: e.at,
+          practitionerId: a.practitionerId,
+          name: a.name,
+          outcome: switch (e.kind) {
+            PendingSignInKind.wrongPin => SignInOutcome.wrongPin,
+            PendingSignInKind.pinStopped => SignInOutcome.pinStopped,
+          },
+        ),
+      );
+    }
+    await _registry.clearPending();
   }
 
   void _schedule() {
@@ -554,6 +714,26 @@ class SessionController extends Notifier<SessionState> {
     return (code, record);
   }
 
+  /// A person just added has nothing to be told: every security event
+  /// already in the store, their own addition among them, is marked seen.
+  Future<void> _seenAll(FhirStore store, DeviceAccount account) async {
+    final events = await store.search(
+      resourceType: 'AuditEvent',
+      parameters: const {
+        'type': [RecoveryAudit.typeSearch],
+      },
+    );
+    await _registry.update(
+      account.id,
+      (a) => a.copyWith(
+        acknowledged: [
+          ...a.acknowledged,
+          for (final e in events) e.id!.valueString!,
+        ],
+      ),
+    );
+  }
+
   /// Recovery events [account] has not been shown, oldest first.
   Future<List<AuditEvent>> _unseenNotices(
     FhirStore store,
@@ -568,7 +748,9 @@ class SessionController extends Notifier<SessionState> {
     );
     return [
       for (final e in events.cast<AuditEvent>())
-        if (!seen.contains(e.id!.valueString)) e,
+        if (!seen.contains(e.id!.valueString) &&
+            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin)
+          e,
     ]..sort((a, b) {
       final byRecorded = a.recorded.valueDateTime!.compareTo(
         b.recorded.valueDateTime!,
@@ -603,6 +785,14 @@ class SessionController extends Notifier<SessionState> {
     final current = state;
     if (current is! SessionRecovering) {
       throw StateError('Only a recovery session can do this');
+    }
+    return current;
+  }
+
+  SessionUnlocked _requireLead() {
+    final current = _requireUnlocked();
+    if (!current.account.lead) {
+      throw StateError('Only a lead on this device can do this');
     }
     return current;
   }

@@ -2,7 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:scarab/core/security/key_vault.dart';
 
 /// The vault on a phone, through the app's own platform code
-/// (Android: `android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt`).
+/// (Android: `android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt`;
+/// iOS: `ios/Runner/KeyVault.swift`, not yet built or run).
 class PlatformKeyVault implements KeyVault {
   const PlatformKeyVault();
 

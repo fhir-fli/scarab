@@ -54,8 +54,8 @@ MUTATIONS = [
      """    if (code == null && input.isEmpty) {
       // Not counted"""),
     ('acknowledged notices shown again',
-     """        if (!seen.contains(e.id!.valueString)) e,""",
-     """        e,"""),
+     """        if (!seen.contains(e.id!.valueString) &&""",
+     """        if (true &&"""),
     ('no audit for a PIN set in recovery',
      """    final account = await _setPin(current.storeKey, accountId, newPin);
     await current.store.create(""",
@@ -65,8 +65,8 @@ MUTATIONS = [
      """        await lock(message: const RecoveryEnded());""",
      """        _schedule();"""),
     ('first account gets no code',
-     """      _signIn(account, store, storeKey, recoveryCode: code);""",
-     """      _signIn(account, store, storeKey);"""),
+     """      await _signIn(account, store, storeKey, recoveryCode: code);""",
+     """      await _signIn(account, store, storeKey);"""),
     ('written-down mark never set',
      """      await _registry.writeRecovery(record.copyWith(recorded: true));""",
      """      await _registry.writeRecovery(record);"""),

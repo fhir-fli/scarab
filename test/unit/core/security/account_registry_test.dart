@@ -28,9 +28,15 @@ void main() {
   });
 
   test('round-trips every field', () async {
-    await registry.write([a.copyWith(failures: 3, disabled: true)]);
+    final changed = a.copyWith(
+      failures: 3,
+      disabled: true,
+      lead: true,
+      mustChangePin: true,
+    );
+    await registry.write([changed]);
     final back = (await registry.read()).single;
-    expect(back.toJson(), a.copyWith(failures: 3, disabled: true).toJson());
+    expect(back.toJson(), changed.toJson());
   });
 
   test('update changes one account and keeps the rest', () async {

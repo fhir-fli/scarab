@@ -1,4 +1,5 @@
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/security/sign_in_audit.dart';
 
 /// The AuditEvents written when the recovery code is used or replaced.
 ///
@@ -100,6 +101,26 @@ abstract final class RecoveryAudit {
     final entity = event.entity?.firstOrNull;
     final agent = event.agent.firstOrNull;
     final lifecycle = entity?.lifecycle;
+    // A change made by a signed-in person (SignInAudit.changed) names what
+    // changed in entity.detail; a change made in a recovery session has none.
+    final change = entity?.detail
+        ?.where((d) => d.type.valueString == SignInAudit.changeDetailType)
+        .map((d) => (d.valueX as FhirString?)?.valueString)
+        .firstOrNull;
+    if (subtype == '110137' && change != null) {
+      return RecoveryNotice(
+        kind: switch (change) {
+          'added' => RecoveryNoticeKind.addedBy,
+          'pinReset' => RecoveryNoticeKind.pinResetBy,
+          'ownPin' => RecoveryNoticeKind.ownPin,
+          'madeLead' => RecoveryNoticeKind.madeLeadBy,
+          _ => RecoveryNoticeKind.other,
+        },
+        at: event.recorded.valueDateTime?.toLocal(),
+        name: entity?.what?.display?.valueString,
+        by: agent?.who?.display?.valueString ?? agent?.name?.valueString,
+      );
+    }
     final kind = switch (subtype) {
       '110127' => RecoveryNoticeKind.used,
       '110129' => RecoveryNoticeKind.replaced,
@@ -180,15 +201,30 @@ abstract final class RecoveryAudit {
   );
 }
 
-/// What a recovery AuditEvent says happened.
-enum RecoveryNoticeKind { used, pinSet, added, replaced, other }
+/// What a security AuditEvent says happened. The first four come from a
+/// recovery session; the `By` kinds from a lead who was signed in.
+enum RecoveryNoticeKind {
+  used,
+  pinSet,
+  added,
+  replaced,
+  addedBy,
+  pinResetBy,
+  madeLeadBy,
 
-/// A recovery AuditEvent, read for showing: [name] is the person a PIN was
-/// set for or who was added, or who replaced the code.
+  /// A person chose their own new PIN. Nobody else is told.
+  ownPin,
+  other,
+}
+
+/// A security AuditEvent, read for showing: [name] is the person a PIN was
+/// set for, who was added or made a lead, or who replaced the code; [by]
+/// is who did it, when they were signed in.
 class RecoveryNotice {
-  const RecoveryNotice({required this.kind, this.at, this.name});
+  const RecoveryNotice({required this.kind, this.at, this.name, this.by});
 
   final RecoveryNoticeKind kind;
   final DateTime? at;
   final String? name;
+  final String? by;
 }

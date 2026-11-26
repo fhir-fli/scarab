@@ -375,6 +375,8 @@ void main() {
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
       final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      // Only a lead resets a PIN (Grey, 2026-11-25).
+      await _ctl(c).makeLead(okello.id);
       await _ctl(c).lock();
       for (var i = 0; i < 10; i++) {
         await _ctl(c).unlock(accountId: achieng.id, pin: '111111');
@@ -394,6 +396,7 @@ void main() {
       expect(_state(c), isA<SessionLocked>());
       await _ctl(c).unlock(accountId: achieng.id, pin: '402913');
       expect((_state(c) as SessionUnlocked).account.name, 'Achieng');
+      expect((_state(c) as SessionUnlocked).account.mustChangePin, isTrue);
     });
   });
 

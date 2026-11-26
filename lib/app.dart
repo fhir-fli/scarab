@@ -66,6 +66,9 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       ),
       SessionUnlocked(:final notices) when notices.isNotEmpty =>
         RecoveryNoticesScreen(notices: notices),
+      // Someone else set this PIN (HL7 EHR-S FM TI.1.1-09).
+      SessionUnlocked(:final account) when account.mustChangePin =>
+        const ChangePinScreen(),
       _ => null,
     };
     if (session is SessionUnlocked && cover == null && !pickFirst) {

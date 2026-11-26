@@ -26,47 +26,93 @@ class AccountRegistry {
   /// device set up before recovery codes existed).
   Future<RecoveryRecord?> readRecovery() async => (await _readAll()).recovery;
 
-  /// Replaces the whole account list, keeping the recovery record.
+  /// Replaces the whole account list, keeping everything else.
   Future<void> write(List<DeviceAccount> accounts) async =>
-      writeAll(accounts, (await _readAll()).recovery);
+      _writeDoc((await _readAll()).copyWith(accounts: accounts));
 
-  /// Replaces the recovery record, keeping the accounts.
+  /// Replaces the recovery record, keeping everything else.
   Future<void> writeRecovery(RecoveryRecord? recovery) async =>
-      writeAll((await _readAll()).accounts, recovery);
+      _writeDoc((await _readAll()).copyWith(recovery: () => recovery));
 
-  Future<({List<DeviceAccount> accounts, RecoveryRecord? recovery})>
-  _readAll() async {
-    if (!file.existsSync()) {
-      return (accounts: <DeviceAccount>[], recovery: null);
-    }
-    final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    final recovery = json['recovery'] as Map<String, dynamic>?;
-    return (
-      accounts: [
-        for (final a in json['accounts'] as List<dynamic>)
-          DeviceAccount.fromJson(a as Map<String, dynamic>),
-      ],
-      recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
-    );
-  }
-
-  /// Replaces both in one write.
-  ///
-  /// Written to a new file then renamed over the old, so a crash mid-write
-  /// leaves the old list, never half of one; a wrong-PIN count must never
-  /// be lost that way.
+  /// Replaces the accounts and the recovery record in one write.
   Future<void> writeAll(
     List<DeviceAccount> accounts,
     RecoveryRecord? recovery,
-  ) async {
+  ) async => _writeDoc(
+    (await _readAll()).copyWith(accounts: accounts, recovery: () => recovery),
+  );
+
+  /// Sign-in events that happened while the store was locked (a wrong PIN,
+  /// a PIN stopped), oldest first. They wait here until the next time the
+  /// store is open, and are then written to it as AuditEvents (HL7 EHR-S FM
+  /// TI.2.1.2.2, TI.2.1.2.7: every logon attempt is audited). They hold no
+  /// secret: what happened, to which account, when.
+  Future<List<PendingSignInEvent>> readPending() async =>
+      (await _readAll()).pending;
+
+  /// Adds [event] to the waiting list.
+  Future<void> addPending(PendingSignInEvent event) async {
+    final doc = await _readAll();
+    await _writeDoc(doc.copyWith(pending: [...doc.pending, event]));
+  }
+
+  /// Empties the waiting list, once its events are in the store.
+  Future<void> clearPending() async =>
+      _writeDoc((await _readAll()).copyWith(pending: const []));
+
+  /// The session that is open now, written at sign-in and cleared at
+  /// sign-out. Still set at the next start means the app was closed or
+  /// failed with someone signed in, so that session's end was never
+  /// recorded (HL7 TI.2.1.2.5-08: how the session ended).
+  Future<OpenSession?> readOpenSession() async =>
+      (await _readAll()).openSession;
+
+  Future<void> writeOpenSession(OpenSession? session) async =>
+      _writeDoc((await _readAll()).copyWith(openSession: () => session));
+
+  Future<_Doc> _readAll() async {
+    if (!file.existsSync()) return const _Doc();
+    final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    final recovery = json['recovery'] as Map<String, dynamic>?;
+    final open = json['openSession'] as Map<String, dynamic>?;
+    final accounts = [
+      for (final a in json['accounts'] as List<dynamic>)
+        DeviceAccount.fromJson(a as Map<String, dynamic>),
+    ];
+    return _Doc(
+      accounts: _withALead(accounts),
+      recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
+      pending: [
+        for (final e in json['pending'] as List<dynamic>? ?? const [])
+          PendingSignInEvent.fromJson(e as Map<String, dynamic>),
+      ],
+      openSession: open == null ? null : OpenSession.fromJson(open),
+    );
+  }
+
+  /// A device set up before leads existed has none; its first account,
+  /// the one who set the device up, is its lead (Grey, 2026-11-25:
+  /// whoever sets up the device is its lead).
+  static List<DeviceAccount> _withALead(List<DeviceAccount> accounts) =>
+      accounts.isEmpty || accounts.any((a) => a.lead)
+      ? accounts
+      : [accounts.first.copyWith(lead: true), ...accounts.skip(1)];
+
+  /// Written to a new file then renamed over the old, so a crash mid-write
+  /// leaves the old list, never half of one; a wrong-PIN count must never
+  /// be lost that way.
+  Future<void> _writeDoc(_Doc doc) async {
     file.parent.createSync(recursive: true);
     final tmp = File('${file.path}.tmp');
     tmp.openSync(mode: FileMode.write)
       ..writeStringSync(
         jsonEncode({
           'version': 1,
-          'accounts': [for (final a in accounts) a.toJson()],
-          if (recovery != null) 'recovery': recovery.toJson(),
+          'accounts': [for (final a in doc.accounts) a.toJson()],
+          if (doc.recovery != null) 'recovery': doc.recovery!.toJson(),
+          if (doc.pending.isNotEmpty)
+            'pending': [for (final e in doc.pending) e.toJson()],
+          if (doc.openSession != null) 'openSession': doc.openSession!.toJson(),
         }),
       )
       ..flushSync()
@@ -100,6 +146,8 @@ class DeviceAccount {
     this.failures = 0,
     this.disabled = false,
     this.acknowledged = const [],
+    this.lead = false,
+    this.mustChangePin = false,
   });
 
   factory DeviceAccount.fromJson(Map<String, dynamic> json) => DeviceAccount(
@@ -114,6 +162,8 @@ class DeviceAccount {
       for (final id in json['acknowledged'] as List<dynamic>? ?? const [])
         id as String,
     ],
+    lead: json['lead'] as bool? ?? false,
+    mustChangePin: json['mustChangePin'] as bool? ?? false,
   );
 
   final String id;
@@ -137,6 +187,17 @@ class DeviceAccount {
   /// Ids of the recovery AuditEvents this person has been shown.
   final List<String> acknowledged;
 
+  /// May add people, reset PINs and make others leads (HL7 EHR-S FM
+  /// TI.1.1-08: "manage password reset as an administrative function";
+  /// TI.1.2-03: roles, "clinician versus administrator"). Grey,
+  /// 2026-11-25: whoever sets up the device is its lead; a lead can make
+  /// others leads; only leads add people or reset PINs.
+  final bool lead;
+
+  /// Someone else set this PIN, so it is known to them: the person must
+  /// choose a new one when they next sign in (HL7 TI.1.1-09).
+  final bool mustChangePin;
+
   /// Where this account's locked store key is kept in the vault.
   String get vaultName => 'account-$id';
 
@@ -146,6 +207,8 @@ class DeviceAccount {
     List<int>? salt,
     KdfParams? kdf,
     List<String>? acknowledged,
+    bool? lead,
+    bool? mustChangePin,
   }) => DeviceAccount(
     id: id,
     name: name,
@@ -155,6 +218,8 @@ class DeviceAccount {
     failures: failures ?? this.failures,
     disabled: disabled ?? this.disabled,
     acknowledged: acknowledged ?? this.acknowledged,
+    lead: lead ?? this.lead,
+    mustChangePin: mustChangePin ?? this.mustChangePin,
   );
 
   Map<String, dynamic> toJson() => {
@@ -166,6 +231,8 @@ class DeviceAccount {
     'failures': failures,
     'disabled': disabled,
     'acknowledged': acknowledged,
+    'lead': lead,
+    'mustChangePin': mustChangePin,
   };
 }
 
@@ -221,4 +288,84 @@ class RecoveryRecord {
     'disabled': disabled,
     'recorded': recorded,
   };
+}
+
+/// What a sign-in event waiting in the account list was.
+enum PendingSignInKind {
+  /// A wrong PIN.
+  wrongPin,
+
+  /// The wrong PIN that stopped the PIN.
+  pinStopped,
+}
+
+/// A sign-in event that happened while the store was locked.
+class PendingSignInEvent {
+  const PendingSignInEvent({
+    required this.kind,
+    required this.accountId,
+    required this.at,
+  });
+
+  factory PendingSignInEvent.fromJson(Map<String, dynamic> json) =>
+      PendingSignInEvent(
+        kind: PendingSignInKind.values.byName(json['kind'] as String),
+        accountId: json['accountId'] as String,
+        at: DateTime.parse(json['at'] as String),
+      );
+
+  final PendingSignInKind kind;
+  final String accountId;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind.name,
+    'accountId': accountId,
+    'at': at.toUtc().toIso8601String(),
+  };
+}
+
+/// Who is signed in now, and since when.
+class OpenSession {
+  const OpenSession({required this.accountId, required this.since});
+
+  factory OpenSession.fromJson(Map<String, dynamic> json) => OpenSession(
+    accountId: json['accountId'] as String,
+    since: DateTime.parse(json['since'] as String),
+  );
+
+  final String accountId;
+  final DateTime since;
+
+  Map<String, dynamic> toJson() => {
+    'accountId': accountId,
+    'since': since.toUtc().toIso8601String(),
+  };
+}
+
+/// The whole account file.
+class _Doc {
+  const _Doc({
+    this.accounts = const [],
+    this.recovery,
+    this.pending = const [],
+    this.openSession,
+  });
+
+  final List<DeviceAccount> accounts;
+  final RecoveryRecord? recovery;
+  final List<PendingSignInEvent> pending;
+  final OpenSession? openSession;
+
+  _Doc copyWith({
+    List<DeviceAccount>? accounts,
+    RecoveryRecord? Function()? recovery,
+    List<PendingSignInEvent>? pending,
+    OpenSession? Function()? openSession,
+  }) => _Doc(
+    accounts: accounts ?? this.accounts,
+    recovery: recovery == null ? this.recovery : recovery(),
+    pending: pending ?? this.pending,
+    openSession: openSession == null ? this.openSession : openSession(),
+  );
 }

@@ -419,6 +419,12 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _typePin(tester, goodPin);
   await _until(tester, find.byType(ResetPinScreen), gone: true);
   await t.at(PeopleScreen);
+  await _tap(tester, find.byKey(const ValueKey('change-my-pin')));
+  await t.at(ChangePinScreen);
+  await _typePin(tester, goodPin);
+  await _typePin(tester, goodPin);
+  await _until(tester, find.byType(ChangePinScreen), gone: true);
+  await t.at(PeopleScreen);
   // The app bar's back button, by its tooltip in the language shown.
   await _tap(
     tester,
