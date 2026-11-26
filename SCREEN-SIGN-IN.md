@@ -30,6 +30,11 @@ The flows, each a separate path through the screen:
   (Grey 2026-10-30). How many clinicians share one tablet: unknown.
   Hardware unknown until December 2026.
 - Bumblebee: phones, offline, possibly one per clinician: unknown.
+- **Grey, 2026-11-25:** "Devices won't normally be shared, although
+  occasionally they may be, but rarely." So the usual case is one
+  clinician, one device. Sharing is the exception, and when it happens
+  each person still has their own account, so entries carry the right
+  name.
 - Gloves, sunlight, noise, interruptions: likely in the field; not
   measured.
 
@@ -56,10 +61,18 @@ The flows, each a separate path through the screen:
   activities, and physical environment ... create increased security
   vulnerabilities" (Heckle 2011, PMID 21398174).
 
-**What this means for the screen:** switching person on a shared tablet
-has to be quick, and the screen must always show who is signed in, or
-people will use each other's sessions. Time to switch is measured in the
-walkthrough.
+**What this means for the screen:** these studies are of shared hospital
+workstations. Scarab's usual device has one user (Grey, 2026-11-25), so:
+- with one account on the device, sign-in opens straight to that person's
+  PIN, with no list of names to pick from;
+- adding a colleague and switching person stay available but off the main
+  path;
+- when a device does have more than one account, the signed-in name is
+  shown on every screen, since shared use is where the studies found
+  borrowed sessions;
+- a forgotten PIN usually has no colleague on the device to reset it, so
+  the recovery code made at setup is the main way back in.
+Time to sign in is measured in the walkthrough.
 
 **Rules [read 2026-11-25 unless marked]:**
 - NIST SP 800-63B-4 (pages.nist.gov/800-63-4): PINs at least 6 digits
@@ -131,5 +144,12 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 
 Asked one at a time.
 
-1. **Who may add people and reset PINs on a device** (open, asked
-   2026-11-25).
+1. **Who may add people and reset PINs.** Decided 2026-11-25, Grey: "I
+   think that makes sense." Whoever sets up the device is its lead; a lead
+   can make others leads; only leads add people or reset PINs; every reset
+   is audited, the person is told, and they choose a new PIN at their next
+   sign-in.
+2. **Whose device it is: issued by the organisation, or the clinician's
+   own phone** (open, asked 2026-11-25). It decides who the lead is, who
+   keeps the paper recovery code, and whether anyone else may wipe the
+   device.
