@@ -307,10 +307,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
 
   // Setup, and the paper code.
   await t.at(FirstAccountScreen);
-  await tester.enterText(
-    find.byKey(const ValueKey('first-account-name')),
-    'Achieng',
-  );
+  await enterName(tester, 'Achieng');
   await _typePin(tester, goodPin);
   await _typePin(tester, goodPin);
   await t.at(RecoveryCodeScreen);
@@ -402,13 +399,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(PeopleScreen);
   await _tap(tester, find.text(l.peopleAddPerson));
   await t.at(AddPersonScreen);
-  await tester.enterText(
-    find.descendant(
-      of: find.byType(AddPersonScreen),
-      matching: find.byType(TextField),
-    ),
-    'Okello',
-  );
+  await enterName(tester, 'Okello');
   await _typePin(tester, otherPin);
   await _typePin(tester, otherPin);
   await _until(tester, find.byType(AddPersonScreen), gone: true);
