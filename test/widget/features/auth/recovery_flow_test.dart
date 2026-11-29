@@ -41,10 +41,7 @@ void main() {
 
       // Setup: the code must be typed back before the records show.
       await pumpUntil(tester, find.text('Set up this device'));
-      await tester.enterText(
-        find.byKey(const ValueKey('first-account-name')),
-        'Achieng',
-      );
+      await enterName(tester, 'Achieng');
       await _typePin(tester, goodPin);
       await _typePin(tester, goodPin);
       await pumpUntil(tester, find.byKey(const ValueKey('recovery-code')));

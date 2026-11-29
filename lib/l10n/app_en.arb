@@ -135,7 +135,6 @@
   "setupTitle": "Set up this device",
   "setupBody": "You will be its first user. You can add colleagues after.",
   "setupYourName": "Your name",
-  "setupNameFirst": "Enter your name first.",
   "screenLockTryAgain": "The phone screen lock was not confirmed. Try again.",
   "setupFailed": "Could not create the account: {detail}",
   "@setupFailed": {
@@ -186,7 +185,8 @@
   "peopleSetNewPin": "Set new PIN",
   "addPersonBody": "Hand the phone to them to choose their own PIN.",
   "addPersonTheirName": "Their name",
-  "addPersonNameFirst": "Enter their name first.",
+  "nameNext": "Next",
+  "nameChange": "Change name",
   "addPersonFailed": "Could not add them: {detail}",
   "@addPersonFailed": {
     "placeholders": {

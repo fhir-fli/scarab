@@ -2,6 +2,7 @@ export 'fake_http_client.dart';
 export 'fhir_builders.dart';
 export 'l10n_helpers.dart';
 export 'mocks.dart';
+export 'name_helpers.dart';
 export 'recovery_helpers.dart';
 export 'riverpod_helpers.dart';
 export 'session_helpers.dart';

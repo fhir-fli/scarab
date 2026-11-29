@@ -69,6 +69,59 @@ void main() {
     expect(find.byType(PinPad), findsNothing);
   });
 
+  // Grey on the device, 2026-11-28: the PIN pad came first, the PIN he
+  // chose was thrown away for want of a name, and Enter on the name did
+  // nothing.
+  testWidgets('setup asks for the name before the PIN; Enter moves on', (
+    tester,
+  ) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    expect(find.byType(PinPad), findsNothing);
+
+    // Next does nothing until there is a name.
+    await tester.tap(find.byKey(const ValueKey('person-name-next')));
+    await tester.pump();
+    expect(find.byType(PinPad), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('person-name')),
+      'Achieng',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    expect(find.byType(PinPad), findsOneWidget);
+    expect(find.text('Achieng'), findsOneWidget);
+
+    // The name can still be changed, and what was typed is kept.
+    await tester.tap(find.byKey(const ValueKey('person-name-change')));
+    await tester.pump();
+    expect(find.byType(PinPad), findsNothing);
+    expect(find.widgetWithText(TextField, 'Achieng'), findsOneWidget);
+  });
+
+  testWidgets('adding a person asks for their name before the PIN', (
+    tester,
+  ) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
+    await _until(tester, _hub);
+
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.text('Add a person'));
+    await tester.tap(find.text('Add a person'));
+    await _until(tester, find.text('Their name'));
+    expect(find.byType(PinPad), findsNothing);
+    await enterName(tester, 'Okello');
+    expect(find.byType(PinPad), findsOneWidget);
+  });
+
   testWidgets(
     'first account, lock, wrong PIN, right PIN',
     (tester) async {
@@ -76,10 +129,7 @@ void main() {
       await _pumpApp(tester, rig);
       await _until(tester, find.text('Set up this device'));
 
-      await tester.enterText(
-        find.byKey(const ValueKey('first-account-name')),
-        'Achieng',
-      );
+      await enterName(tester, 'Achieng');
       // A common PIN is refused at once.
       await _typePin(tester, '123456');
       expect(
@@ -117,10 +167,7 @@ void main() {
     final rig = (await tester.runAsync(SessionRig.create))!;
     await _pumpApp(tester, rig);
     await _until(tester, find.text('Set up this device'));
-    await tester.enterText(
-      find.byKey(const ValueKey('first-account-name')),
-      'Achieng',
-    );
+    await enterName(tester, 'Achieng');
     await _typePin(tester, goodPin);
     await _typePin(tester, goodPin);
     await recordRecoveryCode(tester);
@@ -147,10 +194,7 @@ void main() {
     final rig = (await tester.runAsync(SessionRig.create))!;
     await _pumpApp(tester, rig);
     await _until(tester, find.text('Set up this device'));
-    await tester.enterText(
-      find.byKey(const ValueKey('first-account-name')),
-      'Achieng',
-    );
+    await enterName(tester, 'Achieng');
     await _typePin(tester, goodPin);
     await _typePin(tester, goodPin);
     await recordRecoveryCode(tester);
@@ -160,10 +204,7 @@ void main() {
     await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Their name'),
-      'Okello',
-    );
+    await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
     // Back on the People screen, with both listed.

@@ -5,6 +5,7 @@ import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/session_message_text.dart';
+import 'package:scarab/features/auth/widgets/name_then_pin.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/features/language/language_screen.dart';
@@ -98,23 +99,11 @@ class FirstAccountScreen extends ConsumerStatefulWidget {
 }
 
 class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
-  final _name = TextEditingController();
   bool _busy = false;
   String? _error;
 
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _create(String pin) async {
+  Future<void> _create(String name, String pin) async {
     final l10n = context.l10n;
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = l10n.setupNameFirst);
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
@@ -145,16 +134,12 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
         const SizedBox(height: 8),
         Text(l10n.setupBody, textAlign: TextAlign.center),
         const SizedBox(height: 16),
-        TextField(
-          key: const ValueKey('first-account-name'),
-          controller: _name,
-          enabled: !_busy,
-          decoration: InputDecoration(labelText: l10n.setupYourName),
-          textCapitalization: TextCapitalization.words,
-        ),
         _message(context, _error),
-        const SizedBox(height: 16),
-        NewPinForm(onChosen: _create, busy: _busy),
+        NameThenPin(
+          nameLabel: l10n.setupYourName,
+          onChosen: _create,
+          busy: _busy,
+        ),
       ],
     );
   }
@@ -538,23 +523,11 @@ class AddPersonScreen extends ConsumerStatefulWidget {
 }
 
 class _AddPersonState extends ConsumerState<AddPersonScreen> {
-  final _name = TextEditingController();
   bool _busy = false;
   String? _error;
 
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add(String pin) async {
+  Future<void> _add(String name, String pin) async {
     final l10n = context.l10n;
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = l10n.addPersonNameFirst);
-      return;
-    }
     setState(() => _busy = true);
     try {
       await widget.onAdd(name, pin);
@@ -581,17 +554,12 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
         children: [
           Text(context.l10n.addPersonBody, textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            enabled: !_busy,
-            decoration: InputDecoration(
-              labelText: context.l10n.addPersonTheirName,
-            ),
-            textCapitalization: TextCapitalization.words,
-          ),
           _message(context, _error),
-          const SizedBox(height: 16),
-          NewPinForm(onChosen: _add, busy: _busy),
+          NameThenPin(
+            nameLabel: context.l10n.addPersonTheirName,
+            onChosen: _add,
+            busy: _busy,
+          ),
         ],
       ),
     ),
