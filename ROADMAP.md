@@ -76,10 +76,9 @@ the partner's 2022 request, OpenMRS 3, Bahmni, Bahmni's Flutter prototype, the
 ICRC OpenMRS Android app and the OpenMRS Android client. The evidence, one
 row per feature with its source, is `tool/ehrsfm/systems.tsv`. A blank
 means the sources read do not list it, not that the system lacks it.
-Features the HL7 model has no function for are added as new rows with no
-stage yet; functions we put at stage 4 or out that another system has are
-marked for Grey to restage or confirm. Both lists are printed by
-`profile.py`.
+It is read one screen at a time: each screen's deep dive looks up what
+these systems do on that screen. It is not a list to decide all at once
+(Grey, 2026-11-29: "per screen, build per screen, plan per screen").
 
 ## 5. What we are not doing
 
