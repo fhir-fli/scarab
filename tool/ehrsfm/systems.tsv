@@ -1,0 +1,220 @@
+# What other systems do, mapped to HL7 EHR-S FM 2.1.1 functions (Grey, 2026-11-29).
+# One row per feature as the source names it. functions: HL7 ids, comma-separated;
+# NEW:<name> = something the HL7 model has no function for; "-" = not a function
+# (platform or non-functional). cell: yes, or partial (with the reason in note).
+# A blank cell in profile.tsv means "not listed in the sources read", never "absent".
+# Sources, read 2026-11-29:
+#  partner   bumblebee docs/spec/REQUIREMENTS.md @1a37037 sections 1.2-1.5 (the 2022 request,
+#            audited against the source 2026-11-22); scarab ROADMAP.md section 1 (remote consult)
+#  o3        github.com/openmrs/openmrs-distro-referenceapplication @634a964: frontend/spa-assemble-config.json
+#            (48 frontend modules) and distro/distro.properties (backend modules); module descriptions from
+#            openmrs-esm-patient-chart @a335d3c and openmrs-esm-patient-management @e217014 package.json
+#  bahmni    bahmni.org/feature-list (no date); Bahmni wiki Feature Guide index (updated 2018-01-19);
+#            Bahmni Connect Features (updated 2018-08-09); github.com/Bahmni/openmrs-module-bahmniapps
+#            @4bfcfdf ui/app (admin adt bedmanagement clinical document-upload home orders ot registration reports)
+#  connect2  github.com/Bahmni/connect2Bahmni @63fbaa4 lib/ (code read; only wired features count)
+#  icrc      github.com/icrc/openmrs-android-fhir @a4a57bb docs/user-guide/_internal/app-inventory.md
+#            ("built from the code"), F01-F32 and screens S01-S37
+#  omrs_android  github.com/openmrs/openmrs-contrib-android-client @3c5b7f7 README "Key Features" and
+#            openmrs-client/src/main/java/org/openmrs/mobile/activities
+system	feature	functions	cell	source	note
+partner	D1 mimic existing clinical workflows	-	yes	REQUIREMENTS 1.2	design requirement
+partner	D2 app and web interfaces	-	yes	REQUIREMENTS 1.2	platform
+partner	D3 online/offline sync	RI.1.1.1,RI.2	yes	REQUIREMENTS 1.2	review 2026-11-29: offline = RI.1.1.1 criterion 05; TI.1.10 is service-level agreements
+partner	D4 light enough for a semi-permissive environment	-	yes	REQUIREMENTS 1.2	non-functional
+partner	D5 recognised security posture	TI.1	yes	REQUIREMENTS 1.2	
+partner	D5 PII purge function	RI.1.1.16	yes	REQUIREMENTS 1.2	
+partner	D6 printed encounter document for the patient	CPS.9.3,CP.9.1	yes	REQUIREMENTS 1.2	
+partner	D7 automated medical record number	CPS.1.1	yes	REQUIREMENTS 1.2	
+partner	D8 automated date and time of the encounter	CPS.1.5	yes	REQUIREMENTS 1.2	
+partner	D8 GPS position of the encounter	NEW:gps-position-of-encounter	yes	REQUIREMENTS 1.2	
+partner	D9 some clinical decision support	CPS.3.4,CP.7.1	yes	REQUIREMENTS 1.2,1.4	low level, not interruptive alerts (1.4)
+partner	D10 automatic patient census / daily situation report	CP.9.2,CPS.9.4,AS.6.2	yes	REQUIREMENTS 1.2	
+partner	D11 queryable back-end database	CPS.9.5	yes	REQUIREMENTS 1.2,1.5	ad hoc questions, e.g. who is seeing measles patients
+partner	signatures (consent capture)	CPS.1.7.3	yes	REQUIREMENTS 1.3	should-have
+partner	local sync for on-site hand-offs	RI.2	yes	REQUIREMENTS 1.3	should-have
+partner	dictation	CPS.3.11	yes	REQUIREMENTS 1.3	CPS.3.11 criterion 03: dictation with transcription
+partner	algorithmic/adaptive patient forms	CPS.3.2	yes	REQUIREMENTS 1.3	should-have
+partner	clinical photographs	CP.2.4,CPS.2.4	yes	REQUIREMENTS 1.3	should-have
+partner	ultrasound images	CPS.2.8,CP.2.4	yes	REQUIREMENTS 1.3	should-have
+partner	local pharmacy inventory, decremented on dispense	NEW:stock-inventory,NEW:dispensing	yes	REQUIREMENTS 1.3,1.5	should-have; inventory sync can wait
+partner	multilingual interface	NEW:multilingual-interface	yes	REQUIREMENTS 1.3	should-have
+partner	multilingual + pictogram discharge instructions	CP.8.1,CPS.8.5	yes	REQUIREMENTS 1.3,1.4	should-have
+partner	automated end-of-deployment reports	CPS.9.4	yes	REQUIREMENTS 1.3	should-have
+partner	lab and radiology data import	CP.2.2,CPS.2.2,CP.5.1	yes	REQUIREMENTS 1.3	should-have
+partner	one-way SMS care prompts to patients	CPS.8.3,CPS.8.4	yes	REQUIREMENTS 1.3	should-have
+partner	outbreak / situational-awareness alerts	POP.3	yes	REQUIREMENTS 1.3,1.4	should-have
+partner	integration with a field guide app	CPS.7.1	yes	REQUIREMENTS 1.3	should-have
+partner	remote wipe/purge of PII/PHI on devices	RI.1.1.16	yes	REQUIREMENTS 1.3	should-have
+partner	several team members document one patient from different devices	RI.2	yes	REQUIREMENTS 1.3,1.5	the central technical problem (1.5)
+partner	QR/barcode episodic identification	CPS.1.1	yes	REQUIREMENTS 1.3	CPS.2.8 names bar-coded identification as an informative example
+partner	de-identified sync to the cloud for the minimum data set	RI.1.1.10,POP.2.3	yes	REQUIREMENTS 1.3	should-have
+partner	intake: consent	CPS.1.7.3	yes	REQUIREMENTS 1.4	
+partner	intake: demographics	CPS.1.2	yes	REQUIREMENTS 1.4	
+partner	intake: coordinates of care	NEW:gps-position-of-encounter	yes	REQUIREMENTS 1.4	
+partner	triage: chief complaint, visit type	CPS.1.5	yes	REQUIREMENTS 1.4	AS.6.4 (prioritising by acuity) is not in the request; acuity is stage 1 from OE 2026-11-25
+partner	triage: vital signs	CP.3.2	yes	REQUIREMENTS 1.4	
+partner	clinician: HPI	CP.1.1	yes	REQUIREMENTS 1.4	
+partner	clinician: physical exam	CP.3.1	yes	REQUIREMENTS 1.4	
+partner	clinician: diagnosis	CP.1.4	yes	REQUIREMENTS 1.4	
+partner	clinician: treatment	CP.3.4,CP.6.1,CP.6.3	yes	REQUIREMENTS 1.4	CP.3.4 = plan of care and treatment
+partner	transfer document	AS.7.5,CP.9.1	yes	REQUIREMENTS 1.4	
+partner	discharge: encounter document + discharge instructions + medications	CP.9.1,CP.8.1,NEW:dispensing	yes	REQUIREMENTS 1.4	
+partner	vulnerable-population flag at intake	CP.1.1,NEW:patient-flags	yes	REQUIREMENTS 1.4	CP.1.1 criterion 08 (poverty, orphan, disability)
+partner	isolation prompt at triage	CPS.3.4	yes	REQUIREMENTS 1.4	
+partner	treatment recommendations at the clinician step	CPS.3.4,CPS.4.2.4	yes	REQUIREMENTS 1.4	
+partner	mandatory-reportable-disease prompt	CP.9.2	yes	REQUIREMENTS 1.4	CP.9.2 criterion 01 prompts for end-of-encounter report data
+partner	minimum data set reports to WHO and ministries	CP.9.2,POP.2.1	yes	REQUIREMENTS 1.4	
+partner	automated outbreak-surveillance reporting	POP.2.1,POP.3	yes	REQUIREMENTS 1.4	
+partner	documents for electronic transfer	TI.5.1.2,AS.7.5,CPS.4.6.3	yes	REQUIREMENTS 1.4	
+partner	remote consults	AS.7.4,CPS.9.2.1	yes	scarab ROADMAP.md 1	Grey 2026-10-30
+o3	login	TI.1.1	yes	esm-login-app	
+o3	patient registration	CPS.1.2,CPS.1.1	yes	esm-patient-registration-app	
+o3	identifiers generated automatically	CPS.1.1	yes	omod.idgen; registration src (idgen, 18 files)	
+o3	relationships at registration	CPS.1.6.1,CPS.1.6.4	yes	esm-patient-registration-app translations "Add Relationship"	
+o3	address hierarchy	AS.2.3	yes	omod.addresshierarchy	
+o3	patient photo	CPS.1.2	yes	esm-patient-registration-app src/patient-photo.extension.tsx	CPS.1.2 criterion 05 names the patient picture
+o3	mark patient deceased	CPS.1.2	yes	esm-patient-chart-app "Mark patient deceased"	
+o3	patient search	CPS.1.1	yes	esm-patient-search-app	
+o3	patient banner	CPS.1.2	yes	esm-patient-banner-app	
+o3	patient lists	POP.9	yes	esm-patient-lists-app, esm-patient-list-management-app	
+o3	visits, active visits	CPS.1.5	yes	esm-patient-chart-app, esm-active-visits-app	
+o3	appointments	AS.6.3	yes	esm-appointments-app, omod.appointments	
+o3	service queues (outpatient)	AS.6.5	yes	esm-service-queues-app, omod.queue	
+o3	bed management, ward	AS.2.4,AS.2.2	yes	esm-bed-management-app, esm-ward-app, omod.bedmanagement	
+o3	billing	AS.9.4	yes	esm-billing-app, omod.billing	
+o3	cohort builder	CPS.9.5,POP.9	yes	esm-cohort-builder-app, omod.cohort	
+o3	dispensing	NEW:dispensing	yes	esm-dispensing-app	
+o3	fast data entry of forms	CPS.3.11	yes	esm-fast-data-entry-app	
+o3	form builder and form engine	CPS.3.1,CP.3.1	yes	esm-form-builder-app, esm-form-engine-app, omod.o3forms	
+o3	help menu	CPS.10	yes	esm-help-menu-app	
+o3	laboratory	CP.4.4,CP.5.1	yes	esm-laboratory-app	
+o3	allergies	CP.1.2	yes	esm-patient-allergies-app	
+o3	attachments	CP.2.4,CPS.2.4	yes	esm-patient-attachments-app, omod.attachments	
+o3	patient documents	CPS.9.3,CP.9.1	yes	esm-patient-documents-admin-app, omod.patientdocuments	prints visit summaries and ID stickers (patientdocuments/visitSummary, patientIdSticker)
+o3	conditions	CP.1.4	yes	esm-patient-conditions-app	
+o3	patient flags	NEW:patient-flags	yes	esm-patient-flags-app "risk flags", omod.patientflags	
+o3	forms in the chart	CP.3.1,CPS.3.1	yes	esm-patient-forms-app	
+o3	growth chart	CP.3.2,CP.3.1	yes	esm-patient-growth-chart-app	
+o3	immunizations	CP.1.6,CP.6.2	yes	esm-patient-immunizations-app	
+o3	label printing	CPS.9.3	yes	esm-patient-label-printing-app	
+o3	medications	CP.1.3,CP.4.2	yes	esm-patient-medications-app	
+o3	notes	CP.3.3	yes	esm-patient-notes-app	
+o3	order basket	CP.4,CP.4.3	yes	esm-patient-orders-app	
+o3	order templates	CPS.4.2.3,CP.4.2.3	yes	omod.ordertemplates	per-drug dosing templates, not order sets
+o3	procedures (date, body site, duration)	CP.1.1	yes	esm-patient-procedures-app translations	records past procedures (procedural history)
+o3	programs	AS.2.5	yes	esm-patient-programs-app	
+o3	task list	AS.5.1,AS.5.4	yes	esm-patient-task-list-app, omod.tasks	
+o3	test orders and results	CP.4.4,CP.5.1	yes	esm-patient-tests-app	
+o3	vitals and biometrics	CP.3.2	yes	esm-patient-vitals-app	
+o3	reports	CPS.9.4,POP.6.2	yes	esm-reports-app, omod.reporting	
+o3	stock management	NEW:stock-inventory	yes	esm-stock-management-app, omod.stockmanagement	
+o3	teleconsultation	AS.7.4	yes	omod.teleconsultation	backend module; no frontend module listed
+o3	Open Concept Lab terminology	TI.4.2	yes	esm-openconceptlab-app, omod.openconceptlab	
+o3	FHIR R4 API	TI.5.1.1	yes	omod.fhir2	
+o3	multilingual interface	NEW:multilingual-interface	yes	esm modules ship translations/*.json	label-printing and task-list ship en.json only
+bahmni	patient registration	CPS.1.2,CPS.1.1	yes	bahmni.org feature list; ui/app/registration	
+bahmni	patient relationships	CPS.1.6.1,CPS.1.6.4	yes	Feature Guide: Patient Relationships Section Enhancement	
+bahmni	print patient ID cards	CPS.9.3	yes	bahmni.org feature list	
+bahmni	patient photo	CPS.1.2	yes	Feature Guide: View Enlarged Patient Profile Photo	CPS.1.2 criterion 05
+bahmni	treatment programs	AS.2.5	yes	Feature Guide: Treatment Programs	
+bahmni	patient lists	POP.9	yes	Feature Guide: Patient Lists	
+bahmni	patient dashboard, graphs and trends, monitoring flowsheet	CP.3.2,CPS.9.6	yes	Feature Guide	
+bahmni	drug-o-gram / chronic treatment chart	CP.1.3	yes	Feature Guide	
+bahmni	observations	CP.3.1	yes	Feature Guide: Capturing Observations	
+bahmni	diagnosis	CP.1.4	yes	Feature Guide: Recording Diagnosis	
+bahmni	allergies	CP.1.2	yes	Feature Guide: Capturing Patient allergies	
+bahmni	disposition	AS.7.5	yes	Feature Guide: Disposition	
+bahmni	lab and radiology orders	CP.4.4	yes	Feature Guide; ui/app/clinical/consultation/controllers/orderController.js, investigationController.js	
+bahmni	prescribing	CP.4.2	yes	Feature Guide: Prescribing Medications	
+bahmni	order sets, prescription templates	CP.4.1,CPS.4.1	yes	Feature Guide: Order Sets; bahmni.org	
+bahmni	dispensing drugs	NEW:dispensing	yes	Feature Guide: Dispensing Drugs; Pharmacy Management	
+bahmni	bacteriology results	CP.5.1	yes	Feature Guide	
+bahmni	conditions	CP.1.4	yes	Feature Guide: Recording Conditions	
+bahmni	visit dashboard	CPS.1.5	yes	Feature Guide	
+bahmni	data quality dashboard	RI.1.4	yes	Feature Guide	CPS.3.12 is spelling and text shortcuts; web source only
+bahmni	appointment scheduling	AS.6.3	yes	Feature Guide	
+bahmni	operation theatre scheduling	AS.6.3	yes	Feature Guide; ui/app/ot	
+bahmni	laboratory: orders, samples, tests, referral of samples	CP.5.1,CPS.6.4	yes	bahmni.org feature list	
+bahmni	radiology and PACS	CP.2.4,CPS.2.4,CP.5	yes	Feature Guide	
+bahmni	multilingual support	NEW:multilingual-interface	yes	Feature Guide	
+bahmni	patient document management	CP.2.1,CPS.2.1	yes	Feature Guide; ui/app/document-upload	
+bahmni	in-patient management, IPD dashboard, care view	AS.2.2	yes	Feature Guide; ui/app/adt	
+bahmni	bed management	AS.2.4	yes	Feature Guide; ui/app/bedmanagement	
+bahmni	billing and accounting	AS.9.4,AS.7.3	yes	bahmni.org feature list	
+bahmni	stock / inventory	NEW:stock-inventory	yes	bahmni.org feature list	
+bahmni	reporting: operational, clinical, public health	CPS.9.4,POP.6.2	yes	bahmni.org feature list; ui/app/reports	
+bahmni	data migration export and import	RI.1.1.13	yes	Feature Guide	
+bahmni	Bahmni Connect: offline registration and clinical observations	RI.1.1.1,RI.2	partial	Bahmni Connect Features	no orders or medications offline; no ID until sync
+bahmni	retrospective data entry	RI.1.1.1	yes	Feature Guide: Retrospective Data Support	
+bahmni	audit logs	TI.2	yes	Feature Guide	
+bahmni	backup	TI.8	yes	Feature Guide: Backup artifacts	
+bahmni	teleconsultation	AS.7.4	yes	Feature Guide	
+bahmni	medication administration and non-medication tasks	CP.6.1,AS.5.1	yes	Feature Guide (IPD)	
+bahmni	provider acknowledgement for emergency medication	RI.1.1.4,CP.6.1	yes	Feature Guide (IPD)	
+bahmni	login	TI.1.1	yes	Feature Guide: Bahmni Login	
+connect2	login and login location	TI.1.1,CPS.1.5	yes	lib/screens/login.dart, login_location.dart	
+connect2	registration: identifiers, attributes, address hierarchy	CPS.1.2,CPS.1.1,AS.2.3	yes	lib/screens/registration/, services/registrations.dart (POST)	
+connect2	patient search by name or identifier	CPS.1.1	yes	lib/widgets/patient_search.dart	
+connect2	patient lists	POP.9	yes	lib/widgets/patient_list.dart	
+connect2	start a visit by type	CPS.1.5	yes	lib/services/visits.dart (POST), widgets/visit_types_fab.dart	
+connect2	appointments calendar and booking	AS.6.3	partial	lib/screens/appointments_calendar.dart, services/bahmni_appointments.dart (POST)	calendar view only: POSTs go to /appointments/search (read); "Schedule Appointment" onTap is empty (patient_dashboard.dart lines 122-125)
+connect2	video teleconsult from an appointment (Jitsi)	AS.7.4	yes	lib/widgets/jitsi_video_call.dart, ss_calendar_view.dart line 126	
+connect2	encounter diagnoses	CP.1.4	yes	lib/services/emr_api_service.dart bahmniDiagnoses	
+connect2	problem list	CP.1.4	partial	lib/widgets/consult_pad.dart	shown and added on screen; not in the save payload
+connect2	consultation note	CP.3.3	yes	lib/services/emr_api_service.dart _obsPayload consultNote	
+connect2	investigation (lab) orders	CP.4.4	yes	lib/widgets/investigation_search.dart; emr_api_service.dart orders	
+connect2	drug orders	CP.4.2	yes	lib/widgets/medication_search.dart; emr_api_service.dart drugOrders	
+connect2	Bahmni observation forms	CPS.3.1,CP.3.1	yes	lib/widgets/select_obs_form.dart, bahmniForms/form_view.dart	
+connect2	observation flowsheet (vitals over time)	CP.3.2	yes	lib/widgets/obs_flow_sheet_view.dart	
+connect2	lab results	CP.5.1	yes	lib/widgets/lab_result_list.dart	
+connect2	medication list	CP.1.3	yes	lib/widgets/medication_list.dart	
+icrc	log in: password or single sign-on	TI.1.1	yes	F01, F02	
+icrc	offline login: fingerprint, face, screen lock	TI.1.1,RI.1.1.1	yes	F04	
+icrc	choose the working location	CPS.1.5	yes	F06	
+icrc	download chosen patient lists	RI.2	yes	F07	
+icrc	register a patient (paged form, review)	CPS.1.2,CPS.1.1	yes	F08	
+icrc	find patients: search, sort, recent	CPS.1.1	yes	F09	
+icrc	live search of the server	CPS.1.1,RI.2	yes	F10	
+icrc	patient file: overview, edit	CPS.1.2	yes	F11	
+icrc	encounter with a form: review, submit, edit, view	CPS.3.1,CP.3.1,AS.7.2	yes	F12	
+icrc	resume a started form	RI.1.3.1	partial	F13	group sessions only (CreateEncountersFragment.kt line 163; GroupSessionDraftRepository)
+icrc	group or family session	NEW:group-session	yes	F14	
+icrc	visits: automatic or managed	CPS.1.5	yes	F15	
+icrc	identify later (unidentified patient)	CPS.1.3	yes	F16	
+icrc	sync: download, upload, history, pending	RI.2	yes	F17	
+icrc	live mode	RI.2	yes	F18	
+icrc	import / export a PIN-protected file	RI.2,TI.1.6	yes	F19	exports unsynced changes as a PIN-encrypted bundle (DataTransfer.kt lines 149-185), not a backup
+icrc	several users on one device	TI.1.2,TI.1.3	yes	F22	
+icrc	delete patient data	RI.1.1.16	yes	F23	
+icrc	language switch, five languages, right to left	NEW:multilingual-interface	yes	F28	
+icrc	diagnosis picker in forms	CP.1.4	yes	S30	
+icrc	patient list management, CSV export, history of who did what	POP.9,CPS.9.3,TI.2	yes	F32, S37	
+omrs_android	connect to a server and sync	RI.2	yes	README Key Features	
+omrs_android	login with location	TI.1.1,CPS.1.5	yes	activities/login	
+omrs_android	register and edit patients	CPS.1.2,CPS.1.1	yes	README; activities/addeditpatient	
+omrs_android	similar patients found on register	AS.2.1,CPS.1.1	yes	addeditpatient SimilarPatientsRecyclerViewAdapter; string similar_patients_dialog_title	AS.2.1 criterion 04, CPS.1.1 criterion 02
+omrs_android	merge with a matching patient	RI.1.1.19	yes	activities/matchingpatients mergePatients	
+omrs_android	cause of death	CPS.1.2	yes	AddEditPatientViewModel fetchCausesOfDeath	
+omrs_android	visits: start, end	CPS.1.5	yes	activities/visitdashboard, string start_visit_dialog_title	
+omrs_android	encounters by form	CPS.3.1,CP.3.1	yes	activities/formlist, formdisplay	
+omrs_android	admission form	AS.2.2	yes	activities/formadmission	
+omrs_android	diagnoses (view)	CP.1.4	partial	README "View patient data (Details, Diagnoses, Visits, and Vitals)"	view only
+omrs_android	vitals and charts	CP.3.2	yes	patientdashboard/vitals, charts	
+omrs_android	allergies	CP.1.2	yes	activities/addeditallergy	
+omrs_android	provider module	AS.1.1	yes	activities/addeditprovider, providermanagerdashboard	
+omrs_android	provider-patient relationships	AS.1.7	partial	providerdashboard/patientrelationship	stub: PatientRelationshipFragment inflates one TextView
+omrs_android	last viewed patients	CPS.1.1	yes	activities/lastviewedpatients	
+omrs_android	offline, encrypted device database	RI.1.1.1	partial	README Description	README says encrypted and offline; AppDatabase.java line 95 is a plain Room database, no cipher; offline limited to provider, patient, some allergy (README line 60)
+partner	restricted store for survivors of sexual and gender-based violence	TI.1.8,TI.1.3	yes	scarab ROADMAP.md 1	Grey 2026-10-30
+partner	patient flow across stages without connectivity	AS.6.5,RI.1.1.1	yes	REQUIREMENTS 1.1	
+o3	print visit summary	CP.9.1,CPS.9.3	yes	esm-patient-label-printing-app src/print-visit-summary	
+o3	drug order favourites	CPS.4.2.3	yes	esm-patient-orders-app src/order-favorites	
+bahmni	anonymised FHIR export	RI.1.1.10,RI.1.1.13	yes	ui/app/admin/controllers/fhirExportController.js line 30	
+bahmni	order fulfilment	CP.4	yes	ui/app/orders orderFulfillmentController.js	
+bahmni	variable-dose protocol	CPS.4.2.2	yes	micro-frontends/src/next-ui/Containers/variableDoseProtocol	
+connect2	visit history and patient appointment list	CPS.3.11,AS.6.3	yes	lib/widgets/patient_chart.dart lines 33, 37	
+connect2	start a virtual call from the patient dashboard	AS.7.4	yes	lib/screens/patient_dashboard.dart lines 127-143	
+icrc	in-app tutorial	CPS.10	yes	F27, S35	
+icrc	call the patient phone number	CPS.8.4	yes	F11	
+omrs_android	active visits list	CPS.1.5	yes	activities/activevisits	

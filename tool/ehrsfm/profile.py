@@ -15,8 +15,15 @@ Stages (ROADMAP.md section 3):
 
 Approved with ROADMAP.md by Grey, 2026-11-25 ("Seems reasonable for now").
 
+Each function also gets one column per other system (tool/ehrsfm/systems.tsv,
+Grey 2026-11-29): "yes" or "partial" when that system's sources name a feature
+mapped to it, blank when they do not (blank is "not listed", never "absent").
+Features the HL7 model has no function for are added as NEW: rows with stage
+"?" for Grey to stage. "flag" marks a function staged 4 or out that another
+system has, for Grey to restage or confirm.
+
 Run: python3 tool/ehrsfm/profile.py
-Writes: tool/ehrsfm/profile.tsv and prints the count per stage.
+Writes: tool/ehrsfm/profile.tsv and prints the count per stage and the flags.
 """
 import csv
 from collections import Counter
@@ -25,6 +32,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 IN = HERE / 'functions.tsv'
 OUT = HERE / 'profile.tsv'
+SYSTEMS = HERE / 'systems.tsv'
+SYSTEM_NAMES = ('partner', 'o3', 'bahmni', 'connect2', 'icrc', 'omrs_android')
 
 # id prefix -> (stage, reason)
 RULES: dict[str, tuple[str, str]] = {
@@ -44,7 +53,9 @@ RULES: dict[str, tuple[str, str]] = {
     'TI.1.7': ('3', 'routing between devices and servers'),
     'TI.1.8': ('1', 'privacy; restricted records (bumblebee ADR-012)'),
     'TI.1.9': ('4', 'system measurements'),
-    'TI.1.10': ('1', 'works offline: the record is on the device'),
+    # Corrected 2026-11-29 on reading the function text: TI.1.10 is
+    # service-level agreements; working offline is RI.1.1.1 criterion 05.
+    'TI.1.10': ('4', 'service-level agreement information'),
     'TI.1.11': ('3', 'trusted exchange between devices'),
     'TI.2': ('1', 'audit: sign-in, password, access and break-glass events'),
     'TI.2.1.3': ('3', 'system events (backup, maintenance)'),
@@ -68,7 +79,7 @@ RULES: dict[str, tuple[str, str]] = {
 
     # ---- Record infrastructure
     'RI': ('2', 'record lifecycle for clinical entries'),
-    'RI.1.1.1': ('1', 'record created (registration)'),
+    'RI.1.1.1': ('1', 'record created (registration); entries made offline (criterion 05)'),
     'RI.1.1.5': ('1', 'every view is recorded'),
     'RI.1.1.26': ('1', 'store is encrypted'),
     'RI.1.1.27': ('1', 'store is encrypted'),
@@ -95,8 +106,8 @@ RULES: dict[str, tuple[str, str]] = {
 
     # ---- Care provision support
     'CPS': ('4', 'later'),
-    'CPS.1.1': ('1', 'a patient record exists'),
-    'CPS.1.2': ('1', 'demographics (register screen)'),
+    'CPS.1.1': ('1', 'a patient record exists; search by identifier (criterion 12)'),
+    'CPS.1.2': ('1', 'demographics (register screen); banner with photo (criterion 05)'),
     'CPS.1.3': ('1', 'quick registration (register screen)'),
     'CPS.1.4': ('4', 'referral request intake'),
     'CPS.1.5': ('2', 'the encounter itself'),
@@ -114,7 +125,9 @@ RULES: dict[str, tuple[str, str]] = {
     'CPS.3.1': ('2', 'standard assessments (questionnaires screen)'),
     'CPS.3.2': ('2', 'assessments driven by what is already known'),
     'CPS.3.11': ('2', 'encounter documentation'),
-    'CPS.3.12': ('2', 'record quality checks'),
+    # Corrected 2026-11-29: CPS.3.12 is spelling, thesaurus and text
+    # shortcuts, not record quality (that is RI.1.4, stage 2).
+    'CPS.3.12': ('4', 'medical spelling and text shortcuts'),
     'CPS.3.5': ('out', 'research protocols'),
     'CPS.3.8': ('3', 'response to decision-support prompts'),
     'CPS.4': ('3', 'ordering support'),
@@ -125,7 +138,9 @@ RULES: dict[str, tuple[str, str]] = {
     'CPS.6.4': ('4', 'specimen collection'),
     'CPS.9.2.1': ('2', 'consultation request and answer (consult packet)'),
     'CPS.9.3': ('3', 'print or export the record'),
-    'CPS.9.6': ('1', 'finding and viewing patients (search screen)'),
+    # Corrected 2026-11-29: CPS.9.6 is user-defined views. Search is
+    # CPS.1.1 criterion 12; the banner is CPS.1.2 criterion 05 (both stage 1).
+    'CPS.9.6': ('4', 'views set by user preference'),
 
     # ---- Care provision
     'CP': ('4', 'later'),
@@ -138,7 +153,7 @@ RULES: dict[str, tuple[str, str]] = {
     'CP.3.1': ('2', 'assessment (exam screen)'),
     'CP.3.2': ('2', 'clinical measurements (vitals screen, entered by hand)'),
     'CP.3.3': ('2', 'notes'),
-    'CP.3.4': ('2', 'assessment and plan'),
+    'CP.3.4': ('2', 'the plan of care and treatment (diagnoses are CP.1.4)'),
     'CP.4': ('3', 'orders'),
     'CP.4.1': ('4', 'order sets'),
     'CP.4.5': ('4', 'blood products'),
@@ -191,26 +206,74 @@ def rule_for(fid: str) -> tuple[str, str, str]:
     raise KeyError(fid)
 
 
+def load_systems(ids: set[str]) -> dict[str, dict[str, str]]:
+    """function id -> {system: 'yes' | 'partial'}; checks every id exists."""
+    rows = list(csv.reader(
+        (l for l in SYSTEMS.open() if not l.startswith('#')), delimiter='\t'))
+    header, rows = rows[0], rows[1:]
+    assert header == ['system', 'feature', 'functions', 'cell', 'source',
+                      'note'], header
+    have: dict[str, dict[str, str]] = {}
+    for row in rows:
+        assert len(row) in (5, 6), row  # an empty note may lose its tab
+        system, feature, functions, cell, source, note = (row + [''])[:6]
+        assert system in SYSTEM_NAMES, system
+        assert cell in ('yes', 'partial'), (feature, cell)
+        assert source, feature
+        assert cell == 'yes' or note, f'partial needs a reason: {feature}'
+        if functions == '-':
+            continue
+        for fid in functions.split(','):
+            assert fid in ids or fid.startswith('NEW:'), (feature, fid)
+            mine = have.setdefault(fid, {})
+            if mine.get(system) != 'yes':
+                mine[system] = cell
+    return have
+
+
 def main() -> None:
     rows = list(csv.reader(
         (l for l in IN.open() if not l.startswith('#')), delimiter='\t'))
     header, rows = rows[0], rows[1:]
     assert header == ['id', 'title', 'criteria'], header
+    have = load_systems({r[0] for r in rows})
     counts = Counter()
     used = set()
+    flags = []
+    cols = '\t'.join(SYSTEM_NAMES)
     with OUT.open('w') as out:
-        out.write('id\tstage\treason\trule\ttitle\tcriteria\n')
+        out.write(f'id\tstage\treason\trule\ttitle\tcriteria\t{cols}\tflag\n')
         for fid, title, crit in rows:
             stage, reason, key = rule_for(fid)
             used.add(key)
             counts[stage] += 1
-            out.write(f'{fid}\t{stage}\t{reason}\t{key}\t{title}\t{crit}\n')
+            cells = [have.get(fid, {}).get(s, '') for s in SYSTEM_NAMES]
+            flag = ''
+            if stage in ('4', 'out') and 'yes' in cells:
+                flag = 'restage?'
+                flags.append((fid, stage, title,
+                              [s for s, c in zip(SYSTEM_NAMES, cells) if c == 'yes']))
+            out.write(f'{fid}\t{stage}\t{reason}\t{key}\t{title}\t{crit}\t'
+                      + '\t'.join(cells) + f'\t{flag}\n')
+            out.flush()
+        new = sorted(k for k in have if k.startswith('NEW:'))
+        for fid in new:
+            cells = [have[fid].get(s, '') for s in SYSTEM_NAMES]
+            out.write(f'{fid}\t?\tnot in the HL7 model; Grey stages it\t\t'
+                      f'{fid[4:]}\t\t' + '\t'.join(cells) + '\tstage?\n')
             out.flush()
     unused = sorted(set(RULES) - used)
     assert not unused, f'rules that match nothing: {unused}'
     print(f'{sum(counts.values())} functions', flush=True)
     for stage in ('1', '2', '3', '4', 'out'):
         print(f'  stage {stage}\t{counts[stage]}', flush=True)
+    for s in SYSTEM_NAMES:
+        n = sum(1 for r in rows if have.get(r[0], {}).get(s))
+        print(f'  {s}: {n} HL7 functions named', flush=True)
+    print(f'{len(new)} NEW rows: {", ".join(n[4:] for n in new)}', flush=True)
+    print(f'{len(flags)} staged 4 or out but another system has it:', flush=True)
+    for fid, stage, title, who in flags:
+        print(f'  {fid}\t{stage}\t{title}\t{",".join(who)}', flush=True)
 
 
 if __name__ == '__main__':
