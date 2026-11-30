@@ -1,3 +1,5 @@
+import 'package:scarab/core/security/pin_rules.dart';
+
 /// Why the last sign-in or recovery attempt failed, or why the app locked.
 ///
 /// The session says what happened; the screen says it in the reader's
@@ -6,17 +8,19 @@ sealed class SessionMessage {
   const SessionMessage();
 }
 
-/// A wrong PIN; [left] tries remain before the PIN stops working.
+/// A wrong PIN or password; [left] tries remain before it stops working.
 class WrongPin extends SessionMessage {
-  const WrongPin(this.left);
+  const WrongPin(this.left, {this.kind = SecretKind.pin});
   final int left;
+  final SecretKind kind;
 }
 
-/// [name]'s PIN stopped working after [tries] wrong ones.
+/// [name]'s PIN or password stopped working after [tries] wrong ones.
 class PinStopped extends SessionMessage {
-  const PinStopped(this.name, this.tries);
+  const PinStopped(this.name, this.tries, {this.kind = SecretKind.pin});
   final String name;
   final int tries;
+  final SecretKind kind;
 }
 
 /// The text typed cannot be a recovery code: it is not [length] letters and
@@ -80,4 +84,23 @@ class VaultKeyGone extends SessionMessage {
 class VaultFailed extends SessionMessage {
   const VaultFailed(this.detail);
   final String detail;
+}
+
+/// A fingerprint or face was not matched; [left] tries remain before the
+/// PIN or password is needed.
+class WrongBiometric extends SessionMessage {
+  const WrongBiometric(this.left);
+  final int left;
+}
+
+/// Too many fingerprints or faces not matched: the PIN or password is
+/// needed this time.
+class BiometricTooManyTries extends SessionMessage {
+  const BiometricTooManyTries();
+}
+
+/// The fingerprints or faces on the phone changed, so fingerprint or face
+/// sign-in was turned off.
+class BiometricChanged extends SessionMessage {
+  const BiometricChanged();
 }

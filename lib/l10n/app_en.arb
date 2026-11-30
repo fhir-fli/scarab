@@ -50,8 +50,8 @@
     }
   },
   "msgRecoveryEnded": "The recovery session ended.",
-  "msgRecoveryFinished": "Recovery finished. Sign in with your PIN.",
-  "msgSignedOutAfter": "Signed out after {hours} hours. Enter your PIN.",
+  "msgRecoveryFinished": "Recovery finished. Sign in as usual.",
+  "msgSignedOutAfter": "Signed out after {hours} hours. Sign in again.",
   "@msgSignedOutAfter": {
     "placeholders": {
       "hours": {
@@ -182,8 +182,8 @@
     }
   },
   "peopleCanSignIn": "Can sign in",
-  "peopleSetNewPin": "Set new PIN",
-  "addPersonBody": "Hand the phone to them to choose their own PIN.",
+  "peopleSetNewPin": "Set new PIN or password",
+  "addPersonBody": "Hand the phone to them to choose their own PIN or password.",
   "addPersonTheirName": "Their name",
   "nameNext": "Next",
   "nameChange": "Change name",
@@ -195,7 +195,7 @@
       }
     }
   },
-  "resetPinTitle": "New PIN for {name}",
+  "resetPinTitle": "New PIN or password for {name}",
   "@resetPinTitle": {
     "placeholders": {
       "name": {
@@ -203,7 +203,7 @@
       }
     }
   },
-  "resetPinBody": "Hand the phone to {name} to choose their PIN.",
+  "resetPinBody": "Hand the phone to {name} to choose their PIN or password.",
   "@resetPinBody": {
     "placeholders": {
       "name": {
@@ -211,7 +211,7 @@
       }
     }
   },
-  "resetPinFailed": "Could not set the PIN: {detail}",
+  "resetPinFailed": "Could not set the PIN or password: {detail}",
   "@resetPinFailed": {
     "placeholders": {
       "detail": {
@@ -251,7 +251,7 @@
   "noticesTitle": "Changes to who can sign in",
   "noticesSince": "Since you last signed in, on this phone:",
   "noticeUsed": "The recovery code was used. A new code was issued.",
-  "noticePinSet": "With the recovery code, a new PIN was set for {name}.",
+  "noticePinSet": "With the recovery code, a new PIN or password was set for {name}.",
   "@noticePinSet": {
     "placeholders": {
       "name": {
@@ -287,7 +287,7 @@
       }
     }
   },
-  "noticePinResetBy": "{by} set a new PIN for {name}.",
+  "noticePinResetBy": "{by} set a new PIN or password for {name}.",
   "@noticePinResetBy": {
     "placeholders": {
       "by": {
@@ -314,11 +314,11 @@
     "description": "A person who may add people and set PINs on this device."
   },
   "peopleMakeLead": "Make lead",
-  "peopleOnlyLeads": "Only a lead can add people or set PINs.",
-  "peopleChangeMyPin": "Change my PIN",
-  "changePinTitle": "Choose a new PIN",
-  "changePinBody": "Someone else set your PIN, so they know it. Choose a new one that only you know.",
-  "changePinFailed": "Could not change the PIN: {detail}",
+  "peopleOnlyLeads": "Only a lead can add people or set PINs and passwords.",
+  "peopleChangeMyPin": "Change my PIN or password",
+  "changePinTitle": "Choose a new PIN or password",
+  "changePinBody": "Someone else set your PIN or password, so they know it. Choose a new one that only you know.",
+  "changePinFailed": "Could not change the PIN or password: {detail}",
   "@changePinFailed": {
     "placeholders": {
       "detail": {
@@ -344,7 +344,7 @@
   "recoveryEntryOpen": "Open with the code",
   "recoveryEntryBack": "Back to sign in",
   "recoveryTitle": "Recovery",
-  "recoveryBody": "Set a new PIN for someone, or add a person. Then finish, and sign in as usual.",
+  "recoveryBody": "Set a new PIN or password for someone, or add a person. Then finish, and sign in as usual.",
   "recoveryFinish": "Finish",
   "someone": "someone",
   "@someone": {
@@ -549,5 +549,181 @@
         "type": "String"
       }
     }
+  },
+  "msgWrongPassword": "Wrong password. {left, plural, =1{1 try} other{{left} tries}} left.",
+  "@msgWrongPassword": {
+    "description": "After a wrong password.",
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "msgPasswordStopped": "{name}'s password has stopped working after {tries} wrong tries. Ask a colleague who can sign in here to set a new one.",
+  "@msgPasswordStopped": {
+    "description": "The wrong password that stopped it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "signInPasswordStopped": "{name}'s password has stopped working. Ask a lead on this phone to set a new one, or use the recovery code.",
+  "@signInPasswordStopped": {
+    "description": "On the sign-in screen, for a person whose password stopped.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signInPasswordStoppedShort": "Password stopped",
+  "@signInPasswordStoppedShort": {
+    "description": "Under a person's name when their password stopped."
+  },
+  "peoplePasswordStopped": "Password stopped after too many wrong tries",
+  "@peoplePasswordStopped": {
+    "description": "In People, for a person whose password stopped."
+  },
+  "peopleWrongPasswords": "{count, plural, =1{1 wrong password try} other{{count} wrong password tries}}",
+  "@peopleWrongPasswords": {
+    "description": "In People: wrong password tries since the last right one.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordTooShort": "Use at least {min} characters.",
+  "@passwordTooShort": {
+    "description": "A chosen password is too short.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordTooLong": "Use at most {max} characters.",
+  "@passwordTooLong": {
+    "description": "A chosen password is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCommon": "This password is one of the most often used. Pick another.",
+  "@passwordCommon": {
+    "description": "A chosen password is on the list of common ones."
+  },
+  "passwordContextWord": "Do not use your name or the app's name. Pick another.",
+  "@passwordContextWord": {
+    "description": "A chosen password is the person's name or the app's name."
+  },
+  "passwordDifferent": "The two passwords were different. Start again.",
+  "@passwordDifferent": {
+    "description": "The two passwords typed were different."
+  },
+  "passwordChoose": "Choose a password of {min} or more characters",
+  "@passwordChoose": {
+    "description": "Heading over the password box when choosing one.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "secretKindPin": "PIN, numbers only",
+  "@secretKindPin": {
+    "description": "Choice when setting up: a PIN of digits on a keypad."
+  },
+  "secretKindPassword": "Password, letters allowed",
+  "@secretKindPassword": {
+    "description": "Choice when setting up: a password typed on the keyboard."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Label of the password box."
+  },
+  "passwordShow": "Show",
+  "@passwordShow": {
+    "description": "Button that shows the password as typed."
+  },
+  "passwordHide": "Hide",
+  "@passwordHide": {
+    "description": "Button that hides the password again."
+  },
+  "biometricUse": "Use fingerprint or face",
+  "@biometricUse": {
+    "description": "Button on the sign-in screen that asks for the fingerprint or face."
+  },
+  "biometricSwitch": "Sign in with fingerprint or face",
+  "@biometricSwitch": {
+    "description": "In People: the switch that turns fingerprint or face sign-in on."
+  },
+  "biometricOnHint": "Your PIN or password still works.",
+  "@biometricOnHint": {
+    "description": "Under the switch: what still works when it is on."
+  },
+  "biometricNotEnrolled": "Add a fingerprint or face in the phone's settings first.",
+  "@biometricNotEnrolled": {
+    "description": "Under the switch, when no fingerprint or face is set up on the phone."
+  },
+  "biometricShared": "Fingerprint or face sign-in works only when one person uses this phone.",
+  "@biometricShared": {
+    "description": "Why the switch is missing on a phone more than one person uses."
+  },
+  "biometricNoSensor": "This phone has no fingerprint or face sensor that Scarab can use.",
+  "@biometricNoSensor": {
+    "description": "Why the switch is missing on a phone without a strong sensor."
+  },
+  "biometricFailed": "Could not turn on fingerprint or face: {detail}",
+  "@biometricFailed": {
+    "description": "Turning fingerprint or face sign-in on failed.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "msgWrongBiometric": "Not recognised. {left, plural, =1{1 try} other{{left} tries}} left with fingerprint or face.",
+  "@msgWrongBiometric": {
+    "description": "A fingerprint or face was not matched.",
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "msgBiometricTooMany": "Too many tries with fingerprint or face. Use your PIN or password this time.",
+  "@msgBiometricTooMany": {
+    "description": "Too many fingerprints or faces not matched."
+  },
+  "msgBiometricChanged": "The fingerprints or faces on this phone changed, so fingerprint or face sign-in was turned off. Sign in with your PIN or password, then turn it on again in People.",
+  "@msgBiometricChanged": {
+    "description": "The fingerprints or faces on the phone changed, so the setting went off."
+  },
+  "addPersonBiometricOff": "Fingerprint or face sign-in turns off while more than one person uses this phone.",
+  "@addPersonBiometricOff": {
+    "description": "On Add person: what adding a second person does."
+  },
+  "vaultPromptTitle": "Sign in to Scarab",
+  "@vaultPromptTitle": {
+    "description": "Title of the phone's own prompt for its screen lock or fingerprint."
+  },
+  "vaultPromptScreenLock": "Enter this phone's screen lock",
+  "@vaultPromptScreenLock": {
+    "description": "Line in the phone's prompt asking for its screen lock."
+  },
+  "vaultPromptBiometric": "Use your fingerprint or face",
+  "@vaultPromptBiometric": {
+    "description": "Line in the phone's prompt asking for a fingerprint or face."
+  },
+  "vaultPromptUsePin": "Use PIN or password",
+  "@vaultPromptUsePin": {
+    "description": "Button in the fingerprint prompt that goes back to the PIN or password."
   }
 }

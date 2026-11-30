@@ -9,7 +9,9 @@ The flows, each a separate path through the screen:
 
 1. First use of a device: make the first account, write down the recovery
    code.
-2. Sign in: pick yourself, enter your PIN, confirm the phone's screen lock.
+2. Sign in: pick yourself, enter your PIN or password, confirm the phone's
+   screen lock; or, if you turned it on, your fingerprint or face alone
+   (Grey 2026-11-29, below).
 3. Wrong PIN; ten wrong in a row stops that PIN.
 4. Idle lock (15 min) and overall limit (12 h), then sign in again.
 5. Hand the tablet to a colleague: lock, they sign in.
@@ -116,6 +118,8 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 |---|---|---|
 | PIN 6–12 digits, blocklist | NIST §3.2.10 | built |
 | PIN plus phone screen lock (hardware vault) | NIST multi-factor | built |
+| PIN (digits, keypad) or password (letters allowed, called a password), the person's choice | Grey 2026-11-29: "We should allow letters, but we shouldn't call it a pin, we should call it a password"; NIST §3.2.10 and §3.1.1.2 (read 2026-11-29): 6 characters minimum, up to 64, code points, NFC, no composition rules, Show button, blocklist (UK NCSC 100,000, `assets/password_blocklist.txt`), own name and app name refused | built 2026-11-29 |
+| Fingerprint or face sign-in, on by default, an organisation can turn it off (`--dart-define=SCARAB_BIOMETRICS=false`) | Grey 2026-11-29: "its standard to allow biometrics, and we could allow an organization to turn it off"; NIST §3.2.3 (read 2026-11-29): with the device as the physical factor, a non-biometric way always offered, at most 5 failures in a row | built 2026-11-29: a second Keystore key needing a Class 3 match each use, invalidated when a fingerprint is added; offered only with one person on the phone (the phone accepts any enrolled finger); 5 unmatched tries then the PIN or password; a PIN stopped after 10 wrong removes it too. Not yet tried with a real finger on a phone |
 | 10 wrong PINs stop it | NIST §3.2.10 | built |
 | 15 min idle, 12 h overall | NIST AAL3, Grey 2026-11-09 | built |
 | Recovery code, single use, notified | NIST §4.2 | built (EMERGENCY-ACCESS.md) |

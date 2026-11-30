@@ -113,6 +113,7 @@ abstract final class RecoveryAudit {
           'added' => RecoveryNoticeKind.addedBy,
           'pinReset' => RecoveryNoticeKind.pinResetBy,
           'ownPin' => RecoveryNoticeKind.ownPin,
+          'biometricOn' || 'biometricOff' => RecoveryNoticeKind.ownSetting,
           'madeLead' => RecoveryNoticeKind.madeLeadBy,
           _ => RecoveryNoticeKind.other,
         },
@@ -214,6 +215,10 @@ enum RecoveryNoticeKind {
 
   /// A person chose their own new PIN. Nobody else is told.
   ownPin,
+
+  /// Fingerprint or face sign-in turned on or off. It is only ever on with
+  /// one person on the phone, so there is nobody else to tell.
+  ownSetting,
   other,
 }
 

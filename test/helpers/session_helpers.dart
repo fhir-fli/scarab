@@ -11,8 +11,10 @@ import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/session.dart';
 
 /// The real blocklist shipped with the app.
-PinRules realPinRules() =>
-    PinRules.fromAsset(File('assets/pin_blocklist.txt').readAsStringSync());
+PinRules realPinRules() => PinRules.fromAsset(
+  File('assets/pin_blocklist.txt').readAsStringSync(),
+  passwords: File('assets/password_blocklist.txt').readAsStringSync(),
+);
 
 /// Argon2id settings small enough that ten wrong PINs take well under a
 /// second. The real settings are tested on their own in pin_wrap_test.
@@ -28,11 +30,15 @@ const otherPin = '584026';
 /// or to act as if the person dismissed the screen-lock prompt.
 class MemoryKeyVault implements KeyVault {
   MemoryKeyVault({
-    this.statusToReport = const VaultStatus(
-      screenLockSet: true,
-      securityLevel: VaultSecurityLevel.strongBox,
-    ),
-  });
+    VaultStatus? statusToReport,
+    BiometricAvailability biometric = BiometricAvailability.available,
+  }) : statusToReport =
+           statusToReport ??
+           VaultStatus(
+             screenLockSet: true,
+             securityLevel: VaultSecurityLevel.strongBox,
+             biometric: biometric,
+           );
 
   VaultStatus statusToReport;
   final Map<String, Uint8List> secrets = {};
@@ -40,28 +46,48 @@ class MemoryKeyVault implements KeyVault {
   /// When set, the next get or put fails as the platform would.
   Exception? nextFailure;
 
-  /// Names read, in order: each one is a screen-lock prompt on a phone.
-  final List<String> reads = [];
+  /// Names read and the gate each was read through, in order: each one is
+  /// a screen-lock or fingerprint prompt on a phone.
+  final List<(String, VaultGate)> reads = [];
+
+  /// The gate each stored name was put under.
+  final Map<String, VaultGate> gates = {};
 
   @override
   Future<VaultStatus> status() async => statusToReport;
 
   @override
-  Future<void> put(String name, Uint8List secret) async {
+  Future<void> put(
+    String name,
+    Uint8List secret, {
+    VaultGate gate = VaultGate.screenLock,
+  }) async {
     _maybeFail();
     secrets[name] = Uint8List.fromList(secret);
+    gates[name] = gate;
   }
 
   @override
-  Future<Uint8List?> get(String name) async {
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+  }) async {
     _maybeFail();
-    reads.add(name);
+    reads.add((name, gate));
+    // A phone's key opens only through the gate it was made for.
+    final made = gates[name];
+    if (made != null && made != gate) {
+      throw VaultFailure('$name was stored under ${made.name}');
+    }
     final s = secrets[name];
     return s == null ? null : Uint8List.fromList(s);
   }
 
   @override
-  Future<void> remove(String name) async => secrets.remove(name);
+  Future<void> remove(String name) async {
+    secrets.remove(name);
+    gates.remove(name);
+  }
 
   void _maybeFail() {
     final f = nextFailure;
@@ -104,8 +130,12 @@ class SessionRig {
 
   AccountRegistry get registry => AccountRegistry(accountsFile);
 
-  List<Object> overrides({PinWrap pinWrap = const PinWrap()}) => [
+  List<Object> overrides({
+    PinWrap pinWrap = const PinWrap(),
+    bool biometricsAllowed = true,
+  }) => [
     keyVaultProvider.overrideWithValue(vault),
+    biometricsAllowedProvider.overrideWithValue(biometricsAllowed),
     accountRegistryProvider.overrideWithValue(registry),
     storeOpenerProvider.overrideWithValue(FileStoreOpener(storeFile)),
     pinRulesProvider.overrideWithValue(realPinRules()),
@@ -116,9 +146,15 @@ class SessionRig {
 
   /// A container on this rig, disposed (closing any open store) after the
   /// test.
-  ProviderContainer container({PinWrap pinWrap = const PinWrap()}) {
+  ProviderContainer container({
+    PinWrap pinWrap = const PinWrap(),
+    bool biometricsAllowed = true,
+  }) {
     final c = ProviderContainer(
-      overrides: overrides(pinWrap: pinWrap).cast(),
+      overrides: overrides(
+        pinWrap: pinWrap,
+        biometricsAllowed: biometricsAllowed,
+      ).cast(),
     );
     addTearDown(() async {
       await c.read(sessionProvider.notifier).lock();

@@ -7,6 +7,12 @@ import 'package:scarab/core/security/key_vault.dart';
 class PlatformKeyVault implements KeyVault {
   const PlatformKeyVault();
 
+  /// The words of the phone's own prompt, in the reader's language. The
+  /// app sets them whenever it builds (bumblebee ADR-015: no language is
+  /// built into the code; the platform code falls back to English only if
+  /// none came).
+  static VaultPromptWords words = const VaultPromptWords();
+
   static const _channel = MethodChannel('scarab/key_vault');
 
   @override
@@ -21,16 +27,35 @@ class PlatformKeyVault implements KeyVault {
         _ => VaultSecurityLevel.none,
       },
       platform: s?['platform'] as String? ?? '',
+      biometric: switch (s?['biometric']) {
+        'available' => BiometricAvailability.available,
+        'notEnrolled' => BiometricAvailability.notEnrolled,
+        _ => BiometricAvailability.none,
+      },
     );
   }
 
   @override
-  Future<void> put(String name, Uint8List secret) =>
-      _call<void>('put', {'name': name, 'secret': secret});
+  Future<void> put(
+    String name,
+    Uint8List secret, {
+    VaultGate gate = VaultGate.screenLock,
+  }) => _call<void>('put', {
+    'name': name,
+    'secret': secret,
+    'gate': gate.name,
+    ...words.toArgs(gate),
+  });
 
   @override
-  Future<Uint8List?> get(String name) =>
-      _call<Uint8List>('get', {'name': name});
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+  }) => _call<Uint8List>('get', {
+    'name': name,
+    'gate': gate.name,
+    ...words.toArgs(gate),
+  });
 
   @override
   Future<void> remove(String name) => _call<void>('remove', {'name': name});
@@ -41,11 +66,38 @@ class PlatformKeyVault implements KeyVault {
     } on MissingPluginException {
       throw const VaultFailure('This platform has no key vault.');
     } on PlatformException catch (e) {
+      // A fingerprint or face prompt sends the count of unmatched tries.
+      final failures = e.details is int ? e.details as int : 0;
       throw switch (e.code) {
-        'cancelled' => const VaultCancelled(),
+        'cancelled' => VaultCancelled(failures: failures),
+        'biometricLockedOut' => VaultBiometricLockedOut(failures: failures),
+        'biometricChanged' => const VaultBiometricChanged(),
         'invalidated' => const VaultKeyInvalidated(),
         _ => VaultFailure('${e.code}: ${e.message}'),
       };
     }
   }
+}
+
+/// What the phone's own screen-lock or fingerprint prompt says.
+class VaultPromptWords {
+  const VaultPromptWords({
+    this.title = 'Sign in to Scarab',
+    this.screenLock = "Enter this phone's screen lock",
+    this.biometric = 'Use your fingerprint or face',
+    this.usePin = 'Use PIN or password',
+  });
+
+  final String title;
+  final String screenLock;
+  final String biometric;
+
+  /// The fingerprint prompt's other button, back to the PIN or password.
+  final String usePin;
+
+  Map<String, String> toArgs(VaultGate gate) => {
+    'title': title,
+    'subtitle': gate == VaultGate.biometric ? biometric : screenLock,
+    if (gate == VaultGate.biometric) 'cancel': usePin,
+  };
 }

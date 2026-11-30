@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/account_registry.dart';
+import 'package:scarab/core/security/pin_rules.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -33,10 +34,29 @@ void main() {
       disabled: true,
       lead: true,
       mustChangePin: true,
+      secretKind: SecretKind.password,
+      biometric: true,
+      biometricFailures: 2,
     );
     await registry.write([changed]);
     final back = (await registry.read()).single;
     expect(back.toJson(), changed.toJson());
+  });
+
+  test('an account written before passwords and biometrics is a PIN, '
+      'fingerprint off', () async {
+    final old = a.toJson()
+      ..remove('secretKind')
+      ..remove('biometric')
+      ..remove('biometricFailures');
+    final back = DeviceAccount.fromJson(old);
+    expect(back.secretKind, SecretKind.pin);
+    expect(back.biometric, isFalse);
+    expect(back.biometricFailures, 0);
+  });
+
+  test('the biometric copy of the key has its own vault name', () {
+    expect(a.biometricVaultName, isNot(a.vaultName));
   });
 
   test('update changes one account and keeps the rest', () async {

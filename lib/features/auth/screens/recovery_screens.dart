@@ -156,7 +156,9 @@ String noticeText(AppLocalizations l10n, RecoveryNotice n) {
       n.by ?? l10n.someone,
       name,
     ),
-    RecoveryNoticeKind.ownPin || RecoveryNoticeKind.other => l10n.noticeOther,
+    RecoveryNoticeKind.ownPin ||
+    RecoveryNoticeKind.ownSetting ||
+    RecoveryNoticeKind.other => l10n.noticeOther,
   };
   final at = n.at;
   if (at == null) return what;
@@ -262,8 +264,11 @@ class RecoveryScreen extends ConsumerWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => ResetPinScreen(
                       account: a,
-                      onReset: (pin) =>
-                          ctl.recoverySetPin(accountId: a.id, newPin: pin),
+                      onReset: (pin, kind) => ctl.recoverySetPin(
+                        accountId: a.id,
+                        newPin: pin,
+                        kind: kind,
+                      ),
                     ),
                   ),
                 ),
@@ -278,8 +283,8 @@ class RecoveryScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => AddPersonScreen(
-                  onAdd: (name, pin) =>
-                      ctl.recoveryAddAccount(name: name, pin: pin),
+                  onAdd: (name, pin, kind) =>
+                      ctl.recoveryAddAccount(name: name, pin: pin, kind: kind),
                 ),
               ),
             ),
@@ -295,9 +300,6 @@ class RecoveryScreen extends ConsumerWidget {
     );
   }
 
-  static String _status(AppLocalizations l10n, DeviceAccount a) => a.disabled
-      ? l10n.peoplePinStopped
-      : a.failures > 0
-      ? l10n.peopleWrongPins(a.failures)
-      : l10n.peopleCanSignIn;
+  static String _status(AppLocalizations l10n, DeviceAccount a) =>
+      accountStatus(l10n, a);
 }

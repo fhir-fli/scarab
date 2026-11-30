@@ -55,6 +55,18 @@ class SessionController extends Notifier<SessionState> {
   /// Time since sign-in before the PIN is asked again regardless.
   static const overallLimit = Duration(hours: 12);
 
+  /// Fingerprints or faces not matched in a row before the PIN or password
+  /// is needed. NIST SP 800-63B-4 §3.2.3 (read 2026-11-29 at
+  /// pages.nist.gov/800-63-4/sp800-63b/authenticators/): the biometric
+  /// system "SHALL allow no more than five consecutive failed
+  /// authentication attempts", or ten with presentation attack detection.
+  /// Which phones detect fakes is not known here, so five. NIST then allows
+  /// more tries after a 30-second wait; scarab asks for the PIN or password
+  /// instead, which is stricter. The PIN or password is the "alternative
+  /// non-biometric authentication option" that "SHALL always be provided"
+  /// (same section).
+  static const maxBiometricFailures = 5;
+
   Timer? _timer;
   DateTime? _lastActivity;
 
@@ -63,6 +75,7 @@ class SessionController extends Notifier<SessionState> {
   StoreOpener get _opener => ref.read(storeOpenerProvider);
   PinRules get _rules => ref.read(pinRulesProvider);
   PinWrap get _pinWrap => ref.read(pinWrapProvider);
+  bool get _biometricsAllowed => ref.read(biometricsAllowedProvider);
   KdfParams get _kdf => ref.read(kdfParamsProvider);
   DateTime _now() => ref.read(clockProvider)();
 
@@ -86,16 +99,18 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Makes the first account on a new device, and the store with it.
+  /// [pin] is the PIN or password, as [kind] says.
   Future<void> createFirstAccount({
     required String name,
     required String pin,
+    SecretKind kind = SecretKind.pin,
   }) async {
     if (state is! SessionNeedsFirstAccount) {
       throw StateError('There is already an account on this device');
     }
-    _requireGoodPin(pin);
+    _requireGoodPin(pin, kind, name);
     final storeKey = _randomBytes(32);
-    final store = await _opener.open(_passphrase(storeKey));
+    final store = await _open(storeKey);
     try {
       // Grey, 2026-11-25: whoever sets up the device is its lead.
       final account = (await _newAccount(
@@ -103,10 +118,17 @@ class SessionController extends Notifier<SessionState> {
         storeKey,
         name,
         pin,
+        kind,
       )).copyWith(lead: true);
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
-      await _signIn(account, store, storeKey, recoveryCode: code);
+      await _signIn(
+        account,
+        store,
+        storeKey,
+        recoveryCode: code,
+        method: _methodOf(account),
+      );
     } catch (_) {
       await store.db.close();
       await _opener.destroy();
@@ -114,14 +136,17 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Signs in [accountId] with [pin]. A wrong PIN leaves the session
-  /// locked with the number of tries left; the tenth stops the PIN.
+  /// Signs in [accountId] with [pin], their PIN or password. A wrong one
+  /// leaves the session locked with the number of tries left; the tenth
+  /// stops it.
   Future<void> unlock({required String accountId, required String pin}) async {
     final current = state;
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
     if (account.disabled) {
-      state = current.withMessage(PinStopped(account.name, maxFailures));
+      state = current.withMessage(
+        PinStopped(account.name, maxFailures, kind: account.secretKind),
+      );
       return;
     }
 
@@ -137,7 +162,11 @@ class SessionController extends Notifier<SessionState> {
       );
       state = SessionLocked(
         await _registry.read(),
-        message: PinStopped(account.name, maxFailures),
+        message: PinStopped(
+          account.name,
+          maxFailures,
+          kind: account.secretKind,
+        ),
       );
       return;
     }
@@ -151,7 +180,7 @@ class SessionController extends Notifier<SessionState> {
     final storeKey = await _pinWrap.unwrap(
       params: account.kdf,
       wrapped: wrapped,
-      pin: pin,
+      pin: PinRules.normalize(pin, account.secretKind),
       salt: account.salt,
       accountId: account.id,
     );
@@ -171,32 +200,232 @@ class SessionController extends Notifier<SessionState> {
       );
       if (stopped) {
         // Disabling removes the locked key, so even a copy of the list with
-        // the count reset cannot bring this PIN back.
+        // the count reset cannot bring this PIN back. The fingerprint copy
+        // goes with it: NIST SP 800-63B-4 §3.2.10 (read 2026-11-09, see the
+        // class comment) says that at the limit "the authenticator SHALL be
+        // disabled", and the authenticator is this phone's key.
         await _vault.remove(account.vaultName);
+        await _vault.remove(account.biometricVaultName);
         account = await _registry.update(
           account.id,
-          (a) => a.copyWith(disabled: true),
+          (a) => a.copyWith(disabled: true, biometric: false),
         );
         state = SessionLocked(
           await _registry.read(),
-          message: PinStopped(account.name, maxFailures),
+          message: PinStopped(
+            account.name,
+            maxFailures,
+            kind: account.secretKind,
+          ),
         );
         return;
       }
       final left = maxFailures - account.failures;
       state = SessionLocked(
         await _registry.read(),
-        message: WrongPin(left),
+        message: WrongPin(left, kind: account.secretKind),
       );
       return;
     }
 
+    // A right PIN or password also lets fingerprint or face be tried
+    // again.
     account = await _registry.update(
       account.id,
-      (a) => a.copyWith(failures: 0),
+      (a) => a.copyWith(failures: 0, biometricFailures: 0),
     );
-    final store = await _opener.open(_passphrase(storeKey));
-    await _signIn(account, store, storeKey);
+    final store = await _open(storeKey);
+    await _signIn(
+      account,
+      store,
+      storeKey,
+      method: _methodOf(account),
+    );
+  }
+
+  static SignInMethod _methodOf(DeviceAccount a) =>
+      a.secretKind == SecretKind.password
+      ? SignInMethod.password
+      : SignInMethod.pin;
+
+  /// What the people screen can offer about fingerprint or face sign-in for
+  /// the person signed in.
+  Future<BiometricOffer> biometricOffer() async {
+    if (!_biometricsAllowed) return BiometricOffer.turnedOff;
+    final accounts = await _registry.read();
+    if (accounts.length > 1) return BiometricOffer.sharedDevice;
+    return switch ((await _vault.status()).biometric) {
+      BiometricAvailability.available => BiometricOffer.offered,
+      BiometricAvailability.notEnrolled => BiometricOffer.notEnrolled,
+      BiometricAvailability.none => BiometricOffer.noSensor,
+    };
+  }
+
+  /// Whether the sign-in screen may ask [account] for their fingerprint or
+  /// face: allowed here, turned on, the only person on the phone, its PIN
+  /// not stopped, and under the limit of unmatched tries.
+  bool biometricReady(DeviceAccount account) {
+    final current = state;
+    final accounts = current is SessionLocked
+        ? current.accounts
+        : const <DeviceAccount>[];
+    return _biometricsAllowed &&
+        account.biometric &&
+        !account.disabled &&
+        accounts.length == 1 &&
+        account.biometricFailures < maxBiometricFailures;
+  }
+
+  /// Turns on fingerprint or face sign-in for the person signed in: a copy
+  /// of the store key goes into the vault behind the biometric key. Asks
+  /// for the fingerprint or face once, to make it.
+  ///
+  /// Only with one person on the phone: the phone accepts any fingerprint
+  /// or face enrolled on it, so it cannot tell two people apart (Grey
+  /// agreed, 2026-11-29).
+  Future<void> enableBiometric() async {
+    final current = _requireUnlocked();
+    if (await biometricOffer() != BiometricOffer.offered) {
+      throw StateError('Fingerprint or face sign-in is not available here');
+    }
+    await _vault.put(
+      current.account.biometricVaultName,
+      current.storeKey,
+      gate: VaultGate.biometric,
+    );
+    final account = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(biometric: true, biometricFailures: 0),
+    );
+    await _recordChange(current, account, AccountChange.biometricOn);
+  }
+
+  /// Turns fingerprint or face sign-in off for the person signed in.
+  Future<void> disableBiometric() async {
+    final current = _requireUnlocked();
+    await _vault.remove(current.account.biometricVaultName);
+    final account = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(biometric: false, biometricFailures: 0),
+    );
+    await _recordChange(current, account, AccountChange.biometricOff);
+  }
+
+  /// Signs in [accountId] with the phone's fingerprint or face.
+  Future<void> unlockWithBiometric({required String accountId}) async {
+    final current = state;
+    if (current is! SessionLocked) return;
+    var account = current.accounts.firstWhere((a) => a.id == accountId);
+    if (!biometricReady(account)) return;
+
+    final Uint8List? storeKey;
+    try {
+      storeKey = await _vault.get(
+        account.biometricVaultName,
+        gate: VaultGate.biometric,
+      );
+    } on VaultCancelled catch (e) {
+      await _biometricFailed(current, account, e.failures, lockedOut: false);
+      return;
+    } on VaultBiometricLockedOut catch (e) {
+      await _biometricFailed(current, account, e.failures, lockedOut: true);
+      return;
+    } on VaultBiometricChanged {
+      await _biometricGone(account);
+      return;
+    } on VaultKeyInvalidated {
+      state = current.withMessage(const VaultKeyGone());
+      return;
+    } on VaultFailure catch (e) {
+      state = current.withMessage(VaultFailed(e.message));
+      return;
+    }
+    if (storeKey == null) {
+      await _biometricGone(account);
+      return;
+    }
+    account = await _registry.update(
+      account.id,
+      (a) => a.copyWith(failures: 0, biometricFailures: 0),
+    );
+    final store = await _open(storeKey);
+    await _signIn(account, store, storeKey, method: SignInMethod.biometric);
+  }
+
+  /// [failures] fingerprints or faces were not matched in one prompt. Each
+  /// is written, when the store next opens, as a failed sign-in (HL7
+  /// TI.2.1.2.7-01, see SignInAudit); at the limit, or at the phone's own
+  /// lockout, the PIN or password is needed.
+  Future<void> _biometricFailed(
+    SessionLocked current,
+    DeviceAccount account,
+    int failures, {
+    required bool lockedOut,
+  }) async {
+    var total = account.biometricFailures;
+    for (var i = 0; i < failures; i++) {
+      total++;
+      await _registry.addPending(
+        PendingSignInEvent(
+          kind: total >= maxBiometricFailures
+              ? PendingSignInKind.biometricStopped
+              : PendingSignInKind.wrongBiometric,
+          accountId: account.id,
+          at: _now(),
+        ),
+      );
+      if (total >= maxBiometricFailures) break;
+    }
+    if (lockedOut) total = maxBiometricFailures;
+    final changed = await _registry.update(
+      account.id,
+      (a) => a.copyWith(biometricFailures: total),
+    );
+    final accounts = await _registry.read();
+    state = SessionLocked(
+      accounts,
+      message: changed.biometricFailures >= maxBiometricFailures
+          ? const BiometricTooManyTries()
+          : failures == 0
+          ? null
+          : WrongBiometric(maxBiometricFailures - changed.biometricFailures),
+    );
+  }
+
+  /// The biometric key is gone (fingerprints or faces changed on the
+  /// phone): its copy of the store key is removed and the setting turned
+  /// off. The PIN or password still opens the store.
+  Future<void> _biometricGone(DeviceAccount account) async {
+    await _vault.remove(account.biometricVaultName);
+    await _registry.update(
+      account.id,
+      (a) => a.copyWith(biometric: false, biometricFailures: 0),
+    );
+    state = SessionLocked(
+      await _registry.read(),
+      message: const BiometricChanged(),
+    );
+  }
+
+  /// A second person on the phone: fingerprint or face sign-in goes off
+  /// for everyone, because the phone cannot tell whose finger it is.
+  /// Recorded as changed by [by] when someone is signed in.
+  Future<void> _endBiometricsForSharing(SessionUnlocked? by) async {
+    for (final a in await _registry.read()) {
+      if (!a.biometric) continue;
+      await _vault.remove(a.biometricVaultName);
+      final changed = await _registry.update(
+        a.id,
+        (x) => x.copyWith(biometric: false, biometricFailures: 0),
+      );
+      if (by != null) {
+        await _recordChange(
+          state as SessionUnlocked,
+          changed,
+          AccountChange.biometricOff,
+        );
+      }
+    }
   }
 
   /// Ends the session, or a recovery session: closes the store and forgets
@@ -234,6 +463,9 @@ class SessionController extends Notifier<SessionState> {
     state = SessionLocked(await _registry.read(), message: message);
     await store.db.close();
   }
+
+  Future<FhirStore> _open(List<int> storeKey) =>
+      _opener.open(_passphrase(storeKey));
 
   /// The person has written the recovery code down; it is not shown again.
   Future<void> recoveryCodeRecorded() async {
@@ -354,7 +586,7 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
 
-    final store = await _opener.open(_passphrase(storeKey));
+    final store = await _open(storeKey);
     await _writePending(store);
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
     await _registry.writeRecovery(newRecord);
@@ -375,10 +607,16 @@ class SessionController extends Notifier<SessionState> {
   Future<void> recoverySetPin({
     required String accountId,
     required String newPin,
+    SecretKind kind = SecretKind.pin,
   }) async {
     final current = _requireRecovering();
-    _requireGoodPin(newPin);
-    final account = await _setPin(current.storeKey, accountId, newPin);
+    _requireGoodPin(newPin, kind, _nameOf(current.accounts, accountId));
+    final account = await _setPin(
+      current.storeKey,
+      accountId,
+      newPin,
+      kind: kind,
+    );
     await current.store.create(
       RecoveryAudit.changed(
         at: _now(),
@@ -395,9 +633,10 @@ class SessionController extends Notifier<SessionState> {
   Future<void> recoveryAddAccount({
     required String name,
     required String pin,
+    SecretKind kind = SecretKind.pin,
   }) async {
     final current = _requireRecovering();
-    _requireGoodPin(pin);
+    _requireGoodPin(pin, kind, name);
     // The holder of the recovery code holds the device (personal devices,
     // Grey 2026-11-25), so whoever they add may run it.
     final account = (await _newAccount(
@@ -405,7 +644,9 @@ class SessionController extends Notifier<SessionState> {
       current.storeKey,
       name,
       pin,
+      kind,
     )).copyWith(lead: true);
+    await _endBiometricsForSharing(null);
     await _registry.write([...await _registry.read(), account]);
     await current.store.create(
       RecoveryAudit.changed(
@@ -424,17 +665,24 @@ class SessionController extends Notifier<SessionState> {
   Future<DeviceAccount> addAccount({
     required String name,
     required String pin,
+    SecretKind kind = SecretKind.pin,
   }) async {
     final current = _requireLead();
-    _requireGoodPin(pin);
+    _requireGoodPin(pin, kind, name);
     final account = await _newAccount(
       current.store,
       current.storeKey,
       name,
       pin,
+      kind,
     );
+    await _endBiometricsForSharing(current);
     await _registry.write([...await _registry.read(), account]);
-    await _recordChange(current, account, AccountChange.added);
+    await _recordChange(
+      state as SessionUnlocked,
+      account,
+      AccountChange.added,
+    );
     return account;
   }
 
@@ -447,15 +695,17 @@ class SessionController extends Notifier<SessionState> {
   Future<void> resetPin({
     required String accountId,
     required String newPin,
+    SecretKind kind = SecretKind.pin,
   }) async {
     final current = _requireLead();
-    _requireGoodPin(newPin);
+    _requireGoodPin(newPin, kind, _nameOf(await _registry.read(), accountId));
     final own = accountId == current.account.id;
     final account = await _setPin(
       current.storeKey,
       accountId,
       newPin,
       mustChange: !own,
+      kind: kind,
     );
     await _recordChange(
       current,
@@ -466,13 +716,17 @@ class SessionController extends Notifier<SessionState> {
 
   /// The person signed in chooses a new PIN for themselves. Clears a
   /// required change.
-  Future<void> changeOwnPin(String newPin) async {
+  Future<void> changeOwnPin(
+    String newPin, {
+    SecretKind kind = SecretKind.pin,
+  }) async {
     final current = _requireUnlocked();
-    _requireGoodPin(newPin);
+    _requireGoodPin(newPin, kind, current.account.name);
     final account = await _setPin(
       current.storeKey,
       current.account.id,
       newPin,
+      kind: kind,
     );
     await _recordChange(current, account, AccountChange.ownPin);
   }
@@ -521,11 +775,12 @@ class SessionController extends Notifier<SessionState> {
     String accountId,
     String newPin, {
     bool mustChange = false,
+    SecretKind kind = SecretKind.pin,
   }) async {
     final salt = _randomBytes(16);
     final wrapped = await _pinWrap.wrap(
       storeKey: storeKey,
-      pin: newPin,
+      pin: PinRules.normalize(newPin, kind),
       salt: salt,
       accountId: accountId,
       params: _kdf,
@@ -542,6 +797,7 @@ class SessionController extends Notifier<SessionState> {
         failures: 0,
         disabled: false,
         mustChangePin: mustChange,
+        secretKind: kind,
       ),
     );
   }
@@ -587,6 +843,7 @@ class SessionController extends Notifier<SessionState> {
     FhirStore store,
     Uint8List storeKey, {
     String? recoveryCode,
+    SignInMethod method = SignInMethod.pin,
   }) async {
     await _writePending(store);
     final now = _now();
@@ -596,6 +853,7 @@ class SessionController extends Notifier<SessionState> {
         practitionerId: account.practitionerId,
         name: account.name,
         outcome: SignInOutcome.success,
+        method: method,
       ),
     );
     await _registry.writeOpenSession(
@@ -635,6 +893,9 @@ class SessionController extends Notifier<SessionState> {
     for (final e in await _registry.readPending()) {
       final a = accounts[e.accountId];
       if (a == null) continue;
+      final biometric =
+          e.kind == PendingSignInKind.wrongBiometric ||
+          e.kind == PendingSignInKind.biometricStopped;
       await store.create(
         SignInAudit.signIn(
           at: e.at,
@@ -643,7 +904,11 @@ class SessionController extends Notifier<SessionState> {
           outcome: switch (e.kind) {
             PendingSignInKind.wrongPin => SignInOutcome.wrongPin,
             PendingSignInKind.pinStopped => SignInOutcome.pinStopped,
+            PendingSignInKind.wrongBiometric => SignInOutcome.wrongBiometric,
+            PendingSignInKind.biometricStopped =>
+              SignInOutcome.biometricStopped,
           },
+          method: biometric ? SignInMethod.biometric : _methodOf(a),
         ),
       );
     }
@@ -673,6 +938,7 @@ class SessionController extends Notifier<SessionState> {
     List<int> storeKey,
     String name,
     String pin,
+    SecretKind kind,
   ) async {
     final practitioner = await store.create(
       Practitioner(
@@ -686,10 +952,11 @@ class SessionController extends Notifier<SessionState> {
       practitionerId: practitioner.id!.valueString!,
       salt: _randomBytes(16),
       kdf: _kdf,
+      secretKind: kind,
     );
     final wrapped = await _pinWrap.wrap(
       storeKey: storeKey,
-      pin: pin,
+      pin: PinRules.normalize(pin, kind),
       salt: account.salt,
       accountId: account.id,
       params: account.kdf,
@@ -749,7 +1016,8 @@ class SessionController extends Notifier<SessionState> {
     return [
       for (final e in events.cast<AuditEvent>())
         if (!seen.contains(e.id!.valueString) &&
-            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin)
+            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin &&
+            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownSetting)
           e,
     ]..sort((a, b) {
       final byRecorded = a.recorded.valueDateTime!.compareTo(
@@ -805,12 +1073,15 @@ class SessionController extends Notifier<SessionState> {
     return current;
   }
 
-  void _requireGoodPin(String pin) {
-    final problem = _rules.check(pin);
+  void _requireGoodPin(String pin, SecretKind kind, String? name) {
+    final problem = _rules.check(pin, kind: kind, name: name);
     if (problem != null) {
       throw ArgumentError.value('****', 'pin', problem.name);
     }
   }
+
+  static String? _nameOf(List<DeviceAccount> accounts, String id) =>
+      accounts.where((a) => a.id == id).firstOrNull?.name;
 
   static final _random = Random.secure();
 
@@ -958,6 +1229,14 @@ final pinRulesProvider = Provider<PinRules>(
 
 final pinWrapProvider = Provider<PinWrap>((ref) => const PinWrap());
 
+/// Whether this build may offer fingerprint or face sign-in. On unless the
+/// organisation building the app turns it off with
+/// `--dart-define=SCARAB_BIOMETRICS=false` (Grey, 2026-11-29: "its standard
+/// to allow biometrics, and we could allow an organization to turn it off").
+final biometricsAllowedProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('SCARAB_BIOMETRICS', defaultValue: true),
+);
+
 /// The Argon2id settings for new and reset PINs.
 final kdfParamsProvider = Provider<KdfParams>(
   (ref) => KdfParams.owaspMinimum,
@@ -968,3 +1247,21 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
+
+/// What the people screen can say about fingerprint or face sign-in.
+enum BiometricOffer {
+  /// It can be turned on.
+  offered,
+
+  /// The organisation turned it off in this build.
+  turnedOff,
+
+  /// More than one person signs in on this phone.
+  sharedDevice,
+
+  /// No fingerprint or face is set up in the phone's settings yet.
+  notEnrolled,
+
+  /// The phone has no strong fingerprint or face sensor.
+  noSensor,
+}

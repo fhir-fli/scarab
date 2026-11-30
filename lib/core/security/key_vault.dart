@@ -12,22 +12,56 @@ import 'dart:typed_data';
 /// "Resist Credential Guessing": "combine app-defined credentials with a
 /// biometric or device-credential constraint so every attempt also requires
 /// an OS-throttled factor" (mas.owasp.org/MASWE/MASVS-AUTH/MASWE-0020, read
-/// 2026-11-09). Biometrics are never offered (bumblebee ARCHITECTURE §7).
+/// 2026-11-09).
+///
+/// A second hardware key opens only after a strong (Android Class 3)
+/// fingerprint or face match, never the screen lock: it holds the copy of
+/// the store key a person who turned on fingerprint or face signs in with
+/// ([VaultGate.biometric]). Grey, 2026-11-29: "its standard to allow
+/// biometrics, and we could allow an organization to turn it off". The
+/// phone keeps the fingerprint or face; the app never receives it.
 abstract interface class KeyVault {
   /// Whether this phone can hold the vault: a screen lock is set and the
   /// key lives in security hardware.
   Future<VaultStatus> status();
 
-  /// Stores [secret] under [name], encrypted by the hardware key. Asks the
-  /// person to confirm the phone's screen lock.
-  Future<void> put(String name, Uint8List secret);
+  /// Stores [secret] under [name], encrypted by the hardware key for
+  /// [gate]. Asks the person to confirm the phone's screen lock, or their
+  /// fingerprint or face.
+  Future<void> put(
+    String name,
+    Uint8List secret, {
+    VaultGate gate = VaultGate.screenLock,
+  });
 
   /// The secret stored under [name], or null when there is none. Asks the
-  /// person to confirm the phone's screen lock.
-  Future<Uint8List?> get(String name);
+  /// person to confirm the phone's screen lock, or their fingerprint or
+  /// face, as [gate] says.
+  Future<Uint8List?> get(String name, {VaultGate gate = VaultGate.screenLock});
 
   /// Removes [name]. Needs no confirmation: removing only loses access.
   Future<void> remove(String name);
+}
+
+/// What confirms a use of the vault's hardware key.
+enum VaultGate {
+  /// The phone's own PIN, pattern or password.
+  screenLock,
+
+  /// A strong (Class 3) fingerprint or face match only.
+  biometric,
+}
+
+/// Whether the phone can confirm with a strong fingerprint or face.
+enum BiometricAvailability {
+  /// A Class 3 sensor with a fingerprint or face enrolled.
+  available,
+
+  /// A Class 3 sensor, but nothing enrolled in the phone's settings.
+  notEnrolled,
+
+  /// No Class 3 sensor, or none the app may use.
+  none,
 }
 
 /// What the phone offers the vault.
@@ -36,7 +70,11 @@ class VaultStatus {
     required this.screenLockSet,
     required this.securityLevel,
     this.platform = '',
+    this.biometric = BiometricAvailability.none,
   });
+
+  /// Whether fingerprint or face can open the vault's biometric key.
+  final BiometricAvailability biometric;
 
   /// A PIN, pattern or password is set on the phone.
   final bool screenLockSet;
@@ -76,9 +114,12 @@ enum VaultSecurityLevel {
   none,
 }
 
-/// The person dismissed the phone's screen-lock prompt.
+/// The person dismissed the phone's prompt. For a fingerprint or face
+/// prompt, [failures] is how many were not matched before it was dismissed.
 class VaultCancelled implements Exception {
-  const VaultCancelled();
+  const VaultCancelled({this.failures = 0});
+
+  final int failures;
 
   @override
   String toString() => 'The phone screen lock was not confirmed.';
@@ -98,7 +139,31 @@ class VaultKeyInvalidated implements Exception {
       'protected the records is gone.';
 }
 
-/// The vault failed for a reason other than the two above.
+/// The fingerprints or faces enrolled on the phone changed (one added, or
+/// all removed), so Android invalidated the biometric key
+/// (KeyGenParameterSpec.Builder.setInvalidatedByBiometricEnrollment). Only
+/// the fingerprint-or-face copy of the store key is lost; the PIN or
+/// password still opens it.
+class VaultBiometricChanged implements Exception {
+  const VaultBiometricChanged();
+
+  @override
+  String toString() => 'The fingerprints or faces on this phone changed.';
+}
+
+/// Too many fingerprints or faces were not matched: the app's own limit in
+/// one prompt, or the phone's lockout. [failures] were not matched in this
+/// prompt.
+class VaultBiometricLockedOut implements Exception {
+  const VaultBiometricLockedOut({this.failures = 0});
+
+  final int failures;
+
+  @override
+  String toString() => 'Too many fingerprint or face tries.';
+}
+
+/// The vault failed for a reason other than the ones above.
 class VaultFailure implements Exception {
   const VaultFailure(this.message);
 
@@ -123,12 +188,17 @@ class NoKeyVault implements KeyVault {
   );
 
   @override
-  Future<void> put(String name, Uint8List secret) =>
-      throw const VaultFailure('No key vault on this platform');
+  Future<void> put(
+    String name,
+    Uint8List secret, {
+    VaultGate gate = VaultGate.screenLock,
+  }) => throw const VaultFailure('No key vault on this platform');
 
   @override
-  Future<Uint8List?> get(String name) =>
-      throw const VaultFailure('No key vault on this platform');
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+  }) => throw const VaultFailure('No key vault on this platform');
 
   @override
   Future<void> remove(String name) async {}

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/core/security/platform_key_vault.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
 import 'package:scarab/core/time/clinical_clock.dart';
@@ -87,7 +88,7 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       // A touch is use while signed in or recovering (touch ignores the
       // rest), so writing a code down does not run into the idle lock.
       builder: (context, child) => clinicalClock(
-        context,
+        _withVaultWords(context),
         Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
@@ -132,7 +133,7 @@ class _SignedInAppState extends ConsumerState<_SignedInApp> {
     debugShowCheckedModeBanner: false,
     // Any touch anywhere is use: it restarts the 15-minute idle clock.
     builder: (context, child) => clinicalClock(
-      context,
+      _withVaultWords(context),
       Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) => ref.read(sessionProvider.notifier).touch(),
@@ -140,4 +141,16 @@ class _SignedInAppState extends ConsumerState<_SignedInApp> {
       ),
     ),
   );
+}
+
+/// Gives the phone's own prompt the reader's words, and returns [context].
+BuildContext _withVaultWords(BuildContext context) {
+  final l10n = context.l10n;
+  PlatformKeyVault.words = VaultPromptWords(
+    title: l10n.vaultPromptTitle,
+    screenLock: l10n.vaultPromptScreenLock,
+    biometric: l10n.vaultPromptBiometric,
+    usePin: l10n.vaultPromptUsePin,
+  );
+  return context;
 }

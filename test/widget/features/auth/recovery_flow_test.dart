@@ -97,14 +97,14 @@ void main() {
       await pumpUntil(tester, find.text('Recovery'));
       final setPin = find.textContaining('Set new PIN');
       await _tapVisible(tester, setPin);
-      await pumpUntil(tester, find.text('New PIN for Achieng'));
+      await pumpUntil(tester, find.text('New PIN or password for Achieng'));
       await _typePin(tester, otherPin);
       await _typePin(tester, otherPin);
       await pumpUntil(tester, find.text('Can sign in'));
       await _tapVisible(tester, find.byKey(const ValueKey('recovery-finish')));
       await pumpUntil(
         tester,
-        find.text('Recovery finished. Sign in with your PIN.'),
+        find.text('Recovery finished. Sign in as usual.'),
       );
 
       // Signing in shows what happened before any record.
@@ -112,7 +112,7 @@ void main() {
       await pumpUntil(tester, find.text('Changes to who can sign in'));
       expect(_hub, findsNothing);
       expect(
-        find.textContaining('a new PIN was set for Achieng'),
+        find.textContaining('a new PIN or password was set for Achieng'),
         findsOneWidget,
       );
       await _tapVisible(
