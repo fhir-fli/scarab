@@ -42,10 +42,11 @@ import javax.crypto.spec.GCMParameterSpec
  * setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG), the match bound
  * to the one operation by the CryptoObject. setInvalidatedByBiometricEnrollment
  * (true) makes Android invalidate it when a fingerprint or face is added or
- * all are removed, so a finger added later cannot open it. The app counts
- * unmatched tries in each prompt and stops it at MAX_BIOMETRIC_FAILURES
+ * all are removed, so a finger added later cannot open it. Each unmatched
+ * try is sent to Dart as it happens ("unmatched"), which counts it on disk;
+ * Dart says how many tries are left ("allowed") and the prompt stops there
  * (NIST SP 800-63B-4 §3.2.3, read 2026-11-29: "no more than five consecutive
- * failed authentication attempts"); the Dart side counts across prompts.
+ * failed authentication attempts"), so the limit holds across prompts.
  *
  * Removing or resetting the phone's screen lock destroys the key
  * ("irreversibly invalidated once the secure lock screen is disabled",
@@ -54,12 +55,14 @@ import javax.crypto.spec.GCMParameterSpec
  * What the key encrypts (each account's PIN-locked copy of the store key)
  * lives in noBackupFilesDir, which Android never backs up.
  */
-class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCallHandler {
+class KeyVault(
+    private val activity: FragmentActivity,
+    private val channel: MethodChannel,
+) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL = "scarab/key_vault"
         private const val ALIAS = "scarab_vault_key"
         private const val BIOMETRIC_ALIAS = "scarab_biometric_key"
-        private const val MAX_BIOMETRIC_FAILURES = 5
         private const val PROBE = "scarab_vault_probe"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
@@ -118,7 +121,14 @@ class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCal
     }
 
     /** What the prompt says, and which key and confirmation a call uses. */
-    private class Prompt(val biometric: Boolean, val title: String, val subtitle: String, val cancel: String) {
+    private class Prompt(
+        val biometric: Boolean,
+        val title: String,
+        val subtitle: String,
+        val cancel: String,
+        /** Unmatched fingerprints or faces this prompt may take. */
+        val allowed: Int,
+    ) {
         val alias get() = if (biometric) BIOMETRIC_ALIAS else ALIAS
         /** The error code for a key Android has invalidated. */
         val invalidated get() = if (biometric) "biometricChanged" else "invalidated"
@@ -132,6 +142,7 @@ class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCal
                     call.argument<String>("subtitle")
                         ?: if (biometric) "Use your fingerprint or face" else "Enter this phone's screen lock",
                     call.argument<String>("cancel") ?: "Use PIN or password",
+                    call.argument<Int>("allowed") ?: 0,
                 )
             }
         }
@@ -203,6 +214,10 @@ class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCal
      * then runs [use] with the unlocked cipher. Answers [result] exactly once.
      */
     private fun confirm(cipher: Cipher, words: Prompt, result: MethodChannel.Result, use: (Cipher) -> Any?) {
+        if (words.biometric && words.allowed <= 0) {
+            result.error("biometricLockedOut", "no tries left", null)
+            return
+        }
         var failures = 0
         var answered = false
         fun answer(block: () -> Unit) {
@@ -229,9 +244,9 @@ class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCal
                     when (code) {
                         BiometricPrompt.ERROR_USER_CANCELED,
                         BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-                        BiometricPrompt.ERROR_CANCELED -> result.error("cancelled", message.toString(), failures)
+                        BiometricPrompt.ERROR_CANCELED -> result.error("cancelled", message.toString(), null)
                         BiometricPrompt.ERROR_LOCKOUT,
-                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> result.error("biometricLockedOut", message.toString(), failures)
+                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> result.error("biometricLockedOut", message.toString(), null)
                         else -> result.error("failure", "prompt error $code: $message", null)
                     }
                 }
@@ -240,9 +255,11 @@ class KeyVault(private val activity: FragmentActivity) : MethodChannel.MethodCal
                 // screen lock, a wrong entry is throttled by the phone.
                 override fun onAuthenticationFailed() {
                     if (!words.biometric) return
+                    if (answered) return
                     failures++
-                    if (failures >= MAX_BIOMETRIC_FAILURES) {
-                        answer { result.error("biometricLockedOut", "too many tries", failures) }
+                    channel.invokeMethod("unmatched", null)
+                    if (failures >= words.allowed) {
+                        answer { result.error("biometricLockedOut", "too many tries", null) }
                         prompt.cancelAuthentication()
                     }
                 }

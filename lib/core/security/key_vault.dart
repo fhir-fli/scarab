@@ -35,9 +35,21 @@ abstract interface class KeyVault {
   });
 
   /// The secret stored under [name], or null when there is none. Asks the
-  /// person to confirm the phone's screen lock, or their fingerprint or
-  /// face, as [gate] says.
-  Future<Uint8List?> get(String name, {VaultGate gate = VaultGate.screenLock});
+  /// person to confirm the phone's screen lock.
+  Future<Uint8List?> get(String name);
+
+  /// The secret stored under [name] behind the fingerprint-or-face key, or
+  /// null when there is none. The phone's prompt allows [allowedFailures]
+  /// unmatched fingerprints or faces, then stops with
+  /// [VaultBiometricLockedOut]. [onUnmatched] runs for each one as it
+  /// happens, so each is counted on disk while the prompt is still up: a
+  /// prompt that ends any other way, or an app that is killed, loses none
+  /// (review of 68f5104, 2026-11-29).
+  Future<Uint8List?> getBiometric(
+    String name, {
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
+  });
 
   /// Removes [name]. Needs no confirmation: removing only loses access.
   Future<void> remove(String name);
@@ -114,12 +126,9 @@ enum VaultSecurityLevel {
   none,
 }
 
-/// The person dismissed the phone's prompt. For a fingerprint or face
-/// prompt, [failures] is how many were not matched before it was dismissed.
+/// The person dismissed the phone's prompt.
 class VaultCancelled implements Exception {
-  const VaultCancelled({this.failures = 0});
-
-  final int failures;
+  const VaultCancelled();
 
   @override
   String toString() => 'The phone screen lock was not confirmed.';
@@ -151,13 +160,10 @@ class VaultBiometricChanged implements Exception {
   String toString() => 'The fingerprints or faces on this phone changed.';
 }
 
-/// Too many fingerprints or faces were not matched: the app's own limit in
-/// one prompt, or the phone's lockout. [failures] were not matched in this
-/// prompt.
+/// Too many fingerprints or faces were not matched: the tries the app
+/// allowed this prompt, or the phone's own lockout.
 class VaultBiometricLockedOut implements Exception {
-  const VaultBiometricLockedOut({this.failures = 0});
-
-  final int failures;
+  const VaultBiometricLockedOut();
 
   @override
   String toString() => 'Too many fingerprint or face tries.';
@@ -195,9 +201,14 @@ class NoKeyVault implements KeyVault {
   }) => throw const VaultFailure('No key vault on this platform');
 
   @override
-  Future<Uint8List?> get(
+  Future<Uint8List?> get(String name) =>
+      throw const VaultFailure('No key vault on this platform');
+
+  @override
+  Future<Uint8List?> getBiometric(
     String name, {
-    VaultGate gate = VaultGate.screenLock,
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
   }) => throw const VaultFailure('No key vault on this platform');
 
   @override

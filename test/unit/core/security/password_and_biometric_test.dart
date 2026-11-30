@@ -242,13 +242,17 @@ void main() {
         await ctl(c).enableBiometric();
         final id = (state(c) as SessionUnlocked).account.id;
         await ctl(c).lock();
-        rig.vault.nextFailure = const VaultCancelled(failures: 3);
+        rig.vault
+          ..unmatched = 3
+          ..nextFailure = const VaultCancelled();
         await ctl(c).unlockWithBiometric(accountId: id);
         var locked = state(c) as SessionLocked;
         expect(locked.accounts.single.biometricFailures, 3);
         expect((locked.message! as WrongBiometric).left, 2);
         // Two more: five in all, so the PIN is needed.
-        rig.vault.nextFailure = const VaultCancelled(failures: 2);
+        rig.vault
+          ..unmatched = 2
+          ..nextFailure = const VaultCancelled();
         await ctl(c).unlockWithBiometric(accountId: id);
         locked = state(c) as SessionLocked;
         expect(locked.message, isA<BiometricTooManyTries>());
@@ -271,7 +275,9 @@ void main() {
       await ctl(c).enableBiometric();
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
-      rig.vault.nextFailure = const VaultBiometricLockedOut(failures: 1);
+      rig.vault
+        ..unmatched = 1
+        ..nextFailure = const VaultBiometricLockedOut();
       await ctl(c).unlockWithBiometric(accountId: id);
       final locked = state(c) as SessionLocked;
       expect(locked.message, isA<BiometricTooManyTries>());
@@ -337,6 +343,148 @@ void main() {
         expect(ctl(off).biometricReady(locked.accounts.single), isFalse);
         await ctl(off).unlockWithBiometric(accountId: id);
         expect(state(off), isA<SessionLocked>());
+      },
+    );
+
+    // Review of 68f5104, finding 1: the app's cap of 5 must hold across
+    // prompts, so each prompt is told how many tries it has left.
+    test('each prompt is told how many tries are left', () async {
+      final rig = await SessionRig.create();
+      final c = await withPin(rig);
+      await ctl(c).enableBiometric();
+      final id = (state(c) as SessionUnlocked).account.id;
+      await ctl(c).lock();
+      rig.vault
+        ..unmatched = 4
+        ..nextFailure = const VaultCancelled();
+      await ctl(c).unlockWithBiometric(accountId: id);
+      expect(rig.vault.allowedFailures.last, 5);
+      await ctl(c).unlockWithBiometric(accountId: id);
+      expect(rig.vault.allowedFailures.last, 1);
+    });
+
+    test('unmatched tries before a match are recorded', () async {
+      final rig = await SessionRig.create();
+      final c = await withPin(rig);
+      await ctl(c).enableBiometric();
+      final id = (state(c) as SessionUnlocked).account.id;
+      await ctl(c).lock();
+      rig.vault.unmatched = 2;
+      await ctl(c).unlockWithBiometric(accountId: id);
+      expect(state(c), isA<SessionUnlocked>());
+      final outcomes = (await signIns(c))
+          .where((e) => method(e) == 'biometric')
+          .map((e) => e.outcome?.valueString)
+          .toList();
+      expect(outcomes, ['4', '4', '0']);
+    });
+
+    test(
+      'unmatched tries are counted when the prompt fails otherwise',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await withPin(rig);
+        await ctl(c).enableBiometric();
+        final id = (state(c) as SessionUnlocked).account.id;
+        await ctl(c).lock();
+        rig.vault
+          ..unmatched = 3
+          ..nextFailure = const VaultFailure('timeout');
+        await ctl(c).unlockWithBiometric(accountId: id);
+        expect(
+          (state(c) as SessionLocked).accounts.single.biometricFailures,
+          3,
+        );
+      },
+    );
+
+    test("the phone's lockout with no tries in the app is recorded", () async {
+      final rig = await SessionRig.create();
+      final c = await withPin(rig);
+      await ctl(c).enableBiometric();
+      final id = (state(c) as SessionUnlocked).account.id;
+      await ctl(c).lock();
+      rig.vault.nextFailure = const VaultBiometricLockedOut();
+      await ctl(c).unlockWithBiometric(accountId: id);
+      await ctl(c).unlock(accountId: id, pin: goodPin);
+      final outcomes = (await signIns(c))
+          .where((e) => method(e) == 'biometric')
+          .map((e) => e.outcome?.valueString)
+          .toList();
+      expect(outcomes, ['8']);
+    });
+
+    // Finding 2.
+    test('a build with it turned off removes the copy at start', () async {
+      final rig = await SessionRig.create();
+      final c = await withPin(rig);
+      await ctl(c).enableBiometric();
+      final id = (state(c) as SessionUnlocked).account.id;
+      await ctl(c).lock();
+      final off = rig.container(biometricsAllowed: false);
+      await ctl(off).start();
+      expect(rig.vault.secrets.containsKey('biometric-$id'), isFalse);
+      expect((await rig.registry.read()).single.biometric, isFalse);
+      // A later build with it on does not bring it back by itself.
+      final on = rig.container();
+      await ctl(on).start();
+      final locked = state(on) as SessionLocked;
+      expect(ctl(on).biometricReady(locked.accounts.single), isFalse);
+    });
+
+    // Finding 4.
+    test(
+      'adding a person in recovery records the fingerprint going off',
+      () async {
+        final rig = await SessionRig.create();
+        final c = rig.container();
+        await ctl(c).start();
+        await ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+        final code = (state(c) as SessionUnlocked).recoveryCode!;
+        await ctl(c).recoveryCodeRecorded();
+        await ctl(c).enableBiometric();
+        final me = (state(c) as SessionUnlocked).account;
+        await ctl(c).lock();
+        await ctl(c).recover(code);
+        await ctl(c).recoveryAddAccount(name: 'Okello', pin: otherPin);
+        expect(rig.vault.secrets.containsKey('biometric-${me.id}'), isFalse);
+        await ctl(c).lock();
+        await ctl(c).unlock(accountId: me.id, pin: goodPin);
+        final s = state(c) as SessionUnlocked;
+        final changes = (await s.store.search(
+          resourceType: 'AuditEvent',
+          parameters: const {
+            'type': ['${SignInAudit.dcm}|110113'],
+          },
+        )).cast<AuditEvent>();
+        final off = changes.where(
+          (e) =>
+              (e.entity?.first.detail ?? const []).any(
+                (d) => (d.valueX as FhirString?)?.valueString == 'biometricOff',
+              ) &&
+              e.entity?.first.what?.reference?.valueString ==
+                  'Practitioner/${me.practitionerId}',
+        );
+        expect(off, hasLength(1));
+      },
+    );
+
+    // Finding 6.
+    test(
+      'a PIN found stopped on a later run removes the biometric copy',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await withPin(rig);
+        await ctl(c).enableBiometric();
+        final a = (state(c) as SessionUnlocked).account;
+        await ctl(c).lock();
+        // As if the app died after removing the PIN copy and before the rest.
+        await rig.vault.remove(a.vaultName);
+        final again = rig.container();
+        await ctl(again).start();
+        await ctl(again).unlock(accountId: a.id, pin: goodPin);
+        expect(rig.vault.secrets.containsKey(a.biometricVaultName), isFalse);
+        expect((await rig.registry.read()).single.biometric, isFalse);
       },
     );
   });

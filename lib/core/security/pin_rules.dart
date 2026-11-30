@@ -112,7 +112,12 @@ class PinRules {
     if (folded.trim() == appName || (own != null && folded.trim() == own)) {
       return PinProblem.contextWord;
     }
-    if (_blockedPasswords.contains(folded)) return PinProblem.common;
+    // A password of digits only is a PIN in all but name: the PIN list
+    // refuses it too, or choosing "password" would get round it (review of
+    // 68f5104: 266 of the PIN list's numbers are not on the password list).
+    if (_blockedPasswords.contains(folded) || _blocked.contains(folded)) {
+      return PinProblem.common;
+    }
     return null;
   }
 }

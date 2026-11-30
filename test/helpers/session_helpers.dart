@@ -53,6 +53,14 @@ class MemoryKeyVault implements KeyVault {
   /// The gate each stored name was put under.
   final Map<String, VaultGate> gates = {};
 
+  /// The tries left that each fingerprint prompt was given.
+  final List<int> allowedFailures = [];
+
+  /// Fingerprints not matched in the next fingerprint prompt, before it
+  /// matches or ends as [nextFailure] says. Like the phone's prompt, it
+  /// stops with [VaultBiometricLockedOut] at the tries it was allowed.
+  int unmatched = 0;
+
   @override
   Future<VaultStatus> status() async => statusToReport;
 
@@ -68,10 +76,28 @@ class MemoryKeyVault implements KeyVault {
   }
 
   @override
-  Future<Uint8List?> get(
+  Future<Uint8List?> getBiometric(
     String name, {
-    VaultGate gate = VaultGate.screenLock,
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
   }) async {
+    this.allowedFailures.add(allowedFailures);
+    final n = unmatched;
+    unmatched = 0;
+    for (var i = 0; i < n && i < allowedFailures; i++) {
+      await onUnmatched();
+    }
+    if (n >= allowedFailures) {
+      nextFailure = null;
+      throw const VaultBiometricLockedOut();
+    }
+    return _read(name, VaultGate.biometric);
+  }
+
+  @override
+  Future<Uint8List?> get(String name) => _read(name, VaultGate.screenLock);
+
+  Future<Uint8List?> _read(String name, VaultGate gate) async {
     _maybeFail();
     reads.add((name, gate));
     // A phone's key opens only through the gate it was made for.

@@ -44,12 +44,14 @@ abstract final class RecoveryAudit {
   );
 
   /// In a recovery session, a new PIN was set for [practitionerId], or that
-  /// person was added ([added]).
+  /// person was added ([added]). Any other [change] is named in
+  /// `entity.detail`, as [SignInAudit.changed] names it.
   static AuditEvent changed({
     required DateTime at,
     required String practitionerId,
     required String name,
     required bool added,
+    AccountChange? change,
   }) => AuditEvent(
     type: _coding('110113', 'Security Alert'),
     subtype: [_coding('110137', 'User security Attributes Changed')],
@@ -63,6 +65,7 @@ abstract final class RecoveryAudit {
         practitionerId,
         name,
         added ? _lifecycle('1', 'Origination / Creation') : _amended,
+        change,
       ),
     ],
   );
@@ -192,13 +195,22 @@ abstract final class RecoveryAudit {
   static AuditEventEntity _person(
     String practitionerId,
     String name,
-    Coding lifecycle,
-  ) => AuditEventEntity(
+    Coding lifecycle, [
+    AccountChange? change,
+  ]) => AuditEventEntity(
     what: Reference(
       reference: FhirString('Practitioner/$practitionerId'),
       display: FhirString(name),
     ),
     lifecycle: lifecycle,
+    detail: change == null
+        ? null
+        : [
+            AuditEventDetail(
+              type: FhirString(SignInAudit.changeDetailType),
+              valueX: FhirString(change.name),
+            ),
+          ],
   );
 }
 

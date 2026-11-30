@@ -92,6 +92,20 @@ class SessionController extends Notifier<SessionState> {
       state = SessionUnavailable(status);
       return;
     }
+    if (!_biometricsAllowed) {
+      // An organisation's build with it turned off: no fingerprint copy of
+      // the store key stays on the phone, so a later build cannot use one
+      // nobody chose again (review of 68f5104, 2026-11-29). Not audited:
+      // the store is locked here, and the build itself is the record.
+      for (final a in await _registry.read()) {
+        if (!a.biometric) continue;
+        await _vault.remove(a.biometricVaultName);
+        await _registry.update(
+          a.id,
+          (x) => x.copyWith(biometric: false, biometricFailures: 0),
+        );
+      }
+    }
     final accounts = await _registry.read();
     state = accounts.isEmpty
         ? const SessionNeedsFirstAccount()
@@ -155,10 +169,12 @@ class SessionController extends Notifier<SessionState> {
     final (ok, wrapped) = await _vaultGet(current, account.vaultName);
     if (!ok) return;
     if (wrapped == null) {
-      // Removed when the PIN was stopped on another run; record it so.
+      // Removed when the PIN was stopped on another run; record it so. The
+      // run may have ended before the fingerprint copy went, so it goes now.
+      await _vault.remove(account.biometricVaultName);
       account = await _registry.update(
         account.id,
-        (a) => a.copyWith(disabled: true),
+        (a) => a.copyWith(disabled: true, biometric: false),
       );
       state = SessionLocked(
         await _registry.read(),
@@ -318,27 +334,66 @@ class SessionController extends Notifier<SessionState> {
     var account = current.accounts.firstWhere((a) => a.id == accountId);
     if (!biometricReady(account)) return;
 
-    final Uint8List? storeKey;
+    // Each unmatched try is written as it happens, one after another, and
+    // the prompt is allowed only what is left of the limit, so the limit
+    // holds across prompts and nothing is lost if the prompt ends some
+    // other way or the app is killed (review of 68f5104, 2026-11-29).
+    var unmatched = 0;
+    var writes = Future<void>.value();
+    Future<void> onUnmatched() {
+      unmatched++;
+      return writes = writes.then((_) => _countUnmatched(account.id));
+    }
+
+    Uint8List? storeKey;
+    Object? failure;
     try {
-      storeKey = await _vault.get(
+      storeKey = await _vault.getBiometric(
         account.biometricVaultName,
-        gate: VaultGate.biometric,
+        allowedFailures: maxBiometricFailures - account.biometricFailures,
+        onUnmatched: onUnmatched,
       );
-    } on VaultCancelled catch (e) {
-      await _biometricFailed(current, account, e.failures, lockedOut: false);
-      return;
-    } on VaultBiometricLockedOut catch (e) {
-      await _biometricFailed(current, account, e.failures, lockedOut: true);
-      return;
-    } on VaultBiometricChanged {
-      await _biometricGone(account);
-      return;
-    } on VaultKeyInvalidated {
-      state = current.withMessage(const VaultKeyGone());
-      return;
-    } on VaultFailure catch (e) {
-      state = current.withMessage(VaultFailed(e.message));
-      return;
+    } on Exception catch (e) {
+      failure = e;
+    }
+    await writes;
+
+    switch (failure) {
+      case null:
+        break;
+      case VaultBiometricLockedOut():
+        // The phone's own lockout ends it too, even with no try counted
+        // here; the stop is recorded once.
+        await _stopBiometric(account.id);
+        state = SessionLocked(
+          await _registry.read(),
+          message: const BiometricTooManyTries(),
+        );
+        return;
+      case VaultBiometricChanged():
+        await _biometricGone(account);
+        return;
+      case VaultKeyInvalidated():
+        state = SessionLocked(
+          await _registry.read(),
+          message: const VaultKeyGone(),
+        );
+        return;
+      default:
+        final accounts = await _registry.read();
+        final left =
+            maxBiometricFailures -
+            accounts.firstWhere((a) => a.id == account.id).biometricFailures;
+        state = SessionLocked(
+          accounts,
+          message: switch (failure) {
+            _ when left <= 0 => const BiometricTooManyTries(),
+            VaultFailure(:final message) => VaultFailed(message),
+            _ when unmatched > 0 => WrongBiometric(left),
+            _ => null,
+          },
+        );
+        return;
     }
     if (storeKey == null) {
       await _biometricGone(account);
@@ -352,43 +407,40 @@ class SessionController extends Notifier<SessionState> {
     await _signIn(account, store, storeKey, method: SignInMethod.biometric);
   }
 
-  /// [failures] fingerprints or faces were not matched in one prompt. Each
-  /// is written, when the store next opens, as a failed sign-in (HL7
-  /// TI.2.1.2.7-01, see SignInAudit); at the limit, or at the phone's own
-  /// lockout, the PIN or password is needed.
-  Future<void> _biometricFailed(
-    SessionLocked current,
-    DeviceAccount account,
-    int failures, {
-    required bool lockedOut,
-  }) async {
-    var total = account.biometricFailures;
-    for (var i = 0; i < failures; i++) {
-      total++;
-      await _registry.addPending(
-        PendingSignInEvent(
-          kind: total >= maxBiometricFailures
-              ? PendingSignInKind.biometricStopped
-              : PendingSignInKind.wrongBiometric,
-          accountId: account.id,
-          at: _now(),
-        ),
-      );
-      if (total >= maxBiometricFailures) break;
-    }
-    if (lockedOut) total = maxBiometricFailures;
-    final changed = await _registry.update(
-      account.id,
-      (a) => a.copyWith(biometricFailures: total),
+  /// One fingerprint or face not matched: counted on disk, and written
+  /// when the store next opens as a failed sign-in (HL7 TI.2.1.2.7-01, see
+  /// SignInAudit); the one that reaches the limit as the stop.
+  Future<void> _countUnmatched(String accountId) async {
+    final a = await _registry.update(
+      accountId,
+      (a) => a.copyWith(biometricFailures: a.biometricFailures + 1),
     );
-    final accounts = await _registry.read();
-    state = SessionLocked(
-      accounts,
-      message: changed.biometricFailures >= maxBiometricFailures
-          ? const BiometricTooManyTries()
-          : failures == 0
-          ? null
-          : WrongBiometric(maxBiometricFailures - changed.biometricFailures),
+    await _registry.addPending(
+      PendingSignInEvent(
+        kind: a.biometricFailures >= maxBiometricFailures
+            ? PendingSignInKind.biometricStopped
+            : PendingSignInKind.wrongBiometric,
+        accountId: accountId,
+        at: _now(),
+      ),
+    );
+  }
+
+  /// Fingerprint or face needs the PIN or password again. Recorded as
+  /// stopped unless the last counted try already was.
+  Future<void> _stopBiometric(String accountId) async {
+    final a = (await _registry.read()).firstWhere((x) => x.id == accountId);
+    if (a.biometricFailures >= maxBiometricFailures) return;
+    await _registry.update(
+      accountId,
+      (x) => x.copyWith(biometricFailures: maxBiometricFailures),
+    );
+    await _registry.addPending(
+      PendingSignInEvent(
+        kind: PendingSignInKind.biometricStopped,
+        accountId: accountId,
+        at: _now(),
+      ),
     );
   }
 
@@ -423,6 +475,17 @@ class SessionController extends Notifier<SessionState> {
           state as SessionUnlocked,
           changed,
           AccountChange.biometricOff,
+        );
+      } else {
+        final r = state as SessionRecovering;
+        await r.store.create(
+          RecoveryAudit.changed(
+            at: _now(),
+            practitionerId: changed.practitionerId,
+            name: changed.name,
+            added: false,
+            change: AccountChange.biometricOff,
+          ),
         );
       }
     }

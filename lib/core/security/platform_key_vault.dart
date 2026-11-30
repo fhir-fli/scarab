@@ -44,18 +44,45 @@ class PlatformKeyVault implements KeyVault {
     'name': name,
     'secret': secret,
     'gate': gate.name,
+    // Turning fingerprint or face on is not a sign-in, but its prompt is
+    // held to the same five (NIST SP 800-63B-4 §3.2.3, read 2026-11-29).
+    if (gate == VaultGate.biometric) 'allowed': 5,
     ...words.toArgs(gate),
   });
 
   @override
-  Future<Uint8List?> get(
-    String name, {
-    VaultGate gate = VaultGate.screenLock,
-  }) => _call<Uint8List>('get', {
+  Future<Uint8List?> get(String name) => _call<Uint8List>('get', {
     'name': name,
-    'gate': gate.name,
-    ...words.toArgs(gate),
+    'gate': VaultGate.screenLock.name,
+    ...words.toArgs(VaultGate.screenLock),
   });
+
+  /// Runs for each unmatched fingerprint or face the platform code reports
+  /// ('unmatched') while a prompt is up.
+  static Future<void> Function()? _onUnmatched;
+
+  @override
+  Future<Uint8List?> getBiometric(
+    String name, {
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
+  }) async {
+    _onUnmatched = onUnmatched;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'unmatched') await _onUnmatched?.call();
+      return null;
+    });
+    try {
+      return await _call<Uint8List>('get', {
+        'name': name,
+        'gate': VaultGate.biometric.name,
+        'allowed': allowedFailures,
+        ...words.toArgs(VaultGate.biometric),
+      });
+    } finally {
+      _onUnmatched = null;
+    }
+  }
 
   @override
   Future<void> remove(String name) => _call<void>('remove', {'name': name});
@@ -66,11 +93,9 @@ class PlatformKeyVault implements KeyVault {
     } on MissingPluginException {
       throw const VaultFailure('This platform has no key vault.');
     } on PlatformException catch (e) {
-      // A fingerprint or face prompt sends the count of unmatched tries.
-      final failures = e.details is int ? e.details as int : 0;
       throw switch (e.code) {
-        'cancelled' => VaultCancelled(failures: failures),
-        'biometricLockedOut' => VaultBiometricLockedOut(failures: failures),
+        'cancelled' => const VaultCancelled(),
+        'biometricLockedOut' => const VaultBiometricLockedOut(),
         'biometricChanged' => const VaultBiometricChanged(),
         'invalidated' => const VaultKeyInvalidated(),
         _ => VaultFailure('${e.code}: ${e.message}'),

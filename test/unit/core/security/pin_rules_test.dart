@@ -134,6 +134,13 @@ void main() {
       expect(words.every((w) => w.runes.length >= 6), isTrue);
     });
 
+    test('a common PIN is refused as a password too', () {
+      // 010206 is on the PIN list but not the password list; choosing
+      // "password" must not get round the PIN list.
+      expect(rules.check('010206'), PinProblem.common);
+      expect(rules.check('010206', kind: kind), PinProblem.common);
+    });
+
     test('letters in a PIN are still refused', () {
       expect(rules.check('73918a'), PinProblem.notDigits);
     });

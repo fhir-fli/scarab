@@ -34,13 +34,14 @@ class DevelopmentKeyVault implements KeyVault {
   }
 
   @override
-  Future<Uint8List?> get(
+  Future<Uint8List?> getBiometric(
     String name, {
-    VaultGate gate = VaultGate.screenLock,
-  }) async {
-    if (gate == VaultGate.biometric) {
-      throw const VaultFailure('No fingerprint or face on this platform');
-    }
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
+  }) => throw const VaultFailure('No fingerprint or face on this platform');
+
+  @override
+  Future<Uint8List?> get(String name) async {
     final f = File('${dir.path}/$name');
     return f.existsSync() ? f.readAsBytesSync() : null;
   }
