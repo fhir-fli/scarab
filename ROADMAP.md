@@ -57,11 +57,29 @@ on every row:
 
 | Stage | Functions |
 |---|---|
-| 1 | 50 |
-| 2 | 57 |
+| 1 | 48 |
+| 2 | 56 |
 | 3 | 83 |
-| 4 | 137 |
+| 4 | 140 |
 | proposed not scarab's | 22 |
+
+Corrected 2026-11-29 after reading each function's own text: three
+functions had been staged for the wrong reason. TI.1.10 is service-level
+agreements (working offline is RI.1.1.1, criterion 05); CPS.9.6 is views set
+by user preference (patient search is CPS.1.1, the banner CPS.1.2); CPS.3.12
+is medical spelling and text shortcuts (record completeness is RI.1.4). All
+three moved to stage 4. Nothing we planned to build moved; only the labels.
+
+Scarab is meant to cover what the disaster-relief partner, OpenMRS and Bahmni need (Grey,
+2026-11-29). So each function also says which of six others have it:
+the partner's 2022 request, OpenMRS 3, Bahmni, Bahmni's Flutter prototype, the
+ICRC OpenMRS Android app and the OpenMRS Android client. The evidence, one
+row per feature with its source, is `tool/ehrsfm/systems.tsv`. A blank
+means the sources read do not list it, not that the system lacks it.
+Features the HL7 model has no function for are added as new rows with no
+stage yet; functions we put at stage 4 or out that another system has are
+marked for Grey to restage or confirm. Both lists are printed by
+`profile.py`.
 
 ## 5. What we are not doing
 
