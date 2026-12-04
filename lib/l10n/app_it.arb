@@ -200,7 +200,8 @@
   "msgBiometricChanged": "Le impronte o i volti di questo telefono sono cambiati, quindi l'accesso con impronta o volto è stato disattivato. Acceda con il PIN o la password, poi lo riattivi in Persone.",
   "addPersonBiometricOff": "L'accesso con impronta o volto si disattiva finché più di una persona usa questo telefono.",
   "vaultPromptTitle": "Accedi a Scarab",
-  "vaultPromptScreenLock": "Inserisca il blocco schermo di questo telefono",
+  "vaultPromptScreenLock": "Usi il codice che sblocca questo telefono",
+  "vaultPromptScreenLockNote": "Non è il PIN né la password di Scarab.",
   "vaultPromptBiometric": "Usi l'impronta o il volto",
   "vaultPromptUsePin": "Usa PIN o password"
 }

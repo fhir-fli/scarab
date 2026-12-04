@@ -200,7 +200,8 @@
   "msgBiometricChanged": "Las huellas o rostros de este teléfono cambiaron, así que se desactivó la entrada con huella o rostro. Entre con su PIN o contraseña y vuelva a activarla en Personas.",
   "addPersonBiometricOff": "La entrada con huella o rostro se desactiva mientras más de una persona use este teléfono.",
   "vaultPromptTitle": "Entrar en Scarab",
-  "vaultPromptScreenLock": "Introduzca el bloqueo de pantalla de este teléfono",
+  "vaultPromptScreenLock": "Use el código que desbloquea este teléfono",
+  "vaultPromptScreenLockNote": "No es su PIN ni su contraseña de Scarab.",
   "vaultPromptBiometric": "Use su huella o su rostro",
   "vaultPromptUsePin": "Usar PIN o contraseña"
 }

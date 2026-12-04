@@ -125,6 +125,8 @@ class KeyVault(
         val biometric: Boolean,
         val title: String,
         val subtitle: String,
+        /** Under the subtitle, screen lock only: not the Scarab PIN or password. */
+        val description: String?,
         val cancel: String,
         /** Unmatched fingerprints or faces this prompt may take. */
         val allowed: Int,
@@ -140,7 +142,9 @@ class KeyVault(
                     biometric,
                     call.argument<String>("title") ?: "Sign in to Scarab",
                     call.argument<String>("subtitle")
-                        ?: if (biometric) "Use your fingerprint or face" else "Enter this phone's screen lock",
+                        ?: if (biometric) "Use your fingerprint or face" else "Use the code that unlocks this phone",
+                    if (biometric) null
+                    else call.argument<String>("description") ?: "This is not your Scarab PIN or password.",
                     call.argument<String>("cancel") ?: "Use PIN or password",
                     call.argument<Int>("allowed") ?: 0,
                 )
@@ -276,6 +280,7 @@ class KeyVault(
                     setNegativeButtonText(words.cancel)
                 } else {
                     setAllowedAuthenticators(DEVICE_CREDENTIAL)
+                    setDescription(words.description)
                 }
             }
             .build()

@@ -200,7 +200,8 @@
   "msgBiometricChanged": "As digitais ou rostos deste telefone mudaram, por isso a entrada com digital ou rosto foi desativada. Entre com o seu PIN ou senha e ative-a de novo em Pessoas.",
   "addPersonBiometricOff": "A entrada com digital ou rosto fica desativada enquanto mais de uma pessoa usar este telefone.",
   "vaultPromptTitle": "Entrar no Scarab",
-  "vaultPromptScreenLock": "Digite o bloqueio de tela deste telefone",
+  "vaultPromptScreenLock": "Use o código que desbloqueia este telefone",
+  "vaultPromptScreenLockNote": "Não é o seu PIN nem a sua senha do Scarab.",
   "vaultPromptBiometric": "Use a sua digital ou o seu rosto",
   "vaultPromptUsePin": "Usar PIN ou senha"
 }

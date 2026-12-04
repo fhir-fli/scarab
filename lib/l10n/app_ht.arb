@@ -200,7 +200,8 @@
   "msgBiometricChanged": "Anprent oswa figi ki sou telefòn sa a chanje, kidonk yo dezaktive koneksyon ak anprent oswa figi. Konekte ak PIN oswa modpas ou, epi aktive l ankò nan Moun.",
   "addPersonBiometricOff": "Koneksyon ak anprent oswa figi dezaktive pandan plis pase yon moun ap sèvi ak telefòn sa a.",
   "vaultPromptTitle": "Konekte nan Scarab",
-  "vaultPromptScreenLock": "Antre kadna ekran telefòn sa a",
+  "vaultPromptScreenLock": "Sèvi ak kòd ki debloke telefòn sa a",
+  "vaultPromptScreenLockNote": "Se pa PIN oswa modpas Scarab ou.",
   "vaultPromptBiometric": "Sèvi ak anprent oswa figi ou",
   "vaultPromptUsePin": "Sèvi ak PIN oswa modpas"
 }

@@ -714,9 +714,13 @@
   "@vaultPromptTitle": {
     "description": "Title of the phone's own prompt for its screen lock or fingerprint."
   },
-  "vaultPromptScreenLock": "Enter this phone's screen lock",
+  "vaultPromptScreenLock": "Use the code that unlocks this phone",
   "@vaultPromptScreenLock": {
     "description": "Line in the phone's prompt asking for its screen lock."
+  },
+  "vaultPromptScreenLockNote": "This is not your Scarab PIN or password.",
+  "@vaultPromptScreenLockNote": {
+    "description": "Under that line: the phone's screen lock is not the Scarab PIN or password."
   },
   "vaultPromptBiometric": "Use your fingerprint or face",
   "@vaultPromptBiometric": {

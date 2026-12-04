@@ -200,7 +200,8 @@
   "msgBiometricChanged": "تغيّرت البصمات أو الوجوه على هذا الهاتف، لذا أُوقف الدخول بالبصمة أو الوجه. ادخل برقم PIN أو كلمة المرور، ثم فعّله مرة أخرى في الأشخاص.",
   "addPersonBiometricOff": "يتوقف الدخول بالبصمة أو الوجه ما دام أكثر من شخص يستخدم هذا الهاتف.",
   "vaultPromptTitle": "الدخول إلى Scarab",
-  "vaultPromptScreenLock": "أدخل قفل شاشة هذا الهاتف",
+  "vaultPromptScreenLock": "استخدم الرمز الذي يفتح هذا الهاتف",
+  "vaultPromptScreenLockNote": "هذا ليس رقم PIN أو كلمة المرور الخاصة بك في Scarab.",
   "vaultPromptBiometric": "استخدم بصمتك أو وجهك",
   "vaultPromptUsePin": "استخدام رقم PIN أو كلمة المرور"
 }

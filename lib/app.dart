@@ -149,6 +149,7 @@ BuildContext _withVaultWords(BuildContext context) {
   PlatformKeyVault.words = VaultPromptWords(
     title: l10n.vaultPromptTitle,
     screenLock: l10n.vaultPromptScreenLock,
+    screenLockNote: l10n.vaultPromptScreenLockNote,
     biometric: l10n.vaultPromptBiometric,
     usePin: l10n.vaultPromptUsePin,
   );

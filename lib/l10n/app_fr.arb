@@ -200,7 +200,8 @@
   "msgBiometricChanged": "Les empreintes ou visages de ce téléphone ont changé : la connexion par empreinte ou visage a été désactivée. Connectez-vous avec votre PIN ou mot de passe, puis réactivez-la dans Personnes.",
   "addPersonBiometricOff": "La connexion par empreinte ou visage est désactivée tant que plusieurs personnes utilisent ce téléphone.",
   "vaultPromptTitle": "Se connecter à Scarab",
-  "vaultPromptScreenLock": "Saisissez le verrouillage d'écran de ce téléphone",
+  "vaultPromptScreenLock": "Utilisez le code qui déverrouille ce téléphone",
+  "vaultPromptScreenLockNote": "Ce n'est pas votre PIN ni votre mot de passe Scarab.",
   "vaultPromptBiometric": "Utilisez votre empreinte ou votre visage",
   "vaultPromptUsePin": "Utiliser le PIN ou le mot de passe"
 }

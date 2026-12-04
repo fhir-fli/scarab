@@ -108,13 +108,18 @@ class PlatformKeyVault implements KeyVault {
 class VaultPromptWords {
   const VaultPromptWords({
     this.title = 'Sign in to Scarab',
-    this.screenLock = "Enter this phone's screen lock",
+    this.screenLock = 'Use the code that unlocks this phone',
+    this.screenLockNote = 'This is not your Scarab PIN or password.',
     this.biometric = 'Use your fingerprint or face',
     this.usePin = 'Use PIN or password',
   });
 
   final String title;
   final String screenLock;
+
+  /// Under the screen-lock line: says it is the phone's own unlock. A tester
+  /// typed the Scarab password here on 2026-11-30.
+  final String screenLockNote;
   final String biometric;
 
   /// The fingerprint prompt's other button, back to the PIN or password.
@@ -124,5 +129,6 @@ class VaultPromptWords {
     'title': title,
     'subtitle': gate == VaultGate.biometric ? biometric : screenLock,
     if (gate == VaultGate.biometric) 'cancel': usePin,
+    if (gate == VaultGate.screenLock) 'description': screenLockNote,
   };
 }
