@@ -15,10 +15,13 @@ dependencies:
   # The device's own FHIR store: the same encrypted SQLite store, schema and
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
+  # ref web-store (fhir-fli/fhirant): the web build of fhirant_db, until
+  # it is merged to main.
   fhirant_db:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
+      ref: web-store
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -40,6 +43,15 @@ dev_dependencies:
     sdk: flutter
   mocktail: ^1.0.4
   very_good_analysis: ">=7.0.0 <11.0.0"
+
+# Until fhir_db publishes its web build (fhir-fli/fhir_db web-store,
+# "## Unreleased"): 0.16.4 imports dart:ffi and the web build fails on it.
+# Remove once that version is on pub.dev.
+dependency_overrides:
+  fhir_db:
+    git:
+      url: https://github.com/fhir-fli/fhir_db.git
+      ref: web-store
 
 # SQLite is built from the SQLite3 Multiple Ciphers source, so the store is
 # encrypted at rest with the same cipher configuration as fhirant

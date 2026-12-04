@@ -242,13 +242,14 @@ packages:
     source: hosted
     version: "2.2.0"
   fhir_db:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: fhir_db
-      sha256: "2500f02310ebd6793820057572e3251181525bbd38a24ff37f1a7413b8daee86"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.15.2"
+      path: "."
+      ref: web-store
+      resolved-ref: "8134b9c8226b1ad67458741686323c69528a6bc4"
+      url: "https://github.com/fhir-fli/fhir_db.git"
+    source: git
+    version: "0.16.4"
   fhir_node:
     dependency: transitive
     description:
@@ -269,18 +270,18 @@ packages:
     dependency: "direct main"
     description:
       name: fhir_r4
-      sha256: "654b4cf3648415028e416df9d1ec21fd0cad147790a304ac1c1559966cd994da"
+      sha256: "842bbb5dbde4f51f17908b0953362805d7b6c3d5ff59c9ddd8d7882a34af36c9"
       url: "https://pub.dev"
     source: hosted
-    version: "0.14.0"
+    version: "0.14.2"
   fhir_r4_db:
     dependency: transitive
     description:
       name: fhir_r4_db
-      sha256: e8913d0bdbb9715b404f6cd37edc699abd795d742d5b5e1a3115361da07fffc5
+      sha256: f288654e04d2430b706e10a2f6abea6a1795544fe4bb2e60d314d66c495c26cb
       url: "https://pub.dev"
     source: hosted
-    version: "0.14.0"
+    version: "0.14.1"
   fhir_r4_path:
     dependency: transitive
     description:
@@ -293,8 +294,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: HEAD
-      resolved-ref: "9dc9104c2c615c740541bd422ecb59c91e768353"
+      ref: web-store
+      resolved-ref: "0c71055afea1c969a357426c51170573e6b49a48"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"

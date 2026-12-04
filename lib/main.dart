@@ -9,10 +9,10 @@ import 'package:scarab/app.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/development_key_vault.dart';
-import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/platform_key_vault.dart';
+import 'package:scarab/core/security/platform_store_opener.dart';
 import 'package:scarab/core/security/session.dart';
 
 Future<void> main() async {
@@ -28,9 +28,7 @@ Future<void> main() async {
         accountRegistryProvider.overrideWithValue(
           AccountRegistry(File('${dir.path}/accounts.json')),
         ),
-        storeOpenerProvider.overrideWithValue(
-          FileStoreOpener(File('${dir.path}/scarab_data/scarab.db')),
-        ),
+        storeOpenerProvider.overrideWithValue(platformStoreOpener(dir.path)),
         pinRulesProvider.overrideWithValue(PinRules.fromAsset(blocklist)),
         languageStoreProvider.overrideWithValue(
           FileLanguageStore(File('${dir.path}/language.json')),
