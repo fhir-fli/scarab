@@ -36,6 +36,88 @@ phone may read them (§7.12) is designed separately.
 Every system above enforces roles in software over a shared data set. None
 gives a role its own copy of the data.
 
+## How roles are supposed to be built
+
+The method healthcare uses comes from the Healthcare RBAC Task Force (VA,
+DoD, IHS, Kaiser, with HL7): *RBAC Role Engineering Process* v3.0, SAIC,
+11 May 2004 (PDF read 2026-12-05 from the Wayback Machine copy of
+va.gov/RBAC/docs/HealthcareRBACTFRoleEngineeringProcessv3.0.pdf). It became
+the basis of the HL7 permission catalog (ANSI/HL7 V3 RBAC R1-2008 and R2-2010,
+now the *Healthcare Security and Privacy Access Control Catalog* R3, which
+adds attribute- and relationship-based rules; release names from the HL7
+wiki and the Australian Digital Health Agency's listing, the catalog itself
+not read). In short:
+
+1. **Start from the work, not from job titles.** Write down usage scenarios
+   ("Create a new patient record"), each as explicit steps, "with the
+   assistance of health-care domain experts like physician, nurse, and
+   hospital clerk" (§6.4.1.2).
+2. **Each step needs permissions.** A permission is "at least one operation
+   and one object" (create, read, update, delete, execute on a kind of
+   health data), and must be "Auditable" (§6.4.2.1).
+3. **Two kinds of role.** *Basic* (structural) roles place people "into
+   categories of personnel warranting differing levels of access control"
+   by job or position; *functional* roles are "all the permissions … needed
+   to perform a task", and a person may hold several (§5.1, §6.2.3). The
+   basic role names come from ASTM E1986, *Standard Guide for Information
+   Access Privileges to Health Information* (paywalled, not read).
+4. **Then constraints:** limits such as time, place, or who may not hold two
+   roles at once (§6.4.3).
+
+ISO 21298:2017 (*Functional and structural roles*) keeps the same split and
+does not define permissions (abstract only; the full text is paywalled, not
+read). DHIS2 gives the same advice in plain terms: one role per position, with
+"the exact authorities they need to perform their job, not more".
+
+So the role list below is a first draft. The steps that make it right are the
+scenarios: the Type 1 stations already in the-tinkering `docs/EVIDENCE.md` §N
+(registration, triage, consultation, treatment, observation, discharge
+pharmacy), each written as steps and checked by you and John.
+
+## How a role is written down, and how it is enforced
+
+**Written down:** as SMART App Launch v2 scopes, the FHIR standard way to say
+"this operation on this kind of resource" (package
+`hl7.fhir.uv.smart-app-launch#2.2.0`, read 2026-12-05). A scope is a resource
+type and letters for create, read, update, delete, search:
+`user/Patient.rs` lets someone read and search patients. Version 2 narrows a
+scope with a search: "to request read and search access to laboratory
+observations but not other observations, the scope
+`patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category|laboratory`".
+So registration could be `user/Patient.crus` plus the queue's Encounter
+fields, and nothing on Observation, Condition, MedicationRequest or notes;
+a clinician `user/*.cruds` minus restricted records. fhirant already reads
+scopes this way for its own accounts (`smart_scopes.dart`), so the phone and
+the server would use the same language. Two gaps there: fhirant's parser
+treats any scope with `?category=` as invalid and drops it (letters outside
+`cruds*` return null), so narrowed scopes are a fhirant work item; and its
+default `readonly` role reads everything.
+
+**Restricted records** are not separated by resource type but by a label on
+each record (FHIR `meta.security`, R4 security-labels page, read
+2026-12-05: "Security labels are only a device to connect specific
+resources … to a wider security framework"). They also live only on
+protection-role phones (SECURITY-MODEL §4.2), so the label is a second wall,
+not the first.
+
+**Enforced:** in one place. Every read and write scarab makes already goes
+through one class, `FhirStore` (`lib/core/fhir/fhir_store.dart`); screens
+never touch the database except to close it (`session.dart`, two calls). The
+check goes there: before any read, search, create or update, the signed-in
+person's scopes are checked against the resource type and, for a narrowed
+scope, against the resource itself. Three rules make it hold:
+
+- The database inside `FhirStore` becomes private, so no screen can go
+  around the check. A test fails if any file outside it reaches the database.
+- Every resource *returned* is checked, not only the type asked for: a
+  search can bring back other types (`_include`, `_revinclude`).
+- A refused read writes a log entry too (BALP: "Authorization failures
+  should follow FHIR core Access Denied").
+
+This stops people who sign in. It does not stop someone who can run their own
+code on the phone; only the encryption does (see the breach guidance above).
+That is the same for every system in the table.
+
 ## Proposal
 
 ### Roles
