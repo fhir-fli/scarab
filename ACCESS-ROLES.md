@@ -44,9 +44,8 @@ DoD, IHS, Kaiser, with HL7): *RBAC Role Engineering Process* v3.0, SAIC,
 va.gov/RBAC/docs/HealthcareRBACTFRoleEngineeringProcessv3.0.pdf). It became
 the basis of the HL7 permission catalog (ANSI/HL7 V3 RBAC R1-2008 and R2-2010,
 now the *Healthcare Security and Privacy Access Control Catalog* R3, which
-adds attribute- and relationship-based rules; release names from the HL7
-wiki and the Australian Digital Health Agency's listing, the catalog itself
-not read). In short:
+adds attribute- and relationship-based rules; read in full 2026-12-05, see
+the next section). In short:
 
 1. **Start from the work, not from job titles.** Write down usage scenarios
    ("Create a new patient record"), each as explicit steps, "with the
@@ -73,6 +72,60 @@ So the role list below is a first draft. The steps that make it right are the
 scenarios: the Type 1 stations already in the-tinkering `docs/EVIDENCE.md` §N
 (registration, triage, consultation, treatment, observation, discharge
 pharmacy), each written as steps and checked by you and John.
+
+## What the HL7 catalog says (read in full 2026-12-05)
+
+*HL7 Version 3 Standard: Healthcare (Security and Privacy) Access Control
+Catalog, Release 3* (ANSI/HL7 V3 HACC, R3-2016, reaffirmed 2021; **retired by
+HL7 on 2026-06-10**; 60 pages, free HL7 licence, Grey's copy
+`~/Downloads/V3_HACC_R3_2016_Retired2026.pdf`). Retired means HL7 no longer
+maintains it. Nothing has replaced it that we know of.
+
+- **It names no roles.** "a role definition consists of a name and a
+  corresponding set of permissions. In different policy domains, the
+  selection of permissions establishing a special role might be different"
+  (§2). Roles are local; the shared part is the permissions.
+- **A permission is {operation, object}.** 28 operations (P1001–P1028:
+  CREATE, READ, UPDATE, APPEND, DELETE, SIGN, PRINT, EXPORT …; "no presumed
+  subsumption", so READ does not imply PRINT or EXPORT) and 106 objects
+  (B2001–B2105 plus B1026 Signature): record kinds such as Patient
+  Identification, Registration, Patient Location Information, Problem List,
+  Vital Signs/Patient Measurements, Progress Note, Patient Allergy or Adverse
+  Reaction, Laboratory Order, Inpatient Medication Order, Audit Trail.
+- **Orders separate writing from signing:** create, change, discontinue,
+  sign and release are distinct permissions (Table 4, POE-001 to POE-028),
+  and "receiving parties" may refuse a signature right that was not stated
+  (§2). That is where a nurse–doctor difference would live.
+- **Its permission tables are examples** ("non-normative", Appendix A), each
+  tied to a scenario in an *RBAC Healthcare Scenarios* v2.1 document on HL7's
+  old gforge server (link in the PDF; gforge is closed, copy not found yet).
+- **Sensitive records are an attribute, not a role** (Appendix B): HL7
+  sensitivity codes such as SDV ("sexual assault, abuse, or domestic violence
+  information sensitivity"), with an example "Nurse Practitioner accesses
+  Laboratory Order for patient flagged with … (SDV)". This matches putting a
+  security label on restricted records.
+- "DELETE signifies to remove from the patient's EHR not to completely delete
+  from system" (footnote 9), which matches our history-keeping store.
+
+The catalog's objects are older than FHIR. Each maps to a FHIR resource type,
+sometimes narrowed by category, which is what a SMART v2 scope can say:
+
+| Catalog object | FHIR (R4) |
+|---|---|
+| B2066 Patient Identification, B2063 Demographics | Patient |
+| B2089 Registration, B2068 Patient Location, B2038 Encounter Data | Encounter |
+| B2077 Problem List | Condition, category `problem-list-item` |
+| B2105 Vital Signs/Patient Measurements | Observation, category `vital-signs` |
+| B2073 Patient Test Report, B2074 Point of Care Testing | Observation `laboratory`, DiagnosticReport |
+| B2061 Patient Allergy or Adverse Reaction | AllergyIntolerance |
+| B2049 Inpatient Medication Order, B2058 Outpatient Prescription | MedicationRequest |
+| B2054 Medication Administration Record | MedicationAdministration |
+| B2078 Progress Note, B2047 History and Physical | DocumentReference / Composition |
+| B2051 Laboratory Order, B2086 Radiology Order | ServiceRequest, by category |
+| B2012 Audit Trail | AuditEvent |
+
+This mapping is ours, not HL7's; it has not been checked against any
+published crosswalk.
 
 ## How a role is written down, and how it is enforced
 
