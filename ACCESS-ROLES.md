@@ -1,6 +1,6 @@
 # Who may see what on a shared phone, and the log of who looked
 
-Draft for Grey, 2026-12-05. Nothing here is built. Grey decided on 2026-12-05
+Draft for Grey, 2026-12-05 (updated the same evening after reading HL7 member documents, ASTM E2147, ISO/IEC 19941 and NIST SP 1800-3). Nothing here is built. Grey decided on 2026-12-05
 ("I think so, yes") to keep **one encrypted database per phone**, shared by
 everyone who signs in on it, as bumblebee `docs/spec/SECURITY-MODEL.md` §4.1
 already says. This file is the rest of that decision: the roles, the log of
@@ -23,6 +23,9 @@ phone may read them (§7.12) is designed separately.
 | EHR-S FM RI.1.1.5.1#01, #03, #04, #06, #07, #10 | "The system SHALL audit each occurrence when Record Entry content is viewed/accessed", capturing the patient, the user, view/access as the event type, date and time, and what was viewed; #09 MAY capture the reason (e.g. emergency access) | Every chart opened is logged. |
 | IHE Basic Audit Log Patterns (BALP) 1.1.4, profile `IHE.BasicAudit.PatientRead` | "A basic AuditEvent profile for when a RESTful Read action happens successfully, and where there is an identifiable Patient subject associated with the read Resource" (profiles.ihe.net/ITI/BALP) | The shape of each log entry. |
 | HHS breach guidance, 74 FR 42740 (2009, E9-20169) | encrypted data is not "unsecured" if the key "has not been breached", and "decryption tools should be stored on a device or at a location separate from the data" (federalregister.gov) | A stolen phone is protected by encryption, never by roles. Roles protect against people who are allowed to sign in. |
+| ASTM E2147-18, *Audit and Disclosure Logs for Use in Health Information Systems* (current; read in full 2026-12-05 from a licensed copy, not reproduced) | Log simple viewing, not only changes; a minimum set of fields per entry; log searches by their criteria; an emergency opening carries the user's reason; the log is on by default and cannot be altered; the patient may have their own access log on request; kept as long as the record | Fields and rules for the log below. |
+| ANSI/HL7 PSIM R1-2021, *Privacy and Security Logical Data Model* (current normative; read in full 2026-12-05, not reproduced) | §5 separates structural roles (what you are) from functional roles (what you are doing), and the functional role decides access; every request carries the person's location and purpose of use | The log names both roles, the phone, and the purpose. |
+| NIST SP 1800-3 (2nd draft, 2017), *Attribute Based Access Control*, Vol C §8.2.1 (public) | "any time a user, resource, or environment attribute does not comply with a whitelisting sub-policy to allow access, the access decision will default to deny" | Deny unless a rule allows. |
 
 ## What other systems do
 
@@ -133,6 +136,22 @@ sometimes narrowed by category, which is what a SMART v2 scope can say:
 This mapping is ours, not HL7's; it has not been checked against any
 published crosswalk.
 
+## What HL7's other access-control documents add (read in full 2026-12-05)
+
+Grey supplied these from HL7 membership and the Security Work Group's
+Confluence. They are cited, never copied: the notes stay off every
+repository. Status matters, so it comes first.
+
+| Document | Status | What we take from it |
+|---|---|---|
+| PSIM R1-2021 (logical data model) | Current ANSI/HL7 normative | Structural vs functional roles (§5, from ISO 21298). Access is decided by three schemes together: roles, labels against clearance, and the person's relationship to the patient. A record with no label must be told apart from a record judged to need none (§5.8). A "Restricted" banner on screen is a display mark, not a control (Appendix 4). |
+| PASS Access Control R1-2017 | Retired by HL7, 2026 ("not widely used") | The most detailed treatment of break-glass we have. Break-glass is one person overriding policy for a stated reason; an emergency *condition* is a separate fact about the site (use case AC-1, glossary, Table 12). Audit records may be cached locally and sent later (AC-4). If a required step such as writing the log cannot be done, access is refused, except under break-glass (§2.6.2.3.1). Surge staffing, lost credentials and a network-wide outage are worked scenarios (§2.3.5–2.3.7). |
+| RBAC Permission Catalog R2-2010 | Superseded by the catalog above (also retired) | Print, copy, export and forward are separate permissions from read. Creating an order and signing it are separate. An emergency opening is a "conditional permission": a normal permission switched on by a context such as an attested emergency and a time limit (§7, after Strembeck and Neumann 2004). |
+| Security and Privacy Domain Model v1.0 (Davis, 2018) | Work Group concept paper, not a standard | Recommends a single "Restricted" level covering every protected category, sharing with protections rather than withholding, and letting safety checks use restricted data in an emergency (§4.5). |
+| HIMSS 2019 "Sharing with Protections" demonstration (Jafari, VA) | Demonstration report | A clinician who cannot see a sensitive medicine still got a drug-interaction warning, without the medicine being named; break-glass lasted one visit. |
+| NIST SP 1800-3 (public) | NIST practice guide, draft | Deny by default. Names "unanticipated users" (people who arrive and need access before anyone can set them up) and "dynamic access" (rules that change when conditions change, its example "Code Red") as recognised access-control risks (Vol B §4.4.2). |
+| ISO/IEC 19941:2017 (cloud portability) | International standard, licensed copy | Little on roles. One place controls who exists, so removing a person removes them everywhere (§5.3.3). Logs of user activity may have their own retention rule, separate from the data (§8.5). |
+
 ## How a role is written down, and how it is enforced
 
 **Written down:** as SMART App Launch v2 scopes, the FHIR standard way to say
@@ -158,6 +177,22 @@ each record (FHIR `meta.security`, R4 security-labels page, read
 resources … to a wider security framework"). They also live only on
 protection-role phones (SECURITY-MODEL §4.2), so the label is a second wall,
 not the first.
+
+Three label rules follow from the sources:
+
+- **No label is not the same as "normal".** A record made in scarab gets an
+  explicit confidentiality when saved. A record arriving without one is
+  treated as not yet judged, and the rule for it is written down (PSIM §5.8;
+  the FHIR R6 snapshot security-labels page, read 2026-12-05, asks each
+  profile to say what happens with a label it does not recognise).
+- **The "Restricted" banner on screen is only a display.** Access is decided
+  by the label, never by the banner (PSIM Appendix 4, "privacy mark").
+- **Fake patients carry `HTEST`,** the HL7 label for test data, so a demo
+  record on a real phone can never be taken for a real one (FHIR R6 snapshot
+  security-labels page).
+
+Do not cite the old "Break the Glass" section of the FHIR security-labels
+page: the R6 snapshot removed it (issue FHIR-53885) as not labelling guidance.
 
 **Enforced:** in one place. Every read and write scarab makes already goes
 through one class, `FhirStore` (`lib/core/fhir/fhir_store.dart`); screens
@@ -210,15 +245,59 @@ entry. Usual occupations per role (the pairing is ours):
 How the occupation sits in the AuditEvent is checked when the log entry is
 diffed against the BALP example (see "How it will be proved").
 
+Rules that come with the roles:
+
+- **Deny unless allowed.** A screen or action no role grants is refused
+  (NIST SP 1800-3 Vol C §8.2.1). A new screen is closed until a role is given it.
+- **Read is not print, copy, export or share.** Each is its own permission
+  (HL7 RBAC R2 operations, "no presumed subsumption"). Today scarab has no
+  print or export; when one is built it gets its own permission and its own
+  log entry (E2147 lists print and copy among the actions to log).
+- **One person, one identity, on every phone.** Today the same clinician on
+  three phones has three unrelated accounts, so the log cannot follow one
+  person across phones. A person needs one identifier that every phone and the
+  server share, and removing them must remove them everywhere (ISO/IEC 19941
+  §5.3.3; found by Grey's HIPAA review, 2026-12-05). Work item; how is open.
+- **People who arrive mid-response.** Volunteers arriving after setup are the
+  "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). The lead adds
+  them on the phone, as today; no outside directory is needed offline.
+- **A lost PIN.** Today the lead resets it. PASS AC §2.3.6 describes a second,
+  known colleague vouching for the person; we propose the lead's reset stays
+  the only path and is logged.
+- **Changes to roles are logged.** Giving or taking a role is an
+  access-control change and gets a log entry (PASS AC requirement ACG-3).
+
 ### Opening a chart outside your role
 
 Anyone signed in may open one patient's chart beyond their role after giving a
 reason (a short list plus free text). It lasts for that patient until they
 sign out, or 60 minutes, whichever is first. The 60 minutes is a placeholder:
-no source found yet gives a figure. The log entry carries the reason, the lead
+no source read so far gives a figure (EHR-S FM, E2147, PASS AC, PSIM and NIST
+SP 1800-3 were searched for one). The log entry carries the reason, the lead
 sees each one, and the person is reminded that it was logged. This follows
 EHR-S FM TI.1.3.1 ("single patient" category, time limit, reason, after-action
-report).
+report) and is what HL7 calls break-glass (PASS AC glossary; E2147 uses the
+same word).
+
+How it works, and where each part comes from:
+
+- **It is a normal permission with conditions**, not a separate role: the
+  clinician permission, switched on for one patient by a stated reason and
+  ended by the time limit (HL7 RBAC R2 §7, "conditional permission").
+- **Two separate things.** One person opening one chart is break-glass. A site
+  in crisis is an *emergency condition*, which the lead would declare and which
+  changes the rules for everyone. HL7 keeps them as two fields (PASS AC
+  use case AC-1 and Table 12). This proposal builds only the first. Whether
+  scarab needs the second is open.
+- **PIN again.** Opening asks for the person's PIN, so a phone left signed in
+  cannot be used for it. This is ours, by analogy with step-up sign-in for
+  risky actions (NIST SP 1800-3 Vol C §2.8).
+- **The log entry is written with the opening, or not at all,** except here:
+  if the log cannot be written, an emergency opening still goes ahead and the
+  failure is shown and flagged. Normal access whose log fails is refused
+  (PASS AC §2.6.2.3.1 and its Appendix C on obligations done with the action).
+- **The lead reviews each opening** within a set time after it. The time is
+  Grey's to set (PASS AC Appendix C allows a "relative deadline").
 
 ### The log of who looked
 
@@ -226,18 +305,44 @@ report).
   every database read (one screen reads many records), and not a list of
   names. RI.1.1.5.1#10 asks for what was viewed, so the entry names the
   section shown (summary, vitals, notes).
+- **Searches too.** A search is logged by what was searched for, not by the
+  list it returned (E2147 §3.1.18.1). This corrects the earlier draft, which
+  logged no lists and so no searches.
 - **Shape:** an AuditEvent following IHE BALP `PatientRead`: who, which
   patient, when, which phone, what was shown, and the reason when it was an
-  emergency opening.
-- **Where it lives:** in the same database, so it syncs to every phone like
-  the records do. It reveals who looked at whom, but every phone already holds
-  the charts themselves. The log of restricted records stays restricted
-  (SECURITY-MODEL §4.2 rule 3a, settled).
+  emergency opening. Also, from E2147 §7.1 and PSIM: the person's occupation
+  (ISCO-08) and their role in the app, the purpose (treatment, or emergency),
+  how they signed in (PIN or PIN plus fingerprint), and when the chart was
+  closed. E2147 asks for the time spent on each item; we log open and close
+  per screen and say so.
+- **Where it lives:** in the same database, written in the same step as the
+  read. It is kept on the phone until it can be sent (PASS AC use case AC-4
+  allows this).
+- **It does not leave the phone today.** Scarab has no sync yet, and fhirant's
+  sync deliberately skips AuditEvents (`fhirant_server/lib/src/sync/sync_job.dart`
+  line 21, `syncSkippedTypes`: clients may not write them, and copying them
+  would loop). So a lost phone takes its log with it, and nobody off the phone
+  can review it, which HIPAA's activity review needs (164.308(a)(1)(ii)(D)).
+  E2147 also wants the log kept as long as the record. Getting logs off each
+  phone to the site server, without letting clients write audit records, is a
+  fhirant work item. The earlier draft said the log synced like the records;
+  that was wrong.
+- **It reveals who looked at whom,** but every phone already holds the charts
+  themselves. The log of restricted records stays restricted (SECURITY-MODEL
+  §4.2 rule 3a, settled).
+- **Two questions it must answer:** everything one person opened over a
+  period, and everyone who opened one patient's chart. The second is also what
+  a patient may ask for: E2147 gives the patient their own access log on
+  request.
+- **Kept separately from the records.** Deleting or merging a patient does not
+  delete their access log; log retention is a site rule, as laws on keeping
+  activity records differ (ISO/IEC 19941 §8.5, §9.6.2).
 - **Can't be changed:** the store already refuses to edit or delete an
   AuditEvent (built 2026-11-25, `SCREEN-SIGN-IN.md`).
 - **Who reads it:** the lead, on a screen showing each emergency opening and
-  who opened which chart. Who reviews the lead is open: SECURITY-MODEL §7.15
-  raises the same problem for restricted logs.
+  who opened which chart. Who reviews the lead: under HIPAA, the named
+  security official (164.308(a)(2)), who is not yet named (hipaa-program).
+  SECURITY-MODEL §7.15 raises the same problem for restricted logs.
 - **Size:** unmeasured. The bumblebee 1,000-visit Cyclone Idai day is 6.7 MB
   as a store. The log's size will be measured against it before building.
 
@@ -253,11 +358,43 @@ report).
 - The log entry diffed both ways against the BALP `PatientRead` example
   (`AuditEvent/ex-auditBasicReadClient`).
 
+## For the restricted-records design (SECURITY-MODEL §7.12)
+
+Out of scope here, but the reading turned these up and §7.12 must answer them:
+
+- **Safety.** If restricted records live only on protection-role phones, a
+  clinician on another phone gets no warning about a restricted medicine or
+  diagnosis. HL7's own demonstration kept the warning without naming the
+  medicine (HIMSS 2019, Jafari), and the Davis domain model lets safety checks
+  use restricted data (§4.5). At the least a "restricted record exists" marker
+  may be needed. This is a clinical decision for Grey.
+- **One level.** Davis §4.5 recommends a single "Restricted" label for all
+  protected categories.
+- **Who may label.** Anyone may mark a record more restricted without reading
+  what is restricted; only someone cleared may lower or remove a label. This
+  is our conclusion from the Davis model's write-up/read-down rule.
+- **Registration sees that a record is restricted, not why.** A restriction's
+  reason can itself reveal the diagnosis, and free-text instructions such as
+  "do not tell the brother" are what the front desk needs most (HL7 v2.9 ARV
+  proposal, 2018).
+- **Hiding even the visit.** A patient may ask that even the fact of a visit
+  be hidden (PASS AC ACFW-1.4.4.2). That conflicts with the safety marker.
+
 ## Open
 
 1. Whether nurses and doctors differ in what they may *do* (for example,
-   prescribing). This proposal treats all clinicians alike.
-2. The emergency time limit (60 minutes is a placeholder).
-3. Who reviews the lead (SECURITY-MODEL §7.15).
-4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
-   puts permissions and policy. Not read.
+   prescribing). This proposal treats all clinicians alike. If they differ,
+   the standard seam is writing an order versus signing it (HL7 RBAC R2 §2).
+2. Whether registration may enter orders for a named clinician in a surge,
+   the clinician signing later (PASS AC §2.3.5 describes exactly this).
+3. The emergency time limit (60 minutes is a placeholder), and how soon the
+   lead must review each opening.
+4. Whether scarab needs a site-wide emergency condition the lead declares,
+   separate from one person's emergency opening.
+5. Who reviews the lead: the HIPAA security official, not yet named.
+6. One identity per person across phones (work item, design open).
+7. Getting each phone's log to the site server (fhirant work item).
+8. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
+   puts permissions and policy. Not read; no copy yet.
+9. PSIM's patient-held keyword, a secret the patient gives to grant temporary
+   access (use case P.12). Noted only.
