@@ -58,14 +58,20 @@ the next section). In short:
    categories of personnel warranting differing levels of access control"
    by job or position; *functional* roles are "all the permissions … needed
    to perform a task", and a person may hold several (§5.1, §6.2.3). The
-   basic role names come from ASTM E1986, *Standard Guide for Information
-   Access Privileges to Health Information* (paywalled, not read).
+   basic role names come from ASTM E1986-09(2013), *Standard Guide for
+   Information Access Privileges to Health Information*, withdrawn 2017 with
+   no replacement; no copy found.
 4. **Then constraints:** limits such as time, place, or who may not hold two
    roles at once (§6.4.3).
 
-ISO 21298:2017 (*Functional and structural roles*) keeps the same split and
-does not define permissions (abstract only; the full text is paywalled, not
-read). DHIS2 gives the same advice in plain terms: one role per position, with
+ISO 21298:2017 (*Health informatics — Functional and structural roles*) was
+read in full on 2026-12-05 from a licensed copy kept off every repository. It
+separates what a person is (their occupation, coded with the International
+Labour Organization's free ISCO-08 list) from what they are doing for a
+patient at that moment, wants both in the audit log, expects each site to
+define its own roles, and leaves permissions to ISO 22600 (not read).
+
+DHIS2 gives the same advice in plain terms: one role per position, with
 "the exact authorities they need to perform their job, not more".
 
 So the role list below is a first draft. The steps that make it right are the
@@ -191,6 +197,19 @@ observation, maternity care, isolation, discharge pharmacy"; the-tinkering
 Whoever sets up the phone is its lead (settled 2026-11-25) and, under this
 proposal, is asked which other roles they hold.
 
+These are our local roles. Each person also carries an occupation from the
+ILO's ISCO-08 list, entered when the lead adds them, and it goes in each log
+entry. Usual occupations per role (the pairing is ours):
+
+| Our role | ISCO-08 |
+|---|---|
+| Clinician | 2211 generalist doctor, 2212 specialist, 2221 nurse, 2222 midwife, 2240 paramedical practitioner (clinical officer), 3221 nursing associate, 3258 ambulance worker |
+| Registration | 3344 medical secretary, 3252 medical records clerk, 4132 data entry clerk, 3253 community health worker |
+| Lead | 1342 health service manager, or any of the above |
+
+How the occupation sits in the AuditEvent is checked when the log entry is
+diffed against the BALP example (see "How it will be proved").
+
 ### Opening a chart outside your role
 
 Anyone signed in may open one patient's chart beyond their role after giving a
@@ -240,3 +259,5 @@ report).
    prescribing). This proposal treats all clinicians alike.
 2. The emergency time limit (60 minutes is a placeholder).
 3. Who reviews the lead (SECURITY-MODEL §7.15).
+4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
+   puts permissions and policy. Not read.
