@@ -60,13 +60,13 @@ void main() {
     });
 
     testWidgets('handles patient with no details gracefully', (tester) async {
-      const patient = Patient();
+      final patient = Patient();
 
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: PatientBanner(patient: patient)),
+          home: Scaffold(body: PatientBanner(patient: patient)),
         ),
       );
 
