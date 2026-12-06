@@ -389,12 +389,56 @@ How it works, and where each part comes from:
 
 Out of scope here, but the reading turned these up and §7.12 must answer them:
 
-- **Safety.** If restricted records live only on protection-role phones, a
-  clinician on another phone gets no warning about a restricted medicine or
-  diagnosis. HL7's own demonstration kept the warning without naming the
-  medicine (HIMSS 2019, Jafari), and the Davis domain model lets safety checks
-  use restricted data (§4.5). At the least a "restricted record exists" marker
-  may be needed. This is a clinical decision for Grey.
+- **Safety: what the rules and guidelines say** (read 2026-12-05). No source
+  read requires a "restricted record exists" banner in so many words, but
+  together they settle the design:
+  - US law expects restricted information to reach a clinician in an
+    emergency. HIPAA lets an agreed restriction be overridden when the
+    restricted information is needed for emergency treatment, and the
+    receiving clinician must be asked not to pass it on (45 CFR
+    164.522(a)(1)(iii)-(iv), eCFR, read verbatim). The substance-use rule
+    allows disclosure to medical staff in a real emergency, including a
+    declared natural disaster, and requires a record of who received it, who
+    gave it, when, and the nature of the emergency (42 CFR 2.51, eCFR, read
+    verbatim). Part 2 binds only federally assisted substance-use programmes,
+    so for us it is a model for the log, not a duty. Whether HIPAA binds a
+    site depends on who runs it (see the hipaa-program review).
+  - A clinician cannot ask for what they do not know exists. FHIR's own
+    example of the reply to a refused read says "additional information may
+    be available using the Break-The-Glass Protocol"
+    (`OperationOutcome/break-the-glass`). The same pattern was shown by HL7
+    and the VA, warning of a drug interaction without naming the drug (HIMSS
+    2019).
+  - WHO's humanitarian guide gives the survivor the right to decide what goes
+    in her record and not to have it disclosed without consent, says records
+    let you "alert another provider at later visits", and notes that "some
+    health-care facilities use a code or special mark to indicate cases of
+    abuse" (WHO, *Clinical management of rape and intimate partner violence
+    survivors: developing protocols for use in humanitarian settings*, 2020,
+    guiding principles and Part 4 Step 6). In that step, on intimate partner
+    violence, it also says health complaints, signs and injuries go in the
+    medical record "as you would for any other patient", with her agreement. The UNFPA guidance note on GBV service data (2026, §4.2) asks
+    that rape-care records be stored apart from other files, open only to
+    authorised staff by role; when consent cannot be had and life or health
+    is at imminent risk, share the minimum and record why (Dilemma 1).
+  - HL7's retired access-control standard also lets a patient ask that even
+    the existence of a record be hidden (PASS AC ACFW-1.4.4.2).
+  
+  **So:** the marker is the survivor's choice, asked in the consent
+  conversation that SECURITY-MODEL §4.2 already requires, because WHO gives
+  her the decision over what her record shows. Where she agrees, other phones
+  show only "restricted record, ask a protection-role clinician or open in an
+  emergency", never the category; the emergency opening fetches the record
+  from a protection-role phone over the local network and displays it without
+  storing it (SECURITY-MODEL §4.2 rule 2), logs who received it, who holds
+  it, when and why (42 CFR 2.51), and reminds the reader not to pass it on
+  (164.522(a)(1)(iv)). Medicines and injuries she agrees to have in the
+  ordinary record go there, so the ordinary interaction checks see them. What
+  the screen offers when she cannot be asked (unconscious, a child) is not
+  settled by any source read; it goes to OpenEvidence with these sources.
+  Epic shows a restricted-record warning and asks for a reason before
+  opening, which is the same pattern; that is one system's practice, not a
+  source.
 - **One level.** Davis §4.5 recommends a single "Restricted" label for all
   protected categories.
 - **Who may label.** Anyone may mark a record more restricted without reading
