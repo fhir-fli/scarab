@@ -522,6 +522,14 @@ These were open questions for Grey; the guidelines answer them.
 2. One identity per person across phones (work item, design open).
 3. Getting each phone's log to the site server (fhirant work item).
 4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
-   puts permissions and policy. Not read; no copy yet.
+   puts permissions and policy. No copy found yet (Grey searched, 2026-12-05).
+   Second-hand only: its author's 2020 slides to the HL7 Security Work Group
+   name four kinds of policy in ISO 22600-2: authorisation, delegation,
+   obligation and refrain (Blobel, *Policy Management using ISO DIS 23903,
+   ISO 22600, ISO 21298 and HL7 Composite Security and Privacy DAM*, 2020).
+   This design has each: roles authorise; registration entering a present
+   clinician's orders is delegation; the log is an obligation; "do not pass
+   it on" after an emergency opening is a refrain. The standard's own text
+   is still to be checked.
 5. PSIM's patient-held keyword, a secret the patient gives to grant temporary
    access (use case P.12). Noted only.
