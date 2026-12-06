@@ -304,6 +304,59 @@ Rules that come with the roles:
   hand-over and the join are ours; the identifier, its place in the log and
   the Person link are the standards'. Work items: the identifier and QR
   (scarab), the join (scarab, with sync).
+
+  **Linking a person on a new phone (added 2026-12-06).** As built in scarab
+  #27, the person id is not secret (it is in every log entry), and anyone
+  setting up a phone, or any lead, can type another person's id and set a PIN
+  they know. That account's log entries then read as the other person's.
+  The person never takes part, and nothing on the phone checks for them.
+
+  The standard for this is NIST SP 800-63B rev 4 §4.1.2 (read 2026-12-06 at
+  pages.nist.gov/800-63-4/sp800-63b/events/). Adding a sign-in method to an
+  existing account requires authenticating with one the person already has,
+  and the CSP "SHALL notify the subscriber via a mechanism independent of the
+  transaction". "Binding Across Endpoints" covers a new device. An endpoint
+  that is already authenticated requests a binding code. The code comes from
+  an approved random generator and is at least 112 bits, or 40 bits if the
+  person entered an identifier first. It moves only by hand or by "a local
+  out-of-band method (e.g., QR code)". It "SHALL be usable only once and
+  SHALL be valid for a maximum of 10 minutes". Nothing in §4 lets an
+  administrator bind a method on the person's behalf. The CSP (credential
+  service provider) is the service that issues and checks sign-ins.
+
+  That model needs a CSP that both phones can reach. Offline, a phone
+  cannot check a code another phone made. This design therefore refuses a
+  bad code when the site server is reachable, and flags it afterwards when
+  it is not:
+  1. **Show code only for the person signed in.** Phone A shows a person's
+     code only while that person is signed in on it, having just given their
+     PIN again (an authenticated endpoint). A lead can no longer show anyone
+     else's code.
+  2. **The code is a one-time binding code.** It holds the person id, the
+     person's name, a 112-bit random secret, phone A's device id and an
+     expiry 10 minutes ahead. Phone A logs that it issued the code. Typing
+     stays possible (manual transfer is allowed), at about 23 characters.
+  3. **Phone B checks what it can.** It refuses an expired code. It shows the
+     name carried in the code, for the lead to compare with the person in
+     front of them. It logs the add with the code's secret and phone A's
+     device id.
+  4. **With the site server reachable,** phone B asks fhirant whether that
+     code was issued and is unused, and refuses the add if not. fhirant then
+     acts as the CSP.
+  5. **Offline,** the add goes ahead. When both phones' logs reach fhirant
+     (the log feed, fhirant #145), an add whose secret matches no issued code
+     is flagged for the lead's review. This finds misuse after the fact; it
+     does not prevent it.
+  6. **Notice to the person (§4.1.2, SHALL).** At their next sign-in on
+     phone A, or on any phone once sync carries the log, the person sees "You
+     were added to phone B at [time] by [lead]", with a way to say it was not
+     them.
+
+  Typing a bare person id is removed. The person id stays public; the
+  binding code is the evidence the person took part.
+  Work items: steps 1–3 and 6 on phone A (scarab, now); step 4 (fhirant
+  endpoint plus scarab, needs the phone-to-server sign-in in fhirant's
+  plan); step 5 (fhirant, with the log feed).
 - **People who arrive mid-response.** Volunteers arriving after setup are the
   "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). The lead adds
   them on the phone, as today; no outside directory is needed offline.
