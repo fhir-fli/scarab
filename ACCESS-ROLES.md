@@ -151,6 +151,9 @@ repository. Status matters, so it comes first.
 | HIMSS 2019 "Sharing with Protections" demonstration (Jafari, VA) | Demonstration report | A clinician who cannot see a sensitive medicine still got a drug-interaction warning, without the medicine being named; break-glass lasted one visit. |
 | NIST SP 1800-3 (public) | NIST practice guide, draft | Deny by default. Names "unanticipated users" (people who arrive and need access before anyone can set them up) and "dynamic access" (rules that change when conditions change, its example "Code Red") as recognised access-control risks (Vol B §4.4.2). |
 | ISO/IEC 19941:2017 (cloud portability) | International standard, licensed copy | Little on roles. One place controls who exists, so removing a person removes them everywhere (§5.3.3). Logs of user activity may have their own retention rule, separate from the data (§8.5). |
+| NIST SP 800-162, *Guide to Attribute Based Access Control* (2014, updated 2019; public) | NIST guide | Role-based control is a special case of attribute-based control, where the attribute is the role (§2). Every access must still be tied to one named person, or accountability is lost (§2.3). A phone that is often offline must cache who has which role, and a removed person keeps access until the phone next updates; that is a risk to weigh, not a flaw to hide (§3.3.1). Access logs need protecting, because the pattern of allowed and refused access reveals people's roles (§3.2.1.6). Someone refused in a critical job needs a way to ask for an exception (§3.2.1.5). A local site must not loosen the overall policy (§3.2.1.2). Roles make "who can open this chart?" easy to answer; pure attribute rules make it hard (§3.1.2.3). |
+| HL7 Data Access Policies IG, 0.1.0 continuous build (Security Work Group incubator; build of 2026-12-01; public) | Draft, not a publication | Its examples start from deny-all and add permits; every permit carries an audit obligation. Break-glass is the purpose of use `ETREAT` (emergency treatment) on a rule over Restricted-labelled data. How break-glass is declared, ended and timed out is listed as an open issue. It says nothing on offline enforcement. |
+| FHIR Access Control IG (MITRE, A. Watson, 2022–2024; not an HL7 publication) | Draft; the build HL7's Confluence links to is gone (404 on 2026-12-05); read from its GitHub source | About turning patient consents into access lists. Its scenario is a domestic-violence shelter after a hurricane, where another resident picks up a phone and tries to open someone else's record. Its method is a bank of negative tests: each user asks for records they must not get, and gets nothing. |
 
 ## How a role is written down, and how it is enforced
 
@@ -289,6 +292,9 @@ How it works, and where each part comes from:
   changes the rules for everyone. HL7 keeps them as two fields (PASS AC
   use case AC-1 and Table 12). This proposal builds only the first. Whether
   scarab needs the second is open.
+- **Coded as emergency treatment.** The log entry's purpose of use is HL7's
+  `ETREAT`, the code the Security Work Group's Data Access Policies draft uses
+  for break-glass; a normal opening is `TREAT`.
 - **PIN again.** Opening asks for the person's PIN, so a phone left signed in
   cannot be used for it. This is ours, by analogy with step-up sign-in for
   risky actions (NIST SP 1800-3 Vol C §2.8).
@@ -357,6 +363,12 @@ How it works, and where each part comes from:
   plus one screen outside the list.
 - The log entry diffed both ways against the BALP `PatientRead` example
   (`AuditEvent/ex-auditBasicReadClient`).
+- Negative tests for every role: a request for something the role must not
+  see returns nothing, on every route and screen, including ones not built for
+  that role (the method of the MITRE FHIR Access Control IG).
+- A test that a person removed by the lead loses access on a phone the next
+  time that phone updates, and a record of how long that took (NIST SP 800-162
+  §3.3.1).
 
 ## For the restricted-records design (SECURITY-MODEL §7.12)
 
