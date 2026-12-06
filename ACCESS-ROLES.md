@@ -401,8 +401,8 @@ How it works, and where each part comes from:
   the log synced like the records; that was wrong.
 
   **How it should leave the phone.** IHE already defines this: the Record
-  Audit Event transaction (IHE RESTful ATNA, ITI-20, FHIR Feed, read from the
-  CI build 2026-12-05). The phone is the "Secure Application"; the site
+  Audit Event transaction (IHE ITI Supplement "Add RESTful ATNA", Rev 3.6,
+  2025-11-25, ITI-20 FHIR Feed, 3.20.4.2 to 3.20.4.5, read 2026-12-06). The phone is the "Secure Application"; the site
   server is the "Audit Record Repository". The phone sends its waiting log
   entries as one batch Bundle of AuditEvent creates (POST only); the server
   "shall validate" each, keeps those it does not discard, and makes them
@@ -416,12 +416,14 @@ How it works, and where each part comes from:
   (`request_authorization.dart`, "nobody it records may write it"), and does
   not break its purpose: the feed only ever adds. It accepts create, never
   update, patch or delete; it accepts an entry only when its `source.observer`
-  is the device that is signed in to send it, so a phone can report only its
-  own log; and the server writes its own entry for each batch received. A
+  is the registered app the device signed in through (the token's
+  `client_id`; IHE IUA Rev 2.5, "STX: HTTPS IUA"), so a phone can report
+  only its own log; and the server writes its own entry for each entry it
+  accepts, as for any create. A
   copy a phone sent is never changed afterwards, so the phone cannot rewrite
   history it has already handed over. Entries stay on the phone until the
-  server has accepted them. Work items: the feed endpoint (fhirant), the
-  sender (scarab).
+  server has accepted them. Work items: the feed endpoint (fhirant, built:
+  fhirant pull request 145), the sender (scarab, not built).
 - **It reveals who looked at whom,** but every phone already holds the charts
   themselves. The log of restricted records stays restricted (SECURITY-MODEL
   §4.2 rule 3a, settled).
@@ -606,7 +608,8 @@ These were open questions for Grey; the guidelines answer them.
 - One identity per person across phones (person id in
   `Practitioner.identifier`, carried to each phone, named in every log entry).
 - Each phone's log to the site server (IHE ITI-20 FHIR Feed, add-only, own
-  device only): fhirant and scarab.
+  device only): the scarab sender. The fhirant side is built (pull request
+  145).
 - The patient's keyword and consent opening (settled item 5).
 
 ## Open
