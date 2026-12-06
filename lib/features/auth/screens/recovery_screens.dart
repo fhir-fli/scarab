@@ -283,8 +283,12 @@ class RecoveryScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => AddPersonScreen(
-                  onAdd: (name, pin, kind) =>
-                      ctl.recoveryAddAccount(name: name, pin: pin, kind: kind),
+                  onAdd: (name, pin, kind, personId) => ctl.recoveryAddAccount(
+                    name: name,
+                    pin: pin,
+                    kind: kind,
+                    personId: personId,
+                  ),
                 ),
               ),
             ),

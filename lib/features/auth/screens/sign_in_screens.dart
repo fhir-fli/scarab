@@ -6,6 +6,7 @@ import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/session_message_text.dart';
 import 'package:scarab/features/auth/widgets/name_then_pin.dart';
@@ -106,7 +107,12 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _create(String name, String pin, SecretKind kind) async {
+  Future<void> _create(
+    String name,
+    String pin,
+    SecretKind kind,
+    String? personId,
+  ) async {
     final l10n = context.l10n;
     setState(() {
       _busy = true;
@@ -115,7 +121,12 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .createFirstAccount(name: name, pin: pin, kind: kind);
+          .createFirstAccount(
+            name: name,
+            pin: pin,
+            kind: kind,
+            personId: personId,
+          );
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -428,8 +439,12 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
               label: Text(l10n.peopleAddPerson),
               onPressed: () => _push(
                 AddPersonScreen(
-                  onAdd: (name, pin, kind) =>
-                      ctl.addAccount(name: name, pin: pin, kind: kind),
+                  onAdd: (name, pin, kind, personId) => ctl.addAccount(
+                    name: name,
+                    pin: pin,
+                    kind: kind,
+                    personId: personId,
+                  ),
                 ),
               ),
             )
@@ -469,6 +484,14 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                   action: Wrap(
                     alignment: WrapAlignment.end,
                     children: [
+                      // A person's code, to add them to another phone as
+                      // the same person: their own, or anyone's for a lead.
+                      if (a.id == me?.id || lead)
+                        TextButton(
+                          key: ValueKey('show-code-${a.id}'),
+                          onPressed: () => _push(PersonCodeScreen(account: a)),
+                          child: Text(l10n.peopleShowCode),
+                        ),
                       if (a.id == me?.id)
                         TextButton(
                           key: const ValueKey('change-my-pin'),
@@ -574,7 +597,13 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
 class AddPersonScreen extends ConsumerStatefulWidget {
   const AddPersonScreen({required this.onAdd, super.key});
 
-  final Future<void> Function(String name, String pin, SecretKind kind) onAdd;
+  final Future<void> Function(
+    String name,
+    String pin,
+    SecretKind kind,
+    String? personId,
+  )
+  onAdd;
 
   @override
   ConsumerState<AddPersonScreen> createState() => _AddPersonState();
@@ -584,19 +613,26 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _add(String name, String pin, SecretKind kind) async {
+  Future<void> _add(
+    String name,
+    String pin,
+    SecretKind kind,
+    String? personId,
+  ) async {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onAdd(name, pin, kind);
+      await widget.onAdd(name, pin, kind, personId);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e is VaultCancelled
-              ? l10n.screenLockTryAgain
-              : l10n.addPersonFailed('$e');
+          _error = switch (e) {
+            VaultCancelled() => l10n.screenLockTryAgain,
+            PersonAlreadyHere(:final name) => l10n.personAlreadyHere(name),
+            _ => l10n.addPersonFailed('$e'),
+          };
         });
       }
     }

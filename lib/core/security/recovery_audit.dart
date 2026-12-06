@@ -33,23 +33,24 @@ abstract final class RecoveryAudit {
 
   /// The recovery code was used: the old code is now void and a new one
   /// issued.
-  static AuditEvent used({required DateTime at}) => AuditEvent(
-    type: _coding('110113', 'Security Alert'),
-    subtype: [_coding('110127', 'Emergency Override Started')],
-    action: AuditEventAction.e,
-    recorded: FhirInstant.fromDateTime(at.toUtc()),
-    outcome: AuditEventOutcome.value0,
-    agent: [_holder],
-    source: _source,
-  );
+  static AuditEvent used({required DateTime at, required String deviceId}) =>
+      AuditEvent(
+        type: _coding('110113', 'Security Alert'),
+        subtype: [_coding('110127', 'Emergency Override Started')],
+        action: AuditEventAction.e,
+        recorded: FhirInstant.fromDateTime(at.toUtc()),
+        outcome: AuditEventOutcome.value0,
+        agent: [_holder],
+        source: SignInAudit.sourceOf(deviceId),
+      );
 
   /// In a recovery session, a new PIN was set for [practitionerId], or that
   /// person was added ([added]). Any other [change] is named in
   /// `entity.detail`, as [SignInAudit.changed] names it.
   static AuditEvent changed({
     required DateTime at,
-    required String practitionerId,
-    required String name,
+    required AuditPerson person,
+    required String deviceId,
     required bool added,
     AccountChange? change,
   }) => AuditEvent(
@@ -59,11 +60,10 @@ abstract final class RecoveryAudit {
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
     agent: [_holder],
-    source: _source,
+    source: SignInAudit.sourceOf(deviceId),
     entity: [
       _person(
-        practitionerId,
-        name,
+        person,
         added ? _lifecycle('1', 'Origination / Creation') : _amended,
         change,
       ),
@@ -73,8 +73,8 @@ abstract final class RecoveryAudit {
   /// The code was replaced by [practitionerId], who was signed in.
   static AuditEvent replaced({
     required DateTime at,
-    required String practitionerId,
-    required String name,
+    required AuditPerson person,
+    required String deviceId,
   }) => AuditEvent(
     type: _coding('110113', 'Security Alert'),
     subtype: [_coding('110129', 'Security Configuration')],
@@ -84,15 +84,12 @@ abstract final class RecoveryAudit {
     agent: [
       AuditEventAgent(
         type: _humanUser,
-        who: Reference(
-          reference: FhirString('Practitioner/$practitionerId'),
-          display: FhirString(name),
-        ),
-        name: FhirString(name),
+        who: person.reference,
+        name: FhirString(person.name),
         requestor: FhirBoolean(true),
       ),
     ],
-    source: _source,
+    source: SignInAudit.sourceOf(deviceId),
   );
 
   /// What a person is told about [event] at sign-in, read from its codes.
@@ -179,29 +176,12 @@ abstract final class RecoveryAudit {
     requestor: FhirBoolean(true),
   );
 
-  static final _source = AuditEventSource(
-    observer: Reference(display: FhirString('Scarab on this device')),
-    type: [
-      Coding(
-        system: FhirUri(
-          'http://terminology.hl7.org/CodeSystem/security-source-type',
-        ),
-        code: FhirCode('1'),
-        display: FhirString('User Device'),
-      ),
-    ],
-  );
-
   static AuditEventEntity _person(
-    String practitionerId,
-    String name,
+    AuditPerson person,
     Coding lifecycle, [
     AccountChange? change,
   ]) => AuditEventEntity(
-    what: Reference(
-      reference: FhirString('Practitioner/$practitionerId'),
-      display: FhirString(name),
-    ),
+    what: person.reference,
     lifecycle: lifecycle,
     detail: change == null
         ? null

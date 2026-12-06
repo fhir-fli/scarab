@@ -14,6 +14,7 @@ import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/allergies/screens/allergy_list_screen.dart';
 import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
+import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/language/language_screen.dart';
@@ -105,6 +106,20 @@ Future<void> _settle(WidgetTester tester, Future<void> work) async {
   }
   expect(done, isTrue, reason: 'never finished');
   expect(error, isNull);
+}
+
+/// Leaves [screen] by the app bar's back button, found by its tooltip in
+/// the language shown.
+Future<void> _back(WidgetTester tester, Type screen) async {
+  await _tap(
+    tester,
+    find.byTooltip(
+      MaterialLocalizations.of(
+        tester.element(find.byType(screen)),
+      ).backButtonTooltip,
+    ),
+  );
+  await _until(tester, find.byType(screen), gone: true);
 }
 
 Future<void> _tap(WidgetTester tester, Finder f) async {
@@ -397,7 +412,17 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   // People: add one, set a PIN.
   await _tap(tester, find.byTooltip(l.hubPeople));
   await t.at(PeopleScreen);
+  final meId = (container.read(sessionProvider) as SessionUnlocked).account.id;
+  await _until(tester, find.byKey(ValueKey('show-code-$meId')));
+  await _tap(tester, find.byKey(ValueKey('show-code-$meId')));
+  await t.at(PersonCodeScreen);
+  await _back(tester, PersonCodeScreen);
+  await t.at(PeopleScreen);
   await _tap(tester, find.text(l.peopleAddPerson));
+  await t.at(AddPersonScreen);
+  await _tap(tester, find.byKey(const ValueKey('person-from-other-phone')));
+  await t.at(ScanPersonCodeScreen);
+  await _back(tester, ScanPersonCodeScreen);
   await t.at(AddPersonScreen);
   await enterName(tester, 'Okello');
   await _typePin(tester, otherPin);
@@ -416,17 +441,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _typePin(tester, goodPin);
   await _until(tester, find.byType(ChangePinScreen), gone: true);
   await t.at(PeopleScreen);
-  // The app bar's back button, by its tooltip in the language shown.
-  await _tap(
-    tester,
-    find.byTooltip(
-      MaterialLocalizations.of(
-        tester.element(find.byType(PeopleScreen)),
-      ).backButtonTooltip,
-    ),
-  );
-
-  await _until(tester, find.byType(PeopleScreen), gone: true);
+  await _back(tester, PeopleScreen);
   await t.at(PatientListHubScreen);
 
   // Locked: a wrong PIN, then the recovery code.

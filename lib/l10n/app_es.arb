@@ -203,5 +203,18 @@
   "vaultPromptScreenLock": "Use el código que desbloquea este teléfono",
   "vaultPromptScreenLockNote": "No es su PIN ni su contraseña de Scarab.",
   "vaultPromptBiometric": "Use su huella o su rostro",
-  "vaultPromptUsePin": "Usar PIN o contraseña"
+  "vaultPromptUsePin": "Usar PIN o contraseña",
+  "personFromOtherPhone": "¿Ya inicia sesión en otro teléfono?",
+  "personCodeScanTitle": "Código de su otro teléfono",
+  "personCodeScanBody": "En el teléfono que ya usa, abra Personas en este dispositivo y toque Mostrar código. Apunte esta cámara al código o escríbalo abajo.",
+  "personCodeTypeLabel": "O escriba el código",
+  "personCodeUse": "Usar este código",
+  "personCodeInvalid": "Ese no es el código de una persona.",
+  "personCodeLinked": "La misma persona que en su otro teléfono.",
+  "personCodeUnlink": "No es la misma persona",
+  "peopleShowCode": "Mostrar código",
+  "personCodeTitle": "Código de {name}",
+  "personCodeBody": "Para añadir a {name} a otro teléfono como la misma persona, el responsable de ese teléfono toca «¿Ya inicia sesión en otro teléfono?» y escanea este código. El código identifica a la persona; no sirve para iniciar sesión.",
+  "personAlreadyHere": "{name} ya tiene una cuenta en este teléfono.",
+  "personCodeCameraFailed": "No se pudo usar la cámara ({detail}). Escriba el código."
 }

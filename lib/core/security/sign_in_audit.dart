@@ -1,4 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/security/account_registry.dart';
+import 'package:scarab/core/security/person_id.dart';
 
 /// The AuditEvents written for signing in and out, and for changes to who
 /// may sign in.
@@ -46,11 +48,19 @@ abstract final class SignInAudit {
   static const sessionEndSystem =
       'https://fhirfli.dev/scarab/CodeSystem/session-end';
 
-  /// A sign-in attempt by [practitionerId].
+  /// The search parameters for every entry naming [personId] as the one
+  /// who acted, on whichever phone it was written: `agent:identifier`
+  /// (R4B search.html, `:identifier` on a reference), so it finds them
+  /// even where each phone has its own Practitioner record for the person.
+  static Map<String, List<String>> byPerson(String personId) => {
+    'agent:identifier': [PersonId.token(personId)],
+  };
+
+  /// A sign-in attempt by [person], on the phone [deviceId].
   static AuditEvent signIn({
     required DateTime at,
-    required String practitionerId,
-    required String name,
+    required AuditPerson person,
+    required String deviceId,
     required SignInOutcome outcome,
     SignInMethod method = SignInMethod.pin,
   }) => AuditEvent(
@@ -65,16 +75,16 @@ abstract final class SignInAudit {
       SignInOutcome.pinStopped ||
       SignInOutcome.biometricStopped => AuditEventOutcome.value8,
     },
-    agent: [_user(practitionerId, name)],
-    source: source,
+    agent: [_user(person)],
+    source: sourceOf(deviceId),
     entity: [_method(method)],
   );
 
-  /// [practitionerId]'s session ended, as [ended].
+  /// [person]'s session ended, as [ended].
   static AuditEvent signOut({
     required DateTime at,
-    required String practitionerId,
-    required String name,
+    required AuditPerson person,
+    required String deviceId,
     required SessionEnd ended,
   }) => AuditEvent(
     type: _dcm('110114', 'User Authentication'),
@@ -89,18 +99,16 @@ abstract final class SignInAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_user(practitionerId, name)],
-    source: source,
+    agent: [_user(person)],
+    source: sourceOf(deviceId),
   );
 
-  /// [byPractitionerId], signed in, changed [targetPractitionerId]'s sign-in
-  /// as [change].
+  /// [by], signed in, changed [target]'s sign-in as [change].
   static AuditEvent changed({
     required DateTime at,
-    required String byPractitionerId,
-    required String byName,
-    required String targetPractitionerId,
-    required String targetName,
+    required AuditPerson by,
+    required AuditPerson target,
+    required String deviceId,
     required AccountChange change,
   }) => AuditEvent(
     type: _dcm('110113', 'Security Alert'),
@@ -108,14 +116,11 @@ abstract final class SignInAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_user(byPractitionerId, byName)],
-    source: source,
+    agent: [_user(by)],
+    source: sourceOf(deviceId),
     entity: [
       AuditEventEntity(
-        what: Reference(
-          reference: FhirString('Practitioner/$targetPractitionerId'),
-          display: FhirString(targetName),
-        ),
+        what: target.reference,
         lifecycle: Coding(
           system: FhirUri(lifecycleSystem),
           code: FhirCode(change == AccountChange.added ? '1' : '3'),
@@ -141,8 +146,16 @@ abstract final class SignInAudit {
   static const lifecycleSystem =
       'http://terminology.hl7.org/CodeSystem/dicom-audit-lifecycle';
 
-  static final source = AuditEventSource(
-    observer: Reference(display: FhirString('Scarab on this device')),
+  /// The phone [deviceId] as the source of an entry: its id in
+  /// `observer.identifier` (see AccountRegistry.deviceId), with the type
+  /// Device, one of the targets R4B AuditEvent.source.observer allows
+  /// (`hl7.fhir.r4b.core#4.3.0`, read 2026-12-05).
+  static AuditEventSource sourceOf(String deviceId) => AuditEventSource(
+    observer: Reference(
+      type: FhirUri('Device'),
+      identifier: PersonId.identifier(deviceId),
+      display: FhirString('Scarab on this device'),
+    ),
     type: [
       Coding(
         system: FhirUri(
@@ -165,10 +178,7 @@ abstract final class SignInAudit {
     ],
   );
 
-  static AuditEventAgent _user(
-    String practitionerId,
-    String name,
-  ) => AuditEventAgent(
+  static AuditEventAgent _user(AuditPerson person) => AuditEventAgent(
     type: CodeableConcept(
       coding: [
         Coding(
@@ -180,11 +190,8 @@ abstract final class SignInAudit {
         ),
       ],
     ),
-    who: Reference(
-      reference: FhirString('Practitioner/$practitionerId'),
-      display: FhirString(name),
-    ),
-    name: FhirString(name),
+    who: person.reference,
+    name: FhirString(person.name),
     requestor: FhirBoolean(true),
   );
 
@@ -264,4 +271,38 @@ enum AccountChange {
   /// Fingerprint or face sign-in was turned off: by the person, or because
   /// a second person was added to the phone.
   biometricOff,
+}
+
+/// A person as a log entry names them: their Practitioner record on this
+/// phone, their [PersonId] for every phone, and their name.
+class AuditPerson {
+  const AuditPerson({
+    required this.practitionerId,
+    required this.personId,
+    required this.name,
+  });
+
+  AuditPerson.of(DeviceAccount account)
+    : this(
+        practitionerId: account.practitionerId,
+        personId: account.personId,
+        name: account.name,
+      );
+
+  final String practitionerId;
+  final String personId;
+  final String name;
+
+  /// Both the record on this phone and the person id. R4B
+  /// Reference.identifier, comment (`hl7.fhir.r4b.core#4.3.0`, read
+  /// 2026-12-05): "When both an identifier and a literal reference are
+  /// provided, the literal reference is preferred"; R4B
+  /// AuditEvent.agent.who, comment (same package): "Where a User ID is
+  /// available it will go into who.identifier".
+  Reference get reference => Reference(
+    reference: FhirString('Practitioner/$practitionerId'),
+    type: FhirUri('Practitioner'),
+    identifier: PersonId.identifier(personId),
+    display: FhirString(name),
+  );
 }

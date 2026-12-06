@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
@@ -113,16 +114,20 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Makes the first account on a new device, and the store with it.
-  /// [pin] is the PIN or password, as [kind] says.
+  /// [pin] is the PIN or password, as [kind] says. [personId] is the
+  /// person's id from another phone they already sign in on, or null for
+  /// someone new to the team ([PersonId]).
   Future<void> createFirstAccount({
     required String name,
     required String pin,
     SecretKind kind = SecretKind.pin,
+    String? personId,
   }) async {
     if (state is! SessionNeedsFirstAccount) {
       throw StateError('There is already an account on this device');
     }
     _requireGoodPin(pin, kind, name);
+    final id = _personIdOrNew(personId, const []);
     final storeKey = _randomBytes(32);
     final store = await _open(storeKey);
     try {
@@ -133,6 +138,7 @@ class SessionController extends Notifier<SessionState> {
         name,
         pin,
         kind,
+        id,
       )).copyWith(lead: true);
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
@@ -481,8 +487,8 @@ class SessionController extends Notifier<SessionState> {
         await r.store.create(
           RecoveryAudit.changed(
             at: _now(),
-            practitionerId: changed.practitionerId,
-            name: changed.name,
+            person: AuditPerson.of(changed),
+            deviceId: await _registry.deviceId(),
             added: false,
             change: AccountChange.biometricOff,
           ),
@@ -511,8 +517,8 @@ class SessionController extends Notifier<SessionState> {
       await store.create(
         SignInAudit.signOut(
           at: _now(),
-          practitionerId: current.account.practitionerId,
-          name: current.account.name,
+          person: AuditPerson.of(current.account),
+          deviceId: await _registry.deviceId(),
           ended: switch (message) {
             LockedIdle() => SessionEnd.idle,
             SignedOutAfter() => SessionEnd.overall,
@@ -577,8 +583,8 @@ class SessionController extends Notifier<SessionState> {
     final event = await current.store.create(
       RecoveryAudit.replaced(
         at: _now(),
-        practitionerId: current.account.practitionerId,
-        name: current.account.name,
+        person: AuditPerson.of(current.account),
+        deviceId: await _registry.deviceId(),
       ),
     );
     // The one who replaced it needs no notice of it.
@@ -653,7 +659,9 @@ class SessionController extends Notifier<SessionState> {
     await _writePending(store);
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
     await _registry.writeRecovery(newRecord);
-    await store.create(RecoveryAudit.used(at: _now()));
+    await store.create(
+      RecoveryAudit.used(at: _now(), deviceId: await _registry.deviceId()),
+    );
     final now = _now();
     _lastActivity = now;
     state = SessionRecovering(
@@ -683,8 +691,8 @@ class SessionController extends Notifier<SessionState> {
     await current.store.create(
       RecoveryAudit.changed(
         at: _now(),
-        practitionerId: account.practitionerId,
-        name: account.name,
+        person: AuditPerson.of(account),
+        deviceId: await _registry.deviceId(),
         added: false,
       ),
     );
@@ -697,9 +705,11 @@ class SessionController extends Notifier<SessionState> {
     required String name,
     required String pin,
     SecretKind kind = SecretKind.pin,
+    String? personId,
   }) async {
     final current = _requireRecovering();
     _requireGoodPin(pin, kind, name);
+    final id = _personIdOrNew(personId, await _registry.read());
     // The holder of the recovery code holds the device (personal devices,
     // Grey 2026-11-25), so whoever they add may run it.
     final account = (await _newAccount(
@@ -708,14 +718,15 @@ class SessionController extends Notifier<SessionState> {
       name,
       pin,
       kind,
+      id,
     )).copyWith(lead: true);
     await _endBiometricsForSharing(null);
     await _registry.write([...await _registry.read(), account]);
     await current.store.create(
       RecoveryAudit.changed(
         at: _now(),
-        practitionerId: account.practitionerId,
-        name: account.name,
+        person: AuditPerson.of(account),
+        deviceId: await _registry.deviceId(),
         added: true,
       ),
     );
@@ -725,19 +736,24 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Adds a colleague to this device. Only a lead can (Grey, 2026-11-25).
+  /// [personId] is their id from another phone they already sign in on,
+  /// or null for someone new to the team ([PersonId]).
   Future<DeviceAccount> addAccount({
     required String name,
     required String pin,
     SecretKind kind = SecretKind.pin,
+    String? personId,
   }) async {
     final current = _requireLead();
     _requireGoodPin(pin, kind, name);
+    final id = _personIdOrNew(personId, await _registry.read());
     final account = await _newAccount(
       current.store,
       current.storeKey,
       name,
       pin,
       kind,
+      id,
     );
     await _endBiometricsForSharing(current);
     await _registry.write([...await _registry.read(), account]);
@@ -815,10 +831,9 @@ class SessionController extends Notifier<SessionState> {
     final event = await current.store.create(
       SignInAudit.changed(
         at: _now(),
-        byPractitionerId: current.account.practitionerId,
-        byName: current.account.name,
-        targetPractitionerId: target.practitionerId,
-        targetName: target.name,
+        by: AuditPerson.of(current.account),
+        target: AuditPerson.of(target),
+        deviceId: await _registry.deviceId(),
         change: change,
       ),
     );
@@ -913,8 +928,8 @@ class SessionController extends Notifier<SessionState> {
     await store.create(
       SignInAudit.signIn(
         at: now,
-        practitionerId: account.practitionerId,
-        name: account.name,
+        person: AuditPerson.of(account),
+        deviceId: await _registry.deviceId(),
         outcome: SignInOutcome.success,
         method: method,
       ),
@@ -937,6 +952,7 @@ class SessionController extends Notifier<SessionState> {
   /// Writes the sign-in events that waited in the account list, and the end
   /// of a session the app never closed, then empties the list.
   Future<void> _writePending(FhirStore store) async {
+    await _stampPersonIds(store);
     final accounts = {for (final a in await _registry.read()) a.id: a};
     final open = await _registry.readOpenSession();
     if (open != null) {
@@ -945,8 +961,8 @@ class SessionController extends Notifier<SessionState> {
         await store.create(
           SignInAudit.signOut(
             at: _now(),
-            practitionerId: a.practitionerId,
-            name: a.name,
+            person: AuditPerson.of(a),
+            deviceId: await _registry.deviceId(),
             ended: SessionEnd.notRecorded,
           ),
         );
@@ -962,8 +978,8 @@ class SessionController extends Notifier<SessionState> {
       await store.create(
         SignInAudit.signIn(
           at: e.at,
-          practitionerId: a.practitionerId,
-          name: a.name,
+          person: AuditPerson.of(a),
+          deviceId: await _registry.deviceId(),
           outcome: switch (e.kind) {
             PendingSignInKind.wrongPin => SignInOutcome.wrongPin,
             PendingSignInKind.pinStopped => SignInOutcome.pinStopped,
@@ -996,23 +1012,74 @@ class SessionController extends Notifier<SessionState> {
     _timer = Timer(next.difference(now), checkLimits);
   }
 
+  /// [given] checked and in its one written form, or a new id when null.
+  /// Refused when someone on this phone already has it: one person has one
+  /// account per phone.
+  static String _personIdOrNew(String? given, List<DeviceAccount> here) {
+    if (given == null) return PersonId.generate();
+    final id = PersonId.parse(given);
+    if (id == null) throw ArgumentError.value(given, 'personId');
+    final same = here.where((a) => a.personId == id).firstOrNull;
+    if (same != null) throw PersonAlreadyHere(same.name);
+    return id;
+  }
+
+  /// The person's Practitioner record: the one already in the store with
+  /// their [personId], when another phone's records have reached this one,
+  /// or else a new one carrying it.
+  Future<Practitioner> _practitionerFor(
+    FhirStore store,
+    String personId,
+    String name,
+  ) async {
+    final found = await store.search(
+      resourceType: 'Practitioner',
+      parameters: {
+        'identifier': [PersonId.token(personId)],
+      },
+    );
+    if (found.isNotEmpty) return found.first as Practitioner;
+    return await store.create(
+      Practitioner(
+        identifier: [PersonId.identifier(personId)],
+        active: FhirBoolean(true),
+        name: [HumanName(text: FhirString(name))],
+      ),
+    ) as Practitioner;
+  }
+
+  /// Gives each person's Practitioner record their person id when it has
+  /// none: people added before person ids existed (AccountRegistry gives
+  /// their account one when it is first read).
+  Future<void> _stampPersonIds(FhirStore store) async {
+    for (final a in await _registry.read()) {
+      final p = await store.read(
+        resourceType: 'Practitioner',
+        id: a.practitionerId,
+      );
+      if (p is! Practitioner || PersonId.find(p.identifier) != null) continue;
+      await store.update(
+        p.copyWith(
+          identifier: [...?p.identifier, PersonId.identifier(a.personId)],
+        ),
+      );
+    }
+  }
+
   Future<DeviceAccount> _newAccount(
     FhirStore store,
     List<int> storeKey,
     String name,
     String pin,
     SecretKind kind,
+    String personId,
   ) async {
-    final practitioner = await store.create(
-      Practitioner(
-        active: FhirBoolean(true),
-        name: [HumanName(text: FhirString(name))],
-      ),
-    ) as Practitioner;
+    final practitioner = await _practitionerFor(store, personId, name);
     final account = DeviceAccount(
       id: _uuid(),
       name: name,
       practitionerId: practitioner.id!.valueString!,
+      personId: personId,
       salt: _randomBytes(16),
       kdf: _kdf,
       secretKind: kind,
@@ -1161,6 +1228,17 @@ class SessionController extends Notifier<SessionState> {
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
         '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
+}
+
+/// The person being added already has an account on this phone, under
+/// [name]: one person has one account per phone.
+class PersonAlreadyHere implements Exception {
+  const PersonAlreadyHere(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'PersonAlreadyHere($name)';
 }
 
 /// Where the session is.

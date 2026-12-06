@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 
@@ -71,16 +72,47 @@ class AccountRegistry {
   Future<void> writeOpenSession(OpenSession? session) async =>
       _writeDoc((await _readAll()).copyWith(openSession: () => session));
 
+  /// This phone's own id, made the first time the account file is read and
+  /// kept. Every log entry names the phone it was written on by it, in
+  /// `source.observer`, whose definition is "Identifier of the source where
+  /// the event was detected" (R4B AuditEvent.source.observer,
+  /// `hl7.fhir.r4b.core#4.3.0`, read 2026-12-05), so a log gathered from
+  /// several phones says which phone saw what (ACCESS-ROLES.md, "How it
+  /// should leave the phone"). A `urn:uuid` like [PersonId]; not a secret.
+  ///
+  /// Made when first asked for, not when the file is first read, so a
+  /// phone where setting up failed is left with no file at all.
+  Future<String> deviceId() async {
+    final doc = await _readAll();
+    final kept = doc.deviceId;
+    if (kept != null) return kept;
+    final made = PersonId.generate();
+    await _writeDoc(doc.copyWith(deviceId: made));
+    return made;
+  }
+
   Future<_Doc> _readAll() async {
     if (!file.existsSync()) return const _Doc();
     final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     final recovery = json['recovery'] as Map<String, dynamic>?;
     final open = json['openSession'] as Map<String, dynamic>?;
-    final accounts = [
-      for (final a in json['accounts'] as List<dynamic>)
-        DeviceAccount.fromJson(a as Map<String, dynamic>),
-    ];
-    return _Doc(
+    // A person from before person ids existed gets one now, written back
+    // at once so it never changes. The person's Practitioner
+    // record is given theirs the next time the store opens
+    // (SessionController).
+    var made = false;
+    final accounts = <DeviceAccount>[];
+    for (final raw in json['accounts'] as List<dynamic>) {
+      final a = raw as Map<String, dynamic>;
+      if (a['personId'] == null) made = true;
+      accounts.add(
+        DeviceAccount.fromJson({
+          ...a,
+          'personId': a['personId'] ?? PersonId.generate(),
+        }),
+      );
+    }
+    final doc = _Doc(
       accounts: _withALead(accounts),
       recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
       pending: [
@@ -88,7 +120,10 @@ class AccountRegistry {
           PendingSignInEvent.fromJson(e as Map<String, dynamic>),
       ],
       openSession: open == null ? null : OpenSession.fromJson(open),
+      deviceId: json['deviceId'] as String?,
     );
+    if (made) await _writeDoc(doc);
+    return doc;
   }
 
   /// A device set up before leads existed has none; its first account,
@@ -114,6 +149,7 @@ class AccountRegistry {
           if (doc.pending.isNotEmpty)
             'pending': [for (final e in doc.pending) e.toJson()],
           if (doc.openSession != null) 'openSession': doc.openSession!.toJson(),
+          if (doc.deviceId != null) 'deviceId': doc.deviceId,
         }),
       )
       ..flushSync()
@@ -142,6 +178,7 @@ class DeviceAccount {
     required this.id,
     required this.name,
     required this.practitionerId,
+    required this.personId,
     required this.salt,
     required this.kdf,
     this.failures = 0,
@@ -158,6 +195,7 @@ class DeviceAccount {
     id: json['id'] as String,
     name: json['name'] as String,
     practitionerId: json['practitionerId'] as String,
+    personId: json['personId'] as String,
     salt: base64Decode(json['salt'] as String),
     kdf: KdfParams.fromJson(json['kdf'] as Map<String, dynamic>),
     failures: json['failures'] as int,
@@ -183,6 +221,10 @@ class DeviceAccount {
 
   /// The id of this person's Practitioner resource in the store.
   final String practitionerId;
+
+  /// The person's one id on every phone they sign in on ([PersonId]); on
+  /// their Practitioner record and in every log entry about them.
+  final String personId;
 
   final List<int> salt;
   final KdfParams kdf;
@@ -242,6 +284,7 @@ class DeviceAccount {
     id: id,
     name: name,
     practitionerId: practitionerId,
+    personId: personId,
     salt: salt ?? this.salt,
     kdf: kdf ?? this.kdf,
     failures: failures ?? this.failures,
@@ -258,6 +301,7 @@ class DeviceAccount {
     'id': id,
     'name': name,
     'practitionerId': practitionerId,
+    'personId': personId,
     'salt': base64Encode(salt),
     'kdf': kdf.toJson(),
     'failures': failures,
@@ -391,22 +435,26 @@ class _Doc {
     this.recovery,
     this.pending = const [],
     this.openSession,
+    this.deviceId,
   });
 
   final List<DeviceAccount> accounts;
   final RecoveryRecord? recovery;
   final List<PendingSignInEvent> pending;
   final OpenSession? openSession;
+  final String? deviceId;
 
   _Doc copyWith({
     List<DeviceAccount>? accounts,
     RecoveryRecord? Function()? recovery,
     List<PendingSignInEvent>? pending,
     OpenSession? Function()? openSession,
+    String? deviceId,
   }) => _Doc(
     accounts: accounts ?? this.accounts,
     recovery: recovery == null ? this.recovery : recovery(),
     pending: pending ?? this.pending,
     openSession: openSession == null ? this.openSession : openSession(),
+    deviceId: deviceId ?? this.deviceId,
   );
 }

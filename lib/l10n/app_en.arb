@@ -729,5 +729,46 @@
   "vaultPromptUsePin": "Use PIN or password",
   "@vaultPromptUsePin": {
     "description": "Button in the fingerprint prompt that goes back to the PIN or password."
+  },
+  "personFromOtherPhone": "Already signs in on another phone?",
+  "personCodeScanTitle": "Code from their other phone",
+  "personCodeScanBody": "On the phone they already use, open People on this device and tap Show code. Point this camera at it, or type the code below.",
+  "personCodeTypeLabel": "Or type the code",
+  "personCodeUse": "Use this code",
+  "personCodeInvalid": "That is not a person's code.",
+  "personCodeLinked": "The same person as on their other phone.",
+  "personCodeUnlink": "Not the same person",
+  "peopleShowCode": "Show code",
+  "personCodeTitle": "Code for {name}",
+  "@personCodeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personCodeBody": "To add {name} to another phone as the same person, the lead there taps “Already signs in on another phone?” and scans this code. The code names the person; it does not sign anyone in.",
+  "@personCodeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personAlreadyHere": "{name} already has an account on this phone.",
+  "@personAlreadyHere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personCodeCameraFailed": "The camera could not be used ({detail}). Type the code instead.",
+  "@personCodeCameraFailed": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
   }
 }

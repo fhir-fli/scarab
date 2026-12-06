@@ -10,6 +10,7 @@ import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/recovery_code.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/security/sign_in_audit.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -400,8 +401,12 @@ void main() {
     test('has the shape of the base example and our codes', () {
       final e = RecoveryAudit.changed(
         at: DateTime.utc(2026, 11, 19, 8),
-        practitionerId: 'p1',
-        name: 'Achieng',
+        person: const AuditPerson(
+          practitionerId: 'p1',
+          personId: 'urn:uuid:00000000-0000-4000-8000-000000000001',
+          name: 'Achieng',
+        ),
+        deviceId: 'urn:uuid:00000000-0000-4000-8000-0000000000d1',
         added: false,
       ).toJson();
       expect(e['type'], {
