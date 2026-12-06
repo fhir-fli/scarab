@@ -364,3 +364,41 @@ Numbers marked [checked] were matched to the PubMed abstract on 2026-11-25.
   immutability and an audit trail may not (survivor care).
 - **Until sync ships:** one device per site, since two unsynced devices
   will create duplicates.
+
+## 11. OpenEvidence on the restricted-record marker when the survivor cannot be asked (2026-12-05) [SECONDARY, a synthesis with 28 references]
+
+Question: what the ordinary record shows other clinicians when a sexual
+violence survivor cannot be asked whether to show a "restricted record
+exists" marker. Ruling, by its own account an inference from consent and
+best-interests principles; no guideline or law it found addresses such a
+marker:
+
+- **Default hidden.** One of the designated record-holders decides, in
+  writing (who, on what basis, when she will be asked). Emergency care gets a
+  direct, minimum-necessary handover from that person, not a standing flag.
+- **Adult, unconscious:** an earlier answer stands. With none, hidden until a
+  designated clinician, or a lawful surrogate who is not the suspected
+  perpetrator, decides. Ask her when capacity returns and follow her answer.
+- **Adolescent who can lawfully consent to the care:** answers herself.
+- **Younger child:** a non-offending caregiver decides with the child's
+  assent; with no safe caregiver, the designated clinician in the child's
+  best interests, with the child-protection focal point where there is one.
+  The marker never appears where a caregiver can see it.
+- **Show it only if** non-designated clinicians are treating her within the
+  treatment window (HIV prophylaxis within 72 hours, 28 days; emergency
+  contraception to 120 hours), a direct handover cannot do the job, and
+  nothing suggests the marker would reach the suspected perpetrator. Marked
+  by OpenEvidence as expert opinion without a direct source.
+- **Neutral marker:** if sexual violence is the only restricted category,
+  the marker reveals the category.
+- Corrections it made, both already in ACCESS-ROLES: 42 CFR 2.51 covers only
+  federally assisted substance-use programmes; HIPAA binds only covered
+  entities.
+
+Checked by us: 45 CFR 164.502(g)(5) (eCFR, 2026-12-01, read verbatim) lets a
+covered entity decline to treat a person as personal representative on a
+reasonable belief of domestic violence, abuse or neglect by that person,
+when professional judgment finds it not in the individual's best interest.
+Its WHO 2020 positions came from secondary summaries; we read the WHO text
+(2020 edition, UNHCR copy) and it agrees on the survivor's control of her
+record.
