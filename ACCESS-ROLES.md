@@ -350,9 +350,27 @@ Rules that come with the roles:
      added to Phone B at [time] by [lead's name]", with a way to say it was
      not them.
 
-  Backup, if fhirant cannot be reached: Phone B checks only the 10 minutes,
-  adds the person, and fhirant flags the add later if Phone A never made
-  that number.
+  Someone else claiming to be Person 1. Today whoever sets up a new phone
+  becomes its lead (Grey, 2026-11-25, session.dart createFirstAccount), and
+  scarab #27 lets them, or any lead, type Person 1's id. So Person 2 could
+  set up Phone B, or be added by a lead who goes along with it, as Person 1.
+  The rules that stop it:
+  - The only way to join a phone as an existing person is a code Phone A
+    made after Person 1 re-entered their PIN, password, fingerprint or face.
+    Typing an id is removed. This holds with no lead (first set-up of
+    Phone B) and with a lead who goes along, because neither can make the
+    code without Person 1.
+  - Phone A signs the code with a key only Phone A has. Every phone gets the
+    other phones' checking keys from fhirant. So Phone B can tell a real
+    code from a QR someone typed up, even when fhirant is briefly out of
+    reach. A phone that has never reached fhirant cannot check, and refuses.
+  - Without a valid code, Phone B adds the person as someone new, with a new
+    id. Using the same name does not make them the same person; the id does.
+    They can be joined later with a fresh code from Phone A.
+  - fhirant keeps the list of which phones each person was confirmed on. A
+    record that arrives naming Person 1 from a phone not on that list is
+    refused and shown to the site's security official (see "Open").
+
 
   Typing a bare person id is removed. The person id stays public; the
   binding code is the evidence the person took part.
