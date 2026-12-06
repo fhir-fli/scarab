@@ -5,20 +5,21 @@ by format, analyze and the whole test suite, with a test seen failing first.
 
 ## Step 1. One identity per person (scarab)
 - `lib/core/security/session.dart` `_newAccount`: the new Practitioner gets
-  `identifier` = a random team id under the team's identifier system. The
-  Practitioner travels with the charts once sync exists (fhirant skips only
-  AuditEvent and Subscription), so the licence number and issuer stay off it:
-  they are kept with the account on the phone where the lead entered them,
-  and on the site server once there is one. Sign-in data never leaves the
-  phones the person is added to.
+  `identifier` = a random person id, `urn:uuid:...` under `urn:ietf:rfc:3986`
+  (R4B Identifier.value). The Practitioner travels with the charts once sync
+  exists (fhirant skips only AuditEvent and Subscription), so the licence
+  number stays off it. Scarab has no licence field yet; the number comes with
+  the sign and prescribe permissions, kept with the account, not in step 1.
+  Sign-in data never leaves the phones the person is added to.
 - `lib/core/security/sign_in_audit.dart`, `recovery_audit.dart`:
-  `agent.who.identifier` = the team id, beside the existing reference.
+  `agent.who.identifier` = the person id, beside the existing reference.
   `source.observer` today is display text only ("Scarab on this device");
   it gets the device's own id, which step 2 needs.
 - Add-person screen (`lib/features/auth/screens/sign_in_screens.dart`): "same
-  person as on another phone" takes the team id by QR scan or typing. Needs a
+  person as on another phone" takes the person id by QR scan or typing. Needs a
   QR package; none is in `pubspec.yaml` today.
-- Search "everything one person opened" by identifier.
+- Search a person's log entries by identifier (`agent:identifier`).
+  Opening a chart is not logged yet; that comes with the chart log.
 - Proof: tests that two phones' accounts for one person carry one
   identifier, and that every log entry names it.
 

@@ -285,11 +285,14 @@ Rules that come with the roles:
     standard 26), and the sign and prescribe permissions come from that
     licence (settled below).
 
-  **Design.** The first phone a person is added on gives them a team id, a
-  random identifier under the team's own identifier system, written to
-  `Practitioner.identifier` with their licence number and issuing authority
-  beside it. Adding the same person to another phone starts from that team
-  id (shown as a QR code on the first phone, or typed), so every phone's
+  **Design.** The first phone a person is added on gives them a person id, a
+  random UUID written as `urn:uuid:...` under the system `urn:ietf:rfc:3986`
+  (R4B Identifier.value: "If the value is a full URI, then the system SHALL
+  be urn:ietf:rfc:3986"; RFC 9562 §4), in `Practitioner.identifier`. The
+  licence number stays off the Practitioner, because that record travels
+  with the charts; it comes with the sign and prescribe permissions, kept
+  with the account. Adding the same person to another phone starts from
+  that id (shown as a QR code on the first phone, or typed), so every phone's
   Practitioner carries the same identifier, and every log entry names the
   person by it in `agent.who.identifier`. Two copies made before that (for
   example, a phone that was offline) are joined by the identifier when the
@@ -600,7 +603,7 @@ These were open questions for Grey; the guidelines answer them.
 
 ## Designed, not built
 
-- One identity per person across phones (team id in
+- One identity per person across phones (person id in
   `Practitioner.identifier`, carried to each phone, named in every log entry).
 - Each phone's log to the site server (IHE ITI-20 FHIR Feed, add-only, own
   device only): fhirant and scarab.
