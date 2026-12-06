@@ -277,9 +277,18 @@ Rules that come with the roles:
 
 Anyone signed in may open one patient's chart beyond their role after giving a
 reason (a short list plus free text). It lasts for that patient until they
-sign out, or 60 minutes, whichever is first. The 60 minutes is a placeholder:
-no source read so far gives a figure (EHR-S FM, E2147, PASS AC, PSIM and NIST
-SP 1800-3 were searched for one). The log entry carries the reason, the lead
+sign out, and never longer than 72 hours. The figure is the VA's: emergency
+access to a patient's information lasts "for a period not to exceed 72
+hours" and "is cleared following the user logoff" (Davis, *Healthcare
+Requirements for Emergency Access*, Department of Veterans Affairs for HL7
+Security, 2009, §4.1, read verbatim from the HL7 public document centre copy
+archived 2026-01-19). It is the only figure found for opening a patient's
+record: EHR-S FM, E2147, PASS AC, PSIM and NIST SP 1800-3 require a limit
+without setting one, and Yale's HIPAA procedure gives "8 hours or 1 day" for
+pre-staged emergency accounts, a different mechanism. The same paper says a
+clinician who saw a patient in an emergency keeps a legitimate need to know
+about that patient afterwards (§4.1); in scarab a clinician already sees every
+ordinary chart, so this matters only for registration and restricted records. The log entry carries the reason, the lead
 sees each one, and the person is reminded that it was logged. This follows
 EHR-S FM TI.1.3.1 ("single patient" category, time limit, reason, after-action
 report) and is what HL7 calls break-glass (PASS AC glossary; E2147 uses the
@@ -317,8 +326,12 @@ How it works, and where each part comes from:
   if the log cannot be written, an emergency opening still goes ahead and the
   failure is shown and flagged. Normal access whose log fails is refused
   (PASS AC §2.6.2.3.1 and its Appendix C on obligations done with the action).
-- **The lead reviews each opening** within a set time after it. The time is
-  Grey's to set (PASS AC Appendix C allows a "relative deadline").
+- **The lead is told at once and reviews afterwards.** The VA paper asks for
+  immediate notice to the security officer naming the user, the place and
+  the patient (EMERG007, §4.1), and a debrief of the clinician after the
+  emergency (§3.2 case a); Epic sites send the compliance office a message
+  (University of Iowa Epic support pages). Scarab shows the lead each opening
+  as it happens and the lead clears it at the end-of-shift handover.
 
 ### The log of who looked
 
@@ -463,21 +476,52 @@ Out of scope here, but the reading turned these up and §7.12 must answer them:
 - **Hiding even the visit.** A patient may ask that even the fact of a visit
   be hidden (PASS AC ACFW-1.4.4.2). That conflicts with the safety marker.
 
+## Settled from the sources (2026-12-05)
+
+These were open questions for Grey; the guidelines answer them.
+
+1. **Nurses and doctors.** Not separate roles. What a person may do comes
+   from their own licence and scope of practice: every team member holds a
+   current licence for the tasks assigned, and the team leader knows each
+   person's scope of practice (WHO, *Classification and Minimum Standards for
+   Emergency Medical Teams*, 2021, professional licensing standards 26 and
+   28); prescriptions carry the prescriber's name and signature (§5.1.23). So
+   scarab keeps one Clinician role and adds two permissions the lead grants
+   per person from their licence: *sign an order or prescription*, and
+   *prescribe controlled medicines*. Anyone in the Clinician role may write an
+   order for a named clinician to sign, as a nurse writes a verbal order for
+   the physician to countersign (HL7 HACC scenarios SOE-005, POE-017/018;
+   RBAC R2 §2, create separate from sign). An emergency never adds the right
+   to prescribe: "In no case does this suggest a change in fundamental
+   security policies that would allow, for example, persons who would not
+   normally possess authorizations to prescribe narcotics to do so" (Davis
+   2009, Introduction).
+2. **Registration entering orders in a surge.** Yes, for a named clinician
+   who is present and calling them out, who signs them; never controlled
+   medicines. Four sources describe the same thing: the VA paper's ED case
+   where clerks are "deputized" to enter the one doctor's orders, with
+   controlled substances still needing the doctor's own credential (Davis
+   2009, §3.2 case a); a ward clerk entering and releasing orders during a
+   code (HL7 HACC scenario SOE-008); PASS AC §2.3.5; and Yale's HIPAA
+   break-glass procedure ("an administrative assistant is entering orders
+   during an emergency"). Each such order is logged with both people.
+3. **The time limit.** Until sign-out, at most 72 hours (above).
+4. **A site-wide emergency mode.** Not built. The sources describe it as a
+   hospital switching from normal to emergency running: changing the access
+   rules, provisioning outside staff fast, notifying authorities, raising
+   auditing (Davis 2009, §3 and the Katrina use case; PASS AC use case AC-1;
+   NIST SP 1800-3 "dynamic access"). Scarab runs only in emergencies, so its
+   ordinary rules are already those: the lead adds arriving staff on the
+   phone, registration may enter orders for a present clinician, every read
+   is logged. This is our conclusion from those sources, not a source's
+   ruling.
+
 ## Open
 
-1. Whether nurses and doctors differ in what they may *do* (for example,
-   prescribing). This proposal treats all clinicians alike. If they differ,
-   the standard seam is writing an order versus signing it (HL7 RBAC R2 §2).
-2. Whether registration may enter orders for a named clinician in a surge,
-   the clinician signing later (PASS AC §2.3.5 describes exactly this).
-3. The emergency time limit (60 minutes is a placeholder), and how soon the
-   lead must review each opening.
-4. Whether scarab needs a site-wide emergency condition the lead declares,
-   separate from one person's emergency opening.
-5. Who reviews the lead: the HIPAA security official, not yet named.
-6. One identity per person across phones (work item, design open).
-7. Getting each phone's log to the site server (fhirant work item).
-8. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
+1. Who reviews the lead: the HIPAA security official, not yet named.
+2. One identity per person across phones (work item, design open).
+3. Getting each phone's log to the site server (fhirant work item).
+4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
    puts permissions and policy. Not read; no copy yet.
-9. PSIM's patient-held keyword, a secret the patient gives to grant temporary
+5. PSIM's patient-held keyword, a secret the patient gives to grant temporary
    access (use case P.12). Noted only.
