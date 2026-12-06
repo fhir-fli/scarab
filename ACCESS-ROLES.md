@@ -574,15 +574,42 @@ These were open questions for Grey; the guidelines answer them.
    is logged. This is our conclusion from those sources, not a source's
    ruling.
 
+5. **The patient opens her own restricted record for this clinician.** Yes,
+   as a second way in, separate from the emergency opening. HL7's consent use
+   case "Patient provides verbal Privacy Consent at point of service" (HL7
+   wiki *Consent Directive Use Cases*, read via the Internet Archive
+   2026-12-05; it is the source of PSIM's use case P.12, which originated in
+   Canada) runs: the clinician is refused and told more is held back; asks
+   the patient what kind of information it is; explains why it is needed;
+   the patient agrees out loud; the clinician picks the override reason
+   "Patient has provided express Privacy Consent for the temporary
+   disclosure"; if the patient set a keyword earlier, she types it herself,
+   hidden as she types; the opening is logged. Only that clinician sees it;
+   it lasts for a period set by local law and policy, then the record is
+   hidden again; the use case says rules are needed on copying what was
+   shown. This fits WHO 2020's rule that the survivor decides who sees her
+   record. In scarab: the keyword is offered, never required, when the
+   restriction is set (PSIM §5.8.1, `keywordDigitalId`, "may be used");
+   it is stored like a PIN, never in plain text; the log entry carries the
+   consent reason instead of the emergency reason; it lasts until sign-out,
+   at most 72 hours, the same limit as an emergency opening (ours: the use
+   case leaves the length to local policy); the "do not pass it on" reminder
+   is shown as in an emergency opening. The keyword is checked on the
+   protection phone that holds the record, since that is where the
+   restriction lives (SECURITY-MODEL §4.2).
+
+## Designed, not built
+
+- One identity per person across phones (team id in
+  `Practitioner.identifier`, carried to each phone, named in every log entry).
+- Each phone's log to the site server (IHE ITI-20 FHIR Feed, add-only, own
+  device only): fhirant and scarab.
+- The patient's keyword and consent opening (settled item 5).
+
 ## Open
 
 1. Who reviews the lead: the HIPAA security official, not yet named.
-2. One identity per person across phones: designed (team id in
-   `Practitioner.identifier`, carried to each phone, named in every log
-   entry); to build.
-3. Getting each phone's log to the site server: designed (IHE ITI-20
-   FHIR Feed, add-only, own device only); to build in fhirant and scarab.
-4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
+2. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
    puts permissions and policy. No copy found yet (Grey searched, 2026-12-05).
    Second-hand only: its author's 2020 slides to the HL7 Security Work Group
    name four kinds of policy in ISO 22600-2: authorisation, delegation,
@@ -592,5 +619,3 @@ These were open questions for Grey; the guidelines answer them.
    clinician's orders is delegation; the log is an obligation; "do not pass
    it on" after an emergency opening is a refrain. The standard's own text
    is still to be checked.
-5. PSIM's patient-held keyword, a secret the patient gives to grant temporary
-   access (use case P.12). Noted only.
