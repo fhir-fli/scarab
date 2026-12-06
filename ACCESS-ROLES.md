@@ -433,9 +433,16 @@ Out of scope here, but the reading turned these up and §7.12 must answer them:
   storing it (SECURITY-MODEL §4.2 rule 2), logs who received it, who holds
   it, when and why (42 CFR 2.51), and reminds the reader not to pass it on
   (164.522(a)(1)(iv)). Medicines and injuries she agrees to have in the
-  ordinary record go there, so the ordinary interaction checks see them. What
-  the screen offers when she cannot be asked (unconscious, a child) is not
-  settled by any source read; it goes to OpenEvidence with these sources.
+  ordinary record go there, so the ordinary interaction checks see them.
+  When she cannot be asked, the marker stays hidden and a designated
+  protection-role clinician decides, in writing; a lawful surrogate may decide
+  if not the suspected perpetrator (45 CFR 164.502(g)(5)); an adolescent who
+  can consent to the care answers herself; a younger child's non-offending
+  caregiver decides with the child's assent, and the marker never shows where
+  a caregiver can see it. Emergency care meanwhile gets a direct handover from
+  the designated clinician (OpenEvidence ruling 2026-12-05, PROCESS-EVIDENCE
+  §11). One marker for every restricted category, so it does not name the
+  category (Davis §4.5).
   Epic's break-the-glass, as health systems describe it publicly (University
   of Iowa Epic support pages; AMA, *Debunking Regulatory Myths: "Break-the-Glass"
   EHR Functionality*, 2025, read verbatim), asks a user outside the care team
