@@ -72,6 +72,24 @@ void main() {
       expect(PersonId.parse('urn:oid:1.2.3'), isNull);
     });
 
+    test('refuses a UUID Scarab does not make', () {
+      // Nil and Max UUIDs (RFC 9562 §5.9, §5.10).
+      expect(PersonId.parse('00000000-0000-0000-0000-000000000000'), isNull);
+      expect(PersonId.parse('ffffffff-ffff-ffff-ffff-ffffffffffff'), isNull);
+      // Version 1, RFC 9562 Figure 4's example.
+      expect(
+        PersonId.parse('urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6'),
+        isNull,
+      );
+      // Version 4 with a variant other than the RFC's (first digit c).
+      expect(PersonId.parse('3f2a9c1e-5b7d-4e8f-ca0b-1c2d3e4f5a6b'), isNull);
+      // What generate makes is always taken back.
+      for (var i = 0; i < 200; i++) {
+        final id = PersonId.generate();
+        expect(PersonId.parse(id), id);
+      }
+    });
+
     test('is written as FHIR asks for a URI identifier', () {
       final i = PersonId.identifier(_known).toJson();
       expect(i, {'system': 'urn:ietf:rfc:3986', 'value': _known});
@@ -123,7 +141,7 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _phone(rig);
       final mine = _in(c).account.personId;
-      expect(
+      await expectLater(
         () => _ctl(
           c,
         ).addAccount(name: 'Achieng again', pin: otherPin, personId: mine),
@@ -137,7 +155,7 @@ void main() {
     test('a code that is not a person id adds nobody', () async {
       final rig = await SessionRig.create();
       final c = await _phone(rig);
-      expect(
+      await expectLater(
         () => _ctl(
           c,
         ).addAccount(name: 'Okello', pin: otherPin, personId: 'not a code'),

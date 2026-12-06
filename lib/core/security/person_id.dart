@@ -30,8 +30,13 @@ abstract final class PersonId {
 
   static const _prefix = 'urn:uuid:';
 
+  // Only the kind [generate] makes: version 4 (RFC 9562 §5.4, the "ver"
+  // field is 0b0100) with the RFC variant (§4.1, "var" is 0b10, so the
+  // first digit of the fourth group is 8, 9, a or b). Any other UUID, the
+  // all-zero Nil UUID (§5.9) and the all-f Max UUID (§5.10) included, was
+  // not made by Scarab and is no person's code.
   static final _uuid = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
   );
 
   static final _random = Random.secure();
@@ -48,7 +53,7 @@ abstract final class PersonId {
 
   /// [input] as a person id, from a scanned code or typed by hand: with or
   /// without `urn:uuid:`, any case, spaces around it ignored. Null when it
-  /// is not a UUID.
+  /// is not a version 4 UUID.
   static String? parse(String input) {
     var s = input.trim().toLowerCase();
     if (s.startsWith(_prefix)) s = s.substring(_prefix.length);
