@@ -194,8 +194,11 @@ Three label rules follow from the sources:
   record on a real phone can never be taken for a real one (FHIR R6 snapshot
   security-labels page).
 
-Do not cite the old "Break the Glass" section of the FHIR security-labels
-page: the R6 snapshot removed it (issue FHIR-53885) as not labelling guidance.
+The "Break the Glass" section left the FHIR security-labels page in the R6
+snapshot and moved to the security page, §6.1.0.10 (issue FHIR-53885; read
+2026-12-05 at build.fhir.org/security.html, build of 2026-12-02). It defines
+no policy, only what each system must settle: when and how break-glass starts,
+that it is authorised, and that it is logged.
 
 **Enforced:** in one place. Every read and write scarab makes already goes
 through one class, `FhirStore` (`lib/core/fhir/fhir_store.dart`); screens
@@ -292,9 +295,21 @@ How it works, and where each part comes from:
   changes the rules for everyone. HL7 keeps them as two fields (PASS AC
   use case AC-1 and Table 12). This proposal builds only the first. Whether
   scarab needs the second is open.
-- **Coded as emergency treatment.** The log entry's purpose of use is HL7's
-  `ETREAT`, the code the Security Work Group's Data Access Policies draft uses
-  for break-glass; a normal opening is `TREAT`.
+- **Logged the way FHIR's own example logs it.** The published example
+  `AuditEvent/example-breakglass-start` (R5 and R6 examples, diffed from the
+  examples zip) records the start as a "Security Alert" (DICOM 110113) of
+  subtype "Emergency Override Started" (DICOM 110127), with purpose
+  `ETREAT` (emergency treatment). Its text says a second entry marks the end
+  when the system can tell it ended; ours can, at the time limit or sign-out,
+  so the end is logged too. Each chart read inside the opening is an ordinary
+  read entry with purpose `ETREAT`; outside it, `TREAT`. The Data Access
+  Policies draft uses `ETREAT` the same way. Scarab is on R4B, where the
+  purpose goes in `AuditEvent.purposeOfEvent`; R4B publishes no break-glass
+  example, so the R5 one is the model.
+- **The screen says break-glass is possible.** When a chart is outside
+  someone's role, the refusal says more is available by emergency opening,
+  as FHIR's example `OperationOutcome/break-the-glass` does (issue code
+  `suppressed`, reason `BTG`).
 - **PIN again.** Opening asks for the person's PIN, so a phone left signed in
   cannot be used for it. This is ours, by analogy with step-up sign-in for
   risky actions (NIST SP 1800-3 Vol C §2.8).
