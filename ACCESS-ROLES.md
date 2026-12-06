@@ -324,39 +324,41 @@ Rules that come with the roles:
   administrator bind a method on the person's behalf. The CSP (credential
   service provider) is the service that issues and checks sign-ins.
 
-  That model needs a CSP that both phones can reach. Offline, a phone
-  cannot check a code another phone made. This design therefore refuses a
-  bad code when the site server is reachable, and flags it afterwards when
-  it is not:
-  1. **Show code only for the person signed in.** Phone A shows a person's
-     code only while that person is signed in on it, having just given their
-     PIN again (an authenticated endpoint). A lead can no longer show anyone
-     else's code.
-  2. **The code is a one-time binding code.** It holds the person id, the
-     person's name, a 112-bit random secret, phone A's device id and an
-     expiry 10 minutes ahead. Phone A logs that it issued the code. Typing
-     stays possible (manual transfer is allowed), at about 23 characters.
-  3. **Phone B checks what it can.** It refuses an expired code. It shows the
-     name carried in the code, for the lead to compare with the person in
-     front of them. It logs the add with the code's secret and phone A's
-     device id.
-  4. **With the site server reachable,** phone B asks fhirant whether that
-     code was issued and is unused, and refuses the add if not. fhirant then
-     acts as the CSP.
-  5. **Offline,** the add goes ahead. When both phones' logs reach fhirant
-     (the log feed, fhirant #145), an add whose secret matches no issued code
-     is flagged for the lead's review. This finds misuse after the fact; it
-     does not prevent it.
-  6. **Notice to the person (§4.1.2, SHALL).** At their next sign-in on
-     phone A, or on any phone once sync carries the log, the person sees "You
-     were added to phone B at [time] by [lead]", with a way to say it was not
-     them.
+  How it works in Scarab. Person 1 is on Phone A and is being added to
+  Phone B. fhirant, the site server, is normally always running, so it does
+  the checking; the offline path is only a backup.
+  1. Person 1 is signed in on Phone A and taps "Add me to another phone".
+  2. Phone A asks for their PIN or password again, or their fingerprint or
+     face if they turned that on. This shows it is Person 1 and not whoever
+     picked the phone up.
+  3. Phone A shows a QR code on its screen. Inside is plain text, not a hash:
+     Person 1's person id, their name, a long random number used once (112
+     bits), and a time 10 minutes ahead. At the same moment Phone A tells
+     fhirant "I made this number for Person 1".
+  4. On Phone B, a lead is signed in: the team member allowed to add people
+     on Phone B (Scarab already requires one for adding). They tap Add
+     person, then "Already signs in on another phone?", and point Phone B's
+     camera at Phone A's screen. Nothing passes between the phones over the
+     network.
+  5. Phone B asks fhirant whether Phone A made this number for Person 1, and
+     whether it is unused and under 10 minutes old. If yes, fhirant marks it
+     used. If not, Phone B refuses.
+  6. Phone B shows Person 1's name from the code, and the lead checks it
+     against the person standing there. Person 1 sets their PIN or password
+     for Phone B. Both phones log it.
+  7. The next time Person 1 signs in on Phone A, it tells them: "You were
+     added to Phone B at [time] by [lead's name]", with a way to say it was
+     not them.
+
+  Backup, if fhirant cannot be reached: Phone B checks only the 10 minutes,
+  adds the person, and fhirant flags the add later if Phone A never made
+  that number.
 
   Typing a bare person id is removed. The person id stays public; the
   binding code is the evidence the person took part.
-  Work items: steps 1–3 and 6 on phone A (scarab, now); step 4 (fhirant
-  endpoint plus scarab, needs the phone-to-server sign-in in fhirant's
-  plan); step 5 (fhirant, with the log feed).
+  Work items: steps 1–4, 6 and 7 (scarab); the check in step 5 and the
+  later flag (fhirant, which needs the phone-to-server sign-in in fhirant's
+  plan).
 - **People who arrive mid-response.** Volunteers arriving after setup are the
   "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). The lead adds
   them on the phone, as today; no outside directory is needed offline.
