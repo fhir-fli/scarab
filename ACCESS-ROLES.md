@@ -260,10 +260,47 @@ Rules that come with the roles:
   print or export; when one is built it gets its own permission and its own
   log entry (E2147 lists print and copy among the actions to log).
 - **One person, one identity, on every phone.** Today the same clinician on
-  three phones has three unrelated accounts, so the log cannot follow one
-  person across phones. A person needs one identifier that every phone and the
-  server share, and removing them must remove them everywhere (ISO/IEC 19941
-  §5.3.3; found by Grey's HIPAA review, 2026-12-05). Work item; how is open.
+  three phones has three unrelated accounts: adding a person creates a
+  Practitioner with a name and the store's own id, and nothing else
+  (`lib/core/security/session.dart`, `_newAccount`), so the log cannot follow
+  one person across phones (found by Grey's HIPAA review, 2026-12-05). What
+  the sources ask:
+  - HIPAA requires a unique name or number "for identifying and tracking user
+    identity" (45 CFR 164.312(a)(2)(i), already cited in the code); one
+    person tracked across phones needs one number, not three.
+  - FHIR puts the user's id in the log entry's `agent.who.identifier`: "Where
+    a User ID is available it will go into who.identifier" (R4B
+    AuditEvent.agent.who, comment, read from `profiles-resources` in the
+    hl7.fhir.r4b.core 4.3.0 package). IHE BALP's examples carry it as the
+    issuer plus the user's id (`ex-auditBasicReadOServer`).
+  - The person's record carries "an identifier that applies to this person in
+    this role" (R4B Practitioner.identifier), and FHIR's Person resource
+    links records "that concern the same actual person" (Person.link), for
+    copies made before the phones knew of each other.
+  - Identifiers must be stable across systems, and removing a person must
+    remove them everywhere (ISO/IEC 19941 §5.3.3); a phone that is offline
+    keeps the person until it next updates, a risk to weigh (NIST SP 800-162
+    §3.3.1).
+  - Every team member is licensed for their tasks (WHO EMT standards 2021,
+    standard 26), and the sign and prescribe permissions come from that
+    licence (settled below).
+
+  **Design.** The first phone a person is added on gives them a team id, a
+  random identifier under the team's own identifier system, written to
+  `Practitioner.identifier` with their licence number and issuing authority
+  beside it. Adding the same person to another phone starts from that team
+  id (shown as a QR code on the first phone, or typed), so every phone's
+  Practitioner carries the same identifier, and every log entry names the
+  person by it in `agent.who.identifier`. Two copies made before that (for
+  example, a phone that was offline) are joined by the identifier when the
+  phones meet, with a Person record linking them. The search for "everything
+  one person opened" runs on the identifier, so it works across phones
+  before any sync. Removing a person sets `Practitioner.active` to false;
+  each phone then disables that person's account the next time it hears of
+  it, and until sync exists the lead removes them on each phone. The QR
+  hand-over and the join are ours; the identifier, its place in the log and
+  the Person link are the standards'. Work items: the identifier and QR
+  (scarab), the join (scarab, with sync).
 - **People who arrive mid-response.** Volunteers arriving after setup are the
   "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). The lead adds
   them on the phone, as today; no outside directory is needed offline.
@@ -519,7 +556,9 @@ These were open questions for Grey; the guidelines answer them.
 ## Open
 
 1. Who reviews the lead: the HIPAA security official, not yet named.
-2. One identity per person across phones (work item, design open).
+2. One identity per person across phones: designed (team id in
+   `Practitioner.identifier`, carried to each phone, named in every log
+   entry); to build.
 3. Getting each phone's log to the site server (fhirant work item).
 4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
    puts permissions and policy. No copy found yet (Grey searched, 2026-12-05).
