@@ -394,10 +394,31 @@ How it works, and where each part comes from:
   line 21, `syncSkippedTypes`: clients may not write them, and copying them
   would loop). So a lost phone takes its log with it, and nobody off the phone
   can review it, which HIPAA's activity review needs (164.308(a)(1)(ii)(D)).
-  E2147 also wants the log kept as long as the record. Getting logs off each
-  phone to the site server, without letting clients write audit records, is a
-  fhirant work item. The earlier draft said the log synced like the records;
-  that was wrong.
+  E2147 also wants the log kept as long as the record. The earlier draft said
+  the log synced like the records; that was wrong.
+
+  **How it should leave the phone.** IHE already defines this: the Record
+  Audit Event transaction (IHE RESTful ATNA, ITI-20, FHIR Feed, read from the
+  CI build 2026-12-05). The phone is the "Secure Application"; the site
+  server is the "Audit Record Repository". The phone sends its waiting log
+  entries as one batch Bundle of AuditEvent creates (POST only); the server
+  "shall validate" each, keeps those it does not discard, and makes them
+  searchable (ITI-81). The server answers each entry, and "it is up to the
+  client to decide what to do with failures"; ours keeps any entry not
+  accepted and sends it again next time. ITI-20 recommends TLS because log
+  entries carry patient information, and calls the server's log store "a
+  high value target"; fhirant already serves TLS.
+
+  This sits beside fhirant's rule that no client may write an AuditEvent
+  (`request_authorization.dart`, "nobody it records may write it"), and does
+  not break its purpose: the feed only ever adds. It accepts create, never
+  update, patch or delete; it accepts an entry only when its `source.observer`
+  is the device that is signed in to send it, so a phone can report only its
+  own log; and the server writes its own entry for each batch received. A
+  copy a phone sent is never changed afterwards, so the phone cannot rewrite
+  history it has already handed over. Entries stay on the phone until the
+  server has accepted them. Work items: the feed endpoint (fhirant), the
+  sender (scarab).
 - **It reveals who looked at whom,** but every phone already holds the charts
   themselves. The log of restricted records stays restricted (SECURITY-MODEL
   §4.2 rule 3a, settled).
@@ -559,7 +580,8 @@ These were open questions for Grey; the guidelines answer them.
 2. One identity per person across phones: designed (team id in
    `Practitioner.identifier`, carried to each phone, named in every log
    entry); to build.
-3. Getting each phone's log to the site server (fhirant work item).
+3. Getting each phone's log to the site server: designed (IHE ITI-20
+   FHIR Feed, add-only, own device only); to build in fhirant and scarab.
 4. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
    puts permissions and policy. No copy found yet (Grey searched, 2026-12-05).
    Second-hand only: its author's 2020 slides to the HL7 Security Work Group
