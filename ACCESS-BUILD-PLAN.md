@@ -5,8 +5,12 @@ by format, analyze and the whole test suite, with a test seen failing first.
 
 ## Step 1. One identity per person (scarab)
 - `lib/core/security/session.dart` `_newAccount`: the new Practitioner gets
-  `identifier` = a random team id under the team's identifier system; a
-  licence number and issuer, when entered, go in a second identifier.
+  `identifier` = a random team id under the team's identifier system. The
+  Practitioner travels with the charts once sync exists (fhirant skips only
+  AuditEvent and Subscription), so the licence number and issuer stay off it:
+  they are kept with the account on the phone where the lead entered them,
+  and on the site server once there is one. Sign-in data never leaves the
+  phones the person is added to.
 - `lib/core/security/sign_in_audit.dart`, `recovery_audit.dart`:
   `agent.who.identifier` = the team id, beside the existing reference.
   `source.observer` today is display text only ("Scarab on this device");
