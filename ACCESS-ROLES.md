@@ -436,9 +436,14 @@ Out of scope here, but the reading turned these up and §7.12 must answer them:
   ordinary record go there, so the ordinary interaction checks see them. What
   the screen offers when she cannot be asked (unconscious, a child) is not
   settled by any source read; it goes to OpenEvidence with these sources.
-  Epic shows a restricted-record warning and asks for a reason before
-  opening, which is the same pattern; that is one system's practice, not a
-  source.
+  Epic's break-the-glass, as health systems describe it publicly (University
+  of Iowa Epic support pages; AMA, *Debunking Regulatory Myths: "Break-the-Glass"
+  EHR Functionality*, 2025, read verbatim), asks a user outside the care team
+  for a reason and their password again, and alerts the compliance office;
+  that is our design. The AMA sheet also says the HIPAA Privacy Rule "does
+  not specifically require" break-the-glass, and advises enabling it only for
+  patients who asked for a restriction, which matches making the marker the
+  survivor's choice.
 - **One level.** Davis §4.5 recommends a single "Restricted" label for all
   protected categories.
 - **Who may label.** Anyone may mark a record more restricted without reading
