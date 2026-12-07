@@ -1,8 +1,8 @@
 # Sync plan: every phone and the site server hold the same records
 
-Status: **plan, waiting for Grey's go.** Nothing here is built yet. The
-fhirant items need Grey's go too, because fhirant is another session's
-repository.
+Status: **approved by Grey 2026-12-06; being built.** fhirant: F1 merged
+(#148); field stamps, the later save winning (#149); one-scan join (Grey
+2026-12-07, branch phone-join).
 
 ## What a person sees
 
@@ -153,3 +153,43 @@ last time, and one fixed rule for a clash. They differ in the clash rule:
 No Drift or Dart package was found that merges inside a stored record:
 `sqlite_crdt`/`drift_crdt` keep the newer whole row; PowerSync, Couchbase
 Lite and SQLite Sync each need their own server.
+
+## OpenEvidence ruling, 2026-12-07
+
+Asked: how offline health record systems settle two devices changing one
+record, harm reports, guidelines, a 5-minute clock limit; and how the Red
+Cross Red Crescent Health Information System (RCHIS) does it. Answer, in
+short (citations are OpenEvidence's; abstracts checked: Clarke 2015, PMID
+25095271; Vos 2020, PMID 32698807, whose abstract does not mention record
+locking, so that claim is unchecked):
+
+- No study compares clash rules for offline health records, and no
+  guideline requires or forbids settling them automatically. FHIR leaves
+  the policy to the implementer.
+- Per-field later-save-wins is acceptable for single-valued demographic
+  and administrative fields. Unsafe in four cases:
+  1. lists (allergies, medicines, problems): each entry its own record;
+     removal a status change, never a delete;
+  2. fields that only make sense together (dose, unit, route,
+     frequency): merge as one unit;
+  3. "no known allergies" against a new allergy: the positive entry wins
+     and is flagged for review;
+  4. events and notes (vitals, administrations, free text): append-only;
+     duplicates (two records of one dose) need a visible flag.
+- A clash on a safety-critical field should leave a visible, non-blocking
+  marker that a value was superseded. History alone alerts nobody.
+- No harm report is specific to sync overwrites; the hazard class is real
+  (Martin 2019: 2,627 health IT incidents, 4% moderate, 1% severe harm).
+  A silent overwrite is unlikely to be reported. It belongs in the hazard
+  log (DCB0129 / ISO 14971).
+- Clock: 5 minutes is generous for drift (50 ppm quartz takes about 69
+  days) and right as a gate against wrong settings. But refusing strands
+  records on one phone; safer to accept them with a time-quality flag and
+  let that device win no clash (Clarke 2015 frames timestamp quality).
+  Also: a clock wrong during offline work and fixed before sync passes the
+  check; log time elapsed since last server contact. The site server, a
+  phone, needs a trusted time source.
+- RCHIS: only the 2024 paper (PMID 38589881); it does not describe its
+  clash rule, the local server's backup, or the platform beyond Azure. The
+  authors or the IFRC are the source. The MSF Ebola paired tablet/paper
+  check (85% agreement) is a model for checking sync integrity.
