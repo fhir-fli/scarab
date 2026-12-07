@@ -193,3 +193,26 @@ locking, so that claim is unchecked):
   clash rule, the local server's backup, or the platform beyond Azure. The
   authors or the IFRC are the source. The MSF Ebola paired tablet/paper
   check (85% agreement) is a model for checking sync integrity.
+
+## Decided 2026-12-07 (Grey), from the ruling and other systems
+
+- **Clinical records are decided whole.** Only Patient, Practitioner,
+  Organization and Location merge field by field; for every other type the
+  later save's whole record is kept, the other kept in history. Built:
+  fhirant branch phone-join.
+- **Orders are never edited in place.** A change, renewal or stop is a new
+  MedicationRequest that replaces the old one (`priorPrescription`; FHIR
+  request.html: a replaced request "is no longer in force and should have a
+  status of completed or cancelled"). This is OpenMRS's rule, in its source:
+  "Cannot edit an existing order, you need to revise it instead"; "Cannot
+  stop an order that is already stopped, expired or voided"; "Cannot have
+  more than one active order for the same orderable and care setting at
+  same time". Two phones changing one order then add records and overwrite
+  nothing; two active orders show through the duplicate-order check, as
+  they would if two clinicians ordered at once online. No review queue.
+  Applies when Scarab builds orders.
+- **A phone whose clock is more than 5 minutes ahead is not refused.** Its
+  records are kept, their time marked untrusted, and they win no clash.
+  Built: fhirant branch phone-join.
+- Not yet built: logging time since last contact with the site, to catch a
+  clock wrong during offline work and fixed before sync (OpenEvidence).
