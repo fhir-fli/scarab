@@ -37,10 +37,18 @@ Scarab.
   This is what Simple, SORMAS and DHIS2 do. A download never overwrites a
   change Phone A has not sent yet: the merge keeps both, by the rule in
   step 5.
-- Phone A also syncs when the app opens and, in the background, every 15
-  minutes, the shortest repeat Android allows for background work. This
-  catches anything missed while it was disconnected, because a message
-  sent while a phone is disconnected is not kept for it.
+- There is no timer. Phone A keeps its connection to the server open and
+  listens, in the background too, through a foreground service (the
+  notice Android requires), as fhirant's server already does. It catches
+  up only on an event: the connection opening again, the app opening, or
+  a numbered message arriving with a gap before it (a message sent while
+  a phone is disconnected is not kept for it).
+- Android may still kill a background app. fhirant measured this on a
+  OnePlus (Android 16, `tool/background_survival/RESULTS.md`): plugged in,
+  never killed; unplugged and not locked in Recents, killed 5-7 minutes
+  later in 3 of 4 runs; locked in Recents, alive in both runs (36 and 69
+  minutes). After a kill, the phone catches
+  up when it reconnects. Battery cost of an open connection: unmeasured.
 
 ## What is not copied
 
@@ -93,7 +101,7 @@ device.
 |---|---|
 | S1 | Depend on `fhirant_server`, both fhirant packages pinned to one commit |
 | S2 | Join screen: site address, certificate fingerprint, the phone's sign-in (reuses fhirant #146's device identity) |
-| S3 | Sync after each save, on app open, on network return, on each live message, and every 15 minutes in the background |
+| S3 | Keep the connection open in a foreground service; send after each save; catch up on reconnect, app open, or a gap in message numbers. No timer |
 | S4 | Screens watch the store, so a record that arrives redraws them |
 | S5 | A line on screen: when the phone last reached the server, and how many changes wait to be sent |
 
