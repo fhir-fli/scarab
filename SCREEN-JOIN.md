@@ -1,0 +1,106 @@
+# Screen: join a site (deep dive)
+
+Sync plan item S2. Started 2026-12-07. Every line names its source;
+"unknown" means unknown.
+
+## 1. What this screen has to do
+
+1. A lead joins this phone to a site: scans the QR code the site's phone
+   shows, and the phone registers itself there.
+2. The camera is refused.
+3. The code is used, expired, or not a site's code.
+4. The site cannot be reached, or answers with another certificate.
+5. Already joined: which site, and when the phone last reached it (S5).
+6. Leaving a site: the site's administrator removes the phone on the site's
+   Apps tab (fhirant). Whether Scarab also needs a "leave" here: unknown.
+
+## 2. Who uses it, where
+
+- On the site: the administrator holds the site phone (fhirant), taps
+  "Add a phone", types the phone's name, and shows the QR code (built,
+  fhirant PR #154).
+- On the phone: a lead. Joining gives the phone every record of the site,
+  which is device set-up, and Grey decided 2026-11-25 that only leads do
+  device set-up ("whoever sets up the device is its lead; only leads add
+  people or reset PINs", `account_registry.dart`). Lead-only here is
+  derived from that rule.
+- Both phones are in the same room: the code is shown, not sent.
+
+## 3. Evidence
+
+**The pattern: ODK.** ODK Central's app-user QR code "contains information
+about how to find your ODK Central server" and "how to prove to the server
+that the mobile device belongs to a valid App User"
+(docs.getodk.org/central-users, read 2026-12-07). In ODK Collect: "When you
+first launch Collect, tap on Configure with QR code"; "Position the QR code
+in the center of the camera field"; then "Collect will apply the settings
+from the code and move you to the Main Menu" (docs.getodk.org/collect-connect,
+read 2026-12-07). Later: "Tap the Project icon … Tap Add project … Scan a QR
+code or tap Manually add project details" (docs.getodk.org/collect-projects).
+ODK says "Settings QR codes generally include confidential information and
+should be kept private" (docs.getodk.org/collect-import-export). ODK's pages
+do not document error messages or camera permission.
+
+**Camera permission: Android's own guidance** (developer.android.com/
+training/permissions/requesting, read 2026-12-07):
+- "Ask for a permission in context, when the user starts to interact with
+  the feature that requires it."
+- Explain first: the system dialog "doesn't say why", so explain "before
+  you call requestPermissions()".
+- If refused: "gracefully degrade", "Be specific. Don't display a generic
+  message", "Don't block the user interface", and "Don't link to system
+  settings in an effort to convince the user to change their decision."
+- Two refusals and "the user will no longer see the system permissions
+  dialog."
+
+**The code** (fhirant, built): 128 random bits, works once, lasts 10
+minutes (NIST SP 800-63A-4 §3.8 and §3.9). Too long to type, so there is no
+typed fallback for the code itself.
+
+**The scan widget**: PR #27 (one person, one id) already reads a QR code
+with `mobile_scanner` ^7.5.0 in a square, centred viewfinder with a stand-in
+for tests. The join screen uses the same widget once #27 is merged.
+
+## 4. The screen
+
+Material 3, centred column, maximum width 420, as PR #27's scan screen.
+
+| Part | Shows |
+|---|---|
+| Title | Join a site |
+| Line | "On the site's phone: Administration, Apps, Add a phone. Then scan the code it shows." |
+| Viewfinder | Square camera view; the camera starts only when this screen opens (Android: in context) |
+| While joining | "Joining {site address}…" |
+| Done | "Joined {site address}." Back to where the lead came from |
+
+Errors, each saying what to do:
+
+| Case | Message |
+|---|---|
+| Camera refused | "Scarab needs the camera to read the site's code. Without it this phone cannot join a site." No settings link (Android guidance) |
+| Not a site's code | Ignored while scanning: the camera may pass other codes |
+| Code used or expired (401) | "That code has been used or has run out. Ask for a new one on the site's phone." |
+| Certificate does not match | "The site answered with a different certificate. Do not join; tell the site's administrator." |
+| Site unreachable | "Could not reach {site address}. Check both phones are on the same network." |
+| Already registered (400) | "This phone is already registered at that site. Remove it on the site's Apps tab, then scan a new code." (the site's own answer says the same, `device_join.dart`) |
+
+Whether a wrong certificate and an unreachable site can be told apart from
+the error `SiteSync.join` raises (pinned client, `AuditForwarder.pinnedClient`):
+unknown until it is tested; if not, one message covers both.
+
+## 5. Where it lives
+
+**Recommendation:** a card on the People screen, shown to leads only,
+under the recovery-code card. That screen already holds the device's
+lead-only set-up, and the same card shows the joined site and the S5 line
+afterwards. ODK offers its scan both at first launch and later; a first-use
+offer can be added later without changing this screen.
+
+## 6. How it will be proved
+
+- Widget tests with the scanner stand-in: each row of section 4's error
+  table, seen failing first.
+- One test joins a real in-process fhirant site through `SiteSync.join`
+  with a code made by `POST /admin/device-invitations`.
+- On the emulator against a fhirant server on the same machine, then two
+  real phones on one Wi-Fi.
