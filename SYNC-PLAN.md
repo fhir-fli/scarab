@@ -1,0 +1,147 @@
+# Sync plan: every phone and the site server hold the same records
+
+Status: **plan, waiting for Grey's go.** Nothing here is built yet. The
+fhirant items need Grey's go too, because fhirant is another session's
+repository.
+
+## What a person sees
+
+The site runs fhirant on one phone, the site server. Every other phone runs
+Scarab.
+
+1. **Joining.** Phone A is set up once at the site. It learns the site
+   server's address and the fingerprint of its certificate (shown beside
+   its address on the server phone), and signs in to the server as itself,
+   the same way a phone already sends its access log (fhirant #146).
+2. **First copy.** Phone A downloads every record from the server. On a
+   929k-record store, server to server, this took 6,091 s (fhirant
+   `tool/sync_cost_2026-11-20/RESULTS.md`); a site's store will be far
+   smaller, and the phone's time is to be measured.
+3. **A save.** A nurse saves a blood pressure on Phone A. It is saved on
+   Phone A first, so the screen never waits for the network. Phone A then
+   sends it to the server straight away.
+4. **Everyone else.** The server saves it and sends the record itself to
+   every other phone that is connected (Phone B). Phone B saves it and its
+   open screens redraw. No phone waits for a timer.
+5. **Same record, two phones.** A nurse on Phone A changes a patient's
+   phone number while a clerk on Phone B changes the same patient's
+   address. Both changes are kept. If both changed the same field, the
+   later save is kept and the other value stays in the record's history.
+   Nobody is asked to choose (Grey 2026-11-19).
+
+## When the network drops
+
+- Phone A keeps working on its own copy. Its changes wait on the phone.
+- When the network comes back, Phone A sends its waiting changes first,
+  then downloads every change made since it last heard from the server.
+  This is what Simple, SORMAS and DHIS2 do. A download never overwrites a
+  change Phone A has not sent yet: the merge keeps both, by the rule in
+  step 5.
+- Phone A also syncs when the app opens and, in the background, every 15
+  minutes, the shortest repeat Android allows for background work. This
+  catches anything missed while it was disconnected, because a message
+  sent while a phone is disconnected is not kept for it.
+
+## What is not copied
+
+- **Restricted records** (sexual violence). They live on the site server,
+  one protection-role backup phone, and the cloud (SECURITY-MODEL §4.2,
+  bumblebee, Grey 2026-12-06). The server must not give them to any other
+  phone. That needs the records labelled, and the label code is not yet
+  chosen: SECURITY-MODEL §3 says only that we intend to use HL7 Data
+  Segmentation for Privacy labels. **Until a label is chosen and enforced,
+  restricted records must not be entered on a phone that syncs.**
+- **Access logs.** Each phone sends its own to the server, kept on the
+  phone until the server has it (IHE ITI-20; fhirant #146). Sync leaves
+  them alone, as it does now.
+
+## How it is built: reuse fhirant's sync, do not write a second one
+
+Scarab already keeps its records in fhirant's own store (`FhirAntDb`,
+`lib/core/fhir/fhir_store.dart`). fhirant already has a working,
+measured sync between two stores (`$sync`): it sends what changed, reads
+what the other side changed, and merges field by field. It reaches each
+side through fhirant's own request handling, and fhirant's app already runs
+that handling on a phone with no network port (`DeviceConsole`), which can
+start a sync with a token for the other server (`startSync`).
+
+So Scarab runs the same code against its own store. One merge rule, in one
+place, already tested both ways. A second sync written for Scarab would be
+a second copy of the merge rule, and the two would drift apart.
+
+**Probe, 2026-12-06** (scratch copy of Scarab at `791b72f`, not committed):
+Scarab with `fhirant_server` added, both fhirant packages pinned to the same
+fhirant commit (`97c61e3`; two different refs of one repository are
+refused by pub), resolved; `flutter analyze` found no error in `lib/`
+(five errors in three test files, which use `const` choice-type
+constructors that fhir_r4 0.15.0 removed; `main` already moved to
+fhir_r4 0.15.0 in #28); and `flutter build apk --debug` for arm64 built,
+with fhirant's Rust library (`libfhirant_crypto.so`) inside. Not run on a
+device.
+
+### fhirant work (needs Grey's go)
+
+| # | Change | Why |
+|---|---|---|
+| F1 | A phone registered at the site may get a token that reads and writes records (`system/` scopes), not only send its access log | today the device sign-in is used for `system/AuditEvent.c` only (`audit_forwarder.dart`) |
+| F2 | Live updates follow HL7's Subscriptions R5 Backport 1.1.0 for R4B: websocket bound by `$get-ws-binding-token`, the changed record inside the message (`full-resource`), every message numbered so a phone sees a gap | today fhirant sends the older R4 bare "ping" (`websocket_subscriptions.dart`); Medplum sends the record the same way |
+| F3 | The server serves restricted records only to the backup phone | SECURITY-MODEL §4.2; blocked on the label code |
+
+### Scarab work
+
+| # | Change |
+|---|---|
+| S1 | Depend on `fhirant_server`, both fhirant packages pinned to one commit |
+| S2 | Join screen: site address, certificate fingerprint, the phone's sign-in (reuses fhirant #146's device identity) |
+| S3 | Sync after each save, on app open, on network return, on each live message, and every 15 minutes in the background |
+| S4 | Screens watch the store, so a record that arrives redraws them |
+| S5 | A line on screen: when the phone last reached the server, and how many changes wait to be sent |
+
+The web build (PR #25, demonstration data only) cannot use fhirant's server
+code, which needs `dart:io`; there, sync is left out by a conditional import.
+
+## How it will be proved
+
+Each test is seen failing first. A site server and two phones, in one test
+process, each with its own store:
+
+- a record new on each phone reaches the other;
+- an edit on one phone reaches the other;
+- different fields of one record changed on two phones: both kept;
+- the same field changed on two phones: the later save kept, both ways round;
+- a delete against an edit: the later kept;
+- edits made offline on both phones, then reconnected: nothing lost;
+- a download never overwrites a change not yet sent;
+- a live message missed while disconnected is caught by the next sync;
+- (after F3) a restricted record never reaches a phone that is not the
+  backup phone.
+
+Then measured, and the numbers reported: the time from a save on Phone A to
+it showing on Phone B, on the emulator against a server in the same
+machine; then on two real phones and a server phone on one Wi-Fi.
+
+## Known risk, to measure, not decide now
+
+Every phone holds a full copy. Simple stopped putting a whole district on
+each phone when low-end phones slowed past 250 MB; a district of 50,000
+patients was 400-500 MB (simple-server `doc/arch/014-region-level-sync.md`).
+We will measure Scarab's store size and speed against record count.
+
+## What other groups do (read 2026-12-06)
+
+Every one follows the same pattern: a full or partial copy on each device,
+a list of unsent changes, send first, then download what changed since the
+last time, and one fixed rule for a clash. They differ in the clash rule:
+
+| Group | Clash rule |
+|---|---|
+| Android FHIR SDK, Simple | the whole record, newer or chosen side wins |
+| SORMAS | field by field; same field: the server wins, logged |
+| CommCare | changed fields only, in the order the server received them |
+| ODK Central | in the order received; same-time changes flagged for a person |
+| CouchDB (CHT) | one whole copy, by a fixed arbitrary rule |
+| fhirant `$sync` (ours) | field by field; same field: the later save wins |
+
+No Drift or Dart package was found that merges inside a stored record:
+`sqlite_crdt`/`drift_crdt` keep the newer whole row; PowerSync, Couchbase
+Lite and SQLite Sync each need their own server.
