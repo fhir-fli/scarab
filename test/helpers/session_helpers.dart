@@ -106,7 +106,11 @@ class MemoryKeyVault implements KeyVault {
       throw VaultFailure('$name was stored under ${made.name}');
     }
     final s = secrets[name];
-    return s == null ? null : Uint8List.fromList(s);
+    // The phone's channel hands bytes back read-only (StandardMessageCodec
+    // on the OnePlus CPH2749, 2026-12-08: wiping the store key read
+    // through a fingerprint threw "Cannot modify an unmodifiable list" and
+    // Lock did nothing). So does this stand-in.
+    return s == null ? null : Uint8List.fromList(s).asUnmodifiableView();
   }
 
   @override

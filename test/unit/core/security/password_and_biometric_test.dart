@@ -201,6 +201,27 @@ void main() {
       expect(rig.vault.reads.last, ('biometric-$id', VaultGate.biometric));
     });
 
+    test('after a fingerprint sign-in, Lock locks and wipes the key', () async {
+      // On the OnePlus (2026-12-08) Lock did nothing after a fingerprint
+      // sign-in: the store key came back read-only from the phone and
+      // wiping it threw, after the sign-out was already logged.
+      final rig = await SessionRig.create();
+      final c = await withPin(rig);
+      await ctl(c).enableBiometric();
+      final id = (state(c) as SessionUnlocked).account.id;
+      await ctl(c).lock();
+      await ctl(c).unlockWithBiometric(accountId: id);
+      expect(state(c), isA<SessionUnlocked>());
+      final key = (state(c) as SessionUnlocked).storeKey;
+      final store = (state(c) as SessionUnlocked).store;
+      await ctl(c).lock();
+      expect(state(c), isA<SessionLocked>());
+      expect(key.every((b) => b == 0), isTrue, reason: 'key wiped');
+      await ctl(c).unlock(accountId: id, pin: goodPin);
+      expect(state(c), isA<SessionUnlocked>());
+      expect(identical((state(c) as SessionUnlocked).store, store), isFalse);
+    });
+
     test('the PIN still signs in when it is on', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
