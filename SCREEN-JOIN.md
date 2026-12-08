@@ -150,14 +150,17 @@ no published incident specific to it. Safeguards it named, which the
 - the phone's times are its word, not checked.
 The other setting, "refuse", is what DHIS2 and CommCare do.
 
-Sources checked against PubMed abstracts (2026-12-08): Kenny 2020 (PMID
-32087731) does run fully offline collection and names "disaster relief
-settings". The CHEST 2014 statement (PMID 25144857) asks for "a patient
-database that can accompany each patient, and protection of patient
-privacy"; the weighing of benefit against confidentiality that
-OpenEvidence quotes is not in the abstract (full text not read). The ACP
-2015 executive summary (PMID 25581028) abstract does not mention
-provenance (full text not read).
+Sources checked (2026-12-08). Kenny 2020 (PMID 32087731, abstract): runs
+fully offline collection and names "disaster relief settings". CHEST 2014
+(PMID 25144857, full text, Grey's PDF, p. e113S): "the benefit of sending
+each patient's important information with him/her during transport
+outweighs this risk", and suggestion 13: "store health information when
+hospital systems are not available, and be able to rapidly upload and
+download clinical information once connections are re-established". ACP
+2015 (PMID 25581028, full text, Grey's PDF): "EHR systems must facilitate
+the integration of patient-generated data and must maintain the identity
+of the source", and "Systems will need to record and manage the provenance
+of all data in the clinical record along with the data". All three hold.
 
 OpenEvidence also suggested organisation-issued, signed health-worker
 credentials, so a later server can check who wrote a record. Not decided.
