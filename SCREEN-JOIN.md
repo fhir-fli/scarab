@@ -122,8 +122,46 @@ So in Scarab: choosing another main server opens that server's store
 (fhirant_db, encrypted, one file each). Changes not yet sent stay in their
 own store and go when the phone is back on that server.
 
-**Records made before a phone joined any main server: not decided**
-(Grey 2026-12-08: "I'm not sure about this one"; asked OpenEvidence).
+**Records made before a phone joined any main server: a setting on the
+main server, default "accept, held for the administrator"** (Grey
+2026-12-08: "keep this as a setting that can be changed. Some systems may
+allow it, others won't"; default from the OpenEvidence ruling below).
+
+OpenEvidence, 2026-12-08: "Accept the records, but only as quarantined,
+visibly labelled, provisionally attributed data. Neither silent merging nor
+outright refusal is the safer design." Joining before use stays the
+default way to deploy, "but a hard block is not safer for disaster relief."
+It found no WHO, HL7 or ONC guidance on records made before enrolment, and
+no published incident specific to it. Safeguards it named, which the
+"accept" setting builds:
+- the first upload after joining is held apart; the administrator accepts
+  or refuses it as one batch, and the decision goes in the audit log;
+- creates only: an update to, or an identifier clash with, a record the
+  server already has is refused;
+- each record keeps a permanent mark: made on a phone that had not
+  joined, the phone's id, the phone's time, the time received, who
+  accepted it;
+- the author stays unconfirmed until someone at the clinic confirms them
+  in person and links the phone's account to a server account;
+- duplicate-patient checks against the clinic's patients, never merged
+  automatically;
+- a clinician reviews an item before it becomes an active allergy,
+  medication, diagnosis or result; until then it shows, labelled;
+- the phone's times are its word, not checked.
+The other setting, "refuse", is what DHIS2 and CommCare do.
+
+Sources checked against PubMed abstracts (2026-12-08): Kenny 2020 (PMID
+32087731) does run fully offline collection and names "disaster relief
+settings". The CHEST 2014 statement (PMID 25144857) asks for "a patient
+database that can accompany each patient, and protection of patient
+privacy"; the weighing of benefit against confidentiality that
+OpenEvidence quotes is not in the abstract (full text not read). The ACP
+2015 executive summary (PMID 25581028) abstract does not mention
+provenance (full text not read).
+
+OpenEvidence also suggested organisation-issued, signed health-worker
+credentials, so a later server can check who wrote a record. Not decided.
+
 - The usual case: a phone joins before it is used. Settled.
 - A phone with unsent records from server A joins server B: B gets a new,
   empty store; A's records stay for A. Settled (Grey 2026-12-08).
