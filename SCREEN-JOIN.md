@@ -105,8 +105,25 @@ Scarab has no Settings screen yet; this is its first entry.
 The entry shows the main server the phone is joined to and when it last
 reached it (S5). Tapping it opens the scan.
 
-Open, being researched: what happens to the records from one main server
-when the phone joins another.
+**Moving between main servers: each one gets its own store on the phone.**
+Records from one main server never go to another. Two systems built for
+workers who move between servers do this:
+- ODK Collect keeps each project's forms and filled-in forms in its own
+  folder, `projects/<project id>/instances` (`StoragePathProvider.kt`,
+  getodk/collect master, read 2026-12-08). The docs give the reason: "An
+  enumerator working on different data collection efforts across different
+  servers" (docs.getodk.org/collect-projects).
+- DHIS2's Android app opens one database per server address and user name
+  (`MultiUserDatabaseManager.kt`, dhis2/dhis2-android-sdk, read 2026-12-08:
+  "Loads an existing database … or creates a new database", keyed by
+  `serverUrl` and `username`).
+
+So in Scarab: choosing another main server opens that server's store
+(fhirant_db, encrypted, one file each). Changes not yet sent stay in their
+own store and go when the phone is back on that server.
+
+Unknown: records a phone made before it joined any main server. Whether
+they go to the first one it joins is not settled.
 
 ## 6. How it will be proved
 
