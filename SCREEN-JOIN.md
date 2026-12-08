@@ -1,7 +1,12 @@
-# Screen: join a site (deep dive)
+# Screen: join the main server (deep dive)
 
 Sync plan item S2. Started 2026-12-07. Every line names its source;
 "unknown" means unknown.
+
+Words: "the main server" is the fhirant phone or computer that holds the
+clinic's records and that every phone syncs with. Screens never say "site"
+(Grey 2026-12-08: it reads as a website). In this document "site" still
+appears where it names code (`SiteSync`) or quotes a source.
 
 ## 1. What this screen has to do
 
@@ -67,22 +72,22 @@ Material 3, centred column, maximum width 420, as PR #27's scan screen.
 
 | Part | Shows |
 |---|---|
-| Title | Join a site |
-| Line | "On the site's phone: Administration, Apps, Add a phone. Then scan the code it shows." |
+| Title | Join the main server |
+| Line | "On the main server: Administration, Apps, Add a phone. Then scan the code it shows." |
 | Viewfinder | Square camera view; the camera starts only when this screen opens (Android: in context) |
-| While joining | "Joining {site address}…" |
-| Done | "Joined {site address}." Back to where the lead came from |
+| While joining | "Joining {main server address}…" |
+| Done | "Joined {main server address}." Back to where the lead came from |
 
 Errors, each saying what to do:
 
 | Case | Message |
 |---|---|
-| Camera refused | "Scarab needs the camera to read the site's code. Without it this phone cannot join a site." No settings link (Android guidance) |
-| Not a site's code | Ignored while scanning: the camera may pass other codes |
-| Code used or expired (401) | "That code has been used or has run out. Ask for a new one on the site's phone." |
-| Certificate does not match | "The site answered with a different certificate. Do not join; tell the site's administrator." |
-| Site unreachable | "Could not reach {site address}. Check both phones are on the same network." |
-| Already registered (400) | "This phone is already registered at that site. Remove it on the site's Apps tab, then scan a new code." (the site's own answer says the same, `device_join.dart`) |
+| Camera refused | "Scarab needs the camera to read the main server's code. Without it this phone cannot join." No settings link (Android guidance) |
+| Not a main server's code | Ignored while scanning: the camera may pass other codes |
+| Code used or expired (401) | "That code has been used or has run out. Ask for a new one on the main server." |
+| Certificate does not match | "The main server answered with a different certificate. Do not join; tell its administrator." |
+| Site unreachable | "Could not reach {main server address}. Check both phones are on the same network." |
+| Already registered (400) | "This phone is already registered there. Remove it on the main server's Apps tab, then scan a new code." (the site's own answer says the same, `device_join.dart`) |
 
 Whether a wrong certificate and an unreachable site can be told apart from
 the error `SiteSync.join` raises (pinned client, `AuditForwarder.pinnedClient`):
