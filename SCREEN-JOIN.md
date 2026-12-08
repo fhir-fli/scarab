@@ -122,8 +122,33 @@ So in Scarab: choosing another main server opens that server's store
 (fhirant_db, encrypted, one file each). Changes not yet sent stay in their
 own store and go when the phone is back on that server.
 
-Unknown: records a phone made before it joined any main server. Whether
-they go to the first one it joins is not settled.
+**Records made before a phone joined any main server: not decided**
+(Grey 2026-12-08: "I'm not sure about this one"; asked OpenEvidence).
+- The usual case: a phone joins before it is used. Settled.
+- A phone with unsent records from server A joins server B: B gets a new,
+  empty store; A's records stay for A. Settled (Grey 2026-12-08).
+- A phone used before it joined anything, then joined: open.
+
+What other systems do:
+- DHIS2 Android: "The users will need to have access to the internet for
+  the first login of each account" (docs.dhis2.org/en/use/android-app/
+  android-specific-features.html, "Offline multi-user", read 2026-12-08).
+- CommCare: "The first time you log in, you must have internet
+  connectivity" (dimagi.atlassian.net, Navigating Your CommCare Mobile App,
+  "Logging in as a Mobile User", read 2026-12-08). Offline, a forum answer
+  (forum.dimagi.com/t/using-commcare-exclusively-offline/1783, 2015) offers
+  Demo Mode, a backup image, or a local server, and says "demo users can't
+  restore cases or other persistent data".
+- ODK Collect: a server first, on first launch (above).
+- Community Health Toolkit: lists "Logging in" among the tasks that need a
+  connection (docs.communityhealthtoolkit.org, offline-first, read
+  2026-12-08); it does not say whether a first login is required.
+
+What the server can tell: everything in a phone's first upload after it
+joins was on the phone before it joined, so that upload can be held for the
+administrator to accept or refuse. What it cannot tell: who entered those
+records; the phone's accounts were made on the phone, not issued by the
+server.
 
 ## 6. How it will be proved
 
