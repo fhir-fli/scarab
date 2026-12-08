@@ -95,11 +95,18 @@ unknown until it is tested; if not, one message covers both.
 
 ## 5. Where it lives
 
-**Recommendation:** a card on the People screen, shown to leads only,
-under the recovery-code card. That screen already holds the device's
-lead-only set-up, and the same card shows the joined site and the S5 line
-afterwards. ODK offers its scan both at first launch and later; a first-use
-offer can be added later without changing this screen.
+In a Settings screen, under "Main server", shown to leads (Grey
+2026-12-08: it is changed, not set once, and people who move between
+locations connect to different servers). ODK does the same: the server is
+changed later through "Reconfigure with QR code in Project Management
+settings" (docs.getodk.org/collect-import-export, read 2026-12-07).
+Scarab has no Settings screen yet; this is its first entry.
+
+The entry shows the main server the phone is joined to and when it last
+reached it (S5). Tapping it opens the scan.
+
+Open, being researched: what happens to the records from one main server
+when the phone joins another.
 
 ## 6. How it will be proved
 
