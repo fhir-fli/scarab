@@ -199,3 +199,32 @@ server.
   with a code made by `POST /admin/device-invitations`.
 - On the emulator against a fhirant server on the same machine, then two
   real phones on one Wi-Fi.
+
+## 7. People's accounts and the main server (proposed 2026-12-08)
+
+Today a Scarab account (name, PIN) is made on the phone; the main server
+never sees it, and sync signs in as the phone. So the server knows which
+phone sent a record, but who wrote it is the phone's word.
+
+What others do and require:
+- DHIS2 Android: "The users will need to have access to the internet for
+  the first login of each account" (docs.dhis2.org, "Offline multi-user").
+  The account is the server's; the phone keeps it for offline sign-in.
+- CommCare: "The first time you log in, you must have internet
+  connectivity. CommCare will update your phone's information with the
+  server." (Navigating Your CommCare Mobile App, "Logging in as a Mobile
+  User").
+- HIPAA Security Rule, 45 CFR 164.312(a)(2)(i): "Assign a unique name
+  and/or number for identifying and tracking user identity"; 164.312(d):
+  "Implement procedures to verify that a person or entity seeking access
+  to electronic protected health information is the one claimed"
+  (law.cornell.edu, read 2026-12-08).
+- ACP 2015: "must maintain the identity of the source" (above).
+
+Proposal: each Scarab account is linked once to a server account, by that
+person signing in to the main server with their own server password while
+the phone can reach it, as DHIS2 and CommCare do for each account's first
+sign-in. After that the PIN works offline as now. A lead may still add a
+person offline (disaster use); until that person links, the records they
+write carry "author not confirmed", the same mark as records made before
+joining.
