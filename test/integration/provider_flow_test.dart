@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
-import 'package:scarab/features/patient_summary/providers/patient_summary_provider.dart';
+import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
-import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../helpers/helpers.dart';
@@ -30,7 +29,7 @@ void main() {
       );
     }
 
-    test('sign in → own lists → select patient → summary', () async {
+    test('sign in → own lists → open chart → overview', () async {
       // The real session on a real encrypted store file.
       final rig = await SessionRig.create();
       final container = rig.container();
@@ -42,7 +41,7 @@ void main() {
 
       // The device holds Achieng's list with one patient, a colleague's
       // list, and the patient's record: an active and a resolved problem,
-      // an active medication, an allergy and a heart rate.
+      // an allergy and a heart rate.
       for (final resource in <Resource>[
         buildFhirList(
           id: 'l1',
@@ -59,7 +58,6 @@ void main() {
         buildPatient(id: 'p1', mrn: 'MR-001', phone: '555-0100'),
         buildCondition(id: 'c1', patientId: 'p1'),
         buildCondition(id: 'c2', clinicalStatus: 'resolved', patientId: 'p1'),
-        buildMedicationRequest(id: 'm1', patientId: 'p1'),
         buildAllergy(id: 'a1', patientId: 'p1'),
         buildVitalSign(id: 'o1', patientId: 'p1', effective: '2026-11-09'),
       ]) {
@@ -70,24 +68,21 @@ void main() {
       final lists = await container.read(patientListsProvider.future);
       expect(lists.map((l) => l.title?.valueString), ['My Patients']);
 
-      // Select patient (simulates tapping a patient).
-      await container.read(currentPatientProvider.notifier).select('p1');
-      final selectedPatient = container.read(currentPatientProvider).value;
-      expect(selectedPatient, isNotNull);
-      expect(selectedPatient!.name?.first.family?.valueString, 'Doe');
+      // The chart reads the patient's record from the store.
+      final patient = await container.read(chartPatientProvider('p1').future);
+      expect(patient.name?.first.family?.valueString, 'Doe');
 
-      // The summary reads the patient's record from the store.
-      final problems = await container.read(activeProblemsProvider.future);
-      expect(problems.map((c) => c.id?.valueString), ['c1']);
+      final problems = await container.read(problemsProvider('p1').future);
+      expect(
+        [...problems.acute, ...problems.chronic].map((c) => c.id?.valueString),
+        ['c1'],
+      );
 
-      final meds = await container.read(currentMedicationsProvider.future);
-      expect(meds.map((m) => m.id?.valueString), ['m1']);
-
-      final allergies = await container.read(allergiesProvider.future);
+      final allergies = await container.read(allergiesProvider('p1').future);
       expect(allergies.map((a) => a.id?.valueString), ['a1']);
 
-      final vitals = await container.read(recentVitalsProvider.future);
-      expect(vitals.map((o) => o.id?.valueString), ['o1']);
+      final vitals = await container.read(vitalsProvider('p1').future);
+      expect(vitals.cells.values.map((o) => o.id?.valueString), ['o1']);
 
       // Locking takes the lists away with the store.
       await session.lock();

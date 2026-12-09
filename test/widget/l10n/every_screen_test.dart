@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,21 +11,15 @@ import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/session.dart';
-import 'package:scarab/features/allergies/screens/allergy_list_screen.dart';
-import 'package:scarab/features/allergies/widgets/add_allergy_dialog.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/chart/screens/chart_screen.dart';
+import 'package:scarab/features/chart/screens/not_built_screen.dart';
+import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
-import 'package:scarab/features/medications/screens/medication_list_screen.dart';
-import 'package:scarab/features/notes/screens/notes_list_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
-import 'package:scarab/features/patient_summary/screens/patient_shell_screen.dart';
-import 'package:scarab/features/patient_summary/screens/patient_summary_screen.dart';
-import 'package:scarab/features/problems/screens/problem_list_screen.dart';
-import 'package:scarab/features/problems/widgets/add_problem_dialog.dart';
-import 'package:scarab/features/vitals/screens/vitals_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/widgets/patient_row.dart';
@@ -147,28 +140,12 @@ Future<void> _seed(FhirStore store) async {
         clinicalStatus: s,
         displayText: 'Severe malaria with anaemia, Plasmodium falciparum',
       ),
-    for (final (i, s) in [
-      'active',
-      'on-hold',
-      'cancelled',
-      'completed',
-      'entered-in-error',
-      'stopped',
-      'draft',
-      'unknown',
-    ].indexed)
-      buildMedicationRequest(
-        id: 'm$i',
-        patientId: pid,
-        status: s,
-        text: 'Artesunate 2.4 mg/kg IV at 0, 12 and 24 hours then daily',
-      ),
-    for (final (i, c) in ['low', 'high', 'unable-to-assess'].indexed)
+    for (final i in [0, 1, 2])
       buildAllergy(
         id: 'a$i',
         patientId: pid,
         text: 'Sulfadoxine-pyrimethamine',
-      ).copyWith(criticality: AllergyIntoleranceCriticality(c)),
+      ),
     for (final (i, (loinc, name)) in [
       ('8867-4', 'Heart rate'),
       ('8310-5', 'Body temperature'),
@@ -239,13 +216,6 @@ class _Tour {
     }
     seen.add('$screen');
   }
-
-  Finder inNav(String label) => find.descendant(
-    of: find.byWidgetPredicate(
-      (w) => w is NavigationBar || w is NavigationRail,
-    ),
-    matching: find.text(label),
-  );
 }
 
 Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
@@ -366,32 +336,65 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   );
   await _until(tester, find.byType(PatientRow));
   await _tap(tester, find.byType(PatientRow));
-  await t.at(PatientShellScreen);
-  await t.at(PatientSummaryScreen);
+  await t.at(ChartScreen);
+  await t.at(OverviewScreen);
 
-  await _tap(tester, t.inNav(l.tabProblems));
-  await t.at(ProblemListScreen);
-  await _tap(tester, find.byTooltip(l.addProblemTooltip));
-  await t.at(AddProblemDialog);
-  await _tap(tester, find.text(l.cancel));
+  // The allergies pop-up, then every page of the menu.
+  await _until(tester, find.text(l.allergiesKnown(3)));
+  await _tap(tester, find.text(l.allergiesKnown(3)));
+  await t.at(ChartScreen);
+  await _tap(tester, find.text(l.allergiesViewAll));
+  await t.at(NotBuiltScreen);
+  final phone = find.byTooltip(l.chartMenu).evaluate().isNotEmpty;
+  for (final s in ChartSection.values) {
+    if (s == ChartSection.allergies || s == ChartSection.editMenu) continue;
+    if (phone) {
+      await _tap(tester, find.byTooltip(l.chartMenu));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    if (ChartSection.studies.index < s.index &&
+        s.index <= ChartSection.tracings.index &&
+        find.text(sectionLabel(l, s)).evaluate().isEmpty) {
+      await _tap(tester, find.byTooltip(l.menuStudyGroups));
+    }
+    await _tap(tester, find.text(sectionLabel(l, s)).last);
+    if (s == ChartSection.overview) {
+      await t.at(OverviewScreen);
+    } else {
+      // The page this item opens, not the one already showing.
+      await _until(
+        tester,
+        find.descendant(
+          of: find.byType(NotBuiltScreen),
+          matching: find.text(sectionLabel(l, s)),
+        ),
+      );
+      await t.at(NotBuiltScreen);
+    }
+  }
 
-  await _tap(tester, t.inNav(l.tabMeds));
-  await t.at(MedicationListScreen);
+  // The note pane, docked: every note type, each tab.
+  if (find.text(l.closeNote).evaluate().isEmpty &&
+      find.byTooltip(l.closeNote).evaluate().isEmpty) {
+    await _tap(tester, find.text(l.writeNote));
+  }
+  for (final tab in [l.tabExam, l.tabAssessmentPlan]) {
+    await _tap(tester, find.widgetWithText(Tab, tab));
+    await t.at(ChartScreen);
+  }
+  for (final (from, to) in [
+    (l.noteProgress, l.noteProcedure),
+    (l.noteProcedure, l.noteCriticalCare),
+  ]) {
+    await _tap(tester, find.text(from));
+    await tester.pump(const Duration(seconds: 1));
+    await _tap(tester, find.text(to).last);
+    await tester.pump(const Duration(seconds: 1));
+    await t.at(ChartScreen);
+  }
 
-  await _tap(tester, t.inNav(l.tabAllergies));
-  await t.at(AllergyListScreen);
-  await _tap(tester, find.byTooltip(l.addAllergyTooltip));
-  await t.at(AddAllergyDialog);
-  await _tap(tester, find.text(l.cancel));
-
-  await _tap(tester, t.inNav(l.tabVitals));
-  await t.at(VitalsScreen);
-
-  await _tap(tester, t.inNav(l.tabNotes));
-  await t.at(NotesListScreen);
-
-  await _tap(tester, find.byType(AutoLeadingButton));
-  await _until(tester, find.byType(PatientShellScreen), gone: true);
+  await _tap(tester, find.byTooltip(l.chartBack));
+  await _until(tester, find.byType(ChartScreen), gone: true);
   await t.at(PatientListHubScreen);
 
   // People: add one, set a PIN.

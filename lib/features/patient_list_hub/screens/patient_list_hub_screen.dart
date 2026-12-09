@@ -124,7 +124,7 @@ void _navigateToPatient(BuildContext context, WidgetRef ref, String patientId) {
     // Navigation is fire and forget here; the caller is a tap handler with
     // nothing to await. unawaited says so deliberately rather than leaving a
     // dropped Future that reads like an oversight.
-    unawaited(context.router.push(PatientShellRoute(patientId: patientId)));
+    unawaited(context.router.push(ChartRoute(patientId: patientId)));
   }
 }
 

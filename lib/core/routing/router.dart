@@ -1,9 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 
-// ignore: constant_identifier_names
-const PatientShellTab = EmptyShellRoute('PatientShellTab');
-
 /// The routes of a signed-in session. A new router is made at every
 /// sign-in (`app.dart`), and no route exists while the app is locked, so
 /// none needs a guard.
@@ -16,20 +13,13 @@ class AppRouter extends RootStackRouter {
       path: '/',
       initial: true,
     ),
+    // The chart (the-tinkering visit-v44): one page per menu section.
     AutoRoute(
-      page: PatientShellRoute.page,
+      page: ChartRoute.page,
       path: '/patient/:patientId',
       children: [
-        AutoRoute(
-          page: PatientSummaryRoute.page,
-          path: 'summary',
-          initial: true,
-        ),
-        AutoRoute(page: ProblemListRoute.page, path: 'problems'),
-        AutoRoute(page: MedicationListRoute.page, path: 'medications'),
-        AutoRoute(page: AllergyListRoute.page, path: 'allergies'),
-        AutoRoute(page: VitalsRoute.page, path: 'vitals'),
-        AutoRoute(page: NotesListRoute.page, path: 'notes'),
+        AutoRoute(page: OverviewRoute.page, path: 'overview', initial: true),
+        AutoRoute(page: NotBuiltRoute.page, path: ':section'),
       ],
     ),
     RedirectRoute(path: '*', redirectTo: '/'),

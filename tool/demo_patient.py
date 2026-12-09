@@ -159,6 +159,31 @@ VITALS = [
     ('10:00', '124/78', '98', '22', ('96', 'O₂'), '37.1', '5'),
     ('12:00', '128/80', '92', '20', ('97', 'O₂'), '37.0', '4'),
 ]
+def loinc(*codes):
+    return {'coding': [{'system': LOINC, 'code': c, 'display': d} for c, d in codes]}
+
+
+# The prototype shows RA or O₂. What was breathed, as US Core's pulse
+# oximetry components (3150-0 concentration, 3151-8 flow), from the notes:
+# air at 08:16 and 08:35; "15 L by mask" at 08:50; "with oxygen", flow not
+# written, at the 11:20 ward arrival that the 10:00 column copies; "2 L
+# nasal cannula" on Dec 8.
+def flow(litres):
+    c = {'code': loinc(('3151-8', 'Inhaled oxygen flow rate'))}
+    if litres is None:
+        c['dataAbsentReason'] = {'coding': [{
+            'system': 'http://terminology.hl7.org/CodeSystem/data-absent-reason',
+            'code': 'unknown'}]}
+    else:
+        # US Core 3.1.0 pulse oximetry fixes the code l/min.
+        c['valueQuantity'] = {'value': litres, 'unit': 'l/min', 'system': UCUM,
+                              'code': 'l/min'}
+    return c
+
+
+AIR = {'code': loinc(('3150-0', 'Inhaled oxygen concentration')), 'valueQuantity': {'value': 21, 'unit': '%', 'system': UCUM, 'code': '%'}}
+OXYGEN = {'08:16': AIR, '08:35': AIR, '08:50': flow(15), '10:00': flow(None),
+          '12:00': flow(2)}
 VITAL_CAT = [{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
                           'code': 'vital-signs'}]}]
 
@@ -168,8 +193,6 @@ def qty(value, unit, code):
             'system': UCUM, 'code': code}
 
 
-def loinc(*codes):
-    return {'coding': [{'system': LOINC, 'code': c, 'display': d} for c, d in codes]}
 
 
 def vital(key, hm, code, profile='bumblebee-vital-signs', **value):
@@ -181,6 +204,8 @@ def vital(key, hm, code, profile='bumblebee-vital-signs', **value):
 
 vitals = []
 for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
+    # The prototype's RA or O₂ must agree with what was breathed.
+    assert (OXYGEN[hm] is AIR) == (air == 'RA'), hm
     sys_, dia = bp.split('/')
     vitals += [
         vital(f'bp-{hm}', hm, loinc(('85354-9', 'Blood pressure panel with all children optional')),
@@ -193,12 +218,10 @@ for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
               valueQuantity=qty(hr, 'beats/minute', '/min')),
         vital(f'rr-{hm}', hm, loinc(('9279-1', 'Respiratory rate')),
               valueQuantity=qty(rr, 'breaths/minute', '/min')),
-        # RA or O₂ is all the prototype says; the flow is not recorded.
         vital(f'spo2-{hm}', hm, loinc(
             ('2708-6', 'Oxygen saturation in Arterial blood'),
             ('59408-5', 'Oxygen saturation in Arterial blood by Pulse oximetry')),
-            valueQuantity=qty(spo2, '%', '%'),
-            note=[{'text': 'room air' if air == 'RA' else 'on oxygen'}]),
+            valueQuantity=qty(spo2, '%', '%'), component=[OXYGEN[hm]]),
         vital(f'pain-{hm}', hm, loinc(('72514-3', 'Pain severity - 0-10 verbal numeric rating [Score] - Reported')),
               profile='bumblebee-pain-score', valueQuantity=qty(pain, 'score', '{score}')),
     ]

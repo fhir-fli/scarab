@@ -29,22 +29,4 @@ void main() {
       'resolved': false,
     });
   });
-
-  test('every status reads in English as its CodeSystem display', () {
-    for (final (code, display) in [
-      ('active', 'Active'),
-      ('recurrence', 'Recurrence'),
-      ('relapse', 'Relapse'),
-      ('inactive', 'Inactive'),
-      ('remission', 'Remission'),
-      ('resolved', 'Resolved'),
-    ]) {
-      expect(
-        english.conditionStatusOf(
-          buildCondition(clinicalStatus: code, patientId: 'p1'),
-        ),
-        display,
-      );
-    }
-  });
 }
