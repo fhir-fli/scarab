@@ -864,8 +864,16 @@ void main() {
           text: 'Wrong patient',
           status: DocumentReferenceStatus.enteredInError,
         ),
-        // A PDF only: listed, with nothing to read here.
-        note('pdf', date: '2026-12-01T09:00:00Z', authors: ['A', 'B']),
+        // A PDF: listed, with nothing to read here.
+        note(
+          'pdf',
+          date: '2026-12-01T09:00:00Z',
+          authors: ['A', 'B'],
+          text: '%PDF-1.4',
+          contentType: 'application/pdf',
+        ),
+        // A link only.
+        note('link', date: '2026-11-29T10:00:00Z'),
         // Opened at once, by its id (a procedure's note link).
         note('open', date: '2026-11-30T10:00:00Z', text: 'Opened by link'),
       ],
@@ -901,6 +909,12 @@ void main() {
     expect(find.text('New first'), findsOneWidget);
     expect(find.text('A; B'), findsOneWidget);
     await tester.tap(find.text('Type pdf'));
+    await tester.pumpAndSettle();
+    expect(find.text(l.notesNoText), findsOneWidget);
+    expect(find.text('%PDF-1.4'), findsNothing);
+    await tester.tap(find.text(l.notesAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type link'));
     await tester.pumpAndSettle();
     expect(find.text(l.notesNoText), findsOneWidget);
     expect(tester.takeException(), isNull);
