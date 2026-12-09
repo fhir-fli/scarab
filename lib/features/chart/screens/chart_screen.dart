@@ -1,0 +1,322 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/widgets/chart_banner.dart';
+import 'package:scarab/features/chart/widgets/write_pane.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/providers/patient_list_providers.dart';
+
+/// The pages of the chart, in menu order. Allergies is reached from the
+/// banner only.
+enum ChartSection {
+  overview,
+  notes,
+  meds,
+  history,
+  studies,
+  labs,
+  micro,
+  path,
+  imaging,
+  tracings,
+  procedures,
+  orders,
+  demographics,
+  allergies,
+  editMenu,
+}
+
+const List<ChartSection> _studyGroups = [
+  ChartSection.labs,
+  ChartSection.micro,
+  ChartSection.path,
+  ChartSection.imaging,
+  ChartSection.tracings,
+];
+
+/// The menu's groups, split by lines (Material 3 navigation drawer).
+const List<List<ChartSection>> _groups = [
+  [ChartSection.overview],
+  [ChartSection.notes],
+  [ChartSection.meds, ChartSection.history],
+  [ChartSection.studies, ChartSection.procedures, ChartSection.orders],
+  [ChartSection.demographics],
+];
+
+String sectionLabel(AppLocalizations l, ChartSection s) => switch (s) {
+  ChartSection.overview => l.menuOverview,
+  ChartSection.notes => l.menuNotes,
+  ChartSection.meds => l.menuMeds,
+  ChartSection.history => l.menuHistory,
+  ChartSection.studies => l.menuStudies,
+  ChartSection.labs => l.menuLabs,
+  ChartSection.micro => l.menuMicro,
+  ChartSection.path => l.menuPath,
+  ChartSection.imaging => l.menuImaging,
+  ChartSection.tracings => l.menuTracings,
+  ChartSection.procedures => l.menuProcedures,
+  ChartSection.orders => l.menuOrders,
+  ChartSection.demographics => l.menuDemographics,
+  ChartSection.allergies => l.sectionAllergies,
+  ChartSection.editMenu => l.menuEdit,
+};
+
+/// Widths from the prototype: phone under 600, laptop over 1024; the menu
+/// is 160 wide; the chart at most 1000 and the note pane at least 440.
+const _phone = 600.0;
+const _laptop = 1024.0;
+const _menuWidth = 160.0;
+const _chartMax = 1000.0;
+const _paneMin = 440.0;
+
+/// One patient's chart: the banner on top, the menu of pages on the left,
+/// the page, and a note pane docked beside it (laptop) or under it, never
+/// over it, so the chart can be read while writing.
+@RoutePage()
+class ChartScreen extends ConsumerStatefulWidget {
+  const ChartScreen({
+    @PathParam('patientId') required this.patientId,
+    super.key,
+  });
+
+  final String patientId;
+
+  @override
+  ConsumerState<ChartScreen> createState() => _ChartScreenState();
+}
+
+class _ChartScreenState extends ConsumerState<ChartScreen> {
+  final _scaffold = GlobalKey<ScaffoldState>();
+  // The page and the note move between layouts when the screen turns or
+  // the window is resized: the keys carry them, with what was typed.
+  final GlobalKey _pageKey = GlobalKey();
+  final GlobalKey _paneKey = GlobalKey();
+  ChartSection _section = ChartSection.overview;
+  var _studiesOpen = false;
+
+  /// Null until the first layout: the pane starts open only where it fits
+  /// beside the chart.
+  bool? _writing;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      Future.microtask(() {
+        ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
+        ref.invalidate(recentPatientsProvider);
+      }),
+    );
+  }
+
+  void _go(ChartSection s) {
+    setState(() => _section = s);
+    _scaffold.currentState?.closeDrawer();
+    unawaited(
+      AutoRouter.innerRouterOf(context, ChartRoute.name)?.replace(
+        s == ChartSection.overview
+            ? OverviewRoute()
+            : NotBuiltRoute(section: s.name),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final patient = ref.watch(chartPatientProvider(widget.patientId));
+    final width = MediaQuery.sizeOf(context).width;
+    final phone = width < _phone;
+    final laptop = width > _laptop;
+    final writing = _writing ??= laptop;
+
+    return patient.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Scaffold(
+        appBar: AppBar(leading: const AutoLeadingButton()),
+        body: Center(child: Text(l.patientLoadFailed('$e'))),
+      ),
+      data: (p) {
+        final banner = ChartBanner(
+          patient: p,
+          allergies: ref.watch(allergiesProvider(widget.patientId)),
+          onMenu: phone ? () => _scaffold.currentState?.openDrawer() : null,
+          onDemographics: () => _go(ChartSection.demographics),
+          onAllAllergies: () => _go(ChartSection.allergies),
+        );
+        final page = AutoRouter(key: _pageKey);
+        final pane = WritePane(
+          key: _paneKey,
+          onClose: () => setState(() => _writing = false),
+        );
+        final menu = _Menu(
+          section: _section,
+          studiesOpen: _studiesOpen,
+          onStudies: () => setState(() => _studiesOpen = !_studiesOpen),
+          onTap: _go,
+        );
+
+        Widget body;
+        if (laptop) {
+          final rest = width - _menuWidth;
+          final chart = writing ? math.min(_chartMax, rest - _paneMin) : rest;
+          body = Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(width: _menuWidth, child: menu),
+              SizedBox(width: chart, child: page),
+              if (writing) Expanded(child: pane),
+            ],
+          );
+        } else {
+          final column = Column(
+            children: [
+              Expanded(child: page),
+              if (writing) Expanded(child: pane),
+            ],
+          );
+          body = phone
+              ? column
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: _menuWidth, child: menu),
+                    Expanded(child: column),
+                  ],
+                );
+        }
+
+        return Scaffold(
+          key: _scaffold,
+          drawer: phone ? Drawer(child: SafeArea(child: menu)) : null,
+          body: SafeArea(
+            child: Column(
+              children: [
+                banner,
+                Expanded(child: body),
+              ],
+            ),
+          ),
+          floatingActionButton: writing
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => setState(() => _writing = true),
+                  icon: const Icon(Icons.edit),
+                  label: Text(l.writeNote),
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// The chart menu: words only, grouped by lines, the open page marked by
+/// the Material 3 drawer's pill.
+class _Menu extends StatelessWidget {
+  const _Menu({
+    required this.section,
+    required this.studiesOpen,
+    required this.onStudies,
+    required this.onTap,
+  });
+
+  final ChartSection section;
+  final bool studiesOpen;
+  final VoidCallback onStudies;
+  final ValueChanged<ChartSection> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget item(ChartSection s, {double indent = 0}) {
+      final selected = s == section;
+      return Padding(
+        padding: EdgeInsetsDirectional.only(start: 8 + indent, end: 8),
+        child: Material(
+          color: selected ? scheme.secondaryContainer : Colors.transparent,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => onTap(s),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    sectionLabel(l, s),
+                    style: TextStyle(
+                      fontWeight: selected ? FontWeight.w700 : null,
+                      color: selected ? scheme.onSecondaryContainer : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: BorderDirectional(
+          end: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (final (i, group) in _groups.indexed) ...[
+            if (i > 0) const Divider(height: 13),
+            for (final s in group) ...[
+              if (s == ChartSection.studies)
+                Row(
+                  children: [
+                    Expanded(child: item(s)),
+                    IconButton(
+                      tooltip: l.menuStudyGroups,
+                      onPressed: onStudies,
+                      icon: Icon(
+                        studiesOpen ? Icons.expand_less : Icons.expand_more,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                item(s),
+              if (s == ChartSection.studies && studiesOpen)
+                for (final g in _studyGroups) item(g, indent: 16),
+            ],
+          ],
+          const Divider(height: 13),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: IconButton(
+                tooltip: l.menuEdit,
+                onPressed: () => onTap(ChartSection.editMenu),
+                icon: const Icon(Icons.settings),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

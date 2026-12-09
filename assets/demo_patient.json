@@ -743,9 +743,23 @@
      "system": "http://unitsofmeasure.org",
      "code": "%"
     },
-    "note": [
+    "component": [
      {
-      "text": "room air"
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "3150-0",
+         "display": "Inhaled oxygen concentration"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 21,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
      }
     ],
     "category": [
@@ -1139,9 +1153,23 @@
      "system": "http://unitsofmeasure.org",
      "code": "%"
     },
-    "note": [
+    "component": [
      {
-      "text": "room air"
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "3150-0",
+         "display": "Inhaled oxygen concentration"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 21,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
      }
     ],
     "category": [
@@ -1474,9 +1502,23 @@
      "system": "http://unitsofmeasure.org",
      "code": "%"
     },
-    "note": [
+    "component": [
      {
-      "text": "on oxygen"
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "3151-8",
+         "display": "Inhaled oxygen flow rate"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 15,
+       "unit": "l/min",
+       "system": "http://unitsofmeasure.org",
+       "code": "l/min"
+      }
      }
     ],
     "category": [
@@ -1809,9 +1851,25 @@
      "system": "http://unitsofmeasure.org",
      "code": "%"
     },
-    "note": [
+    "component": [
      {
-      "text": "on oxygen"
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "3151-8",
+         "display": "Inhaled oxygen flow rate"
+        }
+       ]
+      },
+      "dataAbsentReason": {
+       "coding": [
+        {
+         "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason",
+         "code": "unknown"
+        }
+       ]
+      }
      }
     ],
     "category": [
@@ -2205,9 +2263,23 @@
      "system": "http://unitsofmeasure.org",
      "code": "%"
     },
-    "note": [
+    "component": [
      {
-      "text": "on oxygen"
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "3151-8",
+         "display": "Inhaled oxygen flow rate"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 2,
+       "unit": "l/min",
+       "system": "http://unitsofmeasure.org",
+       "code": "l/min"
+      }
      }
     ],
     "category": [

@@ -378,40 +378,6 @@
       }
     }
   },
-  "dobLabel": "DOB: {date}",
-  "@dobLabel": {
-    "description": "Date of birth, in the patient banner.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "mrnLabel": "MRN: {mrn}",
-  "@mrnLabel": {
-    "description": "Medical record number, in the patient banner.",
-    "placeholders": {
-      "mrn": {
-        "type": "String"
-      }
-    }
-  },
-  "noneRecorded": "None recorded",
-  "addItem": "Add {title}",
-  "@addItem": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "tabSummary": "Summary",
-  "tabProblems": "Problems",
-  "tabMeds": "Meds",
-  "tabAllergies": "Allergies",
-  "tabVitals": "Vitals",
-  "tabNotes": "Notes",
-  "patientTitle": "Patient",
   "patientLoadFailed": "Error loading patient: {detail}",
   "@patientLoadFailed": {
     "placeholders": {
@@ -420,68 +386,9 @@
       }
     }
   },
-  "notesTitle": "Clinical Notes",
-  "notesComing": "Coming in Phase 2 — APSO note editor.",
   "noVitals": "No vitals recorded.",
   "noProblems": "No problems recorded.",
-  "problemsActive": "Active",
-  "problemsResolved": "Resolved",
-  "addProblemTooltip": "Add problem",
-  "unknownCondition": "Unknown condition",
-  "recordedOn": "Recorded: {date}",
-  "@recordedOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "conditionStatus": "{code, select, active{Active} recurrence{Recurrence} relapse{Relapse} inactive{Inactive} remission{Remission} resolved{Resolved} other{{code}}}",
-  "@conditionStatus": {
-    "description": "Condition clinical status (CodeSystem condition-clinical, R4B).",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "addProblemTitle": "Add Problem",
-  "addProblemLabel": "Problem description",
-  "addProblemHint": "e.g. Type 2 Diabetes Mellitus",
-  "noMedications": "No medications recorded.",
-  "medication": "Medication",
-  "@medication": {
-    "description": "Shown for a medication with no name recorded."
-  },
-  "medicationStatus": "{code, select, active{Active} on_hold{On Hold} cancelled{Cancelled} completed{Completed} entered_in_error{Entered in Error} stopped{Stopped} draft{Draft} unknown{Unknown} other{{code}}}",
-  "@medicationStatus": {
-    "description": "MedicationRequest status (CodeSystem medicationrequest-status, R4B); a hyphen in a code is passed as an underscore.",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "noAllergies": "No allergies recorded.",
-  "addAllergyTooltip": "Add allergy",
-  "unknownAllergen": "Unknown allergen",
-  "reactions": "Reactions: {list}",
-  "@reactions": {
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "addAllergyTitle": "Add Allergy",
-  "addAllergyLabel": "Allergen",
-  "addAllergyHint": "e.g. Penicillin",
-  "summaryActiveProblems": "Active Problems",
-  "summaryCurrentMedications": "Current Medications",
-  "summaryAllergies": "Allergies",
-  "summaryRecentVitals": "Recent Vitals",
-  "criticalityHighShort": "High",
-  "criticalityLowShort": "Low",
   "loadFailed": "Failed to load: {detail}",
   "@loadFailed": {
     "placeholders": {
@@ -541,11 +448,111 @@
       }
     }
   },
-  "allergyCriticality": "{code, select, low{Low Risk} high{High Risk} unable_to_assess{Unable to Assess Risk} other{{code}}}",
-  "@allergyCriticality": {
-    "description": "AllergyIntolerance criticality (CodeSystem allergy-intolerance-criticality, R4B); a hyphen in a code is passed as an underscore.",
+  "chartBack": "Back to patients",
+  "chartMenu": "Chart menu",
+  "bannerDob": "DOB",
+  "bannerAge": "{years} y",
+  "@bannerAge": {
     "placeholders": {
-      "code": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "bannerSex": "Sex",
+  "bannerGender": "Gender",
+  "bannerNumber": "No.",
+  "bannerDemographics": "Demographics",
+  "allergiesKnown": "Known allergies ({count})",
+  "@allergiesKnown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allergiesTitle": "Known allergies",
+  "allergyRecorded": "Recorded {date}",
+  "@allergyRecorded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesViewAll": "View all allergies",
+  "allergySeverity": "{code, select, mild{mild} moderate{moderate} severe{severe} other{}}",
+  "@allergySeverity": {
+    "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity)."
+  },
+  "menuOverview": "Overview",
+  "menuNotes": "Notes",
+  "menuMeds": "Medicines",
+  "menuHistory": "History",
+  "menuStudies": "Studies",
+  "menuStudyGroups": "Show study groups",
+  "menuLabs": "Labs",
+  "menuMicro": "Microbiology",
+  "menuPath": "Pathology",
+  "menuImaging": "Imaging",
+  "menuTracings": "Tracings",
+  "menuProcedures": "Procedures & surgeries",
+  "menuOrders": "Orders",
+  "menuDemographics": "Demographics & social needs",
+  "menuEdit": "Edit menu",
+  "sectionAllergies": "Allergies",
+  "notBuilt": "Not built yet. This page only shows where it sits in the menu.",
+  "problemsTitle": "Problems",
+  "problemsAcute": "Acute",
+  "problemsChronic": "Chronic",
+  "problemToday": "today {time}",
+  "@problemToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "problemSince": "since {when}",
+  "@problemSince": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "vitalsTitle": "Vitals",
+  "vitalBp": "BP",
+  "vitalHr": "HR",
+  "vitalRr": "RR",
+  "vitalSpo2": "SpO₂",
+  "vitalTemp": "Temp",
+  "vitalPain": "Pain",
+  "spo2Air": "RA",
+  "@spo2Air": {
+    "description": "Breathing room air, after an SpO2 value."
+  },
+  "spo2Oxygen": "O₂",
+  "@spo2Oxygen": {
+    "description": "On supplemental oxygen, after an SpO2 value."
+  },
+  "writeNote": "Write note",
+  "noteType": "Note type",
+  "noteProgress": "Progress note",
+  "noteProcedure": "Procedure note",
+  "noteCriticalCare": "Critical care time",
+  "closeNote": "Close note",
+  "tabIntervalHistory": "Interval history",
+  "tabExam": "Physical exam",
+  "tabAssessmentPlan": "Assessment & plan",
+  "noteTypeNotBuilt": "Not built yet. This only shows where this note type is written.",
+  "allergiesNone": "No known allergies",
+  "allergiesUnread": "Allergies could not be read",
+  "problemRemission": "in remission",
+  "problemSinceAge": "since age {years}",
+  "@problemSinceAge": {
+    "placeholders": {
+      "years": {
         "type": "String"
       }
     }
