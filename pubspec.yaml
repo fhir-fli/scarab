@@ -70,8 +70,9 @@ flutter:
     - assets/demo_patient.json
 
 # App icon: fhirfli-icons set. Regenerate with
-# `dart run flutter_launcher_icons`. Linux has no generator; its icon
-# is linux/runner/resources/app_icon.png (the rounded 512 tile).
+# `dart run flutter_launcher_icons`, then apply_app_icons.py for the favicon, Windows sizes, and the rest.
+# Linux has no generator; its icon is
+# linux/runner/resources/app_icon.png (the rounded 512 tile).
 flutter_launcher_icons:
   image_path: "assets/icon/scarab-launcher-1024.png"
   android: true
