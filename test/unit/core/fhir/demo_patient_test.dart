@@ -1,0 +1,85 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/fhir/demo_patient.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+
+import '../../../helpers/store_helpers.dart';
+
+void main() {
+  final json = File('assets/demo_patient.json').readAsStringSync();
+  // uuid5(URL, 'https://fhir-fli.dev/scarab/demo/patient'), as
+  // tool/demo_patient.py makes it.
+  const patientId = 'a8f59b39-fd98-51c1-98cc-09c3315fbad8';
+
+  Future<int> count(FhirStore store, String type) async =>
+      (await store.search(resourceType: type)).length;
+
+  test('loads the fake patient with every record under its own id', () async {
+    final store = await memoryStore();
+    await loadDemoPatient(store, json);
+
+    final patients = await store.search(resourceType: 'Patient');
+    expect(patients, hasLength(1));
+    final patient = patients.single as Patient;
+    expect(patient.name!.single.family!.valueString, 'Ramírez');
+    expect(patient.id!.valueString, patientId);
+    expect(await count(store, 'Encounter'), 1);
+    expect(await count(store, 'Condition'), 5);
+    expect(await count(store, 'AllergyIntolerance'), 2);
+    expect(await count(store, 'Observation'), 28);
+
+    final bp = await store.search(
+      resourceType: 'Observation',
+      parameters: {
+        'subject': ['Patient/$patientId'],
+        'code': ['http://loinc.org|85354-9'],
+      },
+    );
+    expect(bp, hasLength(5));
+  });
+
+  test(
+    'every record is labelled as test data and as the DEMO deployment',
+    () async {
+      final store = await memoryStore();
+      await loadDemoPatient(store, json);
+      final labelled = await store.search(
+        resourceType: 'Patient',
+        parameters: {
+          '_security': [
+            'http://terminology.hl7.org/CodeSystem/v3-ActReason|HTEST',
+          ],
+        },
+      );
+      expect(labelled, hasLength(1));
+
+      final bundle = Bundle.fromJson(
+        jsonDecode(json) as Map<String, dynamic>,
+      );
+      for (final e in bundle.entry!) {
+        final r = e.resource! as DomainResource;
+        expect(r.meta!.security!.single.code!.valueString, 'HTEST');
+        expect(
+          r.extension_!.map((x) => x.url.valueString),
+          contains(
+            'http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag',
+          ),
+        );
+      }
+    },
+  );
+
+  test('a second load stores nothing again', () async {
+    final store = await memoryStore();
+    await loadDemoPatient(store, json);
+    await loadDemoPatient(store, json);
+
+    expect(await count(store, 'Patient'), 1);
+    expect(await count(store, 'Observation'), 28);
+    final patient = await store.read(resourceType: 'Patient', id: patientId);
+    expect(patient!.meta!.versionId!.valueString, '1');
+  });
+}

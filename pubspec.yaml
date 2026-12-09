@@ -65,3 +65,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/pin_blocklist.txt
+    # The fake patient, stored only in a demo build (SCARAB_DEMO).
+    - assets/demo_patient.json
