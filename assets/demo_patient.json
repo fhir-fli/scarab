@@ -3873,6 +3873,531 @@
      }
     ]
    }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/8d61b846-090d-5f3e-a413-9681eaf5a4f7",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "8d61b846-090d-5f3e-a413-9681eaf5a4f7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11506-3",
+       "display": "Progress note"
+      }
+     ],
+     "text": "Progress note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-08T07:40:00-06:00",
+    "author": [
+     {
+      "display": "Dr. B. Osei, ward doctor"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "SG9zcGl0YWwgZGF5IDMuIEZhbGwgZnJvbSByb29mIERlYyA2OiBsZWZ0IHRlbnNpb24gcG5ldW1vdGhvcmF4IChuZWVkbGUgZGVjb21wcmVzc2lvbiwgdGhlbiBjaGVzdCB0dWJlKSwgbGVmdCByaWIgZnJhY3R1cmVzIDfigJM5LgoKSW50ZXJ2YWwgaGlzdG9yeQpTbGVwdCBiZXR0ZXIuIFBhaW4gNC8xMCBhdCByZXN0LCA2LzEwIG9uIGNvdWdoaW5nLiBOZWVkZWQgbW9ycGhpbmUgdHdpY2Ugb3Zlcm5pZ2h0ICgyMTowMCwgMDM6MTApLCBkb3duIGZyb20gZm91ciBkb3NlcyB0aGUgbmlnaHQgYmVmb3JlLiBDb3VnaGluZyB1cCBzbWFsbCBhbW91bnRzIG9mIGNsZWFyIHNwdXR1bS4gTm8gaGFlbW9wdHlzaXMuIFdhbGtpbmcgdG8gdGhlIHRvaWxldCB3aXRoIGhlbHAuIEVhdGluZyBoYWxmIG9mIG1lYWxzLiBQYXNzZWQgdXJpbmUsIGJvd2VscyBub3Qgb3BlbiBzaW5jZSBhZG1pc3Npb24uCgpFeGFtaW5hdGlvbgpBbGVydCwgdGFsa2luZyBpbiBmdWxsIHNlbnRlbmNlcy4gVCAzNy4wLCBIUiA5MiwgQlAgMTI4LzgwLCBSUiAyMCwgU3BPMiA5NyUgb24gMiBMIG5hc2FsIGNhbm51bGEsIDk0JSBvbiBhaXIgZm9yIDUgbWludXRlcyB0aGlzIG1vcm5pbmcuCkNoZXN0OiBicmVhdGggc291bmRzIHByZXNlbnQgYm90aCBzaWRlcywgc2xpZ2h0bHkgcmVkdWNlZCBhdCB0aGUgbGVmdCBiYXNlLiBUZW5kZXIgb3ZlciBsZWZ0IHJpYnMgN+KAkzkgbGF0ZXJhbGx5LiBObyBzdXJnaWNhbCBlbXBoeXNlbWEuCkNoZXN0IHR1YmUgKGxlZnQsIDV0aCBzcGFjZSwgbWlkLWF4aWxsYXJ5KTogb24gd2F0ZXIgc2VhbCBzaW5jZSB5ZXN0ZXJkYXkgMTQ6MDAuIFN3aW5naW5nLCBubyBidWJibGluZyB3aXRoIGNvdWdoLiA0MCBtTCBzZXJvc2FuZ3Vpbm91cyBvdmVyIDI0IGhvdXJzLiBTaXRlIGNsZWFuLgpDYWx2ZXMgc29mdCwgbm90IHRlbmRlci4KCkxpbmVzIGFuZCBkcmFpbnMKTGVmdCBjaGVzdCB0dWJlIChkYXkgMyksIGNhbm51bGEgcmlnaHQgZm9yZWFybSAoZGF5IDMsIHNpdGUgY2xlYW4sIGR1ZSBmb3IgY2hhbmdlIHRvbW9ycm93KS4KCk1lZGljaW5lcyBub3cKUGFyYWNldGFtb2wgMSBnIG9yYWwgZXZlcnkgNiBob3VyczsgbW9ycGhpbmUgMi41IG1nIElWIGV2ZXJ5IDIgaG91cnMgYXMgbmVlZGVkICgyIGRvc2VzIGluIDI0IGhvdXJzKTsgZW5veGFwYXJpbiA0MCBtZyBzdWJjdXRhbmVvdXMgZGFpbHk7IGFtbG9kaXBpbmUgNSBtZyBvcmFsIGRhaWx5LiBIZWxkOiBpYnVwcm9mZW4uCgpPYnNlcnZhdGlvbnMgbGFzdCAyNCBob3VycwpIUiA4NuKAkzk4LCBCUCAxMjAvNzTigJMxMzQvODIsIFJSIDE44oCTMjIsIFNwTzIgOTXigJM5NyUgb24gMiBMLCBUIG1heCAzNy4yLgpJbnRha2UgYWJvdXQgMS44IEwgYnkgbW91dGgsIHVyaW5lIGFib3V0IDEuNSBMLgoKUmVzdWx0cwpObyBjaGVzdCBYLXJheSB0b2RheTsgRGVjIDcgMDc6MzAgc2hvd2VkIHRoZSBwbmV1bW90aG9yYXggcmVzb2x2ZWQuCkJsb29kcyAwNTowNTogaGFlbW9nbG9iaW4gMTEuOCBnL2RMICgxMS42IHllc3RlcmRheSksIHdoaXRlIGNlbGxzIDguMSwgY3JlYXRpbmluZSAxLjAgbWcvZEwuCgpBc3Nlc3NtZW50IGFuZCBwbGFuCjEuIExlZnQgdGVuc2lvbiBwbmV1bW90aG9yYXgsIHJlc29sdmVkLCBjaGVzdCB0dWJlIG9uIHdhdGVyIHNlYWwgd2l0aCBubyBhaXIgbGVhayBmb3IgMTggaG91cnMuCiAgIC0gQ2xhbXAgdGhlIHR1YmUgYXQgMTA6MDAsIHJlcGVhdCBjaGVzdCBYLXJheSBhdCAxNDowMC4gSWYgdGhlIGx1bmcgc3RheXMgdXAsIHJlbW92ZSB0aGUgdHViZSB0b2RheS4KMi4gTGVmdCByaWIgZnJhY3R1cmVzIDfigJM5LiBIYWVtb2dsb2JpbiBzdGFibGUuCiAgIC0gUGFyYWNldGFtb2wgMSBnIGV2ZXJ5IDYgaG91cnMsIGtlZXAgcmVndWxhci4KICAgLSBNb3JwaGluZSAyLjUgbWcgSVYgYXMgbmVlZGVkOyBzd2l0Y2ggdG8gb3JhbCBtb3JwaGluZSA1IG1nIGFzIG5lZWRlZCBvbmNlIHRoZSB0dWJlIGlzIG91dC4KICAgLSBJbmNlbnRpdmUgc3Bpcm9tZXRlciAxMCB0aW1lcyBhbiBob3VyIHdoaWxlIGF3YWtlOyBwaHlzaW90aGVyYXB5IHRvIHNlZSB0b2RheS4KMy4gSHlwZXJ0ZW5zaW9uLiBCUCAxMjBz4oCTMTMwcy4gQ29udGludWUgYW1sb2RpcGluZSA1IG1nLgo0LiBDbG90IHByZXZlbnRpb24uIENvbnRpbnVlIGVub3hhcGFyaW4gNDAgbWcgZGFpbHkuIEhvbWUgaWJ1cHJvZmVuIHN0YXlzIGhlbGQgd2hpbGUgb24gZW5veGFwYXJpbi4KNS4gQ29uc3RpcGF0aW9uIHJpc2sgb24gbW9ycGhpbmUuIFN0YXJ0IHNlbm5hIDE1IG1nIGF0IG5pZ2h0LgoKU3Bva2Ugd2l0aCB0aGUgcGF0aWVudCBhbmQgaGlzIHdpZmUgYXQgdGhlIGJlZHNpZGUuIFRoZXkgdW5kZXJzdGFuZCB0aGUgcGxhbiBhbmQgd2FudCB0byBnbyBob21lIGFzIHNvb24gYXMgaXQgaXMgc2FmZS4gSGUgaXMgb2ZmIHdvcmsgdW50aWwgcmV2aWV3ZWQgaW4gY2xpbmljOyBubyBsaWZ0aW5nIG9yIHJvb2Ygd29yayBmb3IgYXQgbGVhc3QgNiB3ZWVrcy4KCkRpc3Bvc2l0aW9uOiBpZiB0aGUgdHViZSBjb21lcyBvdXQgYW5kIHBhaW4gaXMgY29udHJvbGxlZCBvbiBvcmFsIG1lZGljaW5lcywgZGlzY2hhcmdlIGhvbWUgdG9tb3Jyb3cgd2l0aCBmb2xsb3ctdXAgaW4gY2xpbmljIGluIDEgd2VlayBhbmQgYSByZXBlYXQgY2hlc3QgWC1yYXkgdGhlbi4="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/ce1b156b-cbf9-572c-82b1-4cededa3c257",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "ce1b156b-cbf9-572c-82b1-4cededa3c257",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "34746-8",
+       "display": "Nurse Note"
+      }
+     ],
+     "text": "Nursing note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-07T22:10:00-06:00",
+    "author": [
+     {
+      "display": "R. Achieng, nurse"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "RXZlbmluZyBzaGlmdCAxNTowMOKAkzIzOjAwLgoKT2JzZXJ2YXRpb25zIHN0YWJsZSBhbGwgc2hpZnQ6IEhSIDg44oCTOTYsIEJQIDEyMi83NuKAkzEzNC84MiwgUlIgMTjigJMyMiwgU3BPMiA5NeKAkzk3JSBvbiAyIEwsIFQgMzcuMiBtYXguClBhaW46IDcvMTAgYXQgMTc6MzAgb24gbW92aW5nIHRvIHRoZSBjaGFpcjsgbW9ycGhpbmUgMi41IG1nIElWIGdpdmVuLCAzLzEwIGF0IDE4OjAwLiA2LzEwIGF0IDIxOjAwOyBtb3JwaGluZSAyLjUgbWcgSVYgZ2l2ZW4sIHNldHRsZWQgdG8gMy8xMC4gUGFyYWNldGFtb2wgZ2l2ZW4gMTg6MDAgYXMgY2hhcnRlZC4KQ2hlc3QgdHViZTogb24gd2F0ZXIgc2VhbCBmcm9tIDE0OjAwIGFzIG9yZGVyZWQuIFN3aW5naW5nLCBubyBidWJibGluZyBzZWVuLiBEcmFpbmVkIDI1IG1MIHRoaXMgc2hpZnQsIHNlcm9zYW5ndWlub3VzLiBEcmVzc2luZyBkcnkuIFR1YmluZyBzZWN1cmVkLCBkcmFpbiBiZWxvdyBjaGVzdCBsZXZlbC4KQnJlYXRoaW5nIGV4ZXJjaXNlczogaW5jZW50aXZlIHNwaXJvbWV0ZXIgdXNlZCA4IHRpbWVzIGFuIGhvdXIgd2l0aCBwcm9tcHRpbmcsIGJlc3Qgdm9sdW1lIDEsMjUwIG1MLgpBdGUgaGFsZiBvZiBzdXBwZXIsIGRyaW5raW5nIHdlbGwuIFBhc3NlZCB1cmluZSB0d2ljZS4KV2lmZSB2aXNpdGVkLCBhc2tlZCB3aGVuIGhlIGNhbiBnbyBob21lOyB0b2xkIGhlciB0aGUgZG9jdG9ycyB3aWxsIHJldmlldyBpbiB0aGUgbW9ybmluZy4KUGxhbiBvdmVybmlnaHQ6IG9ic2VydmF0aW9ucyBldmVyeSA0IGhvdXJzLCBjYWxsIGRvY3RvciBpZiBidWJibGluZyByZXR1cm5zLCBTcE8yIGJlbG93IDkyJSBvciBSUiBhYm92ZSAyNS4="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/199aca1e-7379-5891-9e2b-99c35d7090c7",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "199aca1e-7379-5891-9e2b-99c35d7090c7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11506-3",
+       "display": "Progress note"
+      }
+     ],
+     "text": "Progress note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-07T08:15:00-06:00",
+    "author": [
+     {
+      "display": "Dr. B. Osei, ward doctor"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "SG9zcGl0YWwgZGF5IDIuIEFkbWl0dGVkIHllc3RlcmRheSBhZnRlciBhIGZhbGwgZnJvbSBhIHJvb2Y6IGxlZnQgdGVuc2lvbiBwbmV1bW90aG9yYXggdHJlYXRlZCB3aXRoIG5lZWRsZSBkZWNvbXByZXNzaW9uIHRoZW4gYSBjaGVzdCB0dWJlOyBsZWZ0IHJpYiBmcmFjdHVyZXMgN+KAkzkuCgpJbnRlcnZhbCBoaXN0b3J5ClBhaW4gNy8xMCBvdmVybmlnaHQsIHdvcnNlIG9uIGJyZWF0aGluZyBpbiBhbmQgY291Z2hpbmcuIE5lZWRlZCBtb3JwaGluZSBmb3VyIHRpbWVzLiBTaG9ydCBvZiBicmVhdGggb24gbW92aW5nLCBub3QgYXQgcmVzdC4gTm8gbmV3IHN5bXB0b21zLiBSZW1lbWJlcnMgdGhlIHdob2xlIGZhbGwsIG5vIGhlYWQgc3RyaWtlLCBubyBuZWNrIHBhaW4uCgpFeGFtaW5hdGlvbgpUIDM3LjQsIEhSIDk4LCBCUCAxMzIvODAsIFJSIDIyLCBTcE8yIDk2JSBvbiAyIEwuCkNoZXN0OiBicmVhdGggc291bmRzIGJvdGggc2lkZXMsIHJlZHVjZWQgYXQgdGhlIGxlZnQgYmFzZS4gVGVuZGVyIG92ZXIgbGVmdCByaWJzIDfigJM5LiBObyBzdXJnaWNhbCBlbXBoeXNlbWEuCkNoZXN0IHR1YmU6IG9uIHN1Y3Rpb24gb3Zlcm5pZ2h0LCBzbWFsbCBidWJibGUgd2l0aCBjb3VnaCBhdCAwNjowMCwgbm9uZSBhdCAwODowMC4gMTIwIG1MIHNlcm9zYW5ndWlub3VzIGluIDI0IGhvdXJzLgpBYmRvbWVuIHNvZnQsIG5vdCB0ZW5kZXIuIENhbHZlcyBzb2Z0LgoKUmVzdWx0cwpDaGVzdCBYLXJheSAwNzozMDogbGVmdCBwbmV1bW90aG9yYXggcmVzb2x2ZWQsIGxlZnQgcmliIGZyYWN0dXJlcyA34oCTOSB1bmNoYW5nZWQsIHR1YmUgaW4gcGxhY2UuCkJsb29kcyAwNToxMDogaGFlbW9nbG9iaW4gMTEuNiBnL2RMICgxMy4xIG9uIGFycml2YWwpLCB3aGl0ZSBjZWxscyA5LjYsIGNyZWF0aW5pbmUgMS4xIG1nL2RMLgoKQXNzZXNzbWVudCBhbmQgcGxhbgoxLiBMZWZ0IHBuZXVtb3Rob3JheCwgcmVzb2x2ZWQgb24gWC1yYXksIGFpciBsZWFrIHNldHRsaW5nLgogICAtIENoYW5nZSB0byB3YXRlciBzZWFsIGF0IDE0OjAwLiBDbGFtcCB0cmlhbCB0b21vcnJvdyBpZiBubyBsZWFrLgoyLiBMZWZ0IHJpYiBmcmFjdHVyZXMgN+KAkzksIHBhaW4gbm90IHlldCBjb250cm9sbGVkLiBIYWVtb2dsb2JpbiBkcm9wIDEzLjEgdG8gMTEuNiBmaXRzIHRoZSBmcmFjdHVyZXMgYW5kIGRpbHV0aW9uOyBubyBzaWduIG9mIG9uZ29pbmcgYmxlZWRpbmcuIFJlY2hlY2sgdG9tb3Jyb3cuCiAgIC0gS2VlcCBwYXJhY2V0YW1vbCByZWd1bGFyLCBtb3JwaGluZSAyLjUgbWcgSVYgZXZlcnkgMiBob3VycyBhcyBuZWVkZWQuCiAgIC0gSW5jZW50aXZlIHNwaXJvbWV0ZXIgYW5kIGVhcmx5IG1vYmlsaXNhdGlvbi4KICAgLSBIb21lIGlidXByb2ZlbiBoZWxkIGJlY2F1c2Ugb2YgZW5veGFwYXJpbiBhbmQgYmxlZWRpbmcgcmlzay4KMy4gSHlwZXJ0ZW5zaW9uLiBDb250aW51ZSBob21lIGFtbG9kaXBpbmUgNSBtZyAocmVzdGFydGVkIHRvZGF5KS4KNC4gQ2xvdCBwcmV2ZW50aW9uLiBTdGFydCBlbm94YXBhcmluIDQwIG1nIGRhaWx5IHRvZGF5LCAyNCBob3VycyBhZnRlciBpbmp1cnksIG5vIGJsZWVkaW5nIGNvbmNlcm4u"
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/30d6d01e-760f-52bb-b182-82fd64b47dd8",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "30d6d01e-760f-52bb-b182-82fd64b47dd8",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "34744-3",
+       "display": "Nurse Admission evaluation note"
+      }
+     ],
+     "text": "Nursing admission note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-06T11:40:00-06:00",
+    "author": [
+     {
+      "display": "R. Achieng, nurse"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "QWRtaXR0ZWQgdG8gdGhlIHN1cmdpY2FsIHdhcmQgZnJvbSB0aGUgZW1lcmdlbmN5IGRlcGFydG1lbnQgYXQgMTE6MjAsIG9uIGEgdHJvbGxleSwgd2l0aCBveHlnZW4uCgpJZGVudGl0eSBjaGVja2VkIHdpdGggd3Jpc3RiYW5kIGFuZCBwYXRpZW50LiBBbGxlcmdpZXMgY2hlY2tlZCB3aXRoIHRoZSBwYXRpZW50OiBwZW5pY2lsbGluIChoaXZlcywgdGhyb2F0IHN3ZWxsaW5nKSwgc3VsZmFtZXRob3hhem9sZSAocmFzaCkuIFJlZCBhbGxlcmd5IGJhbmQgb24uCk9ic2VydmF0aW9ucyBvbiBhcnJpdmFsOiBIUiA5OCwgQlAgMTI0Lzc4LCBSUiAyMiwgU3BPMiA5NiUgb24gNCBMLCBUIDM3LjEuIFBhaW4gNS8xMC4KQ2hlc3QgdHViZSBsZWZ0IHNpZGUsIGNvbm5lY3RlZCB0byB1bmRlcndhdGVyIHNlYWwgb24gc3VjdGlvbiBhcyBvcmRlcmVkLCBzd2luZ2luZyBhbmQgYnViYmxpbmcgd2l0aCBjb3VnaC4gNjAgbUwgYmxvb2Qtc3RhaW5lZCBmbHVpZCBpbiB0aGUgYm90dGxlIG9uIGFycml2YWwuIFNpdGUgZHJlc3NpbmcgZHJ5LgpDYW5udWxhIHJpZ2h0IGZvcmVhcm0sIHBhdGVudC4KSG9tZSBtZWRpY2luZXMgYnJvdWdodCBpbjogYW1sb2RpcGluZSA1IG1nLCBpYnVwcm9mZW4gNDAwIG1nLiBTZW50IHRvIHBoYXJtYWN5IGZvciByZXZpZXcuCkxpdmVzIHdpdGggd2lmZSBhbmQgdHdvIGNoaWxkcmVuLCB3b3JrcyBhcyBhIHJvb2Zlci4gSW5kZXBlbmRlbnQgYmVmb3JlIHRoZSBmYWxsLgpGYWxscyByaXNrOiBtZWRpdW0gKHBhaW4sIG1vcnBoaW5lLCB0dWJpbmcpLiBQcmVzc3VyZSByaXNrOiBsb3cuClBsYW46IG9ic2VydmF0aW9ucyBldmVyeSBob3VyIGZvciA0IGhvdXJzIHRoZW4gZXZlcnkgMiBob3VycywgY2hlc3QgdHViZSBjaGVja3MgZXZlcnkgaG91ciwgZW5jb3VyYWdlIGRlZXAgYnJlYXRoaW5nLCBvcmFsIGZsdWlkcyBhbGxvd2VkLg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/6cfdbe12-64ac-59fb-b6f9-373f756fcc37",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "6cfdbe12-64ac-59fb-b6f9-373f756fcc37",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "28570-0",
+       "display": "Procedure note"
+      }
+     ],
+     "text": "Procedure note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-06T10:35:00-06:00",
+    "author": [
+     {
+      "display": "Dr. A. Mensah, emergency doctor"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "UHJvY2VkdXJlOiBsZWZ0IGNoZXN0IHR1YmUgKHR1YmUgdGhvcmFjb3N0b215KS4KRGF0ZSBhbmQgdGltZTogRGVjIDYsIDEwOjE1LgpJbmRpY2F0aW9uOiBsZWZ0IHRlbnNpb24gcG5ldW1vdGhvcmF4LCBuZWVkbGUgZGVjb21wcmVzc2VkIGF0IDA4OjQwOyBzbWFsbCByZXNpZHVhbCBwbmV1bW90aG9yYXggb24gY2hlc3QgWC1yYXkgMDg6NDQgYW5kIENUIDA5OjIwIChDVCBhbHNvOiBsZWZ0IHJpYnMgN+KAkzkgZnJhY3R1cmVkLCB0aGUgOHRoIGRpc3BsYWNlZDsgbm8gb3JnYW4gaW5qdXJ5KS4gRGVmaW5pdGl2ZSBkcmFpbmFnZS4KQ29uc2VudDogdmVyYmFsLCBwYXRpZW50LCByaXNrcyBleHBsYWluZWQgKGJsZWVkaW5nLCBpbmZlY3Rpb24sIGluanVyeSB0byBsdW5nIG9yIG9yZ2FucywgdHViZSBmYWxsaW5nIG91dCkuCk9wZXJhdG9yOiBEci4gQS4gTWVuc2FoLiBBc3Npc3RhbnQ6IEsuIE90aWVubywgbnVyc2UuCgpQb3NpdGlvbjogc3VwaW5lLCBsZWZ0IGFybSBhYm92ZSBoZWFkLgpTaXRlOiBsZWZ0IDV0aCBpbnRlcmNvc3RhbCBzcGFjZSwgbWlkLWF4aWxsYXJ5IGxpbmUsIGluIHRoZSBzYWZlIHRyaWFuZ2xlLgpTa2luIGNsZWFuZWQgd2l0aCBjaGxvcmhleGlkaW5lLCBzdGVyaWxlIGRyYXBlcy4gTGlkb2NhaW5lIDElIDE1IG1MIHRvIHNraW4sIG11c2NsZSBhbmQgcGxldXJhLgoyIGNtIGluY2lzaW9uIGFib3ZlIHRoZSA2dGggcmliLCBibHVudCBkaXNzZWN0aW9uLCBwbGV1cmEgZW50ZXJlZCB3aXRoIGEgZmluZ2VyIHN3ZWVwOiBubyBhZGhlc2lvbnMuIDI4IEZyZW5jaCB0dWJlIHBsYWNlZCwgZGlyZWN0ZWQgdXAgYW5kIGJhY2suIFJ1c2ggb2YgYWlyIG9uIGVudHJ5LgpUdWJlIHNlY3VyZWQgd2l0aCBhIDEtMCBzdXR1cmUgYW5kIGEgbWF0dHJlc3Mgc3V0dXJlIGxlZnQgZm9yIGNsb3N1cmUuIERyZXNzaW5nIGFwcGxpZWQuIENvbm5lY3RlZCB0byB1bmRlcndhdGVyIHNlYWw6IHN3aW5naW5nIGFuZCBidWJibGluZy4KVGhlIGNhbm51bGEgZnJvbSB0aGUgbmVlZGxlIGRlY29tcHJlc3Npb24gcmVtb3ZlZCBhZnRlciB0aGUgdHViZSB3YXMgaW4uCgpFc3RpbWF0ZWQgYmxvb2QgbG9zczogdW5kZXIgMTAgbUwuCkNvbXBsaWNhdGlvbnM6IG5vbmUuCkFmdGVyOiBIUiA5OCwgU3BPMiA5NiUgb24gNCBMLgpDaGVzdCBYLXJheSAxMDo0MDogdHViZSBpbiBwbGFjZSwgdGlwIGF0IHRoZSBhcGV4LCBsdW5nIHJlLWV4cGFuZGVkLgoKUGxhbjogdW5kZXJ3YXRlciBzZWFsIG9uIHN1Y3Rpb24sIGFkbWl0IHRvIHRoZSBzdXJnaWNhbCB3YXJkLg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/22e80d0f-90e8-5100-9c1b-26c02ff045fe",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "22e80d0f-90e8-5100-9c1b-26c02ff045fe",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "28570-0",
+       "display": "Procedure note"
+      }
+     ],
+     "text": "Procedure note"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-06T08:55:00-06:00",
+    "author": [
+     {
+      "display": "Dr. A. Mensah, emergency doctor"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "UHJvY2VkdXJlOiBuZWVkbGUgZGVjb21wcmVzc2lvbiwgbGVmdCBjaGVzdC4KRGF0ZSBhbmQgdGltZTogRGVjIDYsIDA4OjQwLgpJbmRpY2F0aW9uOiB0ZW5zaW9uIHBuZXVtb3Rob3JheC4gQXQgMDg6MzUgdGhlIHBhdGllbnQgYmVjYW1lIG1vcmUgc2hvcnQgb2YgYnJlYXRoIGFuZCBhZ2l0YXRlZDogQlAgOTIvNTgsIEhSIDEyOCwgUlIgMzQsIFNwTzIgODQlIG9uIGFpciwgYWJzZW50IGJyZWF0aCBzb3VuZHMgb24gdGhlIGxlZnQsIHRyYWNoZWEgc2hpZnRlZCB0byB0aGUgcmlnaHQsIG5lY2sgdmVpbnMgZnVsbC4KQ29uc2VudDogZW1lcmdlbmN5LCBpbXBsaWVkLgoKU2l0ZTogbGVmdCAybmQgaW50ZXJjb3N0YWwgc3BhY2UsIG1pZC1jbGF2aWN1bGFyIGxpbmUuIFNraW4gY2xlYW5lZCB3aXRoIGNobG9yaGV4aWRpbmUuCjE0IGdhdWdlIGNhbm51bGEsIDUgY20sIGluc2VydGVkIGFib3ZlIHRoZSAzcmQgcmliLiBIaXNzIG9mIGFpciBvbiBlbnRyeS4gTmVlZGxlIHJlbW92ZWQsIGNhbm51bGEgbGVmdCBpbiBwbGFjZSBhbmQgdGFwZWQuCgpSZXN1bHQ6IHdpdGhpbiA1IG1pbnV0ZXMgU3BPMiA5NCUgb24gMTUgTCBieSBtYXNrLCBIUiAxMDQsIEJQIDExOC83NCBhdCAwODo1MC4gQnJlYXRoIHNvdW5kcyByZXR1cm5lZCBvbiB0aGUgbGVmdC4KQ29tcGxpY2F0aW9uczogbm9uZS4KCkNoZXN0IFgtcmF5IDA4OjQ0OiBzbWFsbCBsZWZ0IGFwaWNhbCBwbmV1bW90aG9yYXgsIGFib3V0IDEgY207IGxlZnQgcmliIGZyYWN0dXJlcyA34oCTOS4KClBsYW46IENUIGNoZXN0LCBhYmRvbWVuIGFuZCBwZWx2aXMgbm93LCB0aGVuIGEgbGVmdCBjaGVzdCB0dWJlLg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/82a997eb-a938-5e64-abae-6b7a16b6a637",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "82a997eb-a938-5e64-abae-6b7a16b6a637",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-note"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "current",
+    "docStatus": "final",
+    "type": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "78307-6",
+       "display": "Emergency department History and physical note"
+      }
+     ],
+     "text": "Emergency history and examination"
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+        "code": "clinical-note",
+        "display": "Clinical Note"
+       }
+      ]
+     }
+    ],
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "date": "2026-12-06T08:25:00-06:00",
+    "author": [
+     {
+      "display": "Dr. A. Mensah, emergency doctor"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "QXJyaXZlZCAwODowNSBieSBwcml2YXRlIGNhciwgYnJvdWdodCBieSBjby13b3JrZXJzLgoKUHJlc2VudGluZyBjb21wbGFpbnQKRmVsbCBmcm9tIGEgcm9vZiBhYm91dCAzIG1ldHJlcyBvbnRvIGhpcyBsZWZ0IHNpZGUsIGFyb3VuZCAwNzozMC4gTGVmdCBjaGVzdCBwYWluIGFuZCBzaG9ydCBvZiBicmVhdGguCgpIaXN0b3J5ClJvb2Zlciwgd29ya2luZyBvbiBhIHJvb2Ygd2hlbiBhIGJvYXJkIGdhdmUgd2F5LiBMYW5kZWQgb24gaGlzIGxlZnQgc2lkZSBvbiBwYWNrZWQgZWFydGguIERpZCBub3QgaGl0IGhpcyBoZWFkLCBubyBsb3NzIG9mIGNvbnNjaW91c25lc3MsIHJlbWVtYmVycyB0aGUgd2hvbGUgZmFsbC4gR290IHVwIGFuZCB3YWxrZWQsIHRoZW4gcGFpbiB3b3JzZW5lZCBhbmQgYnJlYXRoaW5nIGJlY2FtZSBoYXJkZXIgb3ZlciAzMCBtaW51dGVzLiBQYWluIGxlZnQgc2lkZSBvZiB0aGUgY2hlc3QsIHNoYXJwLCA3LzEwLCB3b3JzZSBvbiBicmVhdGhpbmcgaW4uIE5vIGFiZG9taW5hbCBwYWluLCBubyBuZWNrIG9yIGJhY2sgcGFpbiwgbm8gd2Vha25lc3Mgb3IgbnVtYm5lc3MuCgpQYXN0IGhpc3Rvcnk6IGh5cGVydGVuc2lvbiBmb3IgYWJvdXQgOCB5ZWFycy4gV3Jpc3QgZnJhY3R1cmUgMjAxNSAocGxhdGVkKS4gUG5ldW1vbmlhIDIwMTkuCk1lZGljaW5lczogYW1sb2RpcGluZSA1IG1nIGRhaWx5LiBJYnVwcm9mZW4gNDAwIG1nIGFzIG5lZWRlZCBmb3IgYmFjayBwYWluLgpBbGxlcmdpZXM6IHBlbmljaWxsaW4gKGhpdmVzIGFuZCB0aHJvYXQgc3dlbGxpbmcpLCBzdWxmYW1ldGhveGF6b2xlIChyYXNoKS4KVGV0YW51czogbGFzdCBib29zdGVyIHVua25vd24uClNvY2lhbDogbGl2ZXMgd2l0aCB3aWZlIGFuZCB0d28gY2hpbGRyZW4uIEZvcm1lciBzbW9rZXIsIHF1aXQgMjAxNi4gMuKAkzMgYmVlcnMgYXQgd2Vla2VuZHMuIFdvcmtzIGFzIGEgcm9vZmVyLgpMYXN0IGF0ZTogMDY6MzAuCgpSZXZpZXcgb2Ygc3lzdGVtcwpHZW5lcmFsOiBubyBmZXZlciwgbm8gd2VpZ2h0IGxvc3MgYmVmb3JlIHRvZGF5LgpIZWFydDogbm8gY2hlc3QgcGFpbiBiZWZvcmUgdGhlIGZhbGwsIG5vIHBhbHBpdGF0aW9ucywgbm8gZmFpbnRpbmcuCkx1bmdzOiBubyBjb3VnaCBvciB3aGVlemUgYmVmb3JlIHRvZGF5LiBOZXZlciBoYWQgYSBjb2xsYXBzZWQgbHVuZy4KR3V0OiBubyBuYXVzZWEgb3Igdm9taXRpbmcgc2luY2UgdGhlIGZhbGwsIG5vIGJsb29kIGluIHN0b29sLCBsYXN0IG9wZW5lZCBib3dlbHMgeWVzdGVyZGF5LgpVcmluZTogcGFzc2VkIHVyaW5lIGF0IDA3OjAwLCBub3QgYmxvb2R5LgpOZXJ2ZXM6IG5vIGhlYWRhY2hlLCBubyB2aXNpb24gY2hhbmdlLCBubyBkaXp6aW5lc3MuCkJsb29kOiBubyBlYXN5IGJydWlzaW5nLCBub3Qgb24gYmxvb2QgdGhpbm5lcnMuCgpQcmltYXJ5IHN1cnZleQpBaXJ3YXk6IHRhbGtpbmcsIGNsZWFyLgpCcmVhdGhpbmc6IFJSIDI0LCBTcE8yIDk1JSBvbiBhaXIuIFJlZHVjZWQgYnJlYXRoIHNvdW5kcyBvbiB0aGUgbGVmdCwgdHJhY2hlYSBjZW50cmFsLiBUZW5kZXIgbGVmdCBjaGVzdCB3YWxsLCBjcmVwaXR1cyBvdmVyIHJpYnMgN+KAkzkgbGF0ZXJhbGx5LCBubyBmbGFpbCBzZWdtZW50LgpDaXJjdWxhdGlvbjogSFIgOTYsIEJQIDEzOC84Niwgd2FybSBwZXJpcGhlcmllcywgY2FwaWxsYXJ5IHJlZmlsbCAyIHNlY29uZHMuIE5vIGV4dGVybmFsIGJsZWVkaW5nLgpEaXNhYmlsaXR5OiBhbGVydCwgcHVwaWxzIGVxdWFsIGFuZCByZWFjdGl2ZSwgbW92aW5nIGFsbCBsaW1icy4KRXhwb3N1cmU6IGFicmFzaW9ucyBsZWZ0IGZsYW5rIGFuZCBsZWZ0IGZvcmVhcm0uIFQgMzYuOS4KClNlY29uZGFyeSBzdXJ2ZXkKSGVhZCBhbmQgZmFjZTogbm8gaW5qdXJpZXMuIE5lY2s6IG5vIG1pZGxpbmUgdGVuZGVybmVzcywgZnVsbCBwYWlubGVzcyBtb3ZlbWVudC4KQWJkb21lbjogc29mdCwgbWlsZCB0ZW5kZXJuZXNzIGxlZnQgdXBwZXIgcXVhZHJhbnQgb25seSBvdmVyIHRoZSByaWJzLCBubyBndWFyZGluZy4gRkFTVCBzY2FuOiBubyBmcmVlIGZsdWlkOyBsZWZ0IGx1bmcgc2xpZGluZyByZWR1Y2VkLgpQZWx2aXMgc3RhYmxlLiBMaW1iczogbm8gZGVmb3JtaXR5LiBPbGQgc2NhciBsZWZ0IHdyaXN0LiBMZWZ0IGZvcmVhcm0gYWJyYXNpb24gNCDDlyAyIGNtLCBjbGVhbmVkLgpCYWNrIChsb2cgcm9sbCk6IG5vIHNwaW5hbCB0ZW5kZXJuZXNzIG9yIHN0ZXAsIGFicmFzaW9uIGxlZnQgZmxhbmsgNiDDlyAzIGNtLgpIZWFydDogbm9ybWFsIHNvdW5kcywgbm8gbXVybXVyLgpOZXJ2ZXM6IEdDUyAxNSwgb3JpZW50ZWQsIHBvd2VyIDUvNSBpbiBhbGwgbGltYnMsIHNlbnNhdGlvbiBub3JtYWwuCgpJbnZlc3RpZ2F0aW9ucwpDaGVzdCBYLXJheSBvcmRlcmVkLiBCbG9vZHMgc2VudDogZnVsbCBibG9vZCBjb3VudCwga2lkbmV5IGZ1bmN0aW9uLCBncm91cCBhbmQgc2F2ZS4gVXJpbmUgc2VudC4KRUNHIGRvbmUsIGZvcm1hbCByZWFkIHBlbmRpbmcuCgpBc3Nlc3NtZW50CkZhbGwgZnJvbSBoZWlnaHQgd2l0aCBsZWZ0IHJpYiBmcmFjdHVyZXMgYW5kIGEgbGlrZWx5IGxlZnQgcG5ldW1vdGhvcmF4LiBTdGFibGUgYXQgcHJlc2VudC4KQWxzbyBjb25zaWRlcmVkOiBoYWVtb3Rob3JheCAobm8gZHVsbG5lc3MsIEZBU1QgbHVuZyB3aW5kb3dzIHdpdGhvdXQgZmx1aWQpLCBzcGxlZW4gaW5qdXJ5IChsZWZ0IHVwcGVyIHF1YWRyYW50IHRlbmRlcm5lc3MgaXMgb3ZlciB0aGUgcmlicywgRkFTVCBuZWdhdGl2ZTsgcmVwZWF0IEZBU1QgaWYgYmxvb2QgcHJlc3N1cmUgZmFsbHMpLCBoZWFkIGFuZCBzcGluZSBpbmp1cnkgKG5vdCBzdXNwZWN0ZWQ6IG5vIGhlYWQgc3RyaWtlLCBub3JtYWwgbmV1cm9sb2d5LCBubyBtaWRsaW5lIHRlbmRlcm5lc3MpLgoKUGxhbgotIE94eWdlbiwgY2hlc3QgWC1yYXkgbm93LCBhbmFsZ2VzaWE6IHBhcmFjZXRhbW9sIDEgZyBJViwgbW9ycGhpbmUgMi41IG1nIElWLgotIFJlcGVhdCBvYnNlcnZhdGlvbnMgZXZlcnkgMTUgbWludXRlcy4KLSBUZXRhbnVzIGJvb3N0ZXIuCi0gQ1QgY2hlc3QsIGFiZG9tZW4gYW5kIHBlbHZpcyBvbmNlIHN0YWJsZS4KLSBDaGVzdCB0dWJlIGlmIHRoZSBYLXJheSBjb25maXJtcyBhIHBuZXVtb3Rob3JheC4="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
   }
  ]
 }

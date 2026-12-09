@@ -739,5 +739,17 @@
         "type": "String"
       }
     }
+  },
+  "notesNone": "No notes in this stay.",
+  "@notesNone": {
+    "description": "Notes page, when the stay has no notes."
+  },
+  "notesAll": "All notes",
+  "@notesAll": {
+    "description": "Back from one note to the list, on a narrow screen."
+  },
+  "notesNoText": "This note has no text to show here.",
+  "@notesNoText": {
+    "description": "A note stored as a link or a PDF, not as text."
   }
 }

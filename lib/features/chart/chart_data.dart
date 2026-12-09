@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
@@ -465,4 +467,54 @@ String? refKey(String? reference) {
   final at = parts.indexOf('_history');
   final end = at < 0 ? parts.length : at;
   return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
+}
+
+/// The Notes page's notes (the-tinkering visit-v41): every current note,
+/// newest first. Superseded and entered-in-error ones are not shown
+/// (document-reference-status).
+final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
+    FutureProvider.autoDispose.family<List<DocumentReference>, String>((
+      ref,
+      id,
+    ) async {
+      final store = ref.watch(fhirStoreProvider);
+      return [
+        for (final d in await _search<DocumentReference>(
+          store,
+          'DocumentReference',
+          {
+            'subject': ['Patient/$id'],
+          },
+        ))
+          if (d.status.valueString == 'current') d,
+      ]..sort((a, b) {
+        final t = noteTime(b).compareTo(noteTime(a));
+        return t != 0
+            ? t
+            : (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
+      });
+    });
+
+/// When a note was written: its date, else the time it covers.
+DateTime noteTime(DocumentReference d) =>
+    d.date?.valueDateTime ??
+    d.context?.period?.start?.valueDateTime ??
+    DateTime.utc(0);
+
+/// A note's words: the text of its first plain-text attachment, or null
+/// when it has none to read here (a link elsewhere, a PDF).
+String? noteText(DocumentReference d) {
+  for (final c in d.content) {
+    final a = c.attachment;
+    final type = a.contentType?.valueString ?? '';
+    final data = a.data?.valueString;
+    if (data != null && (type.isEmpty || type.startsWith('text/plain'))) {
+      try {
+        return utf8.decode(base64.decode(data));
+      } on FormatException {
+        return null;
+      }
+    }
+  }
+  return null;
 }
