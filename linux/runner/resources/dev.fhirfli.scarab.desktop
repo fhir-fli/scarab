@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Scarab
+Exec=scarab
+Icon=dev.fhirfli.scarab
+StartupWMClass=dev.fhirfli.scarab
+Terminal=false
+Categories=Utility;

@@ -47,6 +47,7 @@ dev_dependencies:
   auto_route_generator: ^10.4.0
   build_runner: ^2.11.1
   drift: ^2.29.0
+  flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.4
@@ -67,3 +68,28 @@ flutter:
     - assets/pin_blocklist.txt
     # The fake patient, stored only in a demo build (SCARAB_DEMO).
     - assets/demo_patient.json
+
+# App icon: fhirfli-icons set. Regenerate with
+# `dart run flutter_launcher_icons`. Linux has no generator; its icon
+# is linux/runner/resources/app_icon.png (the rounded 512 tile).
+flutter_launcher_icons:
+  image_path: "assets/icon/scarab-launcher-1024.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#0E1726"
+  adaptive_icon_foreground: "assets/icon/scarab-adaptive-foreground-1024.png"
+  # Brings the insect inside Android's 66 dp safe zone (measured).
+  adaptive_icon_foreground_inset: 5
+  web:
+    generate: true
+    image_path: "assets/icon/scarab-launcher-1024.png"
+    background_color: "#0E1726"
+    theme_color: "#0E1726"
+  windows:
+    generate: true
+    image_path: "assets/icon/scarab-launcher-1024.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/icon/scarab-launcher-1024.png"
