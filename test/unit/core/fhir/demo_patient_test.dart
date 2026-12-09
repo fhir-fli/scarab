@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -39,6 +40,37 @@ void main() {
     );
     expect(bp, hasLength(5));
   });
+
+  test(
+    'every record is labelled as test data and as the DEMO deployment',
+    () async {
+      final store = await memoryStore();
+      await loadDemoPatient(store, json);
+      final labelled = await store.search(
+        resourceType: 'Patient',
+        parameters: {
+          '_security': [
+            'http://terminology.hl7.org/CodeSystem/v3-ActReason|HTEST',
+          ],
+        },
+      );
+      expect(labelled, hasLength(1));
+
+      final bundle = Bundle.fromJson(
+        jsonDecode(json) as Map<String, dynamic>,
+      );
+      for (final e in bundle.entry!) {
+        final r = e.resource! as DomainResource;
+        expect(r.meta!.security!.single.code!.valueString, 'HTEST');
+        expect(
+          r.extension_!.map((x) => x.url.valueString),
+          contains(
+            'http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag',
+          ),
+        );
+      }
+    },
+  );
 
   test('a second load stores nothing again', () async {
     final store = await memoryStore();

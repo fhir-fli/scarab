@@ -2,16 +2,21 @@
 """Write assets/demo_patient.json: the fake patient of the-tinkering
 prototype visit-v44.html as FHIR R4 records.
 
-Every text shown in the prototype is passed through P(), and --check makes
-sure each one is found in the prototype, so a typo here cannot drift from
-the design. Times are the prototype's, on 2026-12-06 to 2026-12-08, at
--06:00 (Honduras, where the fake phone numbers are).
+Each value is checked against the prototype: the HTML around it (SHOWN)
+must appear there word for word, and the vitals must equal its vitals table
+cell for cell. Times are the prototype's, on 2026-12-06 to 2026-12-08, at
+-06:00 (Honduras, where the fake phone numbers are). Dates and times the
+prototype leaves out come from its own notes (NOTES in its script).
+
+Every record is labelled fake twice: the HL7 test-data label (HTEST) and
+bumblebee's deployment tag DEMO, so one search finds all of them.
 
 Unit labels and codes follow the R4 vital-signs examples.
 
 Usage: python3 -I tool/demo_patient.py ../the-tinkering/prototypes/visit-v44.html
 """
 import json
+import re
 import sys
 import uuid
 
@@ -19,11 +24,16 @@ BASE = 'https://fhir-fli.dev/scarab/demo/'
 BB = 'http://fhir-fli.dev/bumblebee/StructureDefinition/'
 LOINC, SCT, UCUM = 'http://loinc.org', 'http://snomed.info/sct', 'http://unitsofmeasure.org'
 SHOWN = []
+HTEST = {'system': 'http://terminology.hl7.org/CodeSystem/v3-ActReason',
+         'code': 'HTEST', 'display': 'test health data'}
+DEMO = {'url': BB + 'deployment-tag', 'valueIdentifier': {
+    'system': 'http://fhir-fli.dev/bumblebee/deployment', 'value': 'DEMO'}}
 
 
-def P(text):
-    """Text the prototype shows."""
-    SHOWN.append(text)
+def P(text, html=None):
+    """A value the prototype shows, inside [html] when the value alone is too
+    short to find (a digit, a year)."""
+    SHOWN.append(html or text)
     return text
 
 
@@ -39,11 +49,11 @@ def ref(kind, key):
     return {'reference': f'{kind}/{rid(key)}'}
 
 
-def rec(kind, key, profile=None, **body):
-    r = {'resourceType': kind, 'id': rid(key)}
-    if profile:
-        r['meta'] = {'profile': [BB + profile]}
+def rec(kind, key, profile, **body):
+    r = {'resourceType': kind, 'id': rid(key),
+         'meta': {'profile': [BB + profile], 'security': [HTEST]}}
     r.update(body)
+    r['extension'] = [*body.get('extension', []), DEMO]
     return r
 
 
@@ -57,27 +67,22 @@ patient = rec(
         'extension': [{'url': 'value', 'valueCodeableConcept': {
             'coding': [{'system': SCT, 'code': '446151000124109',
                         'display': 'Male gender identity'}],
-            'text': P('Man')}}]}],
+            'text': P('Man', "['gender','Gender','Man']")}}]}],
     identifier=[{'system': 'http://fhir-fli.dev/bumblebee/mrn',
-                 'value': P('1205-306-K')}],
+                 'value': P('1205-306-K', 'No. <strong class="mono">1205-306-K</strong>')}],
     name=[{'use': 'official', 'family': P('Ramírez'), 'given': [P('Jefferson')]}],
-    gender='male',
-    birthDate=P('1982-03-11'),
+    gender=P('male', 'Sex <strong>male</strong>'),
+    birthDate=P('1982-03-11', 'DOB <strong>1982-03-11</strong>'),
 )
 
-# Arrival is not in the prototype; the first record of the stay is the
-# 08:16 vitals set, so the stay starts there (derived).
+# Arrival: the Dec 6 emergency note, "Arrived 08:05 by private car".
 stay = rec(
     'Encounter', 'stay', 'bumblebee-encounter',
-    # bumblebee requires the deployment that made the record; this one is
-    # the demo. The system follows bumblebee's mrn and alias systems.
-    extension=[{'url': BB + 'deployment-tag', 'valueIdentifier': {
-        'system': 'http://fhir-fli.dev/bumblebee/deployment', 'value': 'DEMO'}}],
     status='in-progress',
     **{'class': {'system': 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
                  'code': 'IMP', 'display': 'inpatient encounter'}},
     subject=PT,
-    period={'start': at(6, '08:16')},
+    period={'start': at(6, P('08:05', 'Arrived 08:05'))},
 )
 
 
@@ -93,37 +98,47 @@ def category(code):
 
 # Acute: what is being treated in this stay (bumblebee: a diagnosis made at
 # this visit). Chronic and past: standing problems, active or resolved.
+# Onsets from the notes: the fall "around 07:30" (Dec 6 emergency note);
+# the tension pneumothorax "At 08:35" (procedure note), decompressed 08:40.
 conditions = [
     rec('Condition', 'pneumothorax', 'bumblebee-diagnosis',
         clinicalStatus=status('active'), category=category('encounter-diagnosis'),
-        code={'text': P('Left tension pneumothorax, needle decompression')},
-        subject=PT, encounter=ENC, onsetDateTime=at(6, '08:40')),
+        code={'text': P('Left tension pneumothorax, needle decompression',
+                        '<span class="p">Left tension pneumothorax, needle decompression</span>')},
+        subject=PT, encounter=ENC, onsetDateTime=at(6, P('08:35', 'At 08:35'))),
     rec('Condition', 'rib-fractures', 'bumblebee-diagnosis',
         clinicalStatus=status('active'), category=category('encounter-diagnosis'),
-        code={'text': P('Left rib fractures 7–9, fall from roof')},
-        subject=PT, encounter=ENC, onsetDateTime=at(6, '08:16')),
+        code={'text': P('Left rib fractures 7–9, fall from roof',
+                        '<span class="p">Left rib fractures 7–9, fall from roof</span>')},
+        subject=PT, encounter=ENC, onsetDateTime=at(6, P('07:30', 'around 07:30'))),
     rec('Condition', 'hypertension', 'bumblebee-problem',
         clinicalStatus=status('active'), category=category('problem-list-item'),
-        code={'text': P('Hypertension')}, subject=PT, onsetString=P('about 2018')),
+        code={'text': P('Hypertension')}, subject=PT,
+        onsetString=P('about 2018', '<span class="p">Hypertension</span><span class="d">since about 2018</span>')),
     rec('Condition', 'pneumonia-2019', 'bumblebee-problem',
         clinicalStatus=status('resolved'), category=category('problem-list-item'),
         code={'text': P('Community-acquired pneumonia')}, subject=PT,
-        onsetDateTime=P('2019')),
+        onsetDateTime=P('2019', "['Community-acquired pneumonia','2019']")),
     rec('Condition', 'wrist-fracture-2015', 'bumblebee-problem',
         clinicalStatus=status('resolved'), category=category('problem-list-item'),
-        code={'text': P('Left wrist fracture')}, subject=PT, onsetDateTime=P('2015')),
+        code={'text': P('Left wrist fracture')}, subject=PT,
+        onsetDateTime=P('2015', "['Left wrist fracture','2015']")),
 ]
 
 
+# The prototype says "Updated" with a date; R4 has no such element (meta
+# lastUpdated is set by the store), so the date is kept as recordedDate.
 def allergy(key, what, reactions, severity, recorded):
+    P(what, f'<div class="a">{what}</div><div class="r">{", ".join(reactions)} · '
+            f'{severity}</div><div class="u">Updated {recorded}</div>')
     return rec(
         'AllergyIntolerance', key, 'bumblebee-allergy',
         clinicalStatus={'coding': [{
             'system': 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical',
             'code': 'active'}]},
-        code={'text': P(what)}, patient=PT, recordedDate=P(recorded),
-        reaction=[{'manifestation': [{'text': P(x)} for x in reactions],
-                   'severity': P(severity)}])
+        code={'text': what}, patient=PT, recordedDate=recorded,
+        reaction=[{'manifestation': [{'text': x} for x in reactions],
+                   'severity': severity}])
 
 
 allergies = [
@@ -132,6 +147,11 @@ allergies = [
 ]
 
 # Vitals table: time -> BP, HR, RR, SpO2 and air, temperature, pain.
+# The table shows times only. The first four are Dec 6 (the emergency and
+# procedure notes quote 08:16, 08:35 and 08:50). The last, "now" column
+# equals the Dec 8 07:40 progress note's examination, so it is Dec 8. The
+# 10:00 values equal the 11:20 ward-arrival set in the Dec 6 nursing note;
+# the time is kept as the table shows it.
 VITALS = [
     ('08:16', '138/86', '96', '24', ('95', 'RA'), '36.9', '7'),
     ('08:35', '92/58', '128', '34', ('84', 'RA'), None, '9'),
@@ -152,14 +172,16 @@ def loinc(*codes):
     return {'coding': [{'system': LOINC, 'code': c, 'display': d} for c, d in codes]}
 
 
-def vital(key, hm, code, profile='bumblebee-vital-signs', category=VITAL_CAT, **value):
-    return rec('Observation', key, profile, status='final', category=category,
-               code=code, subject=PT, encounter=ENC, effectiveDateTime=at(6, hm), **value)
+def vital(key, hm, code, profile='bumblebee-vital-signs', **value):
+    if profile == 'bumblebee-vital-signs':
+        value['category'] = VITAL_CAT
+    return rec('Observation', key, profile, status='final', code=code, subject=PT,
+               encounter=ENC, effectiveDateTime=at(8 if hm == '12:00' else 6, hm), **value)
 
 
 vitals = []
 for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
-    sys_, dia = P(bp).split('/')
+    sys_, dia = bp.split('/')
     vitals += [
         vital(f'bp-{hm}', hm, loinc(('85354-9', 'Blood pressure panel with all children optional')),
               component=[
@@ -168,27 +190,30 @@ for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
                   {'code': loinc(('8462-4', 'Diastolic blood pressure')),
                    'valueQuantity': qty(dia, 'mmHg', 'mm[Hg]')}]),
         vital(f'hr-{hm}', hm, loinc(('8867-4', 'Heart rate')),
-              valueQuantity=qty(P(hr), 'beats/minute', '/min')),
+              valueQuantity=qty(hr, 'beats/minute', '/min')),
         vital(f'rr-{hm}', hm, loinc(('9279-1', 'Respiratory rate')),
-              valueQuantity=qty(P(rr), 'breaths/minute', '/min')),
+              valueQuantity=qty(rr, 'breaths/minute', '/min')),
         # RA or O₂ is all the prototype says; the flow is not recorded.
         vital(f'spo2-{hm}', hm, loinc(
             ('2708-6', 'Oxygen saturation in Arterial blood'),
             ('59408-5', 'Oxygen saturation in Arterial blood by Pulse oximetry')),
-            valueQuantity=qty(P(spo2), '%', '%'),
-            note=[{'text': 'room air' if P(air) == 'RA' else 'on oxygen'}]),
+            valueQuantity=qty(spo2, '%', '%'),
+            note=[{'text': 'room air' if air == 'RA' else 'on oxygen'}]),
         vital(f'pain-{hm}', hm, loinc(('72514-3', 'Pain severity - 0-10 verbal numeric rating [Score] - Reported')),
-              profile='bumblebee-pain-score', category=None,
-              valueQuantity=qty(P(pain), 'score', '{score}')),
+              profile='bumblebee-pain-score', valueQuantity=qty(pain, 'score', '{score}')),
     ]
     if temp:
         vitals.append(vital(f'temp-{hm}', hm, loinc(('8310-5', 'Body temperature')),
-                            valueQuantity=qty(P(temp), 'C', 'Cel')))
-for v in vitals:
-    if v.get('category') is None:
-        del v['category']
+                            valueQuantity=qty(temp, 'C', 'Cel')))
 
 RECORDS = [patient, stay, *conditions, *allergies, *vitals]
+
+
+def vitals_table(html):
+    """The prototype's vitals table as rows of cell text."""
+    table = re.search(r'<table class="vit">(.*?)</table>', html, re.S).group(1)
+    return [[re.sub(r'<[^>]+>', '', c).strip() for c in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', row)]
+            for row in re.findall(r'<tr>(.*?)</tr>', table, re.S)]
 
 
 def main(prototype):
@@ -196,13 +221,20 @@ def main(prototype):
     missing = [t for t in SHOWN if t not in html]
     if missing:
         sys.exit(f'not in {prototype}: {missing}')
+    ours = [[''] + [v[0] for v in VITALS],
+            ['BP'] + [v[1] for v in VITALS], ['HR'] + [v[2] for v in VITALS],
+            ['RR'] + [v[3] for v in VITALS], ['SpO₂'] + [' '.join(v[4]) for v in VITALS],
+            ['Temp'] + [v[5] or '' for v in VITALS], ['Pain'] + [v[6] for v in VITALS]]
+    if vitals_table(html) != ours:
+        sys.exit(f'vitals differ from {prototype}: {vitals_table(html)}')
     bundle = {'resourceType': 'Bundle', 'type': 'collection',
               'entry': [{'fullUrl': f"{BASE}{r['resourceType']}/{r['id']}", 'resource': r}
                         for r in RECORDS]}
     with open('assets/demo_patient.json', 'w', encoding='utf-8') as fh:
         json.dump(bundle, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
-    print(f'{len(RECORDS)} records, {len(SHOWN)} texts found in the prototype', flush=True)
+    print(f'{len(RECORDS)} records; {len(SHOWN)} texts and the vitals table match the prototype',
+          flush=True)
 
 
 if __name__ == '__main__':

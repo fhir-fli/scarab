@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 
 /// A demo build (`--dart-define=SCARAB_DEMO=true`) puts the fake patient of
-/// the-tinkering prototype visit-v44 in the store. Fake data only.
-const scarabDemo = bool.fromEnvironment('SCARAB_DEMO');
+/// the-tinkering prototype visit-v44 in the store. Never in a release build,
+/// so fake records cannot reach a store that holds real ones.
+const bool scarabDemo = bool.fromEnvironment('SCARAB_DEMO') && !kReleaseMode;
 
 /// Opens the store, then adds the fake patient if it is not there yet.
 class DemoStoreOpener implements StoreOpener {
@@ -20,7 +22,12 @@ class DemoStoreOpener implements StoreOpener {
   @override
   Future<FhirStore> open(String passphrase) async {
     final store = await inner.open(passphrase);
-    await loadDemoPatient(store, bundleJson);
+    try {
+      await loadDemoPatient(store, bundleJson);
+    } catch (_) {
+      await store.db.close();
+      rethrow;
+    }
     return store;
   }
 
@@ -28,22 +35,18 @@ class DemoStoreOpener implements StoreOpener {
   Future<void> destroy() => inner.destroy();
 }
 
-/// Stores every record of [bundleJson] under its own id, once: when the
-/// bundle's first record (the patient) is already stored, nothing is added.
+/// Stores the records of [bundleJson] under their own ids, all in one
+/// transaction, unless the store already holds any of them.
 Future<void> loadDemoPatient(FhirStore store, String bundleJson) async {
   final bundle = Bundle.fromJson(
     jsonDecode(bundleJson) as Map<String, dynamic>,
   );
   final records = [
-    for (final e in bundle.entry ?? <BundleEntry>[]) e.resource!,
+    for (final e in bundle.entry ?? <BundleEntry>[])
+      if (e.resource != null) e.resource!,
   ];
-  final first = records.first;
-  final stored = await store.read(
-    resourceType: first.resourceType.toString(),
-    id: first.id!.valueString!,
-  );
-  if (stored != null) return;
-  for (final r in records) {
-    await store.create(r);
+  if (records.isEmpty || (await store.db.heldKeys(records)).isNotEmpty) {
+    return;
   }
+  await store.db.saveResourceList(records);
 }

@@ -10,6 +10,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-patient"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "extension": [
@@ -30,6 +37,13 @@
         }
        }
       ]
+     },
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
      }
     ],
     "identifier": [
@@ -59,17 +73,15 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-encounter"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
-    "extension": [
-     {
-      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
-      "valueIdentifier": {
-       "system": "http://fhir-fli.dev/bumblebee/deployment",
-       "value": "DEMO"
-      }
-     }
-    ],
     "status": "in-progress",
     "class": {
      "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -80,8 +92,17 @@
      "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
     },
     "period": {
-     "start": "2026-12-06T08:16:00-06:00"
-    }
+     "start": "2026-12-06T08:05:00-06:00"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -92,6 +113,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-diagnosis"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -121,7 +149,16 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "onsetDateTime": "2026-12-06T08:40:00-06:00"
+    "onsetDateTime": "2026-12-06T08:35:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -132,6 +169,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-diagnosis"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -161,7 +205,16 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "onsetDateTime": "2026-12-06T08:16:00-06:00"
+    "onsetDateTime": "2026-12-06T07:30:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -172,6 +225,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -198,7 +258,16 @@
     "subject": {
      "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
     },
-    "onsetString": "about 2018"
+    "onsetString": "about 2018",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -209,6 +278,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -235,7 +311,16 @@
     "subject": {
      "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
     },
-    "onsetDateTime": "2019"
+    "onsetDateTime": "2019",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -246,6 +331,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -272,7 +364,16 @@
     "subject": {
      "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
     },
-    "onsetDateTime": "2015"
+    "onsetDateTime": "2015",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -283,6 +384,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-allergy"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -312,6 +420,15 @@
       ],
       "severity": "severe"
      }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -323,6 +440,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-allergy"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "clinicalStatus": {
@@ -349,6 +473,15 @@
       ],
       "severity": "mild"
      }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -360,19 +493,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -424,6 +554,25 @@
        "code": "mm[Hg]"
       }
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -435,19 +584,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -469,20 +615,7 @@
      "unit": "beats/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/48386147-a886-5543-a196-c392f182def0",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "48386147-a886-5543-a196-c392f182def0",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -493,6 +626,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/48386147-a886-5543-a196-c392f182def0",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "48386147-a886-5543-a196-c392f182def0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -514,20 +676,7 @@
      "unit": "breaths/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/218af47e-9ff0-5cc8-9642-2cd7bcaba239",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "218af47e-9ff0-5cc8-9642-2cd7bcaba239",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -538,6 +687,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/218af47e-9ff0-5cc8-9642-2cd7bcaba239",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "218af47e-9ff0-5cc8-9642-2cd7bcaba239",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -569,6 +747,25 @@
      {
       "text": "room air"
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -580,6 +777,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
@@ -604,7 +808,16 @@
      "unit": "score",
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
-    }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -615,19 +828,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -649,20 +859,7 @@
      "unit": "C",
      "system": "http://unitsofmeasure.org",
      "code": "Cel"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/0087751a-1840-5fd5-b962-20c1524830cd",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "0087751a-1840-5fd5-b962-20c1524830cd",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -673,6 +870,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/0087751a-1840-5fd5-b962-20c1524830cd",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "0087751a-1840-5fd5-b962-20c1524830cd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -724,6 +950,25 @@
        "code": "mm[Hg]"
       }
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -735,19 +980,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -769,20 +1011,7 @@
      "unit": "beats/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/394f538f-eb2a-5ebd-8dd2-50f7baefa211",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "394f538f-eb2a-5ebd-8dd2-50f7baefa211",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -793,6 +1022,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/394f538f-eb2a-5ebd-8dd2-50f7baefa211",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "394f538f-eb2a-5ebd-8dd2-50f7baefa211",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -814,20 +1072,7 @@
      "unit": "breaths/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/2423c2b4-b387-592a-b59d-92c91ecf7bae",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "2423c2b4-b387-592a-b59d-92c91ecf7bae",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -838,6 +1083,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/2423c2b4-b387-592a-b59d-92c91ecf7bae",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "2423c2b4-b387-592a-b59d-92c91ecf7bae",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -869,6 +1143,25 @@
      {
       "text": "room air"
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -880,6 +1173,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
@@ -904,7 +1204,16 @@
      "unit": "score",
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
-    }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -915,19 +1224,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -979,6 +1285,25 @@
        "code": "mm[Hg]"
       }
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -990,19 +1315,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1024,20 +1346,7 @@
      "unit": "beats/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d3202700-c842-5685-bc4e-56cedaba8dd5",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "d3202700-c842-5685-bc4e-56cedaba8dd5",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1048,6 +1357,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d3202700-c842-5685-bc4e-56cedaba8dd5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "d3202700-c842-5685-bc4e-56cedaba8dd5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1069,20 +1407,7 @@
      "unit": "breaths/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/81d77812-470d-5cb4-9742-3d4a63f8901f",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "81d77812-470d-5cb4-9742-3d4a63f8901f",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1093,6 +1418,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/81d77812-470d-5cb4-9742-3d4a63f8901f",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "81d77812-470d-5cb4-9742-3d4a63f8901f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1124,6 +1478,25 @@
      {
       "text": "on oxygen"
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -1135,6 +1508,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
@@ -1159,7 +1539,16 @@
      "unit": "score",
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
-    }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -1170,19 +1559,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1234,6 +1620,25 @@
        "code": "mm[Hg]"
       }
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -1245,19 +1650,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1279,20 +1681,7 @@
      "unit": "beats/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/991ab555-4d48-5411-9266-c62bb3e0acfc",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "991ab555-4d48-5411-9266-c62bb3e0acfc",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1303,6 +1692,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/991ab555-4d48-5411-9266-c62bb3e0acfc",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "991ab555-4d48-5411-9266-c62bb3e0acfc",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1324,20 +1742,7 @@
      "unit": "breaths/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/107dfa1e-b298-5605-b578-beed226411f2",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "107dfa1e-b298-5605-b578-beed226411f2",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1348,6 +1753,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/107dfa1e-b298-5605-b578-beed226411f2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "107dfa1e-b298-5605-b578-beed226411f2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1379,6 +1813,25 @@
      {
       "text": "on oxygen"
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -1390,6 +1843,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
@@ -1414,7 +1874,16 @@
      "unit": "score",
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
-    }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -1425,19 +1894,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1459,20 +1925,7 @@
      "unit": "C",
      "system": "http://unitsofmeasure.org",
      "code": "Cel"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1483,6 +1936,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1498,7 +1980,7 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "component": [
      {
       "code": {
@@ -1534,6 +2016,25 @@
        "code": "mm[Hg]"
       }
      }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
     ]
    }
   },
@@ -1545,19 +2046,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1573,26 +2071,13 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "valueQuantity": {
      "value": 92,
      "unit": "beats/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4917de74-1196-5435-801a-b54429204a71",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "4917de74-1196-5435-801a-b54429204a71",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1603,6 +2088,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4917de74-1196-5435-801a-b54429204a71",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4917de74-1196-5435-801a-b54429204a71",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1618,26 +2132,13 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "valueQuantity": {
      "value": 20,
      "unit": "breaths/minute",
      "system": "http://unitsofmeasure.org",
      "code": "/min"
-    }
-   }
-  },
-  {
-   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae6fb827-e543-5b0d-a026-abcc22cadb87",
-   "resource": {
-    "resourceType": "Observation",
-    "id": "ae6fb827-e543-5b0d-a026-abcc22cadb87",
-    "meta": {
-     "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
-     ]
     },
-    "status": "final",
     "category": [
      {
       "coding": [
@@ -1648,6 +2149,35 @@
       ]
      }
     ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae6fb827-e543-5b0d-a026-abcc22cadb87",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ae6fb827-e543-5b0d-a026-abcc22cadb87",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
     "code": {
      "coding": [
       {
@@ -1668,7 +2198,7 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "valueQuantity": {
      "value": 97,
      "unit": "%",
@@ -1678,6 +2208,25 @@
     "note": [
      {
       "text": "on oxygen"
+     }
+    ],
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
      }
     ]
    }
@@ -1690,6 +2239,13 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
@@ -1708,13 +2264,22 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "valueQuantity": {
      "value": 4,
      "unit": "score",
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
-    }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   },
   {
@@ -1725,19 +2290,16 @@
     "meta": {
      "profile": [
       "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
      ]
     },
     "status": "final",
-    "category": [
-     {
-      "coding": [
-       {
-        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-        "code": "vital-signs"
-       }
-      ]
-     }
-    ],
     "code": {
      "coding": [
       {
@@ -1753,13 +2315,32 @@
     "encounter": {
      "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
     },
-    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
     "valueQuantity": {
      "value": 37.0,
      "unit": "C",
      "system": "http://unitsofmeasure.org",
      "code": "Cel"
-    }
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
    }
   }
  ]
