@@ -47,6 +47,8 @@ dev_dependencies:
   auto_route_generator: ^10.4.0
   build_runner: ^2.11.1
   drift: ^2.29.0
+  # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
+  # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
