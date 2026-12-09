@@ -32,6 +32,10 @@ void main() {
     // 28 vitals and pain scores, 4 social history answers.
     expect(await count(store, 'Observation'), 32);
     expect(await count(store, 'FamilyMemberHistory'), 2);
+    // The prototype's 7 medicines: 7 orders, 2 home records, 4 last doses.
+    expect(await count(store, 'MedicationRequest'), 7);
+    expect(await count(store, 'MedicationStatement'), 2);
+    expect(await count(store, 'MedicationAdministration'), 4);
 
     final bp = await store.search(
       resourceType: 'Observation',

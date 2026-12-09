@@ -296,3 +296,173 @@ int _newestFirst(Observation a, Observation b) {
   if (u != 0) return u;
   return (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
 }
+
+/// One row of the Medicines page (the-tinkering visit-v38): an order here,
+/// the home record it is about, or both as one row (a home medicine
+/// continued, held or stopped here); and when it was last given.
+typedef MedicineRow = ({
+  String name,
+  MedicationRequest? order,
+  MedicationStatement? home,
+
+  /// The order is about a home medicine, whether or not that record is
+  /// here to read.
+  bool fromHome,
+  DateTime? lastGiven,
+});
+
+/// The rows split as the page shows them: Current, and Past (stopped,
+/// completed, cancelled).
+typedef Medicines = ({List<MedicineRow> current, List<MedicineRow> past});
+
+final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
+    .autoDispose
+    .family<Medicines, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = {
+        'subject': ['Patient/$id'],
+      };
+      final orders = [
+        for (final r in await _search<MedicationRequest>(
+          store,
+          'MedicationRequest',
+          subject,
+        ))
+          if (r.status.valueString != 'entered-in-error') r,
+      ];
+      final homes = {
+        for (final s in await _search<MedicationStatement>(
+          store,
+          'MedicationStatement',
+          subject,
+        ))
+          if (s.status.valueString != 'entered-in-error')
+            'MedicationStatement/${s.id?.valueString}': s,
+      };
+      // Last given: the newest completed administration per order
+      // (medication-admin-status).
+      final last = <String, DateTime>{};
+      for (final a in await _search<MedicationAdministration>(
+        store,
+        'MedicationAdministration',
+        subject,
+      )) {
+        final order = refKey(a.request?.reference?.valueString);
+        final at =
+            a.effectiveDateTime?.valueDateTime ??
+            a.effectivePeriod?.end?.valueDateTime ??
+            a.effectivePeriod?.start?.valueDateTime;
+        if (a.status.valueString != 'completed' ||
+            order == null ||
+            at == null) {
+          continue;
+        }
+        if (last[order] == null || at.isAfter(last[order]!)) last[order] = at;
+      }
+      // Medicines named by reference: the referenced record's code, else
+      // the reference's own words.
+      final medication = <String, String>{};
+      for (final r in [
+        for (final o in orders) o.medicationReference,
+        for (final h in homes.values) h.medicationReference,
+      ].nonNulls) {
+        final key = refKey(r.reference?.valueString);
+        if (key == null || medication.containsKey(key)) continue;
+        final parts = key.split('/');
+        final found = parts.first == 'Medication'
+            ? await store.read(resourceType: 'Medication', id: parts.last)
+            : null;
+        final name = found is Medication ? found.code?.display : null;
+        if (name != null && name.isNotEmpty) medication[key] = name;
+      }
+      String name(MedicationRequest? o, MedicationStatement? h) {
+        String? of(CodeableConcept? c, Reference? r) =>
+            (c == null || c.display.isEmpty ? null : c.display) ??
+            medication[refKey(r?.reference?.valueString)] ??
+            r?.display?.valueString;
+        return of(o?.medicationCodeableConcept, o?.medicationReference) ??
+            of(h?.medicationCodeableConcept, h?.medicationReference) ??
+            '';
+      }
+
+      final linked = <String>{};
+      final rows = <MedicineRow>[];
+      for (final r in orders) {
+        final refs = [
+          for (final s in r.supportingInformation ?? <Reference>[])
+            refKey(s.reference?.valueString),
+        ].nonNulls.where((k) => k.startsWith('MedicationStatement/'));
+        final home = refs.where(homes.containsKey).firstOrNull;
+        if (home != null) linked.add(home);
+        rows.add((
+          name: name(r, homes[home]),
+          order: r,
+          home: homes[home],
+          fromHome: refs.isNotEmpty,
+          lastGiven: last['MedicationRequest/${r.id?.valueString}'],
+        ));
+      }
+      // A home medicine nobody has decided about yet: a row of its own.
+      for (final MapEntry(:key, :value) in homes.entries) {
+        if (!linked.contains(key)) {
+          rows.add((
+            name: name(null, value),
+            order: null,
+            home: value,
+            fromHome: true,
+            lastGiven: null,
+          ));
+        }
+      }
+      rows.sort(_medicineOrder);
+      return (
+        current: rows.where((m) => !isPastMedicine(m)).toList(),
+        past: rows.where(isPastMedicine).toList(),
+      );
+    });
+
+/// Over: an order stopped, completed or cancelled
+/// (medicationrequest-status); a home medicine, with no order, no longer
+/// taken (medication-statement-status completed, stopped, not-taken).
+bool isPastMedicine(MedicineRow m) => m.order != null
+    ? const {
+        'stopped',
+        'completed',
+        'cancelled',
+      }.contains(m.order!.status.valueString)
+    : const {
+        'completed',
+        'stopped',
+        'not-taken',
+      }.contains(m.home!.status.valueString);
+
+/// Active first, then held, then other orders, then home medicines not yet
+/// decided; within each, the oldest order first, then by name.
+int _medicineOrder(MedicineRow a, MedicineRow b) {
+  int rank(MedicineRow m) => switch (m.order?.status.valueString) {
+    'active' => 0,
+    'on-hold' => 1,
+    null => 3,
+    _ => 2,
+  };
+  final r = rank(a).compareTo(rank(b));
+  if (r != 0) return r;
+  final t = (a.order?.authoredOn?.valueDateTime ?? DateTime.utc(0)).compareTo(
+    b.order?.authoredOn?.valueDateTime ?? DateTime.utc(0),
+  );
+  if (t != 0) return t;
+  return medicineName(a).compareTo(medicineName(b));
+}
+
+/// The medicine's name and form, as ordered, else as taken at home.
+String medicineName(MedicineRow m) => m.name;
+
+/// A reference as `Type/id`, whether written relative, absolute or with a
+/// version (`…/Type/id/_history/2`).
+String? refKey(String? reference) {
+  if (reference == null) return null;
+  final parts = reference.split('/');
+  final at = parts.indexOf('_history');
+  final end = at < 0 ? parts.length : at;
+  return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
+}

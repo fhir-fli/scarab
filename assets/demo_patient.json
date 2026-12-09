@@ -2763,6 +2763,1116 @@
      }
     ]
    }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/46922709-f5a8-5146-9ccc-6478edd24aee",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "46922709-f5a8-5146-9ccc-6478edd24aee",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "paracetamol – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-06T11:00:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "rib fracture pain"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 1,
+         "unit": "g",
+         "system": "http://unitsofmeasure.org",
+         "code": "g"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-06T12:00:00-06:00"
+        },
+        "frequency": 1,
+        "period": 6,
+        "periodUnit": "h"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "Q6H"
+         }
+        ],
+        "text": "every 6 hours"
+       }
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationAdministration/00fd3a1c-dc46-57a7-971c-ec1500f7b5b5",
+   "resource": {
+    "resourceType": "MedicationAdministration",
+    "id": "00fd3a1c-dc46-57a7-971c-ec1500f7b5b5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-given"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "medicationCodeableConcept": {
+     "text": "paracetamol – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T12:00:00-06:00",
+    "request": {
+     "reference": "MedicationRequest/46922709-f5a8-5146-9ccc-6478edd24aee"
+    },
+    "dosage": {
+     "route": {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "26643006",
+        "display": "Oral route"
+       }
+      ],
+      "text": "oral"
+     },
+     "dose": {
+      "value": 1,
+      "unit": "g",
+      "system": "http://unitsofmeasure.org",
+      "code": "g"
+     }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/3235756e-5870-562b-872e-e33cd122c897",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "3235756e-5870-562b-872e-e33cd122c897",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "paracetamol – injection"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-07T23:10:00-06:00",
+    "requester": {
+     "display": "Dr. K. Boateng"
+    },
+    "reasonCode": [
+     {
+      "text": "fever"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "47625008",
+         "display": "Intravenous route"
+        }
+       ],
+       "text": "intravenous"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 1,
+         "unit": "g",
+         "system": "http://unitsofmeasure.org",
+         "code": "g"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-07T23:10:00-06:00"
+        },
+        "frequency": 1,
+        "period": 6,
+        "periodUnit": "h"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "Q6H"
+         }
+        ],
+        "text": "every 6 hours"
+       }
+      },
+      "asNeededBoolean": true
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/69fc3ab9-7f64-55f5-947d-4975c590ca3c",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "69fc3ab9-7f64-55f5-947d-4975c590ca3c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "morphine – injection"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-06T11:00:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "rib fracture pain"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "47625008",
+         "display": "Intravenous route"
+        }
+       ],
+       "text": "intravenous"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 2.5,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-06T11:00:00-06:00"
+        },
+        "frequency": 1,
+        "period": 2,
+        "periodUnit": "h"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "Q2H",
+          "display": "every 2 hours"
+         }
+        ],
+        "text": "every 2 hours"
+       }
+      },
+      "asNeededBoolean": true
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationAdministration/175ffd60-b63a-5c33-8fa2-747ccaaa8d08",
+   "resource": {
+    "resourceType": "MedicationAdministration",
+    "id": "175ffd60-b63a-5c33-8fa2-747ccaaa8d08",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-given"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "medicationCodeableConcept": {
+     "text": "morphine – injection"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T08:35:00-06:00",
+    "request": {
+     "reference": "MedicationRequest/69fc3ab9-7f64-55f5-947d-4975c590ca3c"
+    },
+    "dosage": {
+     "route": {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "47625008",
+        "display": "Intravenous route"
+       }
+      ],
+      "text": "intravenous"
+     },
+     "dose": {
+      "value": 2.5,
+      "unit": "mg",
+      "system": "http://unitsofmeasure.org",
+      "code": "mg"
+     }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/702fe018-bd68-59ba-8038-367f7c2a4fa4",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "702fe018-bd68-59ba-8038-367f7c2a4fa4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "enoxaparin – injection"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "clot prevention"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "34206005",
+         "display": "Subcutaneous route"
+        }
+       ],
+       "text": "subcutaneous"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 40,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-07T09:00:00-06:00"
+        },
+        "frequency": 1,
+        "period": 1,
+        "periodUnit": "d"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "QD"
+         }
+        ],
+        "text": "once a day"
+       }
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationAdministration/a326f839-bcca-594c-b986-ed776aaecd16",
+   "resource": {
+    "resourceType": "MedicationAdministration",
+    "id": "a326f839-bcca-594c-b986-ed776aaecd16",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-given"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "medicationCodeableConcept": {
+     "text": "enoxaparin – injection"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T09:00:00-06:00",
+    "request": {
+     "reference": "MedicationRequest/702fe018-bd68-59ba-8038-367f7c2a4fa4"
+    },
+    "dosage": {
+     "route": {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "34206005",
+        "display": "Subcutaneous route"
+       }
+      ],
+      "text": "subcutaneous"
+     },
+     "dose": {
+      "value": 40,
+      "unit": "mg",
+      "system": "http://unitsofmeasure.org",
+      "code": "mg"
+     }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationStatement/3d99abd6-e822-5250-a48f-98cd92a87fe2",
+   "resource": {
+    "resourceType": "MedicationStatement",
+    "id": "3d99abd6-e822-5250-a48f-98cd92a87fe2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-taken"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "medicationCodeableConcept": {
+     "text": "amlodipine – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "dateAsserted": "2026-12-06T08:25:00-06:00",
+    "informationSource": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "reasonCode": [
+     {
+      "text": "hypertension"
+     }
+    ],
+    "dosage": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 5,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "frequency": 1,
+        "period": 1,
+        "periodUnit": "d"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "QD"
+         }
+        ],
+        "text": "once a day"
+       }
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/b4bc1441-d308-5cf9-8658-7662e16ab88e",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "b4bc1441-d308-5cf9-8658-7662e16ab88e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "amlodipine – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "hypertension"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 5,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-07T09:00:00-06:00"
+        },
+        "frequency": 1,
+        "period": 1,
+        "periodUnit": "d"
+       },
+       "code": {
+        "coding": [
+         {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
+          "code": "QD"
+         }
+        ],
+        "text": "once a day"
+       }
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ],
+    "supportingInformation": [
+     {
+      "reference": "MedicationStatement/3d99abd6-e822-5250-a48f-98cd92a87fe2"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationAdministration/8d0b816a-ba09-54f2-9dd9-f765c5b0657a",
+   "resource": {
+    "resourceType": "MedicationAdministration",
+    "id": "8d0b816a-ba09-54f2-9dd9-f765c5b0657a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-given"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "medicationCodeableConcept": {
+     "text": "amlodipine – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T09:00:00-06:00",
+    "request": {
+     "reference": "MedicationRequest/b4bc1441-d308-5cf9-8658-7662e16ab88e"
+    },
+    "dosage": {
+     "route": {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "26643006",
+        "display": "Oral route"
+       }
+      ],
+      "text": "oral"
+     },
+     "dose": {
+      "value": 5,
+      "unit": "mg",
+      "system": "http://unitsofmeasure.org",
+      "code": "mg"
+     }
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/532f7fa2-c8bc-575b-9b53-a77c2178c54a",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "532f7fa2-c8bc-575b-9b53-a77c2178c54a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "senna – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-08T07:40:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "constipation on morphine"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 15,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "timing": {
+       "repeat": {
+        "boundsPeriod": {
+         "start": "2026-12-08T22:00:00-06:00"
+        },
+        "when": [
+         "HS"
+        ]
+       },
+       "code": {
+        "text": "at night"
+       }
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationStatement/321da305-27cc-5d1e-bcdb-73cc2f37510c",
+   "resource": {
+    "resourceType": "MedicationStatement",
+    "id": "321da305-27cc-5d1e-bcdb-73cc2f37510c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-taken"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "medicationCodeableConcept": {
+     "text": "ibuprofen – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "context": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "dateAsserted": "2026-12-06T08:25:00-06:00",
+    "informationSource": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "reasonCode": [
+     {
+      "text": "back pain"
+     }
+    ],
+    "dosage": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 400,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "asNeededBoolean": true
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/MedicationRequest/cf077493-8dc0-5ce3-907a-2c1df6e41959",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "cf077493-8dc0-5ce3-907a-2c1df6e41959",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-medication-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "on-hold",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category",
+        "code": "inpatient"
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "text": "ibuprofen – tablet"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "reasonCode": [
+     {
+      "text": "back pain"
+     }
+    ],
+    "dosageInstruction": [
+     {
+      "route": {
+       "coding": [
+        {
+         "system": "http://snomed.info/sct",
+         "code": "26643006",
+         "display": "Oral route"
+        }
+       ],
+       "text": "oral"
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 400,
+         "unit": "mg",
+         "system": "http://unitsofmeasure.org",
+         "code": "mg"
+        }
+       }
+      ],
+      "asNeededBoolean": true
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ],
+    "supportingInformation": [
+     {
+      "reference": "MedicationStatement/321da305-27cc-5d1e-bcdb-73cc2f37510c"
+     }
+    ],
+    "statusReason": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-status-reason",
+       "code": "sddi",
+       "display": "Drug interacts with another drug"
+      }
+     ],
+     "text": "on enoxaparin"
+    },
+    "note": [
+     {
+      "text": "restart when enoxaparin stops"
+     }
+    ]
+   }
   }
  ]
 }

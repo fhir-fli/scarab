@@ -280,7 +280,102 @@ socials = [
     social('occupation', 'Occupation', '11341-5', 'History of Occupation', 'Roofer'),
 ]
 
-RECORDS = [patient, stay, *conditions, *allergies, *vitals, *family, *socials]
+# Medicines: the prototype's MEDS, field for field (each row is checked
+# against it as written). n medicine and form, d dose, r route, f how
+# often, why, st status, from home or here, start the first dose here,
+# at its time, by who ordered, on when ordered, last when last given;
+# for the held one, note why, resume what next, heldAt when held.
+MEDS = [
+    {'n': 'paracetamol – tablet', 'd': '1 g', 'r': 'oral', 'f': 'every 6 hours', 'why': 'rib fracture pain', 'st': 'active', 'from': 'here', 'start': 'Dec 6', 'at': 'Dec 6 12:00', 'by': 'Dr. B. Osei', 'on': 'Dec 6 11:00', 'last': 'Dec 8 12:00'},
+    {'n': 'paracetamol – injection', 'd': '1 g', 'r': 'intravenous', 'f': 'every 6 hours when required', 'why': 'fever', 'st': 'active', 'from': 'here', 'start': 'Dec 7', 'at': 'Dec 7 23:10', 'by': 'Dr. K. Boateng', 'on': 'Dec 7 23:10', 'last': ''},
+    {'n': 'morphine – injection', 'd': '2.5 mg', 'r': 'intravenous', 'f': 'every 2 hours when required', 'why': 'rib fracture pain', 'st': 'active', 'from': 'here', 'start': 'Dec 6', 'at': 'Dec 6 11:00', 'by': 'Dr. B. Osei', 'on': 'Dec 6 11:00', 'last': 'Dec 8 08:35'},
+    {'n': 'enoxaparin – injection', 'd': '40 mg', 'r': 'subcutaneous', 'f': 'once a day', 'why': 'clot prevention', 'st': 'active', 'from': 'here', 'start': 'Dec 7', 'at': 'Dec 7 09:00', 'by': 'Dr. B. Osei', 'on': 'Dec 7 08:15', 'last': 'Dec 8 09:00'},
+    {'n': 'amlodipine – tablet', 'd': '5 mg', 'r': 'oral', 'f': 'once a day', 'why': 'hypertension', 'st': 'active', 'from': 'home', 'start': 'Dec 7', 'at': 'Dec 7 09:00', 'by': 'Dr. B. Osei', 'on': 'Dec 7 08:15', 'last': 'Dec 8 09:00'},
+    {'n': 'senna – tablet', 'd': '15 mg', 'r': 'oral', 'f': 'at night', 'why': 'constipation on morphine', 'st': 'active', 'from': 'here', 'start': 'Dec 8', 'at': 'Dec 8 22:00', 'by': 'Dr. B. Osei', 'on': 'Dec 8 07:40', 'last': ''},
+    {'n': 'ibuprofen – tablet', 'd': '400 mg', 'r': 'oral', 'f': 'when required', 'why': 'back pain', 'st': 'held', 'note': 'on enoxaparin', 'resume': 'restart when enoxaparin stops', 'heldAt': 'Dec 7 08:15', 'by': 'Dr. B. Osei', 'on': 'Dec 7 08:15', 'from': 'home', 'start': '', 'last': ''},
+]
+for m in MEDS:
+    P(m['n'], '{' + ','.join(f"{k}:'{v}'" for k, v in m.items()) + '}')
+
+SCT_ROUTE = {'oral': ('26643006', 'Oral route'), 'intravenous': ('47625008', 'Intravenous route'),
+             'subcutaneous': ('34206005', 'Subcutaneous route')}
+GTS = 'http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation'
+# How often, as R4 Timing (repeat) with the words kept as the code's text.
+# Q6H, Q2H, QD: v3 GTSAbbreviation; at night: event timing HS (before sleep).
+TIMING = {
+    'every 6 hours': ({'coding': [{'system': GTS, 'code': 'Q6H'}]}, {'frequency': 1, 'period': 6, 'periodUnit': 'h'}),
+    'every 2 hours': ({'coding': [{'system': GTS, 'code': 'Q2H', 'display': 'every 2 hours'}]}, {'frequency': 1, 'period': 2, 'periodUnit': 'h'}),
+    'once a day': ({'coding': [{'system': GTS, 'code': 'QD'}]}, {'frequency': 1, 'period': 1, 'periodUnit': 'd'}),
+    'at night': ({}, {'when': ['HS']}),
+}
+WHEN_REQUIRED = ' when required'
+
+
+def when(text):
+    """'Dec 6 12:00' as a dateTime on that day."""
+    _, day, hm = text.split()
+    return at(int(day), hm)
+
+
+def dosage(m, first=None):
+    often = m['f'].removesuffix(WHEN_REQUIRED).removesuffix('when required').strip()
+    value, unit = m['d'].split()
+    route, route_name = SCT_ROUTE[m['r']]
+    d = {'route': {'coding': [{'system': SCT, 'code': route, 'display': route_name}], 'text': m['r']},
+         'doseAndRate': [{'doseQuantity': {'value': float(value) if '.' in value else int(value),
+                                           'unit': unit, 'system': UCUM, 'code': unit}}]}
+    if often:
+        code, repeat = TIMING[often]
+        if first:
+            repeat = {'boundsPeriod': {'start': first}, **repeat}
+        d['timing'] = {'repeat': repeat, 'code': {**code, 'text': often}}
+    elif first:
+        d['timing'] = {'repeat': {'boundsPeriod': {'start': first}}}
+    if m['f'].endswith('when required'):
+        d['asNeededBoolean'] = True
+    return d
+
+
+MED_CODE = {'system': 'http://terminology.hl7.org/CodeSystem/medicationrequest-category',
+            'code': 'inpatient'}
+medicines = []
+for m in MEDS:
+    key = 'med-' + m['n'].split(' ')[0] + ('-iv' if 'injection' in m['n'] and 'paracetamol' in m['n'] else '')
+    home = None
+    if m['from'] == 'home':
+        # The Dec 6 emergency note: "Medicines: amlodipine 5 mg daily.
+        # Ibuprofen 400 mg as needed for back pain." (08:25)
+        home = rec('MedicationStatement', key + '-home', 'bumblebee-medication-taken',
+                   status='active', medicationCodeableConcept={'text': m['n']}, subject=PT,
+                   context=ENC, dateAsserted=at(6, '08:25'), informationSource=PT,
+                   reasonCode=[{'text': m['why']}], dosage=[dosage(m)])
+        medicines.append(home)
+    order = rec('MedicationRequest', key, 'bumblebee-medication-order',
+                status={'active': 'active', 'held': 'on-hold'}[m['st']], intent='order',
+                category=[{'coding': [MED_CODE]}],
+                medicationCodeableConcept={'text': m['n']}, subject=PT, encounter=ENC,
+                authoredOn=when(m['on']), requester={'display': m['by']},
+                reasonCode=[{'text': m['why']}],
+                dosageInstruction=[dosage(m, when(m['at']) if m['st'] == 'active' else None)])
+    assert (m['start'] == '') == (m['st'] != 'active') and (not m['start'] or m['at'].startswith(m['start'])), m
+    if home:
+        order['supportingInformation'] = [ref('MedicationStatement', key + '-home')]
+    if m['st'] == 'held':
+        assert m['heldAt'] == m['on'], m
+        order['statusReason'] = {'coding': [{
+            'system': 'http://terminology.hl7.org/CodeSystem/medicationrequest-status-reason',
+            'code': 'sddi', 'display': 'Drug interacts with another drug'}], 'text': m['note']}
+        order['note'] = [{'text': m['resume']}]
+    medicines.append(order)
+    if m['last']:
+        d = dosage(m)
+        medicines.append(rec(
+            'MedicationAdministration', key + '-last', 'bumblebee-medication-given',
+            status='completed', medicationCodeableConcept={'text': m['n']}, subject=PT,
+            context=ENC, effectiveDateTime=when(m['last']), request=ref('MedicationRequest', key),
+            dosage={'route': d['route'], 'dose': d['doseAndRate'][0]['doseQuantity']}))
+
+RECORDS = [patient, stay, *conditions, *allergies, *vitals, *family, *socials, *medicines]
 
 
 def vitals_table(html):
