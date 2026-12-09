@@ -1,0 +1,1766 @@
+{
+ "resourceType": "Bundle",
+ "type": "collection",
+ "entry": [
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8",
+   "resource": {
+    "resourceType": "Patient",
+    "id": "a8f59b39-fd98-51c1-98cc-09c3315fbad8",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-patient"
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/individual-genderIdentity",
+      "extension": [
+       {
+        "url": "value",
+        "valueCodeableConcept": {
+         "coding": [
+          {
+           "system": "http://snomed.info/sct",
+           "code": "446151000124109",
+           "display": "Male gender identity"
+          }
+         ],
+         "text": "Man"
+        }
+       }
+      ]
+     }
+    ],
+    "identifier": [
+     {
+      "system": "http://fhir-fli.dev/bumblebee/mrn",
+      "value": "1205-306-K"
+     }
+    ],
+    "name": [
+     {
+      "use": "official",
+      "family": "Ramírez",
+      "given": [
+       "Jefferson"
+      ]
+     }
+    ],
+    "gender": "male",
+    "birthDate": "1982-03-11"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Encounter/8dc1a836-54e8-57b8-8727-2306722e2608",
+   "resource": {
+    "resourceType": "Encounter",
+    "id": "8dc1a836-54e8-57b8-8727-2306722e2608",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-encounter"
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ],
+    "status": "in-progress",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "IMP",
+     "display": "inpatient encounter"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "period": {
+     "start": "2026-12-06T08:16:00-06:00"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Condition/a9bb757f-8af7-5f36-b395-6421eee330ee",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "a9bb757f-8af7-5f36-b395-6421eee330ee",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-diagnosis"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
+        "code": "encounter-diagnosis"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Left tension pneumothorax, needle decompression"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "onsetDateTime": "2026-12-06T08:40:00-06:00"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Condition/a3d837e1-9016-5550-9862-6b979eb525b6",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "a3d837e1-9016-5550-9862-6b979eb525b6",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-diagnosis"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
+        "code": "encounter-diagnosis"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Left rib fractures 7–9, fall from roof"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "onsetDateTime": "2026-12-06T08:16:00-06:00"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Condition/cf18ded1-6851-5008-9976-626161b6be3c",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "cf18ded1-6851-5008-9976-626161b6be3c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
+        "code": "problem-list-item"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Hypertension"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "onsetString": "about 2018"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Condition/a06cb73f-7e39-5e6a-a4c7-9c928acb4294",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "a06cb73f-7e39-5e6a-a4c7-9c928acb4294",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "resolved"
+      }
+     ]
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
+        "code": "problem-list-item"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Community-acquired pneumonia"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "onsetDateTime": "2019"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Condition/94e895e6-561f-5d16-9525-aba9a199d412",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "94e895e6-561f-5d16-9525-aba9a199d412",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-problem"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "resolved"
+      }
+     ]
+    },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
+        "code": "problem-list-item"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Left wrist fracture"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "onsetDateTime": "2015"
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/AllergyIntolerance/9994864c-6aa7-558c-b8fd-45a647be1d63",
+   "resource": {
+    "resourceType": "AllergyIntolerance",
+    "id": "9994864c-6aa7-558c-b8fd-45a647be1d63",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-allergy"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "code": {
+     "text": "Penicillin"
+    },
+    "patient": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "recordedDate": "2024-07-02",
+    "reaction": [
+     {
+      "manifestation": [
+       {
+        "text": "Hives"
+       },
+       {
+        "text": "throat swelling"
+       }
+      ],
+      "severity": "severe"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/AllergyIntolerance/0dee8b13-6960-575f-b877-6b0602158559",
+   "resource": {
+    "resourceType": "AllergyIntolerance",
+    "id": "0dee8b13-6960-575f-b877-6b0602158559",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-allergy"
+     ]
+    },
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "code": {
+     "text": "Sulfamethoxazole"
+    },
+    "patient": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "recordedDate": "2019-11-18",
+    "reaction": [
+     {
+      "manifestation": [
+       {
+        "text": "Rash"
+       }
+      ],
+      "severity": "mild"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/a2cd7f18-8979-5667-a260-da5c1fc43bfb",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "a2cd7f18-8979-5667-a260-da5c1fc43bfb",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 138,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 86,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/89f0fbaf-ff70-5834-8da8-9f7d06eed4ed",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "89f0fbaf-ff70-5834-8da8-9f7d06eed4ed",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8867-4",
+       "display": "Heart rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "valueQuantity": {
+     "value": 96,
+     "unit": "beats/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/48386147-a886-5543-a196-c392f182def0",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "48386147-a886-5543-a196-c392f182def0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "9279-1",
+       "display": "Respiratory rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "valueQuantity": {
+     "value": 24,
+     "unit": "breaths/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/218af47e-9ff0-5cc8-9642-2cd7bcaba239",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "218af47e-9ff0-5cc8-9642-2cd7bcaba239",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2708-6",
+       "display": "Oxygen saturation in Arterial blood"
+      },
+      {
+       "system": "http://loinc.org",
+       "code": "59408-5",
+       "display": "Oxygen saturation in Arterial blood by Pulse oximetry"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "valueQuantity": {
+     "value": 95,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "note": [
+     {
+      "text": "room air"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d87f051f-12aa-57b3-9c28-9b0851df579b",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "d87f051f-12aa-57b3-9c28-9b0851df579b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ]
+    },
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72514-3",
+       "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "valueQuantity": {
+     "value": 7,
+     "unit": "score",
+     "system": "http://unitsofmeasure.org",
+     "code": "{score}"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4d1cd43e-c137-5393-95c5-54b08b3f89ca",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4d1cd43e-c137-5393-95c5-54b08b3f89ca",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8310-5",
+       "display": "Body temperature"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:16:00-06:00",
+    "valueQuantity": {
+     "value": 36.9,
+     "unit": "C",
+     "system": "http://unitsofmeasure.org",
+     "code": "Cel"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/0087751a-1840-5fd5-b962-20c1524830cd",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "0087751a-1840-5fd5-b962-20c1524830cd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:35:00-06:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 92,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 58,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/0facc4e9-6c6c-5814-91f6-d0819b8f0f05",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "0facc4e9-6c6c-5814-91f6-d0819b8f0f05",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8867-4",
+       "display": "Heart rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:35:00-06:00",
+    "valueQuantity": {
+     "value": 128,
+     "unit": "beats/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/394f538f-eb2a-5ebd-8dd2-50f7baefa211",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "394f538f-eb2a-5ebd-8dd2-50f7baefa211",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "9279-1",
+       "display": "Respiratory rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:35:00-06:00",
+    "valueQuantity": {
+     "value": 34,
+     "unit": "breaths/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/2423c2b4-b387-592a-b59d-92c91ecf7bae",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "2423c2b4-b387-592a-b59d-92c91ecf7bae",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2708-6",
+       "display": "Oxygen saturation in Arterial blood"
+      },
+      {
+       "system": "http://loinc.org",
+       "code": "59408-5",
+       "display": "Oxygen saturation in Arterial blood by Pulse oximetry"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:35:00-06:00",
+    "valueQuantity": {
+     "value": 84,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "note": [
+     {
+      "text": "room air"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/cc7e1c9e-497f-5a53-99a6-425109cfdd9c",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "cc7e1c9e-497f-5a53-99a6-425109cfdd9c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ]
+    },
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72514-3",
+       "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:35:00-06:00",
+    "valueQuantity": {
+     "value": 9,
+     "unit": "score",
+     "system": "http://unitsofmeasure.org",
+     "code": "{score}"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/97e9c86d-5005-50d5-b80e-ca5addc4c52f",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "97e9c86d-5005-50d5-b80e-ca5addc4c52f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:50:00-06:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 118,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 74,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e5508688-81b7-5621-830b-39b58d6f044d",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e5508688-81b7-5621-830b-39b58d6f044d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8867-4",
+       "display": "Heart rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:50:00-06:00",
+    "valueQuantity": {
+     "value": 104,
+     "unit": "beats/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d3202700-c842-5685-bc4e-56cedaba8dd5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "d3202700-c842-5685-bc4e-56cedaba8dd5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "9279-1",
+       "display": "Respiratory rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:50:00-06:00",
+    "valueQuantity": {
+     "value": 24,
+     "unit": "breaths/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/81d77812-470d-5cb4-9742-3d4a63f8901f",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "81d77812-470d-5cb4-9742-3d4a63f8901f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2708-6",
+       "display": "Oxygen saturation in Arterial blood"
+      },
+      {
+       "system": "http://loinc.org",
+       "code": "59408-5",
+       "display": "Oxygen saturation in Arterial blood by Pulse oximetry"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:50:00-06:00",
+    "valueQuantity": {
+     "value": 94,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "note": [
+     {
+      "text": "on oxygen"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ed834458-ef3a-5307-a463-84faa898181c",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ed834458-ef3a-5307-a463-84faa898181c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ]
+    },
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72514-3",
+       "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:50:00-06:00",
+    "valueQuantity": {
+     "value": 6,
+     "unit": "score",
+     "system": "http://unitsofmeasure.org",
+     "code": "{score}"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/f9b9db56-1a6d-59e5-be56-e93f6ff050c5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "f9b9db56-1a6d-59e5-be56-e93f6ff050c5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 124,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 78,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/b555d6e8-47ed-5b80-8246-3c05554b2df5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "b555d6e8-47ed-5b80-8246-3c05554b2df5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8867-4",
+       "display": "Heart rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "valueQuantity": {
+     "value": 98,
+     "unit": "beats/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/991ab555-4d48-5411-9266-c62bb3e0acfc",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "991ab555-4d48-5411-9266-c62bb3e0acfc",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "9279-1",
+       "display": "Respiratory rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "valueQuantity": {
+     "value": 22,
+     "unit": "breaths/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/107dfa1e-b298-5605-b578-beed226411f2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "107dfa1e-b298-5605-b578-beed226411f2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2708-6",
+       "display": "Oxygen saturation in Arterial blood"
+      },
+      {
+       "system": "http://loinc.org",
+       "code": "59408-5",
+       "display": "Oxygen saturation in Arterial blood by Pulse oximetry"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "valueQuantity": {
+     "value": 96,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "note": [
+     {
+      "text": "on oxygen"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/832c1399-afa4-5545-abc1-75b463ece53b",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "832c1399-afa4-5545-abc1-75b463ece53b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ]
+    },
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72514-3",
+       "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "valueQuantity": {
+     "value": 5,
+     "unit": "score",
+     "system": "http://unitsofmeasure.org",
+     "code": "{score}"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e906a212-6c39-51e0-8919-57b5a1010789",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e906a212-6c39-51e0-8919-57b5a1010789",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8310-5",
+       "display": "Body temperature"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:00:00-06:00",
+    "valueQuantity": {
+     "value": 37.1,
+     "unit": "C",
+     "system": "http://unitsofmeasure.org",
+     "code": "Cel"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 128,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 80,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/8e13071c-4686-5984-831b-5cbc76e395e5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "8e13071c-4686-5984-831b-5cbc76e395e5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8867-4",
+       "display": "Heart rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 92,
+     "unit": "beats/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4917de74-1196-5435-801a-b54429204a71",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4917de74-1196-5435-801a-b54429204a71",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "9279-1",
+       "display": "Respiratory rate"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 20,
+     "unit": "breaths/minute",
+     "system": "http://unitsofmeasure.org",
+     "code": "/min"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae6fb827-e543-5b0d-a026-abcc22cadb87",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ae6fb827-e543-5b0d-a026-abcc22cadb87",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2708-6",
+       "display": "Oxygen saturation in Arterial blood"
+      },
+      {
+       "system": "http://loinc.org",
+       "code": "59408-5",
+       "display": "Oxygen saturation in Arterial blood by Pulse oximetry"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 97,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "note": [
+     {
+      "text": "on oxygen"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/de9b234e-892d-57f6-9609-c00f146d2038",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "de9b234e-892d-57f6-9609-c00f146d2038",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-pain-score"
+     ]
+    },
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72514-3",
+       "display": "Pain severity - 0-10 verbal numeric rating [Score] - Reported"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 4,
+     "unit": "score",
+     "system": "http://unitsofmeasure.org",
+     "code": "{score}"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/0bc4b27e-29d0-5c3c-a01b-8d36a7fb3a47",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "0bc4b27e-29d0-5c3c-a01b-8d36a7fb3a47",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "8310-5",
+       "display": "Body temperature"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 37.0,
+     "unit": "C",
+     "system": "http://unitsofmeasure.org",
+     "code": "Cel"
+    }
+   }
+  }
+ ]
+}
