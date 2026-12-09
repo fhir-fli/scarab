@@ -729,5 +729,9 @@
   "vaultPromptUsePin": "Use PIN or password",
   "@vaultPromptUsePin": {
     "description": "Button in the fingerprint prompt that goes back to the PIN or password."
+  },
+  "vaultPromptRetry": "That took too long. Please try again.",
+  "@vaultPromptRetry": {
+    "description": "Second phone prompt, shown when the first stayed open so long the phone dropped it."
   }
 }

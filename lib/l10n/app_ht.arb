@@ -203,5 +203,6 @@
   "vaultPromptScreenLock": "Sèvi ak kòd ki debloke telefòn sa a",
   "vaultPromptScreenLockNote": "Se pa PIN oswa modpas Scarab ou.",
   "vaultPromptBiometric": "Sèvi ak anprent oswa figi ou",
-  "vaultPromptUsePin": "Sèvi ak PIN oswa modpas"
+  "vaultPromptUsePin": "Sèvi ak PIN oswa modpas",
+  "vaultPromptRetry": "Sa te pran twòp tan. Tanpri eseye ankò."
 }

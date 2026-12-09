@@ -203,5 +203,6 @@
   "vaultPromptScreenLock": "Use o código que desbloqueia este telefone",
   "vaultPromptScreenLockNote": "Não é o seu PIN nem a sua senha do Scarab.",
   "vaultPromptBiometric": "Use a sua digital ou o seu rosto",
-  "vaultPromptUsePin": "Usar PIN ou senha"
+  "vaultPromptUsePin": "Usar PIN ou senha",
+  "vaultPromptRetry": "Demorou demasiado. Tente novamente."
 }

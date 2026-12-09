@@ -20,4 +20,15 @@ void main() {
     expect(args.containsKey('description'), isFalse);
     expect(args['cancel'], 'Use PIN or password');
   });
+
+  // 2026-12-08: the OnePlus's StrongBox drops an operation left open over
+  // about 20 s, so the phone asks once more; the second prompt says why.
+  test('both prompts carry the words for a second try', () {
+    for (final gate in VaultGate.values) {
+      expect(
+        words.toArgs(gate)['retry'],
+        'That took too long. Please try again.',
+      );
+    }
+  });
 }
