@@ -229,7 +229,58 @@ for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
         vitals.append(vital(f'temp-{hm}', hm, loinc(('8310-5', 'Body temperature')),
                             valueQuantity=qty(temp, 'C', 'Cel')))
 
-RECORDS = [patient, stay, *conditions, *allergies, *vitals]
+# History: family and social, as the History page shows them. Neither the
+# prototype nor the notes date the family history, so it has no date.
+# Social history is the Dec 6 emergency note's "Social:" line (08:25).
+def years(n):
+    return {'value': n, 'unit': 'yr', 'system': UCUM, 'code': 'a'}
+
+
+def relative(key, code, name, conditions, shown, **life):
+    P(name, shown)
+    return rec('FamilyMemberHistory', key, 'bumblebee-family-history',
+               status='completed', patient=PT,
+               relationship={'coding': [{
+                   'system': 'http://terminology.hl7.org/CodeSystem/v3-RoleCode',
+                   'code': code, 'display': name.lower()}], 'text': name},
+               condition=conditions, **life)
+
+
+family = [
+    relative('mother', 'MTH', 'Mother', [{'code': {'text': 'Type 2 diabetes'}}],
+             "['Mother','Type 2 diabetes','living, 70']",
+             deceasedBoolean=False, ageAge=years(70)),
+    relative('father', 'FTH', 'Father', [
+        {'code': {'text': 'Hypertension'}},
+        {'code': {'text': 'Myocardial infarction'}, 'onsetAge': years(58)}],
+        "['Father','Hypertension; myocardial infarction at 58','died at 64']",
+        deceasedAge=years(64)),
+]
+
+
+def social(key, item, code, display, text, coding=None):
+    P(text, f"['{item}','{text}']")
+    return rec('Observation', key, 'bumblebee-social-history', status='final',
+               category=[{'coding': [{
+                   'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
+                   'code': 'social-history'}]}],
+               code=loinc((code, display)), subject=PT,
+               effectiveDateTime=at(6, P('08:25', '"t": "08:25"')),
+               valueCodeableConcept={**({'coding': [coding]} if coding else {}), 'text': text})
+
+
+# Sexual history was not asked: no record (the prototype's null).
+P('', "['Sexual history',null]")
+socials = [
+    social('tobacco', 'Tobacco', '72166-2', 'Tobacco smoking status',
+           'Former smoker, quit 2016, about 10 pack-years',
+           {'system': LOINC, 'code': 'LA15920-4', 'display': 'Former smoker'}),
+    social('alcohol', 'Alcohol', '11331-6', 'History of Alcohol use', '2–3 beers on weekends'),
+    social('drugs', 'Other drugs', '11343-1', 'History of Other nonmedical drug use', 'None'),
+    social('occupation', 'Occupation', '11341-5', 'History of Occupation', 'Roofer'),
+]
+
+RECORDS = [patient, stay, *conditions, *allergies, *vitals, *family, *socials]
 
 
 def vitals_table(html):

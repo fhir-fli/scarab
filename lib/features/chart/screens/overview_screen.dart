@@ -3,10 +3,9 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
-import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
-import 'package:scarab/shared/l10n_fhir.dart';
 
 /// The first page of the chart: the active problems, then the vitals.
 @RoutePage()
@@ -24,7 +23,7 @@ class OverviewScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
       children: [
-        _Card(
+        ChartCard(
           title: l.problemsTitle,
           child: ref
               .watch(problemsProvider(patientId))
@@ -34,7 +33,7 @@ class OverviewScreen extends ConsumerWidget {
                 data: _Problems.new,
               ),
         ),
-        _Card(
+        ChartCard(
           title: l.vitalsTitle,
           child: ref
               .watch(vitalsProvider(patientId))
@@ -51,33 +50,6 @@ class OverviewScreen extends ConsumerWidget {
 
 Widget _loading() => const LinearProgressIndicator();
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
-        child,
-      ],
-    ),
-  );
-}
-
-/// The prototype's shading for group bands, table heads and every other
-/// row.
-Color _band(BuildContext context) =>
-    Theme.of(context).colorScheme.surfaceContainerHigh;
-
 class _Problems extends StatelessWidget {
   const _Problems(this.problems);
 
@@ -86,97 +58,22 @@ class _Problems extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 13);
     if (problems.acute.isEmpty && problems.chronic.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Text(l.noProblems),
       );
     }
-
-    Widget group(String name, List<Condition> list) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          color: _band(context),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Text(
-            name,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        for (final (i, c) in list.indexed)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: i == list.length - 1
-                ? null
-                : BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: scheme.outlineVariant),
-                    ),
-                  ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      text: c.code?.display ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                      children: [
-                        if (clinicalStatusCode(c) == 'remission')
-                          TextSpan(
-                            text: '  ${l.problemRemission}',
-                            style: muted.copyWith(fontWeight: FontWeight.w400),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(_when(l, c), style: muted),
-              ],
-            ),
-          ),
-      ],
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (problems.acute.isNotEmpty) group(l.problemsAcute, problems.acute),
+        if (problems.acute.isNotEmpty)
+          ProblemGroup(l.problemsAcute, problems.acute),
         if (problems.chronic.isNotEmpty)
-          group(l.problemsChronic, problems.chronic),
+          ProblemGroup(l.problemsChronic, problems.chronic),
         const SizedBox(height: 8),
       ],
     );
-  }
-
-  /// When a problem began. A date and time: its day and time ("today
-  /// 08:35", or "Dec 6 07:30"), in this device's time zone. A day only: the
-  /// day. Otherwise as recorded: a year, an age or words ("since 2018",
-  /// "since age 30", "since about 2018").
-  static String _when(AppLocalizations l, Condition c) {
-    final at = c.onsetDateTime ?? c.onsetPeriod?.start;
-    final time = at?.valueDateTime;
-    final written = at?.valueString ?? '';
-    if (time != null && written.length > 10) {
-      final local = time.toLocal();
-      final hm = DateFormat.Hm(l.formatLocale).format(local);
-      if (DateUtils.isSameDay(local, DateTime.now())) {
-        return l.problemToday(hm);
-      }
-      return '${DateFormat.MMMd(l.formatLocale).format(local)} $hm';
-    }
-    if (time != null && written.length == 10) {
-      return DateFormat.yMMMd(l.formatLocale).format(time);
-    }
-    if (written.isNotEmpty) return l.problemSince(written);
-    final age = c.onsetAge?.value?.valueString;
-    if (age != null) return l.problemSinceAge(age);
-    final words = c.onsetString?.valueString;
-    return words == null ? '' : l.problemSince(words);
   }
 }
 
@@ -227,7 +124,7 @@ class _Vitals extends StatelessWidget {
           ? AlignmentDirectional.centerStart
           : AlignmentDirectional.centerEnd,
       decoration: BoxDecoration(
-        color: row < 0 || row.isOdd ? _band(context) : null,
+        color: row < 0 || row.isOdd ? chartBand(context) : null,
         border: Border(bottom: line),
       ),
       child: Text(

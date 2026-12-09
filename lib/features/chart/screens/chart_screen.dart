@@ -119,9 +119,11 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _scaffold.currentState?.closeDrawer();
     unawaited(
       AutoRouter.innerRouterOf(context, ChartRoute.name)?.replace(
-        s == ChartSection.overview
-            ? OverviewRoute()
-            : NotBuiltRoute(section: s.name),
+        switch (s) {
+          ChartSection.overview => OverviewRoute(),
+          ChartSection.history => HistoryRoute(),
+          _ => NotBuiltRoute(section: s.name),
+        },
       ),
     );
   }

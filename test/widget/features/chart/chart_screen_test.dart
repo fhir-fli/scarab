@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -25,6 +26,7 @@ void main() {
     double width, {
     List<Resource>? seed,
     String patientId = id,
+    String page = 'overview',
   }) async {
     tester.view.physicalSize = Size(width, 900) * 2;
     tester.view.devicePixelRatio = 2;
@@ -45,7 +47,7 @@ void main() {
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: AppRouter().config(
-            deepLinkBuilder: (_) => DeepLink.path('/patient/$patientId'),
+            deepLinkBuilder: (_) => DeepLink.path('/patient/$patientId/$page'),
           ),
         ),
       ),
@@ -56,7 +58,10 @@ void main() {
       );
       await tester.pump();
     }
-    expect(find.byType(OverviewScreen), findsOneWidget);
+    expect(
+      find.byType(page == 'history' ? HistoryScreen : OverviewScreen),
+      findsOneWidget,
+    );
   }
 
   for (final (width, pane) in [
@@ -163,6 +168,189 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NotBuiltScreen), findsOneWidget);
     expect(find.text('Slept better.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the History of the fake patient at $width', (tester) async {
+      await open(tester, width, page: 'history');
+      double y(String text) => tester.getTopLeft(find.text(text).first).dy;
+
+      // Acute and Chronic are the Overview's problems; Past is what is over,
+      // newest first, by year.
+      expect(
+        [
+          l.problemsAcute,
+          'Left rib fractures 7–9, fall from roof',
+          l.problemsChronic,
+          'Hypertension',
+          l.problemsPast,
+          'Community-acquired pneumonia',
+          'Left wrist fracture',
+        ].map(y).toList(),
+        orderedEquals(
+          [
+            l.problemsAcute,
+            'Left rib fractures 7–9, fall from roof',
+            l.problemsChronic,
+            'Hypertension',
+            l.problemsPast,
+            'Community-acquired pneumonia',
+            'Left wrist fracture',
+          ].map(y).toList()..sort(),
+        ),
+      );
+      expect(find.text('2019'), findsOneWidget);
+      expect(find.text('2015'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text(l.socialSex),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(HistoryScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      for (final shown in [
+        'Mother',
+        'Type 2 diabetes',
+        l.familyLivingAge('70'),
+        'Father',
+        'Hypertension; ${l.familyConditionAt('Myocardial infarction', '58')}',
+        l.familyDiedAt('64'),
+        'Former smoker, quit 2016, about 10 pack-years',
+        '2–3 beers on weekends',
+        'None',
+        'Roofer',
+      ]) {
+        expect(find.text(shown), findsOneWidget, reason: shown);
+      }
+      // Sexual history was never asked.
+      expect(find.text(l.historyNotAsked), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(l.historyNotAsked)).dy,
+        tester.getTopLeft(find.text(l.socialSex)).dy,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('what History shows and what it does not', (tester) async {
+    const pid = 'p1';
+    Condition condition(String id, String status, {String? verification}) =>
+        buildCondition(
+          id: id,
+          patientId: pid,
+          clinicalStatus: status,
+          displayText: 'Problem $id',
+        ).copyWith(
+          category: [_code(_conditionCategory, 'problem-list-item')],
+          verificationStatus: verification == null
+              ? null
+              : _code(_conditionVerification, verification),
+        );
+    Observation social(
+      String id,
+      String loinc,
+      String at,
+      String text, {
+      String status = 'final',
+    }) =>
+        buildVitalSign(
+          id: id,
+          patientId: pid,
+          effective: at,
+          category: 'social-history',
+          loinc: loinc,
+          display: 'Item $id',
+        ).copyWith(
+          status: ObservationStatus(status),
+          valueX: CodeableConcept(text: FhirString(text)),
+        );
+    await open(
+      tester,
+      390,
+      patientId: pid,
+      page: 'history',
+      seed: [
+        buildPatient(id: pid),
+        condition('resolved', 'resolved').copyWith(
+          onsetX: Age(
+            value: FhirDecimal(30),
+            system: FhirUri('http://unitsofmeasure.org'),
+            code: FhirCode('a'),
+          ),
+        ),
+        condition('inactive', 'inactive'),
+        condition('remission', 'remission'),
+        condition('refuted', 'resolved', verification: 'refuted'),
+        FamilyMemberHistory(
+          status: FamilyHistoryStatus('partial'),
+          patient: Reference(reference: FhirString('Patient/$pid')),
+          relationship: CodeableConcept(text: FhirString('Aunt')),
+          dataAbsentReason: CodeableConcept(
+            text: FhirString('Subject unknown'),
+          ),
+          deceasedBoolean: FhirBoolean(true),
+        ),
+        social('old', '72166-2', '2020-01-01', 'Current every day smoker'),
+        social('new', '72166-2', '2026-12-01', 'Former smoker'),
+        social(
+          'error',
+          '11331-6',
+          '2026-12-02',
+          'Wrong patient',
+          status: 'entered-in-error',
+        ),
+        social('housing', '71802-3', '2026-12-01', 'Tent'),
+        buildVitalSign(
+          id: 'drinks',
+          patientId: pid,
+          effective: '2026-12-01',
+          category: 'social-history',
+          loinc: '74013-4',
+        ).copyWith(
+          valueX: Quantity(
+            value: FhirDecimal(2),
+            unit: FhirString('drinks/day'),
+          ),
+        ),
+      ],
+    );
+
+    expect(find.text('Problem resolved'), findsOneWidget);
+    expect(find.text(l.atAge('30')), findsOneWidget);
+    expect(find.text('Problem inactive'), findsOneWidget);
+    expect(find.text('Problem refuted'), findsNothing);
+    // Remission stays in Chronic, above Past.
+    expect(
+      tester
+          .getTopLeft(
+            find.textContaining('Problem remission', findRichText: true),
+          )
+          .dy,
+      lessThan(tester.getTopLeft(find.text(l.problemsPast)).dy),
+    );
+    // No acute problem: the group says so.
+    expect(find.text(l.historyNone), findsOneWidget);
+
+    // Mother and father never asked; the aunt asked, not known, died.
+    expect(find.text(l.historyMother), findsOneWidget);
+    expect(find.text(l.historyFather), findsOneWidget);
+    expect(find.text('Subject unknown'), findsOneWidget);
+    expect(find.text(l.familyDied), findsOneWidget);
+
+    // The newest tobacco answer; the erroneous alcohol one is not an answer,
+    // the drinks a day are; other social history follows.
+    expect(find.text('Former smoker'), findsOneWidget);
+    expect(find.text('Current every day smoker'), findsNothing);
+    expect(find.text('Wrong patient'), findsNothing);
+    expect(find.text('2 drinks/day'), findsOneWidget);
+    expect(find.text('Tent'), findsOneWidget);
+    // Mother, father, other drugs, occupation, sexual history.
+    expect(find.text(l.historyNotAsked), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
 

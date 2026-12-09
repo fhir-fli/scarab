@@ -29,7 +29,9 @@ void main() {
     expect(await count(store, 'Encounter'), 1);
     expect(await count(store, 'Condition'), 5);
     expect(await count(store, 'AllergyIntolerance'), 2);
-    expect(await count(store, 'Observation'), 28);
+    // 28 vitals and pain scores, 4 social history answers.
+    expect(await count(store, 'Observation'), 32);
+    expect(await count(store, 'FamilyMemberHistory'), 2);
 
     final bp = await store.search(
       resourceType: 'Observation',
@@ -78,7 +80,7 @@ void main() {
     await loadDemoPatient(store, json);
 
     expect(await count(store, 'Patient'), 1);
-    expect(await count(store, 'Observation'), 28);
+    expect(await count(store, 'Observation'), 32);
     final patient = await store.read(resourceType: 'Patient', id: patientId);
     expect(patient!.meta!.versionId!.valueString, '1');
   });

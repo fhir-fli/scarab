@@ -9,21 +9,22 @@
 // coverage:ignore-file
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'package:auto_route/auto_route.dart' as _i5;
-import 'package:material_ui/material_ui.dart' as _i6;
+import 'package:auto_route/auto_route.dart' as _i6;
+import 'package:material_ui/material_ui.dart' as _i7;
 import 'package:scarab/features/chart/screens/chart_screen.dart' as _i1;
-import 'package:scarab/features/chart/screens/not_built_screen.dart' as _i2;
-import 'package:scarab/features/chart/screens/overview_screen.dart' as _i3;
+import 'package:scarab/features/chart/screens/history_screen.dart' as _i2;
+import 'package:scarab/features/chart/screens/not_built_screen.dart' as _i3;
+import 'package:scarab/features/chart/screens/overview_screen.dart' as _i4;
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart'
-    as _i4;
+    as _i5;
 
 /// generated route for
 /// [_i1.ChartScreen]
-class ChartRoute extends _i5.PageRouteInfo<ChartRouteArgs> {
+class ChartRoute extends _i6.PageRouteInfo<ChartRouteArgs> {
   ChartRoute({
     required String patientId,
-    _i6.Key? key,
-    List<_i5.PageRouteInfo>? children,
+    _i7.Key? key,
+    List<_i6.PageRouteInfo>? children,
   }) : super(
          ChartRoute.name,
          args: ChartRouteArgs(patientId: patientId, key: key),
@@ -33,7 +34,7 @@ class ChartRoute extends _i5.PageRouteInfo<ChartRouteArgs> {
 
   static const String name = 'ChartRoute';
 
-  static _i5.PageInfo page = _i5.PageInfo(
+  static _i6.PageInfo page = _i6.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -51,7 +52,7 @@ class ChartRouteArgs {
 
   final String patientId;
 
-  final _i6.Key? key;
+  final _i7.Key? key;
 
   @override
   String toString() {
@@ -70,12 +71,60 @@ class ChartRouteArgs {
 }
 
 /// generated route for
-/// [_i2.NotBuiltScreen]
-class NotBuiltRoute extends _i5.PageRouteInfo<NotBuiltRouteArgs> {
+/// [_i2.HistoryScreen]
+class HistoryRoute extends _i6.PageRouteInfo<HistoryRouteArgs> {
+  HistoryRoute({_i7.Key? key, List<_i6.PageRouteInfo>? children})
+    : super(
+        HistoryRoute.name,
+        args: HistoryRouteArgs(key: key),
+        initialChildren: children,
+      );
+
+  static const String name = 'HistoryRoute';
+
+  static _i6.PageInfo page = _i6.PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<HistoryRouteArgs>(
+        orElse: () => HistoryRouteArgs(),
+      );
+      return _i2.HistoryScreen(
+        patientId: pathParams.getString('patientId'),
+        key: args.key,
+      );
+    },
+  );
+}
+
+class HistoryRouteArgs {
+  const HistoryRouteArgs({this.key});
+
+  final _i7.Key? key;
+
+  @override
+  String toString() {
+    return 'HistoryRouteArgs{key: $key}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! HistoryRouteArgs) return false;
+    return key == other.key;
+  }
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// generated route for
+/// [_i3.NotBuiltScreen]
+class NotBuiltRoute extends _i6.PageRouteInfo<NotBuiltRouteArgs> {
   NotBuiltRoute({
     required String section,
-    _i6.Key? key,
-    List<_i5.PageRouteInfo>? children,
+    _i7.Key? key,
+    List<_i6.PageRouteInfo>? children,
   }) : super(
          NotBuiltRoute.name,
          args: NotBuiltRouteArgs(section: section, key: key),
@@ -85,7 +134,7 @@ class NotBuiltRoute extends _i5.PageRouteInfo<NotBuiltRouteArgs> {
 
   static const String name = 'NotBuiltRoute';
 
-  static _i5.PageInfo page = _i5.PageInfo(
+  static _i6.PageInfo page = _i6.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -93,7 +142,7 @@ class NotBuiltRoute extends _i5.PageRouteInfo<NotBuiltRouteArgs> {
         orElse: () =>
             NotBuiltRouteArgs(section: pathParams.getString('section')),
       );
-      return _i2.NotBuiltScreen(section: args.section, key: args.key);
+      return _i3.NotBuiltScreen(section: args.section, key: args.key);
     },
   );
 }
@@ -103,7 +152,7 @@ class NotBuiltRouteArgs {
 
   final String section;
 
-  final _i6.Key? key;
+  final _i7.Key? key;
 
   @override
   String toString() {
@@ -122,9 +171,9 @@ class NotBuiltRouteArgs {
 }
 
 /// generated route for
-/// [_i3.OverviewScreen]
-class OverviewRoute extends _i5.PageRouteInfo<OverviewRouteArgs> {
-  OverviewRoute({_i6.Key? key, List<_i5.PageRouteInfo>? children})
+/// [_i4.OverviewScreen]
+class OverviewRoute extends _i6.PageRouteInfo<OverviewRouteArgs> {
+  OverviewRoute({_i7.Key? key, List<_i6.PageRouteInfo>? children})
     : super(
         OverviewRoute.name,
         args: OverviewRouteArgs(key: key),
@@ -133,14 +182,14 @@ class OverviewRoute extends _i5.PageRouteInfo<OverviewRouteArgs> {
 
   static const String name = 'OverviewRoute';
 
-  static _i5.PageInfo page = _i5.PageInfo(
+  static _i6.PageInfo page = _i6.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
       final args = data.argsAs<OverviewRouteArgs>(
         orElse: () => OverviewRouteArgs(),
       );
-      return _i3.OverviewScreen(
+      return _i4.OverviewScreen(
         patientId: pathParams.getString('patientId'),
         key: args.key,
       );
@@ -151,7 +200,7 @@ class OverviewRoute extends _i5.PageRouteInfo<OverviewRouteArgs> {
 class OverviewRouteArgs {
   const OverviewRouteArgs({this.key});
 
-  final _i6.Key? key;
+  final _i7.Key? key;
 
   @override
   String toString() {
@@ -170,17 +219,17 @@ class OverviewRouteArgs {
 }
 
 /// generated route for
-/// [_i4.PatientListHubScreen]
-class PatientListHubRoute extends _i5.PageRouteInfo<void> {
-  const PatientListHubRoute({List<_i5.PageRouteInfo>? children})
+/// [_i5.PatientListHubScreen]
+class PatientListHubRoute extends _i6.PageRouteInfo<void> {
+  const PatientListHubRoute({List<_i6.PageRouteInfo>? children})
     : super(PatientListHubRoute.name, initialChildren: children);
 
   static const String name = 'PatientListHubRoute';
 
-  static _i5.PageInfo page = _i5.PageInfo(
+  static _i6.PageInfo page = _i6.PageInfo(
     name,
     builder: (data) {
-      return const _i4.PatientListHubScreen();
+      return const _i5.PatientListHubScreen();
     },
   );
 }

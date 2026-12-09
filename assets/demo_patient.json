@@ -2414,6 +2414,355 @@
      }
     ]
    }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/FamilyMemberHistory/71d34c0a-ee78-5004-9a26-41e4da8f0d5e",
+   "resource": {
+    "resourceType": "FamilyMemberHistory",
+    "id": "71d34c0a-ee78-5004-9a26-41e4da8f0d5e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-family-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "patient": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "relationship": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+       "code": "MTH",
+       "display": "mother"
+      }
+     ],
+     "text": "Mother"
+    },
+    "condition": [
+     {
+      "code": {
+       "text": "Type 2 diabetes"
+      }
+     }
+    ],
+    "deceasedBoolean": false,
+    "ageAge": {
+     "value": 70,
+     "unit": "yr",
+     "system": "http://unitsofmeasure.org",
+     "code": "a"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/FamilyMemberHistory/c284398a-96a1-5a77-8fa1-c6b9bc6ffa8a",
+   "resource": {
+    "resourceType": "FamilyMemberHistory",
+    "id": "c284398a-96a1-5a77-8fa1-c6b9bc6ffa8a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-family-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "patient": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "relationship": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+       "code": "FTH",
+       "display": "father"
+      }
+     ],
+     "text": "Father"
+    },
+    "condition": [
+     {
+      "code": {
+       "text": "Hypertension"
+      }
+     },
+     {
+      "code": {
+       "text": "Myocardial infarction"
+      },
+      "onsetAge": {
+       "value": 58,
+       "unit": "yr",
+       "system": "http://unitsofmeasure.org",
+       "code": "a"
+      }
+     }
+    ],
+    "deceasedAge": {
+     "value": 64,
+     "unit": "yr",
+     "system": "http://unitsofmeasure.org",
+     "code": "a"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/f1f7db20-6894-570d-ae5b-bf733595c3a2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "f1f7db20-6894-570d-ae5b-bf733595c3a2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-social-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "social-history"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72166-2",
+       "display": "Tobacco smoking status"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "valueCodeableConcept": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "LA15920-4",
+       "display": "Former smoker"
+      }
+     ],
+     "text": "Former smoker, quit 2016, about 10 pack-years"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e4383806-f21a-5c44-b72d-484c8ebeb00d",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e4383806-f21a-5c44-b72d-484c8ebeb00d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-social-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "social-history"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11331-6",
+       "display": "History of Alcohol use"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "valueCodeableConcept": {
+     "text": "2–3 beers on weekends"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e7c89bd8-0e03-5f0f-91c5-b84b837b8de7",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e7c89bd8-0e03-5f0f-91c5-b84b837b8de7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-social-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "social-history"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11343-1",
+       "display": "History of Other nonmedical drug use"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "valueCodeableConcept": {
+     "text": "None"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4cf28f97-67ad-563a-bd46-1572fb1da876",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4cf28f97-67ad-563a-bd46-1572fb1da876",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-social-history"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "social-history"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11341-5",
+       "display": "History of Occupation"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "valueCodeableConcept": {
+     "text": "Roofer"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
   }
  ]
 }

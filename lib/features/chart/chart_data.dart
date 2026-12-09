@@ -150,16 +150,7 @@ final FutureProviderFamily<VitalsTable, String> vitalsProvider = FutureProvider
       }.values;
       final cells = <(Vital, DateTime), Observation>{};
       for (final o in found) {
-        // Only values that stand (observation-status): not those
-        // registered, cancelled or entered in error.
-        if (!const {
-          'preliminary',
-          'final',
-          'amended',
-          'corrected',
-        }.contains(o.status.valueString)) {
-          continue;
-        }
+        if (!_stands(o)) continue;
         final row = vitalOf(o);
         final at = o.effectiveDateTime?.valueDateTime;
         if (row != null && at != null) cells[(row, at)] = o;
@@ -184,3 +175,89 @@ Future<List<T>> _search<T extends Resource>(
   resourceType: type,
   parameters: parameters,
 )).whereType<T>().toList();
+
+/// The History page's records beside the Overview's problems: past
+/// problems, family history and social history.
+typedef History = ({
+  List<Condition> past,
+  List<FamilyMemberHistory> family,
+  Map<SocialItem, Observation> social,
+  List<Observation> otherSocial,
+});
+
+/// The social history rows the History page always lists, "Not asked"
+/// until recorded (the-tinkering visit-v34), with their LOINC codes:
+/// IPS 1.1.0 tobacco use and alcohol use, and the H&P history codes
+/// bumblebee-social-history names.
+enum SocialItem { tobacco, alcohol, drugs, occupation, sex }
+
+const Map<String, SocialItem> _socialCodes = {
+  '72166-2': SocialItem.tobacco,
+  '11331-6': SocialItem.alcohol,
+  '74013-4': SocialItem.alcohol,
+  '11343-1': SocialItem.drugs,
+  '11341-5': SocialItem.occupation,
+  '11351-4': SocialItem.sex,
+  '11350-6': SocialItem.sex,
+};
+
+final FutureProviderFamily<History, String> historyProvider = FutureProvider
+    .autoDispose
+    .family<History, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      // Past: over (condition-clinical inactive or resolved). Remission
+      // stays in Chronic (visit-v35).
+      final past = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': subject,
+        }))
+          if (!_ruledOut(c.verificationStatus) &&
+              const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      final family = [
+        for (final f in await _search<FamilyMemberHistory>(
+          store,
+          'FamilyMemberHistory',
+          {'patient': subject},
+        ))
+          if (f.status.valueString != 'entered-in-error') f,
+      ];
+      // The newest answer to each question stands.
+      final social = <SocialItem, Observation>{};
+      final other = <Observation>[];
+      final found = [
+        for (final o in await _search<Observation>(store, 'Observation', {
+          'subject': subject,
+          'category': ['social-history'],
+        }))
+          if (_stands(o)) o,
+      ]..sort((a, b) => _effective(b).compareTo(_effective(a)));
+      for (final o in found) {
+        final item = (o.code.coding ?? [])
+            .map((c) => _socialCodes[c.code?.valueString])
+            .nonNulls
+            .firstOrNull;
+        if (item == null) {
+          other.add(o);
+        } else {
+          social.putIfAbsent(item, () => o);
+        }
+      }
+      return (past: past, family: family, social: social, otherSocial: other);
+    });
+
+/// An observation whose value stands (observation-status): not one
+/// registered, cancelled or entered in error.
+bool _stands(Observation o) => const {
+  'preliminary',
+  'final',
+  'amended',
+  'corrected',
+}.contains(o.status.valueString);
+
+DateTime _effective(Observation o) =>
+    o.effectiveDateTime?.valueDateTime ??
+    o.effectivePeriod?.start?.valueDateTime ??
+    DateTime.utc(0);
