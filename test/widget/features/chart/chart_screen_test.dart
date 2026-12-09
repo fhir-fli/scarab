@@ -4,10 +4,12 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
+import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -60,7 +62,13 @@ void main() {
       await tester.pump();
     }
     expect(
-      find.byType(page == 'history' ? HistoryScreen : OverviewScreen),
+      find.byType(
+        const {
+          'overview': OverviewScreen,
+          'history': HistoryScreen,
+          'meds': MedicinesScreen,
+        }[page]!,
+      ),
       findsOneWidget,
     );
   }
@@ -418,6 +426,177 @@ void main() {
     expect(find.text('1–2 a'), findsOneWidget);
     // Mother, other drugs, occupation.
     expect(find.text(l.historyNotAsked), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the Medicines of the fake patient at $width', (tester) async {
+      await open(tester, width, page: 'meds', height: 1600);
+      // Times as this device shows them (the records are at -06:00).
+      String at(String t) {
+        final d = DateTime.parse(t).toLocal();
+        return [
+          DateFormat.MMMd('en').format(d),
+          DateFormat.Hm('en').format(d),
+        ].join(' ');
+      }
+
+      for (final name in [
+        'paracetamol – tablet',
+        'paracetamol – injection',
+        'morphine – injection',
+        'enoxaparin – injection',
+        'amlodipine – tablet',
+        'senna – tablet',
+        'ibuprofen – tablet',
+      ]) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      for (final line in [
+        '${l.medDose} 1 g – oral – every 6 hours',
+        [
+          '${l.medDose} 2.5 mg – intravenous',
+          l.medAsNeeded('every 2 hours'),
+        ].join(' – '),
+        '${l.medDose} 15 mg – oral – at night',
+        '${l.medDose} 400 mg – oral – ${l.medWhenRequired}',
+      ]) {
+        expect(
+          find.text(line, findRichText: true),
+          findsOneWidget,
+          reason: line,
+        );
+      }
+      expect(find.text(l.medFor('rib fracture pain')), findsNWidgets(2));
+      expect(find.text(l.medStatus('onhold')), findsOneWidget);
+      expect(find.text(l.medStatus('active')), findsNWidgets(6));
+      final wide = width >= 600;
+      String part(String s) => wide ? s : ' · $s';
+      expect(find.text(part(l.medFromHomeContinued)), findsOneWidget);
+      expect(find.text(part(l.medFromHome)), findsOneWidget);
+      expect(find.text(part(l.medStartedHere)), findsNWidgets(5));
+      expect(
+        find.text(
+          wide
+              ? 'on enoxaparin; restart when enoxaparin stops'
+              : ' on enoxaparin; restart when enoxaparin stops',
+        ),
+        findsOneWidget,
+      );
+      // Last given: the newest given dose of each; none for the rest.
+      for (final t in [
+        '2026-12-08T12:00:00-06:00',
+        '2026-12-08T08:35:00-06:00',
+      ]) {
+        final shown = wide ? at(t) : l.medLastGivenAt(at(t));
+        expect(find.text(shown), findsOneWidget, reason: shown);
+      }
+      final both = wide
+          ? at('2026-12-08T09:00:00-06:00')
+          : l.medLastGivenAt(at('2026-12-08T09:00:00-06:00'));
+      expect(find.text(both), findsNWidgets(2));
+
+      await tester.tap(find.text(l.medPast));
+      await tester.pumpAndSettle();
+      expect(find.text(l.medNoPast), findsOneWidget);
+      expect(find.text('senna – tablet'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('what Medicines shows and what it does not', (tester) async {
+    const pid = 'p1';
+    final patient = Reference(reference: FhirString('Patient/$pid'));
+    MedicationRequest order(
+      String id,
+      String status, {
+      List<Reference>? home,
+    }) => MedicationRequest(
+      id: FhirString(id),
+      status: MedicationRequestStatus(status),
+      intent: MedicationRequestIntent('order'),
+      medicationX: CodeableConcept(text: FhirString('Drug $id')),
+      subject: patient,
+      supportingInformation: home,
+    );
+    MedicationStatement home(String id, String status) => MedicationStatement(
+      id: FhirString(id),
+      status: MedicationStatementStatusCodes(status),
+      medicationX: CodeableConcept(text: FhirString('Drug $id')),
+      subject: patient,
+      dosage: [
+        Dosage(
+          text: FhirString('two puffs'),
+          asNeededX: CodeableConcept(text: FhirString('wheeze')),
+        ),
+      ],
+    );
+    MedicationAdministration given(
+      String order,
+      String at, {
+      String status = 'completed',
+    }) => MedicationAdministration(
+      status: MedicationAdministrationStatusCodes(status),
+      medicationX: CodeableConcept(text: FhirString('Drug $order')),
+      subject: patient,
+      effectiveX: FhirDateTime.fromString(at),
+      request: Reference(reference: FhirString('MedicationRequest/$order')),
+    );
+    await open(
+      tester,
+      1440,
+      patientId: pid,
+      page: 'meds',
+      seed: [
+        buildPatient(id: pid),
+        order('active', 'active'),
+        order('stopped', 'stopped'),
+        order('error', 'entered-in-error'),
+        // Decided here: one row, the order's.
+        order(
+          'continued',
+          'active',
+          home: [
+            Reference(reference: FhirString('MedicationStatement/inhaler')),
+          ],
+        ),
+        home('inhaler', 'active'),
+        // Nobody has decided about these yet.
+        home('undecided', 'active'),
+        home('gone', 'stopped'),
+        given('active', '2026-12-01T08:00:00Z'),
+        given('active', '2026-12-01T10:00:00Z'),
+        given('active', '2026-12-01T12:00:00Z', status: 'not-done'),
+      ],
+    );
+    String at(String t) {
+      final d = DateTime.parse(t).toLocal();
+      return [
+        DateFormat.MMMd('en').format(d),
+        DateFormat.Hm('en').format(d),
+      ].join(' ');
+    }
+
+    expect(find.text('Drug active'), findsOneWidget);
+    expect(find.text('Drug continued'), findsOneWidget);
+    expect(find.text('Drug inhaler'), findsNothing);
+    expect(find.text(l.medFromHomeContinued), findsOneWidget);
+    expect(find.text('Drug undecided'), findsOneWidget);
+    expect(find.text(l.medNotReviewed), findsOneWidget);
+    expect(find.text('Drug error'), findsNothing);
+    expect(find.text('Drug stopped'), findsNothing);
+    expect(find.text('Drug gone'), findsNothing);
+    // The newest dose given, not one not given.
+    expect(find.text(at('2026-12-01T10:00:00Z')), findsOneWidget);
+    expect(find.text(at('2026-12-01T12:00:00Z')), findsNothing);
+    // A home dose with no amount: its own words.
+    expect(find.text('two puffs'), findsNWidgets(2));
+
+    await tester.tap(find.text(l.medPast));
+    await tester.pumpAndSettle();
+    expect(find.text('Drug stopped'), findsOneWidget);
+    expect(find.text('Drug gone'), findsOneWidget);
+    expect(find.text('Drug active'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

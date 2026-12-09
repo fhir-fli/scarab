@@ -122,6 +122,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         switch (s) {
           ChartSection.overview => OverviewRoute(),
           ChartSection.history => HistoryRoute(),
+          ChartSection.meds => MedicinesRoute(),
           _ => NotBuiltRoute(section: s.name),
         },
       ),

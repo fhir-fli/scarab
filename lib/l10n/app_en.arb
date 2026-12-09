@@ -650,5 +650,61 @@
   "historyUnknown": "Unknown",
   "@historyUnknown": {
     "description": "Nothing is known about this relative's health."
+  },
+  "medCurrent": "Current",
+  "medPast": "Past",
+  "medNoCurrent": "No current medicines.",
+  "medNoPast": "No past medicines.",
+  "medColMedicine": "Medicine",
+  "medColStatus": "Status",
+  "medColStarted": "Started here",
+  "medColLastGiven": "Last given",
+  "medDose": "DOSE",
+  "@medDose": {
+    "description": "Small label before the dose, in capitals where the script has them."
+  },
+  "medFor": "for {reason}",
+  "@medFor": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "medWhenRequired": "when required",
+  "medAsNeeded": "{frequency} when required",
+  "@medAsNeeded": {
+    "placeholders": {
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "medStatus": "{code, select, active{Active} onhold{Held} stopped{Stopped} completed{Completed} cancelled{Cancelled} draft{Draft} other{Unknown}}",
+  "@medStatus": {
+    "description": "MedicationRequest.status (hl7.org/fhir/CodeSystem/medicationrequest-status), with on-hold written onhold."
+  },
+  "medNotReviewed": "Not reviewed here",
+  "@medNotReviewed": {
+    "description": "A home medicine nobody has yet decided to continue, hold or stop here."
+  },
+  "medStartedHere": "started here",
+  "medFromHome": "home medicine",
+  "medFromHomeContinued": "home, continued",
+  "medSince": "since {date}",
+  "@medSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "medLastGivenAt": "last given {date}",
+  "@medLastGivenAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

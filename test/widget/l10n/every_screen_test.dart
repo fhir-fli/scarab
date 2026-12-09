@@ -15,6 +15,7 @@ import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/chart/screens/chart_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
+import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
@@ -361,9 +362,13 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     await _tap(tester, find.text(sectionLabel(l, s)).last);
     if (s == ChartSection.overview) {
       await t.at(OverviewScreen);
-    } else if (s == ChartSection.history) {
-      await _until(tester, find.byType(HistoryScreen));
-      await t.at(HistoryScreen);
+    } else if (const {
+          ChartSection.history: HistoryScreen,
+          ChartSection.meds: MedicinesScreen,
+        }[s]
+        case final page?) {
+      await _until(tester, find.byType(page));
+      await t.at(page);
     } else {
       // The page this item opens, not the one already showing.
       await _until(
