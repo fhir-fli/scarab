@@ -465,7 +465,9 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                     if (a.lead) l10n.peopleLead,
                     accountStatus(l10n, a),
                   ].join(' · '),
-                  below: a.id == me?.id ? _BiometricSetting(me: a) : null,
+                  below: a.id == me?.id
+                      ? _BiometricSetting(me: a, people: accounts.length)
+                      : null,
                   action: Wrap(
                     alignment: WrapAlignment.end,
                     children: [
@@ -765,9 +767,14 @@ bool _biometricOn(SessionState s) =>
 /// The fingerprint-or-face switch on the person's own card in People, or
 /// the reason it is not there. Nothing when the organisation turned it off.
 class _BiometricSetting extends ConsumerStatefulWidget {
-  const _BiometricSetting({required this.me});
+  const _BiometricSetting({required this.me, required this.people});
 
   final DeviceAccount me;
+
+  /// How many people the screen lists. The offer depends on it (one
+  /// person only), so it is read again when it changes: after a person
+  /// was added the switch stayed (OnePlus CPH2749, 2026-12-08).
+  final int people;
 
   @override
   ConsumerState<_BiometricSetting> createState() => _BiometricSettingState();
@@ -779,6 +786,12 @@ class _BiometricSettingState extends ConsumerState<_BiometricSetting> {
 
   Future<BiometricOffer> _read() =>
       ref.read(sessionProvider.notifier).biometricOffer();
+
+  @override
+  void didUpdateWidget(_BiometricSetting old) {
+    super.didUpdateWidget(old);
+    if (old.people != widget.people) _offer = _read();
+  }
 
   Future<void> _set(bool on) async {
     final l10n = context.l10n;

@@ -327,6 +327,24 @@ void main() {
   });
 
   // Grey, 2026-11-29: "yes, we should use a fingerprint or face".
+  testWidgets('after a second person is added, People shows the '
+      'shared-phone note, not the fingerprint switch', (tester) async {
+    await _setUp(tester);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.byKey(const ValueKey('biometric-switch')));
+
+    await tester.tap(find.text('Add a person'));
+    await _until(tester, find.text('Their name'));
+    await enterName(tester, 'Okello');
+    await _typePin(tester, otherPin);
+    await _typePin(tester, otherPin);
+    await _until(tester, find.widgetWithText(ListTile, 'Okello'));
+
+    // Seen on the OnePlus CPH2749, 2026-12-08: the switch stayed.
+    await _until(tester, find.byKey(const ValueKey('biometric-note')));
+    expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
+  });
+
   testWidgets('fingerprint turned on in People signs in without the PIN', (
     tester,
   ) async {
