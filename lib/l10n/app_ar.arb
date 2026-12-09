@@ -239,5 +239,8 @@
   "medRate": "بمعدل {rate}",
   "notesNone": "لا توجد ملاحظات في هذه الإقامة.",
   "notesAll": "كل الملاحظات",
-  "notesNoText": "لا يوجد نص لهذه الملاحظة لعرضه هنا."
+  "notesNoText": "لا يوجد نص لهذه الملاحظة لعرضه هنا.",
+  "notesNoDate": "التاريخ غير مسجل",
+  "notesPreliminary": "لم يُوقَّع بعد",
+  "notesAmended": "معدَّلة"
 }

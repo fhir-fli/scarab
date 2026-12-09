@@ -469,52 +469,112 @@ String? refKey(String? reference) {
   return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
 }
 
-/// The Notes page's notes (the-tinkering visit-v41): every current note,
-/// newest first. Superseded and entered-in-error ones are not shown
-/// (document-reference-status).
+/// The Notes page's notes (the-tinkering visit-v39/v41): every note of
+/// this stay, newest first; with no stay under way, every note. The stay
+/// is the patient's encounter in progress (the newest, if several); a note
+/// is of it when its context names that encounter, or, naming none, when
+/// it was written since the stay began. Hidden: a note superseded or
+/// entered in error (document-reference-status), or whose document is
+/// entered in error (composition-status: "should not be considered as
+/// valid").
 final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
     FutureProvider.autoDispose.family<List<DocumentReference>, String>((
       ref,
       id,
     ) async {
       final store = ref.watch(fhirStoreProvider);
+      final subject = {
+        'subject': ['Patient/$id'],
+      };
+      final docs = await _search<DocumentReference>(
+        store,
+        'DocumentReference',
+        subject,
+      );
+      final stays = [
+        for (final e in await _search<Encounter>(store, 'Encounter', subject))
+          if (e.status.valueString == 'in-progress') e,
+      ];
+      DateTime? begun(Encounter e) => e.period?.start?.valueDateTime;
+      stays.sort(
+        (a, b) => (begun(b) ?? DateTime.utc(0)).compareTo(
+          begun(a) ?? DateTime.utc(0),
+        ),
+      );
+      final stay = stays.firstOrNull;
+      final stayKey = 'Encounter/${stay?.id?.valueString}';
+      bool ofStay(DocumentReference d) {
+        if (stay == null) return true;
+        final named = [
+          for (final e in d.context?.encounter ?? <Reference>[])
+            refKey(e.reference?.valueString),
+        ].nonNulls;
+        if (named.isNotEmpty) return named.contains(stayKey);
+        final at = noteTime(d)?.at;
+        final start = begun(stay);
+        return at != null && (start == null || !at.isBefore(start));
+      }
+
       return [
-        for (final d in await _search<DocumentReference>(
-          store,
-          'DocumentReference',
-          {
-            'subject': ['Patient/$id'],
-          },
-        ))
-          if (d.status.valueString == 'current') d,
+        for (final d in docs)
+          if (d.status.valueString == 'current' &&
+              d.docStatus?.valueString != 'entered-in-error' &&
+              ofStay(d))
+            d,
       ]..sort((a, b) {
-        final t = noteTime(b).compareTo(noteTime(a));
+        // Undated last.
+        final x = noteTime(a)?.at;
+        final y = noteTime(b)?.at;
+        final t = x == null || y == null
+            ? (x == null ? 1 : 0) - (y == null ? 1 : 0)
+            : y.compareTo(x);
         return t != 0
             ? t
             : (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
       });
     });
 
-/// When a note was written: its date, else the time it covers.
-DateTime noteTime(DocumentReference d) =>
-    d.date?.valueDateTime ??
-    d.context?.period?.start?.valueDateTime ??
-    DateTime.utc(0);
+/// When a note was written: its date, else the start of the time it
+/// covers; `dayOnly` when that is a day with no time. Null when neither is
+/// recorded.
+({DateTime at, bool dayOnly})? noteTime(DocumentReference d) {
+  if (d.date?.valueDateTime case final at?) return (at: at, dayOnly: false);
+  final start = d.context?.period?.start;
+  final at = start?.valueDateTime;
+  if (at == null) return null;
+  // A day, month or year with no time ("2026-12-02").
+  final dayOnly = !(start!.valueString ?? '').contains('T');
+  return (at: at, dayOnly: dayOnly);
+}
 
-/// A note's words: the text of its first plain-text attachment, or null
-/// when it has none to read here (a link elsewhere, a PDF).
-String? noteText(DocumentReference d) {
+/// A note's words: the plain text of its attachment in [language] if it
+/// has one, else of its first plain-text attachment; with the attachment's
+/// language. Null when it has no text to read here (a link elsewhere, a
+/// PDF). Base64 may be wrapped over lines (base64Binary allows spaces).
+({String text, String? language})? noteText(
+  DocumentReference d, {
+  String? language,
+}) {
+  final texts = <({String text, String? language})>[];
   for (final c in d.content) {
     final a = c.attachment;
-    final type = a.contentType?.valueString ?? '';
+    final type = (a.contentType?.valueString ?? '').toLowerCase().trim();
     final data = a.data?.valueString;
-    if (data != null && (type.isEmpty || type.startsWith('text/plain'))) {
-      try {
-        return utf8.decode(base64.decode(data));
-      } on FormatException {
-        return null;
-      }
+    if (data == null || !(type.isEmpty || type.startsWith('text/plain'))) {
+      continue;
+    }
+    try {
+      texts.add((
+        text: utf8.decode(base64.decode(data.replaceAll(RegExp(r'\s'), ''))),
+        language: a.language?.valueString,
+      ));
+    } on FormatException {
+      continue;
     }
   }
-  return null;
+  String? base(String? tag) => tag?.split(RegExp('[-_]')).first.toLowerCase();
+  return texts
+          .where((t) => language != null && base(t.language) == base(language))
+          .firstOrNull ??
+      texts.firstOrNull;
 }

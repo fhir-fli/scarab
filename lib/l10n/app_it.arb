@@ -239,5 +239,8 @@
   "medRate": "a {rate}",
   "notesNone": "Nessuna nota in questo ricovero.",
   "notesAll": "Tutte le note",
-  "notesNoText": "Questa nota non ha testo da mostrare qui."
+  "notesNoText": "Questa nota non ha testo da mostrare qui.",
+  "notesNoDate": "Data non registrata",
+  "notesPreliminary": "non ancora firmata",
+  "notesAmended": "modificata"
 }

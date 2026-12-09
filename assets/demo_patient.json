@@ -3898,7 +3898,7 @@
       {
        "system": "http://loinc.org",
        "code": "11506-3",
-       "display": "Progress note"
+       "display": "Progress Note"
       }
      ],
      "text": "Progress note"
@@ -4048,7 +4048,7 @@
       {
        "system": "http://loinc.org",
        "code": "11506-3",
-       "display": "Progress note"
+       "display": "Progress Note"
       }
      ],
      "text": "Progress note"
@@ -4123,7 +4123,7 @@
       {
        "system": "http://loinc.org",
        "code": "34744-3",
-       "display": "Nurse Admission evaluation note"
+       "display": "Nurse Admission Evaluation Note"
       }
      ],
      "text": "Nursing admission note"
@@ -4198,7 +4198,7 @@
       {
        "system": "http://loinc.org",
        "code": "28570-0",
-       "display": "Procedure note"
+       "display": "Procedure Note"
       }
      ],
      "text": "Procedure note"
@@ -4273,7 +4273,7 @@
       {
        "system": "http://loinc.org",
        "code": "28570-0",
-       "display": "Procedure note"
+       "display": "Procedure Note"
       }
      ],
      "text": "Procedure note"
@@ -4348,7 +4348,7 @@
       {
        "system": "http://loinc.org",
        "code": "78307-6",
-       "display": "Emergency department History and physical note"
+       "display": "Emergency Department History and Physical Note"
       }
      ],
      "text": "Emergency history and examination"

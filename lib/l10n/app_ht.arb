@@ -239,5 +239,8 @@
   "medRate": "a {rate}",
   "notesNone": "Pa gen nòt pou sejou sa a.",
   "notesAll": "Tout nòt yo",
-  "notesNoText": "Nòt sa a pa gen tèks pou montre la a."
+  "notesNoText": "Nòt sa a pa gen tèks pou montre la a.",
+  "notesNoDate": "Dat pa anrejistre",
+  "notesPreliminary": "poko siyen",
+  "notesAmended": "modifye"
 }

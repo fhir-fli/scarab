@@ -751,5 +751,17 @@
   "notesNoText": "This note has no text to show here.",
   "@notesNoText": {
     "description": "A note stored as a link or a PDF, not as text."
+  },
+  "notesNoDate": "Date not recorded",
+  "@notesNoDate": {
+    "description": "Notes list heading for notes with no date."
+  },
+  "notesPreliminary": "not yet signed",
+  "@notesPreliminary": {
+    "description": "Beside a note type: the note is a draft (docStatus preliminary)."
+  },
+  "notesAmended": "amended",
+  "@notesAmended": {
+    "description": "Beside a note type: changed after it was signed (docStatus amended)."
   }
 }

@@ -791,6 +791,18 @@ void main() {
         findsOneWidget,
       );
       if (wide) {
+        // The heading stays put while the words scroll.
+        final heading = find.text(oldest.type).last;
+        final top = tester.getTopLeft(heading).dy;
+        final words = find.text(oldest.text);
+        final was = tester.getTopLeft(words).dy;
+        await tester.dragFrom(
+          tester.getTopLeft(words) + const Offset(20, 20),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(words).dy, lessThan(was));
+        expect(tester.getTopLeft(heading).dy, top);
         // The list stays beside it.
         expect(find.text(firstLine(demoNotes[1].text)), findsOneWidget);
         expect(find.text(l.notesAll), findsNothing);
@@ -808,50 +820,79 @@ void main() {
 
   testWidgets('what Notes shows and what it does not', (tester) async {
     const pid = 'p1';
+    final stay = Reference(reference: FhirString('Encounter/stay'));
+    Attachment plain(String text, {String type = 'text/plain', String? lang}) =>
+        Attachment(
+          contentType: FhirCode(type),
+          language: lang == null ? null : CommonLanguages(lang),
+          data: FhirBase64Binary(base64.encode(utf8.encode(text))),
+        );
     DocumentReference note(
       String id, {
       DocumentReferenceStatus status = DocumentReferenceStatus.current,
+      String? docStatus,
       String? date,
       String? start,
       String? text,
+      List<Attachment>? attachments,
       List<String> authors = const ['Author'],
-      String contentType = 'text/plain',
+      Reference? encounter,
     }) => DocumentReference(
       id: FhirString(id),
       status: status,
+      docStatus: docStatus == null ? null : CompositionStatus(docStatus),
       subject: Reference(reference: FhirString('Patient/$pid')),
       type: CodeableConcept(text: FhirString('Type $id')),
       date: date == null ? null : FhirInstant.fromString(date),
       author: [for (final a in authors) Reference(display: FhirString(a))],
       content: [
-        DocumentReferenceContent(
-          attachment: Attachment(
-            contentType: FhirCode(contentType),
-            data: text == null
-                ? null
-                : FhirBase64Binary(base64.encode(utf8.encode(text))),
-            url: text == null ? FhirUrl('https://example.org/n.pdf') : null,
-          ),
-        ),
+        for (final a
+            in attachments ??
+                [
+                  if (text != null)
+                    plain(text)
+                  else
+                    Attachment(url: FhirUrl('https://example.org/n.pdf')),
+                ])
+          DocumentReferenceContent(attachment: a),
       ],
-      context: start == null
+      context: start == null && encounter == null
           ? null
           : DocumentReferenceContext(
-              period: Period(start: FhirDateTime.fromString(start)),
+              encounter: encounter == null ? null : [encounter],
+              period: start == null
+                  ? null
+                  : Period(start: FhirDateTime.fromString(start)),
             ),
     );
+    String wrapped(String text) => base64
+        .encode(utf8.encode(text))
+        .replaceAllMapped(
+          RegExp('.{8}'),
+          (m) => '${m[0]}\n',
+        );
     await open(
       tester,
       390,
       page: 'notes?note=open',
-      height: 1400,
+      height: 2400,
       patientId: pid,
       seed: [
         buildPatient(id: pid),
+        // This stay, under way since Nov 29; an older one, finished.
+        Encounter(
+          id: FhirString('stay'),
+          status: EncounterStatus.inProgress,
+          class_: Coding(code: FhirCode('IMP')),
+          subject: Reference(reference: FhirString('Patient/$pid')),
+          period: Period(
+            start: FhirDateTime.fromString('2026-11-29T00:00:00Z'),
+          ),
+        ),
         note('new', date: '2026-12-03T10:00:00Z', text: '\n  New first\nmore'),
         note('old', date: '2026-12-01T10:00:00Z', text: 'Old first'),
-        // No date: placed by the time it covers.
-        note('mid', start: '2026-12-02T10:00:00Z', text: 'Mid first'),
+        // No date: placed by the day it covers, with no time.
+        note('mid', start: '2026-12-02', text: 'Mid first'),
         note(
           'gone',
           date: '2026-12-04T10:00:00Z',
@@ -864,16 +905,72 @@ void main() {
           text: 'Wrong patient',
           status: DocumentReferenceStatus.enteredInError,
         ),
+        note(
+          'doc-err',
+          date: '2026-12-04T10:00:00Z',
+          text: 'Document in error',
+          docStatus: 'entered-in-error',
+        ),
+        note(
+          'draft',
+          date: '2026-12-04T11:00:00Z',
+          text: 'Draft first',
+          docStatus: 'preliminary',
+        ),
+        // Of another stay, or written before this one: not shown.
+        note(
+          'other',
+          date: '2026-12-02T10:00:00Z',
+          text: 'Other stay',
+          encounter: Reference(reference: FhirString('Encounter/before')),
+        ),
+        note('before', date: '2026-11-20T10:00:00Z', text: 'Before stay'),
+        // Of this stay by name, though dated last year: the year is shown.
+        note(
+          'lastyear',
+          date: '2025-12-03T10:00:00Z',
+          text: 'Last year first',
+          encounter: stay,
+        ),
+        // Of this stay, with no date at all: last.
+        note('undated', text: 'Undated first', encounter: stay),
         // A PDF: listed, with nothing to read here.
         note(
           'pdf',
           date: '2026-12-01T09:00:00Z',
           authors: ['A', 'B'],
-          text: '%PDF-1.4',
-          contentType: 'application/pdf',
+          attachments: [plain('%PDF-1.4', type: 'application/pdf')],
         ),
         // A link only.
         note('link', date: '2026-11-29T10:00:00Z'),
+        // Base64 over several lines (base64Binary allows it); a broken
+        // attachment before it is passed over.
+        note(
+          'wrapped',
+          date: '2026-12-01T08:00:00Z',
+          attachments: [
+            Attachment(
+              contentType: FhirCode('text/plain'),
+              // Not UTF-8.
+              data: FhirBase64Binary(base64.encode([0xff, 0xfe, 0xfd])),
+            ),
+            Attachment(
+              contentType: FhirCode('Text/Plain; charset=UTF-8'),
+              data: FhirBase64Binary(wrapped('Wrapped words here')),
+            ),
+          ],
+        ),
+        // In the reader's language when there is a choice; Arabic words
+        // right to left.
+        note(
+          'two',
+          date: '2026-12-01T07:00:00Z',
+          attachments: [
+            plain('مرحبا بالمريض', lang: 'ar'),
+            plain('English words', lang: 'en'),
+          ],
+        ),
+        note('arabic', date: '2026-12-01T06:00:00Z', text: 'ملاحظة عربية'),
         // Opened at once, by its id (a procedure's note link).
         note('open', date: '2026-11-30T10:00:00Z', text: 'Opened by link'),
       ],
@@ -882,41 +979,93 @@ void main() {
     await tester.tap(find.text(l.notesAll));
     await tester.pumpAndSettle();
 
-    expect(find.text('Superseded'), findsNothing);
-    expect(find.text('Wrong patient'), findsNothing);
-    expect(find.text('Type gone'), findsNothing);
-    expect(find.text('Type err'), findsNothing);
-    double y(String t) => tester.getTopLeft(find.text(t)).dy;
+    for (final hidden in [
+      'gone',
+      'err',
+      'doc-err',
+      'other',
+      'before',
+    ]) {
+      expect(find.text('Type $hidden'), findsNothing, reason: hidden);
+    }
+    final order = [
+      'draft',
+      'new',
+      'mid',
+      'old',
+      'pdf',
+      'wrapped',
+      'two',
+      'arabic',
+      'open',
+      'link',
+      'lastyear',
+      'undated',
+    ];
+    final ys = [
+      for (final id in order)
+        tester
+            .getTopLeft(find.textContaining('Type $id', findRichText: true))
+            .dy,
+    ];
+    expect(ys, orderedEquals([...ys]..sort()));
+    // Days: this year's without the year, last year's with it, none.
+    expect(find.text('Dec 3'), findsOneWidget);
+    expect(find.text('Dec 3, 2025'), findsOneWidget);
+    expect(find.text(l.notesNoDate), findsOneWidget);
+    // A day with no time shows no time; its heading is that day.
+    expect(find.text('Dec 2'), findsOneWidget);
+    // Not yet signed, said beside the type.
     expect(
-      [
-        y('Type new'),
-        y('Type mid'),
-        y('Type old'),
-        y('Type pdf'),
-        y('Type open'),
-      ],
-      orderedEquals(
-        [
-          y('Type new'),
-          y('Type mid'),
-          y('Type old'),
-          y('Type pdf'),
-          y('Type open'),
-        ]..sort(),
-      ),
+      find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
+      findsOneWidget,
     );
     // The first line with words, trimmed.
     expect(find.text('New first'), findsOneWidget);
+    expect(find.text('Wrapped words here'), findsOneWidget);
+    expect(find.text('English words'), findsOneWidget);
+    expect(find.text('مرحبا بالمريض'), findsNothing);
     expect(find.text('A; B'), findsOneWidget);
-    await tester.tap(find.text('Type pdf'));
-    await tester.pumpAndSettle();
-    expect(find.text(l.notesNoText), findsOneWidget);
     expect(find.text('%PDF-1.4'), findsNothing);
-    await tester.tap(find.text(l.notesAll));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Type link'));
-    await tester.pumpAndSettle();
+    TextDirection? dir(String t) =>
+        tester.widget<Text>(find.text(t)).textDirection;
+    expect(dir('ملاحظة عربية'), TextDirection.rtl);
+    expect(dir('English words'), TextDirection.ltr);
+
+    Future<void> read(String id) async {
+      await tester.tap(find.textContaining('Type $id', findRichText: true));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> back() async {
+      await tester.tap(find.text(l.notesAll));
+      await tester.pumpAndSettle();
+    }
+
+    await read('pdf');
     expect(find.text(l.notesNoText), findsOneWidget);
+    await back();
+    await read('link');
+    expect(find.text(l.notesNoText), findsOneWidget);
+    await back();
+    await read('mid');
+    expect(find.text('Author · Dec 2'), findsOneWidget);
+    await back();
+    await read('arabic');
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).textDirection,
+      TextDirection.rtl,
+    );
+    await back();
+    await read('draft');
+    final drafted = DateTime.parse('2026-12-04T11:00:00Z').toLocal();
+    expect(
+      find.text(
+        'Author · ${DateFormat.MMMd('en').format(drafted)}, '
+        '${DateFormat.Hm('en').format(drafted)} · ${l.notesPreliminary}',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

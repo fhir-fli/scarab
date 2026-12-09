@@ -388,14 +388,15 @@ def vitals_table(html):
 
 # Notes: taken whole from the prototype's NOTES (type, author, day, time,
 # text), so they are its words exactly. Type codes: LOINC document
-# ontology, looked up on tx.fhir.org 2026-12-09; progress and procedure
+# ontology, displays as tx.fhir.org $lookup gives them (LOINC 2.83,
+# 2026-12-09); progress and procedure
 # notes are in US Core 3.1.0's clinical note types.
 NOTE_TYPES = {
-    'Emergency history and examination': ('78307-6', 'Emergency department History and physical note'),
-    'Procedure note': ('28570-0', 'Procedure note'),
-    'Nursing admission note': ('34744-3', 'Nurse Admission evaluation note'),
+    'Emergency history and examination': ('78307-6', 'Emergency Department History and Physical Note'),
+    'Procedure note': ('28570-0', 'Procedure Note'),
+    'Nursing admission note': ('34744-3', 'Nurse Admission Evaluation Note'),
     'Nursing note': ('34746-8', 'Nurse Note'),
-    'Progress note': ('11506-3', 'Progress note'),
+    'Progress note': ('11506-3', 'Progress Note'),
 }
 
 
