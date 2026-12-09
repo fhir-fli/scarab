@@ -104,7 +104,8 @@ class _Row extends StatelessWidget {
   final String? value;
   final String? note;
 
-  /// The prototype's label column (110 px).
+  /// The prototype's label column (110 px); a long question wraps
+  /// within twice that.
   static const _label = 110.0;
 
   @override
@@ -114,7 +115,10 @@ class _Row extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: _label),
+          constraints: const BoxConstraints(
+            minWidth: _label,
+            maxWidth: _label * 2,
+          ),
           child: Text(
             label,
             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -145,29 +149,45 @@ class _Family extends StatelessWidget {
 
   final List<FamilyMemberHistory> family;
 
-  /// v3 RoleCode mother and father.
-  static const _mother = 'MTH';
-  static const _father = 'FTH';
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    String? role(FamilyMemberHistory f) => (f.relationship.coding ?? [])
-        .map((c) => c.code?.valueString)
-        .firstWhere((c) => c == _mother || c == _father, orElse: () => null);
+    // Mother and father by v3 RoleCode (MTH, FTH), or by the word when
+    // typed: in English, as the codes' displays, or in this language.
+    final words = {
+      'MTH': {'mother', l.historyMother.toLowerCase()},
+      'FTH': {'father', l.historyFather.toLowerCase()},
+    };
+    String? role(FamilyMemberHistory f) {
+      final r = f.relationship;
+      for (final c in r.coding ?? <Coding>[]) {
+        final code = c.code?.valueString;
+        if (words.containsKey(code)) return code;
+      }
+      final said = [
+        r.text?.valueString,
+        for (final c in r.coding ?? <Coding>[])
+          if (c.code == null) c.display?.valueString,
+      ].nonNulls.map((w) => w.trim().toLowerCase());
+      for (final MapEntry(:key, :value) in words.entries) {
+        if (said.any(value.contains)) return key;
+      }
+      return null;
+    }
+
     final rows = <Widget>[];
     for (final (code, name) in [
-      (_mother, l.historyMother),
-      (_father, l.historyFather),
+      ('MTH', l.historyMother),
+      ('FTH', l.historyFather),
     ]) {
       final found = family.where((f) => role(f) == code);
       if (found.isEmpty) rows.add(_Row(name, null));
       for (final f in found) {
-        rows.add(_relative(l, f));
+        rows.add(_relative(l, f, name));
       }
     }
     for (final f in family.where((f) => role(f) == null)) {
-      rows.add(_relative(l, f));
+      rows.add(_relative(l, f, f.relationship.display));
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -177,32 +197,72 @@ class _Family extends StatelessWidget {
 
   /// What they had ("Hypertension; Myocardial infarction at 58"), or why
   /// it is not known; and whether they are living ("living, 70", "died at
-  /// 64").
-  static Widget _relative(AppLocalizations l, FamilyMemberHistory f) {
-    String age(Age? a) => a?.value?.valueString ?? '';
+  /// 64"). No deceased[x] says nothing either way (it has no meaning when
+  /// missing), so an age alone is just an age.
+  static Widget _relative(
+    AppLocalizations l,
+    FamilyMemberHistory f,
+    String name,
+  ) {
     final had = [
       for (final c in f.condition ?? <FamilyMemberHistoryCondition>[])
-        if (c.onsetAge == null)
-          c.code.display
-        else
-          l.familyConditionAt(c.code.display, age(c.onsetAge)),
+        switch (c) {
+          FamilyMemberHistoryCondition(onsetAge: final a?) =>
+            l.familyConditionAt(c.code.display, ageText(l, a)),
+          FamilyMemberHistoryCondition(onsetRange: final r?) =>
+            l.familyConditionAt(c.code.display, _range(r)),
+          FamilyMemberHistoryCondition(onsetString: final w?) =>
+            l.familyConditionWhen(c.code.display, w.valueString ?? ''),
+          FamilyMemberHistoryCondition(onsetPeriod: final p?) =>
+            l.familyConditionWhen(
+              c.code.display,
+              [
+                p.start?.valueString,
+                p.end?.valueString,
+              ].nonNulls.join('–'),
+            ),
+          _ => c.code.display,
+        },
     ].join('; ');
-    final absent = f.dataAbsentReason?.display;
-    // A record means someone asked: with nothing in it, nothing was found.
-    final value = had.isNotEmpty ? had : absent ?? l.historyNone;
+    // A record with nothing in it: the reason, or unknown
+    // (history-status health-unknown), or asked and nothing found.
+    final value = had.isNotEmpty
+        ? had
+        : f.dataAbsentReason?.display ??
+              (f.status.valueString == 'health-unknown'
+                  ? l.historyUnknown
+                  : l.historyNone);
+    final age = f.ageAge;
     final life = switch (f) {
-      FamilyMemberHistory(deceasedAge: final a?) => l.familyDiedAt(age(a)),
-      FamilyMemberHistory(deceasedBoolean: FhirBoolean(valueBoolean: true)) ||
-      FamilyMemberHistory(deceasedDate: _?) ||
-      FamilyMemberHistory(deceasedString: _?) ||
-      FamilyMemberHistory(deceasedRange: _?) => l.familyDied,
-      FamilyMemberHistory(ageAge: final a?) => l.familyLivingAge(age(a)),
+      FamilyMemberHistory(deceasedAge: final a?) => l.familyDiedAt(
+        ageText(l, a),
+      ),
+      FamilyMemberHistory(deceasedRange: final r?) => l.familyDiedAt(_range(r)),
+      FamilyMemberHistory(deceasedDate: final d?) => l.familyDiedWhen(
+        d.valueString ?? '',
+      ),
+      FamilyMemberHistory(deceasedString: final w?) => l.familyDiedWhen(
+        w.valueString ?? '',
+      ),
+      FamilyMemberHistory(deceasedBoolean: FhirBoolean(valueBoolean: true)) =>
+        l.familyDied,
       FamilyMemberHistory(deceasedBoolean: FhirBoolean(valueBoolean: false)) =>
-        l.familyLiving,
-      _ => null,
+        age == null ? l.familyLiving : l.familyLivingAge(ageText(l, age)),
+      _ => age == null ? null : l.familyAge(ageText(l, age)),
     };
-    return _Row(f.relationship.display, value, life);
+    return _Row(name, value, life);
   }
+}
+
+/// A range of ages or amounts: "50–60 a".
+String _range(Range r) {
+  String n(Quantity? q) => q?.value?.valueString ?? '';
+  final unit =
+      r.low?.unit?.valueString ??
+      r.high?.unit?.valueString ??
+      r.low?.code?.valueString ??
+      r.high?.code?.valueString;
+  return ['${n(r.low)}–${n(r.high)}', ?unit].join(' ');
 }
 
 /// The social history questions, each with its newest answer or "Not
@@ -219,8 +279,9 @@ class _Social extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: ChartRows([
         for (final item in SocialItem.values)
-          _Row(_label(l, item), _answer(history.social[item])),
-        for (final o in history.otherSocial) _Row(o.code.display, _answer(o)),
+          _Row(_label(l, item), _answer(l, history.social[item])),
+        for (final o in history.otherSocial)
+          _Row(o.code.display, _answer(l, o)),
       ]),
     );
   }
@@ -233,15 +294,28 @@ class _Social extends StatelessWidget {
     SocialItem.sex => l.socialSex,
   };
 
-  /// The answer as written: coded text, words, or an amount with its unit.
-  static String? _answer(Observation? o) => switch (o?.valueX) {
-    null => null,
-    final CodeableConcept c => c.display,
-    final FhirString s => s.valueString,
-    final Quantity q => [
-      q.value?.valueString,
-      q.unit?.valueString ?? q.code?.valueString,
-    ].nonNulls.join(' '),
-    final other => other.toString(),
-  };
+  /// The answer as written: coded text, words, an amount with its unit, a
+  /// range, or any other plain value. No value: the reason given
+  /// (data-absent-reason, e.g. "asked but declined"); none given, the
+  /// question was asked and the answer is blank.
+  static String? _answer(AppLocalizations l, Observation? o) {
+    if (o == null) return null;
+    return switch (o.valueX) {
+      final CodeableConcept c => c.display,
+      final Quantity q => _amount(q),
+      final Range r => _range(r),
+      final PrimitiveType p => p.valueString,
+      _ => o.dataAbsentReason?.display ?? l.historyNone,
+    };
+  }
+
+  /// UCUM's braces mark a note, not a unit: "{wine glasses}/d" reads
+  /// "wine glasses/d".
+  static String _amount(Quantity q) => [
+    q.value?.valueString,
+    (q.unit?.valueString ?? q.code?.valueString)?.replaceAll(
+      RegExp('[{}]'),
+      '',
+    ),
+  ].nonNulls.join(' ');
 }

@@ -209,5 +209,10 @@
   "socialAlcohol": "Alcohol",
   "socialDrugs": "Otras drogas",
   "socialOccupation": "Ocupación",
-  "socialSex": "Historia sexual"
+  "socialSex": "Historia sexual",
+  "ageYears": "{years}",
+  "familyAge": "edad {age}",
+  "familyDiedWhen": "murió {when}",
+  "familyConditionWhen": "{condition} ({when})",
+  "historyUnknown": "Desconocido"
 }

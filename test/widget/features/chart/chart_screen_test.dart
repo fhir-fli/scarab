@@ -27,8 +27,9 @@ void main() {
     List<Resource>? seed,
     String patientId = id,
     String page = 'overview',
+    double height = 900,
   }) async {
-    tester.view.physicalSize = Size(width, 900) * 2;
+    tester.view.physicalSize = Size(width, height) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final store = (await tester.runAsync(() async {
@@ -269,32 +270,61 @@ void main() {
           status: ObservationStatus(status),
           valueX: CodeableConcept(text: FhirString(text)),
         );
+    FamilyMemberHistory relative(
+      String name, {
+      String? code,
+      String status = 'completed',
+      String? absent,
+      List<FamilyMemberHistoryCondition>? conditions,
+    }) => FamilyMemberHistory(
+      status: FamilyHistoryStatus(status),
+      patient: Reference(reference: FhirString('Patient/$pid')),
+      relationship: CodeableConcept(
+        coding: code == null
+            ? null
+            : [Coding(system: FhirUri(_roleCode), code: FhirCode(code))],
+        text: FhirString(name),
+      ),
+      dataAbsentReason: absent == null
+          ? null
+          : CodeableConcept(text: FhirString(absent)),
+      condition: conditions,
+    );
     await open(
       tester,
       390,
+      // Tall enough to show the whole page at once.
+      height: 2400,
       patientId: pid,
       page: 'history',
       seed: [
         buildPatient(id: pid),
-        condition('resolved', 'resolved').copyWith(
-          onsetX: Age(
-            value: FhirDecimal(30),
-            system: FhirUri('http://unitsofmeasure.org'),
-            code: FhirCode('a'),
-          ),
-        ),
-        condition('inactive', 'inactive'),
+        condition('resolved', 'resolved').copyWith(onsetX: _age(30, 'a')),
+        condition(
+          'inactive',
+          'inactive',
+        ).copyWith(onsetX: FhirDateTime.fromString('2019-03-04T10:00:00Z')),
         condition('remission', 'remission'),
         condition('refuted', 'resolved', verification: 'refuted'),
-        FamilyMemberHistory(
-          status: FamilyHistoryStatus('partial'),
-          patient: Reference(reference: FhirString('Patient/$pid')),
-          relationship: CodeableConcept(text: FhirString('Aunt')),
-          dataAbsentReason: CodeableConcept(
-            text: FhirString('Subject unknown'),
-          ),
-          deceasedBoolean: FhirBoolean(true),
+        relative(
+          'Aunt',
+          status: 'partial',
+          absent: 'Subject unknown',
+        ).copyWith(deceasedX: FhirBoolean(true)),
+        // A mother entered in error is no mother: still not asked.
+        relative('mother', code: 'MTH', status: 'entered-in-error'),
+        // A father typed, not coded: the Father row, once.
+        relative(
+          'father',
+          conditions: [
+            FamilyMemberHistoryCondition(
+              code: CodeableConcept(text: FhirString('Asthma')),
+              onsetX: _age(6, 'mo', unit: 'mo'),
+            ),
+          ],
         ),
+        relative('Uncle', status: 'health-unknown'),
+        relative('Sister').copyWith(ageX: _age(40, 'a')),
         social('old', '72166-2', '2020-01-01', 'Current every day smoker'),
         social('new', '72166-2', '2026-12-01', 'Former smoker'),
         social(
@@ -305,6 +335,28 @@ void main() {
           status: 'entered-in-error',
         ),
         social('housing', '71802-3', '2026-12-01', 'Tent'),
+        // An IPS-style record: no category, no value, a reason instead.
+        social('sex', '11351-4', '2026-12-01', '').copyWith(
+          category: [],
+          valueX: null,
+          dataAbsentReason: CodeableConcept(
+            text: FhirString('Asked but declined'),
+          ),
+        ),
+        social(
+          'long',
+          '88122-7',
+          '2026-12-01',
+          '',
+        ).copyWith(
+          code: CodeableConcept(
+            text: FhirString(
+              'Within the past 12 months we worried whether our food would '
+              'run out before we got money to buy more',
+            ),
+          ),
+          valueX: Range(low: _age(1, 'a'), high: _age(2, 'a')),
+        ),
         buildVitalSign(
           id: 'drinks',
           patientId: pid,
@@ -314,7 +366,8 @@ void main() {
         ).copyWith(
           valueX: Quantity(
             value: FhirDecimal(2),
-            unit: FhirString('drinks/day'),
+            system: FhirUri('http://unitsofmeasure.org'),
+            code: FhirCode('{wine glasses}/d'),
           ),
         ),
       ],
@@ -322,7 +375,9 @@ void main() {
 
     expect(find.text('Problem resolved'), findsOneWidget);
     expect(find.text(l.atAge('30')), findsOneWidget);
+    // Past shows the year only.
     expect(find.text('Problem inactive'), findsOneWidget);
+    expect(find.text('2019'), findsOneWidget);
     expect(find.text('Problem refuted'), findsNothing);
     // Remission stays in Chronic, above Past.
     expect(
@@ -333,24 +388,36 @@ void main() {
           .dy,
       lessThan(tester.getTopLeft(find.text(l.problemsPast)).dy),
     );
-    // No acute problem: the group says so.
-    expect(find.text(l.historyNone), findsOneWidget);
+    // No acute problem: the group says so. So does the sister, asked with
+    // nothing found.
+    expect(find.text(l.historyNone), findsNWidgets(2));
 
-    // Mother and father never asked; the aunt asked, not known, died.
+    // The mother entered in error: not asked. The typed father: one row,
+    // his age at onset in months, not years.
     expect(find.text(l.historyMother), findsOneWidget);
     expect(find.text(l.historyFather), findsOneWidget);
+    expect(find.text('father'), findsNothing);
+    expect(find.text(l.familyConditionAt('Asthma', '6 mo')), findsOneWidget);
+    // The aunt: asked, not known, died. The uncle: health unknown. The
+    // sister: an age, and nothing said about living.
     expect(find.text('Subject unknown'), findsOneWidget);
     expect(find.text(l.familyDied), findsOneWidget);
+    expect(find.text(l.historyUnknown), findsOneWidget);
+    expect(find.text(l.familyAge(l.ageYears('40'))), findsOneWidget);
+    expect(find.text(l.familyLivingAge(l.ageYears('40'))), findsNothing);
 
     // The newest tobacco answer; the erroneous alcohol one is not an answer,
-    // the drinks a day are; other social history follows.
+    // the drinks a day are; a declined question says so; other social
+    // history follows.
     expect(find.text('Former smoker'), findsOneWidget);
     expect(find.text('Current every day smoker'), findsNothing);
     expect(find.text('Wrong patient'), findsNothing);
-    expect(find.text('2 drinks/day'), findsOneWidget);
+    expect(find.text('2 wine glasses/d'), findsOneWidget);
+    expect(find.text('Asked but declined'), findsOneWidget);
     expect(find.text('Tent'), findsOneWidget);
-    // Mother, father, other drugs, occupation, sexual history.
-    expect(find.text(l.historyNotAsked), findsNWidgets(5));
+    expect(find.text('1–2 a'), findsOneWidget);
+    // Mother, other drugs, occupation.
+    expect(find.text(l.historyNotAsked), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 
@@ -484,6 +551,15 @@ const _conditionVerification =
     'http://terminology.hl7.org/CodeSystem/condition-ver-status';
 const _allergyClinical =
     'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical';
+
+const _roleCode = 'http://terminology.hl7.org/CodeSystem/v3-RoleCode';
+
+Age _age(num value, String code, {String? unit}) => Age(
+  value: FhirDecimal(value),
+  unit: unit == null ? null : FhirString(unit),
+  system: FhirUri('http://unitsofmeasure.org'),
+  code: FhirCode(code),
+);
 
 CodeableConcept _code(String system, String code) => CodeableConcept(
   coding: [Coding(system: FhirUri(system), code: FhirCode(code))],

@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -224,27 +225,48 @@ final FutureProviderFamily<History, String> historyProvider = FutureProvider
         ))
           if (f.status.valueString != 'entered-in-error') f,
       ];
-      // The newest answer to each question stands.
+      // The newest answer to each question stands. Searched by category
+      // and by code: IPS 1.1.0's tobacco and alcohol records need no
+      // category (its examples have none).
+      final found = {
+        for (final o in [
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            'category': ['social-history'],
+          }),
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            // One value, commas between: any of these codes.
+            'code': [
+              _socialCodes.keys.map((c) => 'http://loinc.org|$c').join(','),
+            ],
+          }),
+        ])
+          if (_stands(o)) o.id?.valueString: o,
+      }.values.toList()..sort(_newestFirst);
       final social = <SocialItem, Observation>{};
-      final other = <Observation>[];
-      final found = [
-        for (final o in await _search<Observation>(store, 'Observation', {
-          'subject': subject,
-          'category': ['social-history'],
-        }))
-          if (_stands(o)) o,
-      ]..sort((a, b) => _effective(b).compareTo(_effective(a)));
+      final others = <String, Observation>{};
       for (final o in found) {
-        final item = (o.code.coding ?? [])
-            .map((c) => _socialCodes[c.code?.valueString])
+        final codes = [
+          for (final c in o.code.coding ?? <Coding>[])
+            (c.system?.valueString, c.code?.valueString),
+        ];
+        final item = codes
+            .where((c) => c.$1 == 'http://loinc.org')
+            .map((c) => _socialCodes[c.$2])
             .nonNulls
             .firstOrNull;
-        if (item == null) {
-          other.add(o);
-        } else {
+        if (item != null) {
           social.putIfAbsent(item, () => o);
+        } else {
+          // Other questions: the newest answer to each, too.
+          others.putIfAbsent(
+            codes.isEmpty ? o.code.display : '${codes.first}',
+            () => o,
+          );
         }
       }
+      final other = others.values.toList();
       return (past: past, family: family, social: social, otherSocial: other);
     });
 
@@ -259,5 +281,18 @@ bool _stands(Observation o) => const {
 
 DateTime _effective(Observation o) =>
     o.effectiveDateTime?.valueDateTime ??
+    o.effectiveInstant?.valueDateTime ??
     o.effectivePeriod?.start?.valueDateTime ??
     DateTime.utc(0);
+
+/// Newest first; for the same time, the most recently stored (meta
+/// lastUpdated), then by id, so the order never depends on the store's.
+int _newestFirst(Observation a, Observation b) {
+  final t = _effective(b).compareTo(_effective(a));
+  if (t != 0) return t;
+  final u = (b.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0)).compareTo(
+    a.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0),
+  );
+  if (u != 0) return u;
+  return (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
+}

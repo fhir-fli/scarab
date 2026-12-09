@@ -209,5 +209,10 @@
   "socialAlcohol": "الكحول",
   "socialDrugs": "مخدرات أخرى",
   "socialOccupation": "المهنة",
-  "socialSex": "السيرة الجنسية"
+  "socialSex": "السيرة الجنسية",
+  "ageYears": "{years}",
+  "familyAge": "العمر {age}",
+  "familyDiedWhen": "توفي {when}",
+  "familyConditionWhen": "{condition} ({when})",
+  "historyUnknown": "غير معروف"
 }

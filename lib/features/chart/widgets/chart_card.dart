@@ -127,15 +127,17 @@ class ProblemGroup extends StatelessWidget {
   }
 }
 
-/// When a problem began. A date and time: its day and time ("today
-/// 08:35", or "Dec 6 07:30"), in this device's time zone. A day only: the
-/// day. A year alone: the year, as a past problem shows it ("2019");
-/// "since 2019" for one that goes on. Otherwise as recorded: an age or
-/// words ("since age 30", "since about 2018").
+/// When a problem began. One that is over (Past): its year only
+/// (visit-v35), or an age or words as recorded. Otherwise a date and time:
+/// its day and time ("today 08:35", or "Dec 6 07:30"), in this device's
+/// time zone; a day only: the day; a year, an age or words: "since 2018",
+/// "since age 30", "since about 2018".
 String problemWhen(AppLocalizations l, Condition c) {
+  final over = !isActiveCondition(c) && clinicalStatusCode(c) != 'remission';
   final at = c.onsetDateTime ?? c.onsetPeriod?.start;
   final time = at?.valueDateTime;
   final written = at?.valueString ?? '';
+  if (over && time != null) return DateFormat.y(l.formatLocale).format(time);
   if (time != null && written.length > 10) {
     final local = time.toLocal();
     final hm = DateFormat.Hm(l.formatLocale).format(local);
@@ -147,11 +149,34 @@ String problemWhen(AppLocalizations l, Condition c) {
   if (time != null && written.length == 10) {
     return DateFormat.yMMMd(l.formatLocale).format(time);
   }
-  final over = !isActiveCondition(c) && clinicalStatusCode(c) != 'remission';
   if (written.isNotEmpty) return over ? written : l.problemSince(written);
-  final age = c.onsetAge?.value?.valueString;
-  if (age != null) return over ? l.atAge(age) : l.problemSinceAge(age);
+  final age = c.onsetAge;
+  if (age != null) {
+    final years = ageYears(age);
+    if (years == null) {
+      final text = ageText(l, age);
+      return over ? text : l.problemSince(text);
+    }
+    return over ? l.atAge(years) : l.problemSinceAge(years);
+  }
   final words = c.onsetString?.valueString;
   if (words == null) return '';
   return over ? words : l.problemSince(words);
+}
+
+/// The number of an Age in years (UCUM `a`), or null in other units.
+String? ageYears(Age a) =>
+    a.code?.valueString == 'a' || a.code == null && a.unit?.valueString == 'yr'
+    ? a.value?.valueString
+    : null;
+
+/// An Age as words: years as the language writes an age ("64", "64 ans");
+/// any other unit with its unit ("6 mo").
+String ageText(AppLocalizations l, Age a) {
+  final years = ageYears(a);
+  if (years != null) return l.ageYears(years);
+  return [
+    a.value?.valueString,
+    a.unit?.valueString ?? a.code?.valueString,
+  ].nonNulls.join(' ');
 }
