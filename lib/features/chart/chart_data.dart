@@ -301,8 +301,13 @@ int _newestFirst(Observation a, Observation b) {
 /// the home record it is about, or both as one row (a home medicine
 /// continued, held or stopped here); and when it was last given.
 typedef MedicineRow = ({
+  String name,
   MedicationRequest? order,
   MedicationStatement? home,
+
+  /// The order is about a home medicine, whether or not that record is
+  /// here to read.
+  bool fromHome,
   DateTime? lastGiven,
 });
 
@@ -342,7 +347,7 @@ final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
         'MedicationAdministration',
         subject,
       )) {
-        final order = a.request?.reference?.valueString;
+        final order = refKey(a.request?.reference?.valueString);
         final at =
             a.effectiveDateTime?.valueDateTime ??
             a.effectivePeriod?.end?.valueDateTime ??
@@ -354,24 +359,59 @@ final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
         }
         if (last[order] == null || at.isAfter(last[order]!)) last[order] = at;
       }
+      // Medicines named by reference: the referenced record's code, else
+      // the reference's own words.
+      final medication = <String, String>{};
+      for (final r in [
+        for (final o in orders) o.medicationReference,
+        for (final h in homes.values) h.medicationReference,
+      ].nonNulls) {
+        final key = refKey(r.reference?.valueString);
+        if (key == null || medication.containsKey(key)) continue;
+        final parts = key.split('/');
+        final found = parts.first == 'Medication'
+            ? await store.read(resourceType: 'Medication', id: parts.last)
+            : null;
+        final name = found is Medication ? found.code?.display : null;
+        if (name != null && name.isNotEmpty) medication[key] = name;
+      }
+      String name(MedicationRequest? o, MedicationStatement? h) {
+        String? of(CodeableConcept? c, Reference? r) =>
+            (c == null || c.display.isEmpty ? null : c.display) ??
+            medication[refKey(r?.reference?.valueString)] ??
+            r?.display?.valueString;
+        return of(o?.medicationCodeableConcept, o?.medicationReference) ??
+            of(h?.medicationCodeableConcept, h?.medicationReference) ??
+            '';
+      }
+
       final linked = <String>{};
       final rows = <MedicineRow>[];
       for (final r in orders) {
-        final home = (r.supportingInformation ?? [])
-            .map((s) => s.reference?.valueString)
-            .where(homes.containsKey)
-            .firstOrNull;
+        final refs = [
+          for (final s in r.supportingInformation ?? <Reference>[])
+            refKey(s.reference?.valueString),
+        ].nonNulls.where((k) => k.startsWith('MedicationStatement/'));
+        final home = refs.where(homes.containsKey).firstOrNull;
         if (home != null) linked.add(home);
         rows.add((
+          name: name(r, homes[home]),
           order: r,
           home: homes[home],
+          fromHome: refs.isNotEmpty,
           lastGiven: last['MedicationRequest/${r.id?.valueString}'],
         ));
       }
       // A home medicine nobody has decided about yet: a row of its own.
       for (final MapEntry(:key, :value) in homes.entries) {
         if (!linked.contains(key)) {
-          rows.add((order: null, home: value, lastGiven: null));
+          rows.add((
+            name: name(null, value),
+            order: null,
+            home: value,
+            fromHome: true,
+            lastGiven: null,
+          ));
         }
       }
       rows.sort(_medicineOrder);
@@ -415,8 +455,14 @@ int _medicineOrder(MedicineRow a, MedicineRow b) {
 }
 
 /// The medicine's name and form, as ordered, else as taken at home.
-String medicineName(MedicineRow m) {
-  final c =
-      m.order?.medicationCodeableConcept ?? m.home?.medicationCodeableConcept;
-  return c?.display ?? '';
+String medicineName(MedicineRow m) => m.name;
+
+/// A reference as `Type/id`, whether written relative, absolute or with a
+/// version (`…/Type/id/_history/2`).
+String? refKey(String? reference) {
+  if (reference == null) return null;
+  final parts = reference.split('/');
+  final at = parts.indexOf('_history');
+  final end = at < 0 ? parts.length : at;
+  return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
 }

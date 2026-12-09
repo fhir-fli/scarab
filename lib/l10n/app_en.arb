@@ -706,5 +706,38 @@
         "type": "String"
       }
     }
+  },
+  "medEvery": "{unit, select, s{{count, plural, =1{every second} other{every {count} seconds}}} min{{count, plural, =1{every minute} other{every {count} minutes}}} h{{count, plural, =1{every hour} other{every {count} hours}}} d{{count, plural, =1{once a day} other{every {count} days}}} wk{{count, plural, =1{once a week} other{every {count} weeks}}} mo{{count, plural, =1{once a month} other{every {count} months}}} a{{count, plural, =1{once a year} other{every {count} years}}} other{every {count} {unit}}}",
+  "@medEvery": {
+    "description": "Timing.repeat with frequency 1: unit is the UCUM periodUnit (s, min, h, d, wk, mo, a).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "medTimesPer": "{unit, select, h{{count} times an hour} d{{count} times a day} wk{{count} times a week} mo{{count} times a month} other{{count} times per {unit}}}",
+  "@medTimesPer": {
+    "description": "Timing.repeat, several times in one period; unit is the UCUM periodUnit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "medRate": "at {rate}",
+  "@medRate": {
+    "description": "An infusion rate after the dose.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
   }
 }

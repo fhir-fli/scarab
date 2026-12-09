@@ -227,8 +227,9 @@ class _Table extends StatelessWidget {
   }
 }
 
-/// The medicine cell: the name in bold; DOSE, the dose in bold, the route
-/// and how often, in full words; then what it is for.
+/// The medicine cell: the name in bold; then each dosage on its own line,
+/// in its sequence: DOSE, the dose in bold, the route, how often and any
+/// rate, in full words; then what it is for.
 class _Medicine extends StatelessWidget {
   const _Medicine(this.m);
 
@@ -238,16 +239,20 @@ class _Medicine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final muted = chartMuted(context);
-    final dosage =
-        m.order?.dosageInstruction?.firstOrNull ?? m.home?.dosage?.firstOrNull;
-    final dose = dosage?.doseAndRate?.firstOrNull?.doseQuantity;
-    final route = dosage?.route?.display;
-    final often = _often(l, dosage);
-    final reason =
-        (m.order?.reasonCode ?? m.home?.reasonCode)?.firstOrNull?.display;
-    final rest = [
-      if (route != null && route.isNotEmpty) route,
-      ?often,
+    final dosages =
+        [
+          ...?(m.order?.dosageInstruction?.isNotEmpty ?? false
+              ? m.order!.dosageInstruction
+              : m.home?.dosage),
+        ]..sort(
+          (a, b) => (a.sequence?.valueString ?? '')
+              .padLeft(9, '0')
+              .compareTo((b.sequence?.valueString ?? '').padLeft(9, '0')),
+        );
+    final reasons = [
+      for (final c
+          in m.order?.reasonCode ?? m.home?.reasonCode ?? <CodeableConcept>[])
+        if (c.display.isNotEmpty) c.display,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,59 +261,110 @@ class _Medicine extends StatelessWidget {
           medicineName(m),
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         ),
-        // No amount: the dosage's own words when it has them ("two
-        // puffs when wheezy").
-        if (dose == null && dosage?.text?.valueString != null)
-          Text(dosage!.text!.valueString!)
-        else if (dose != null || rest.isNotEmpty)
+        for (final d in dosages)
+          if (_line(l, muted, d) case final line?)
+            Padding(padding: const EdgeInsets.only(top: 2), child: line),
+        if (reasons.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (dose != null) ...[
-                    TextSpan(
-                      text: '${l.medDose} ',
-                      style: muted.copyWith(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    TextSpan(
-                      text: [
-                        dose.value?.valueString,
-                        dose.unit?.valueString ?? dose.code?.valueString,
-                      ].nonNulls.join(' '),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                  for (final (i, part) in rest.indexed)
-                    TextSpan(text: dose == null && i == 0 ? part : ' – $part'),
-                ],
-              ),
-            ),
-          ),
-        if (reason != null && reason.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(l.medFor(reason), style: muted),
+            child: Text(l.medFor(reasons.join(', ')), style: muted),
           ),
       ],
     );
   }
 
-  /// How often, in words: the timing's own words (its code's text or
-  /// display), with "when required" for a medicine given as needed.
-  static String? _often(AppLocalizations l, Dosage? d) {
-    final words = d?.timing?.code?.display;
+  /// One dosage. No amount and words written: the words ("two puffs when
+  /// wheezy").
+  static Widget? _line(AppLocalizations l, TextStyle muted, Dosage d) {
+    final amount = d.doseAndRate?.firstOrNull;
+    final dose = switch (amount?.doseX) {
+      final Quantity q => _quantity(q),
+      final Range r => _rangeOf(r),
+      _ => null,
+    };
+    final rate = switch (amount?.rateX) {
+      final Quantity q => _quantity(q),
+      final Range r => _rangeOf(r),
+      final Ratio r => '${_quantity(r.numerator)}/${_quantity(r.denominator)}',
+      _ => null,
+    };
+    final route = d.route?.display;
+    final rest = [
+      if (route != null && route.isNotEmpty) route,
+      ?_often(l, d),
+      if (rate != null && rate.isNotEmpty) l.medRate(rate),
+    ];
+    if (dose == null && d.text?.valueString != null) {
+      return Text(d.text!.valueString!);
+    }
+    if (dose == null && rest.isEmpty) return null;
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (dose != null) ...[
+            TextSpan(
+              text: '${l.medDose} ',
+              style: muted.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+            TextSpan(
+              text: dose,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+          for (final (i, part) in rest.indexed)
+            TextSpan(text: dose == null && i == 0 ? part : ' – $part'),
+        ],
+      ),
+    );
+  }
+
+  static String _quantity(Quantity? q) => [
+    q?.value?.valueString,
+    q?.unit?.valueString ?? q?.code?.valueString,
+  ].nonNulls.join(' ');
+
+  static String _rangeOf(Range r) {
+    final unit = r.low?.unit ?? r.high?.unit ?? r.low?.code ?? r.high?.code;
+    return [
+      '${r.low?.value?.valueString ?? ''}–${r.high?.value?.valueString ?? ''}',
+      ?unit?.valueString,
+    ].join(' ');
+  }
+
+  /// How often, in words: the timing's own words (its code's text), else
+  /// its repeat rule, else its code ("every 8 hours", "3 times a day");
+  /// with "when required" for a medicine given as needed (Dosage.asNeeded,
+  /// either form).
+  static String? _often(AppLocalizations l, Dosage d) {
     final asNeeded =
-        (d?.asNeededBoolean?.valueBoolean ?? false) ||
-        d?.asNeededCodeableConcept != null;
+        (d.asNeededBoolean?.valueBoolean ?? false) ||
+        d.asNeededCodeableConcept != null;
+    final code = d.timing?.code;
+    final words =
+        code?.text?.valueString ??
+        _repeat(l, d.timing?.repeat) ??
+        (code == null || code.display.isEmpty ? null : code.display);
     if (words == null || words.isEmpty) {
       return asNeeded ? l.medWhenRequired : null;
     }
     return asNeeded ? l.medAsNeeded(words) : words;
+  }
+
+  /// A Timing.repeat as words, for the forms orders take: once every
+  /// period, or several times a period of one.
+  static String? _repeat(AppLocalizations l, TimingRepeat? r) {
+    final times = int.tryParse(r?.frequency?.valueString ?? '1') ?? 1;
+    final period = r?.period?.valueNum;
+    final unit = r?.periodUnit?.valueString;
+    if (period == null || unit == null) return null;
+    final n = period.toInt();
+    if (n != period) return null;
+    if (times == 1) return l.medEvery(n, unit);
+    return n == 1 ? l.medTimesPer(times, unit) : null;
   }
 }
 
@@ -337,7 +393,7 @@ class _Status extends StatelessWidget {
       order?.statusReason?.display,
       for (final n in order?.note ?? <Annotation>[]) n.text.valueString,
     ].nonNulls.where((t) => t.isNotEmpty).join('; ');
-    final source = m.home == null
+    final source = !m.fromHome
         ? l.medStartedHere
         : status == 'active'
         ? l.medFromHomeContinued
@@ -363,7 +419,7 @@ class _Status extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           badge,
-          if (why.isNotEmpty) Text(' $why', style: muted),
+          if (why.isNotEmpty) Text(' · $why', style: muted),
           Text(' · $source', style: muted),
         ],
       );

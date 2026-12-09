@@ -233,5 +233,8 @@
   "medFromHome": "médicament habituel",
   "medFromHomeContinued": "habituel, poursuivi",
   "medSince": "depuis le {date}",
-  "medLastGivenAt": "dernière prise {date}"
+  "medLastGivenAt": "dernière prise {date}",
+  "medEvery": "{unit, select, s{{count, plural, =1{chaque seconde} other{toutes les {count} secondes}}} min{{count, plural, =1{chaque minute} other{toutes les {count} minutes}}} h{{count, plural, =1{toutes les heures} other{toutes les {count} heures}}} d{{count, plural, =1{une fois par jour} other{tous les {count} jours}}} wk{{count, plural, =1{une fois par semaine} other{toutes les {count} semaines}}} mo{{count, plural, =1{une fois par mois} other{tous les {count} mois}}} a{{count, plural, =1{une fois par an} other{tous les {count} ans}}} other{tous les {count} {unit}}}",
+  "medTimesPer": "{unit, select, h{{count} fois par heure} d{{count} fois par jour} wk{{count} fois par semaine} mo{{count} fois par mois} other{{count} fois par {unit}}}",
+  "medRate": "à {rate}"
 }

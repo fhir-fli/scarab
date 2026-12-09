@@ -233,5 +233,8 @@
   "medFromHome": "medikaman lakay",
   "medFromHomeContinued": "lakay, kontinye",
   "medSince": "depi {date}",
-  "medLastGivenAt": "dènye dòz {date}"
+  "medLastGivenAt": "dènye dòz {date}",
+  "medEvery": "{unit, select, s{{count, plural, =1{chak segonn} other{chak {count} segonn}}} min{{count, plural, =1{chak minit} other{chak {count} minit}}} h{{count, plural, =1{chak èdtan} other{chak {count} èdtan}}} d{{count, plural, =1{yon fwa pa jou} other{chak {count} jou}}} wk{{count, plural, =1{yon fwa pa semèn} other{chak {count} semèn}}} mo{{count, plural, =1{yon fwa pa mwa} other{chak {count} mwa}}} a{{count, plural, =1{yon fwa pa ane} other{chak {count} ane}}} other{chak {count} {unit}}}",
+  "medTimesPer": "{unit, select, h{{count} fwa pa èdtan} d{{count} fwa pa jou} wk{{count} fwa pa semèn} mo{{count} fwa pa mwa} other{{count} fwa pa {unit}}}",
+  "medRate": "a {rate}"
 }
