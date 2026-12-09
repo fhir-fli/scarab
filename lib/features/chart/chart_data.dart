@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -150,16 +151,7 @@ final FutureProviderFamily<VitalsTable, String> vitalsProvider = FutureProvider
       }.values;
       final cells = <(Vital, DateTime), Observation>{};
       for (final o in found) {
-        // Only values that stand (observation-status): not those
-        // registered, cancelled or entered in error.
-        if (!const {
-          'preliminary',
-          'final',
-          'amended',
-          'corrected',
-        }.contains(o.status.valueString)) {
-          continue;
-        }
+        if (!_stands(o)) continue;
         final row = vitalOf(o);
         final at = o.effectiveDateTime?.valueDateTime;
         if (row != null && at != null) cells[(row, at)] = o;
@@ -184,3 +176,123 @@ Future<List<T>> _search<T extends Resource>(
   resourceType: type,
   parameters: parameters,
 )).whereType<T>().toList();
+
+/// The History page's records beside the Overview's problems: past
+/// problems, family history and social history.
+typedef History = ({
+  List<Condition> past,
+  List<FamilyMemberHistory> family,
+  Map<SocialItem, Observation> social,
+  List<Observation> otherSocial,
+});
+
+/// The social history rows the History page always lists, "Not asked"
+/// until recorded (the-tinkering visit-v34), with their LOINC codes:
+/// IPS 1.1.0 tobacco use and alcohol use, and the H&P history codes
+/// bumblebee-social-history names.
+enum SocialItem { tobacco, alcohol, drugs, occupation, sex }
+
+const Map<String, SocialItem> _socialCodes = {
+  '72166-2': SocialItem.tobacco,
+  '11331-6': SocialItem.alcohol,
+  '74013-4': SocialItem.alcohol,
+  '11343-1': SocialItem.drugs,
+  '11341-5': SocialItem.occupation,
+  '11351-4': SocialItem.sex,
+  '11350-6': SocialItem.sex,
+};
+
+final FutureProviderFamily<History, String> historyProvider = FutureProvider
+    .autoDispose
+    .family<History, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      // Past: over (condition-clinical inactive or resolved). Remission
+      // stays in Chronic (visit-v35).
+      final past = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': subject,
+        }))
+          if (!_ruledOut(c.verificationStatus) &&
+              const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      final family = [
+        for (final f in await _search<FamilyMemberHistory>(
+          store,
+          'FamilyMemberHistory',
+          {'patient': subject},
+        ))
+          if (f.status.valueString != 'entered-in-error') f,
+      ];
+      // The newest answer to each question stands. Searched by category
+      // and by code: IPS 1.1.0's tobacco and alcohol records need no
+      // category (its examples have none).
+      final found = {
+        for (final o in [
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            'category': ['social-history'],
+          }),
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            // One value, commas between: any of these codes.
+            'code': [
+              _socialCodes.keys.map((c) => 'http://loinc.org|$c').join(','),
+            ],
+          }),
+        ])
+          if (_stands(o)) o.id?.valueString: o,
+      }.values.toList()..sort(_newestFirst);
+      final social = <SocialItem, Observation>{};
+      final others = <String, Observation>{};
+      for (final o in found) {
+        final codes = [
+          for (final c in o.code.coding ?? <Coding>[])
+            (c.system?.valueString, c.code?.valueString),
+        ];
+        final item = codes
+            .where((c) => c.$1 == 'http://loinc.org')
+            .map((c) => _socialCodes[c.$2])
+            .nonNulls
+            .firstOrNull;
+        if (item != null) {
+          social.putIfAbsent(item, () => o);
+        } else {
+          // Other questions: the newest answer to each, too.
+          others.putIfAbsent(
+            codes.isEmpty ? o.code.display : '${codes.first}',
+            () => o,
+          );
+        }
+      }
+      final other = others.values.toList();
+      return (past: past, family: family, social: social, otherSocial: other);
+    });
+
+/// An observation whose value stands (observation-status): not one
+/// registered, cancelled or entered in error.
+bool _stands(Observation o) => const {
+  'preliminary',
+  'final',
+  'amended',
+  'corrected',
+}.contains(o.status.valueString);
+
+DateTime _effective(Observation o) =>
+    o.effectiveDateTime?.valueDateTime ??
+    o.effectiveInstant?.valueDateTime ??
+    o.effectivePeriod?.start?.valueDateTime ??
+    DateTime.utc(0);
+
+/// Newest first; for the same time, the most recently stored (meta
+/// lastUpdated), then by id, so the order never depends on the store's.
+int _newestFirst(Observation a, Observation b) {
+  final t = _effective(b).compareTo(_effective(a));
+  if (t != 0) return t;
+  final u = (b.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0)).compareTo(
+    a.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0),
+  );
+  if (u != 0) return u;
+  return (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
+}

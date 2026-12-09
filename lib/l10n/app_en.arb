@@ -556,5 +556,99 @@
         "type": "String"
       }
     }
+  },
+  "historyMedical": "Medical history",
+  "historyFamily": "Family history",
+  "historySocial": "Social history",
+  "problemsPast": "Past",
+  "historyNone": "None recorded",
+  "historyNotAsked": "Not asked",
+  "@historyNotAsked": {
+    "description": "Nobody has asked this question yet. Not the same as None."
+  },
+  "historyMother": "Mother",
+  "historyFather": "Father",
+  "familyConditionAt": "{condition} at {age}",
+  "@familyConditionAt": {
+    "description": "A relative's condition and the age it began; age comes from ageYears or has its own unit.",
+    "placeholders": {
+      "condition": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDiedAt": "died at {age}",
+  "@familyDiedAt": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDied": "died",
+  "familyLivingAge": "living, {age}",
+  "@familyLivingAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyLiving": "living",
+  "atAge": "at age {years}",
+  "@atAge": {
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "socialTobacco": "Tobacco",
+  "socialAlcohol": "Alcohol",
+  "socialDrugs": "Other drugs",
+  "socialOccupation": "Occupation",
+  "socialSex": "Sexual history",
+  "ageYears": "{years}",
+  "@ageYears": {
+    "description": "An age in years, inside a sentence such as died at 64.",
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "familyAge": "age {age}",
+  "@familyAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDiedWhen": "died {when}",
+  "@familyDiedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "familyConditionWhen": "{condition} ({when})",
+  "@familyConditionWhen": {
+    "placeholders": {
+      "condition": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "historyUnknown": "Unknown",
+  "@historyUnknown": {
+    "description": "Nothing is known about this relative's health."
   }
 }

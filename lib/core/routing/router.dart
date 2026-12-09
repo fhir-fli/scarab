@@ -19,6 +19,7 @@ class AppRouter extends RootStackRouter {
       path: '/patient/:patientId',
       children: [
         AutoRoute(page: OverviewRoute.page, path: 'overview', initial: true),
+        AutoRoute(page: HistoryRoute.page, path: 'history'),
         AutoRoute(page: NotBuiltRoute.page, path: ':section'),
       ],
     ),
