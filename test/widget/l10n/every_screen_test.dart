@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -426,6 +427,51 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _tap(tester, find.byTooltip(l.chartBack));
   await _until(tester, find.byType(ChartScreen), gone: true);
   await t.at(PatientListHubScreen);
+
+  // The log of who looked, as the real session wrote it: the search by
+  // what was typed, and each page of the walk above opened, then closed.
+  var logged = <AuditEvent>[];
+  await _settle(
+    tester,
+    container.read(sessionProvider.notifier).logged.then((_) async {
+      logged = (await store.search(resourceType: 'AuditEvent'))
+          .cast<AuditEvent>()
+          .toList();
+    }),
+  );
+  logged.sort(
+    (a, b) => a.meta!.lastUpdated!.valueDateTime!.compareTo(
+      b.meta!.lastUpdated!.valueDateTime!,
+    ),
+  );
+  String? detail(AuditEvent e, String type) => e.entity!.first.detail
+      ?.where((d) => d.type.valueString == type)
+      .map((d) => (d.valueX as FhirString).valueString)
+      .firstOrNull;
+  expect(
+    [
+      for (final e in logged)
+        if (e.type.code?.valueString == '110112')
+          utf8.decode(base64.decode(e.entity!.single.query!.valueString!)),
+    ],
+    contains('Patient?name=Nakato'),
+  );
+  final walked = [
+    'overview',
+    'allergies',
+    for (final s in ChartSection.values)
+      if (s != ChartSection.allergies && s != ChartSection.editMenu) s.name,
+  ];
+  expect(
+    [
+      for (final e in logged)
+        if (e.type.code?.valueString == '110110')
+          '${detail(e, 'chart-view')} ${detail(e, 'chart-page')}',
+    ],
+    [
+      for (final page in walked) ...['opened $page', 'closed $page'],
+    ],
+  );
 
   // People: add one, set a PIN.
   await _tap(tester, find.byTooltip(l.hubPeople));

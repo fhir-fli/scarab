@@ -84,8 +84,17 @@ final patientSearchQueryProvider =
     );
 
 class PatientSearchQueryNotifier extends Notifier<String> {
+  /// Empty again whenever the person signed in changes or the app locks,
+  /// so one person's search is never shown to, or run as, the next.
   @override
-  String build() => '';
+  String build() {
+    ref.watch(
+      sessionProvider.select(
+        (s) => s is SessionUnlocked ? s.account.id : null,
+      ),
+    );
+    return '';
+  }
 
   // ignore: use_setters_to_change_properties
   void update(String query) => state = query;
@@ -101,10 +110,15 @@ final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
   final parameters = {
     'name': [query],
   };
-  final found = await ref
-      .watch(fhirStoreProvider)
-      .search(resourceType: 'Patient', parameters: parameters, count: 50);
+  final store = ref.watch(fhirStoreProvider);
+  // Logged as it is sent: a newer keystroke can replace this search
+  // before it returns, and it was still searched for.
   ref.read(chartLogProvider).searched('Patient', parameters);
+  final found = await store.search(
+    resourceType: 'Patient',
+    parameters: parameters,
+    count: 50,
+  );
   return found.whereType<Patient>().toList();
 });
 

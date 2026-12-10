@@ -9,7 +9,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
-import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
@@ -1131,7 +1130,7 @@ void main() {
       ) async {
         await open(tester, 1440, page: page);
         expect(log.calls, [
-          'shown $id ${page == 'no-such-page' ? NotBuiltRoute.name : page}',
+          'shown $id $page',
         ]);
         expect(log.patients.single.name, 'Ramírez, Jefferson');
       });
@@ -1151,7 +1150,11 @@ void main() {
       expect(find.byType(MedicinesScreen), findsOneWidget);
       // The chart leaves the screen (here, the whole app does).
       await tester.pumpWidget(const SizedBox());
-      expect(log.calls, ['shown $id overview', 'shown $id meds', 'closed']);
+      expect(log.calls, [
+        'shown $id overview',
+        'shown $id meds',
+        'closed $id',
+      ]);
     });
   });
 

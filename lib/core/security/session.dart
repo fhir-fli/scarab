@@ -529,7 +529,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _lastActivity = null;
     final current = state;
     if (current is SessionUnlocked) {
+      // The page on screen is closed, and from here nothing more is
+      // logged: the Logout is the session's last entry.
       _closePage(current);
+      _locking = true;
       await _logWrites;
       await store.create(
         SignInAudit.signOut(
@@ -547,6 +550,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
     storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
+    _locking = false;
     await store.db.close();
   }
 
@@ -899,7 +903,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   @override
   void pageShown(ChartPatient patient, String page) {
-    final current = _unlocked();
+    final current = _unlockedOrNull();
+    if (current == null) return;
     final open = _page;
     if (open != null && open.patient.id == patient.id && open.page == page) {
       return;
@@ -911,14 +916,17 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   @override
-  void chartClosed() {
+  void chartClosed(String patientId) {
     final current = state;
-    if (current is SessionUnlocked) _closePage(current);
+    if (current is SessionUnlocked && _page?.patient.id == patientId) {
+      _closePage(current);
+    }
   }
 
   @override
   void searched(String resourceType, Map<String, List<String>> parameters) {
-    final current = _unlocked();
+    final current = _unlockedOrNull();
+    if (current == null) return;
     _log(
       current,
       (at, deviceId) => ChartAudit.searched(
@@ -979,12 +987,17 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     });
   }
 
-  /// The session, which must be open: no screen that shows records exists
-  /// otherwise, so anything else is a wiring fault.
-  SessionUnlocked _unlocked() => switch (state) {
-    final SessionUnlocked s => s,
-    _ => throw StateError('Nothing can be shown: nobody is signed in'),
+  /// The open session, or null once it is locked or locking: a page can
+  /// still be on screen for a moment while the app locks, and once the
+  /// store is closing nothing more is written. No screen shows records
+  /// otherwise (`fhirStoreProvider` refuses).
+  SessionUnlocked? _unlockedOrNull() => switch (state) {
+    final SessionUnlocked s when !_locking => s,
+    _ => null,
   };
+
+  /// Set while [lock] writes the end of the session.
+  var _locking = false;
 
   /// Records that the person is using the app.
   void touch() {
@@ -1046,6 +1059,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _lastActivity = now;
     _method = method;
     _page = null;
+    _locking = false;
     state = SessionUnlocked(
       account: account,
       store: store,

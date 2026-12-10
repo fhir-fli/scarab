@@ -21,11 +21,23 @@ import 'package:scarab/core/security/sign_in_audit.dart';
 /// 110110 "Patient Record" is in the R4B `audit-event-type` value set
 /// (`hl7.fhir.r4b.core#4.3.0`, `ValueSet-audit-event-type.json`).
 ///
-/// A search is DICOM 110112 "Query", logged by what was searched for, not by
-/// the list it returned (ASTM E2147 §3.1.18.1, as ACCESS-ROLES cites): an
-/// entity of type 2 (System Object), role 24 (Query), the query in
-/// `entity.query`, action E, as the R4B example `audit-event-example-search`
-/// does.
+/// Patient Record's participant is "the person or process accessing or
+/// manipulating the data. If both are known, then two active participants
+/// shall be included (both the person and the process)": the person, and
+/// Scarab on this phone as DCM 110150 "Application".
+///
+/// A search is DICOM PS3.15 A.5.3.10 "Query" (read 2026-12-10): "the event
+/// of a Query being issued", recording "merely ... the fact that a query was
+/// issued", not what it returned; its Note 2 allows non-DICOM queries. It
+/// is logged by what was searched for, as ACCESS-ROLES asks (ASTM E2147
+/// §3.1.18.1, as cited there). Event 110112, action E ("Shall be: E
+/// Execute"); participants: the process issuing the query (110153 "Source
+/// Role ID": Scarab), the process that responds (110152 "Destination Role
+/// ID": the store on the phone), and the person who asked (requestor);
+/// the object: type 2 (System Object), role 3 (Report, "Shall be"), and
+/// the query "in the format of the protocol used", here a FHIR search
+/// (`Patient?name=ok`). The object id A.5.3.10 asks for is a DICOM SOP
+/// Class UID, which a FHIR search has none of, so it is left out.
 ///
 /// Each page shown writes two entries: one when it opens (period start
 /// only), so a page is logged even if the app dies while it is open, and
@@ -66,7 +78,7 @@ abstract final class ChartAudit {
     ),
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_treating(person)],
+    agent: [_treating(person), _process(deviceId, '110150', 'Application')],
     source: SignInAudit.sourceOf(deviceId),
     entity: [
       AuditEventEntity(
@@ -120,7 +132,16 @@ abstract final class ChartAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_treating(person)],
+    agent: [
+      _process(deviceId, '110153', 'Source Role ID'),
+      _process(
+        deviceId,
+        '110152',
+        'Destination Role ID',
+        display: 'The record store of Scarab on this device',
+      ),
+      _treating(person),
+    ],
     source: SignInAudit.sourceOf(deviceId),
     entity: [
       AuditEventEntity(
@@ -131,8 +152,8 @@ abstract final class ChartAudit {
         ),
         role: Coding(
           system: FhirUri(_objectRoleSystem),
-          code: FhirCode('24'),
-          display: FhirString('Query'),
+          code: FhirCode('3'),
+          display: FhirString('Report'),
         ),
         query: FhirBase64Binary(
           base64.encode(utf8.encode(queryText(resourceType, parameters))),
@@ -176,6 +197,23 @@ abstract final class ChartAudit {
         ],
       );
 
+  /// Scarab on the phone [deviceId] as a process taking part, in the DICOM
+  /// role [code].
+  static AuditEventAgent _process(
+    String deviceId,
+    String code,
+    String role, {
+    String display = 'Scarab on this device',
+  }) => AuditEventAgent(
+    type: CodeableConcept(coding: [_dcm(code, role)]),
+    who: Reference(
+      type: FhirUri('Device'),
+      identifier: SignInAudit.sourceOf(deviceId).observer.identifier,
+      display: FhirString(display),
+    ),
+    requestor: FhirBoolean(false),
+  );
+
   static const _entityTypeSystem =
       'http://terminology.hl7.org/CodeSystem/audit-entity-type';
   static const _objectRoleSystem =
@@ -203,8 +241,9 @@ abstract interface class ChartLog {
   /// before it, if any, is closed first; the same page again is nothing.
   void pageShown(ChartPatient patient, String page);
 
-  /// The chart left the screen: the page on it is closed.
-  void chartClosed();
+  /// [patientId]'s chart left the screen: its page on screen is closed.
+  /// Another patient's page, opened since, is left open.
+  void chartClosed(String patientId);
 
   /// A search of [resourceType] with [parameters] ran.
   void searched(String resourceType, Map<String, List<String>> parameters);

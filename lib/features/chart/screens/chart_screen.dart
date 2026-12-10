@@ -139,7 +139,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   @override
   void dispose() {
     _pages?.removeListener(_follow);
-    _log.chartClosed();
+    _log.chartClosed(widget.patientId);
     super.dispose();
   }
 
@@ -171,7 +171,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           id: widget.patientId,
           name: bannerName(context.l10n, patient),
         ),
-        s?.name ?? current.name,
+        s?.name ?? current.params.optString('section') ?? current.name,
       );
     }
     if (s != null && s != _section) setState(() => _section = s);

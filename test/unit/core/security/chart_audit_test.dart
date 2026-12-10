@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/shared/providers/patient_list_providers.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -78,7 +79,8 @@ void main() {
     expect(e.period?.start?.valueDateTime, rig.clock.now);
     expect(e.period?.end, isNull);
 
-    final agent = e.agent.single;
+    expect(e.agent, hasLength(2));
+    final agent = e.agent.first;
     expect(
       agent.who?.reference?.valueString,
       'Practitioner/${me.practitionerId}',
@@ -91,6 +93,14 @@ void main() {
     );
 
     expect(e.source.observer.identifier?.value?.valueString, isNotEmpty);
+    // The process too (DICOM A.5.3.14: "both the person and the process").
+    final app = e.agent[1];
+    expect(app.type?.coding?.single.code?.valueString, '110150');
+    expect(app.requestor.valueBoolean, isFalse);
+    expect(
+      app.who?.identifier?.value?.valueString,
+      e.source.observer.identifier?.value?.valueString,
+    );
 
     final patient = e.entity!.single;
     expect(patient.what?.reference?.valueString, 'Patient/p1');
@@ -146,10 +156,57 @@ void main() {
     final c = await _signedIn(rig);
     _ctl(c)
       ..pageShown(_patient, 'notes')
-      ..chartClosed()
-      ..chartClosed();
+      ..chartClosed('p1')
+      ..chartClosed('p1');
     await _ctl(c).logged;
     expect(await _views(c), [('notes', 'opened'), ('notes', 'closed')]);
+  });
+
+  test(
+    "an old chart leaving late does not close another patient's page",
+    () async {
+      final rig = await SessionRig.create();
+      final c = await _signedIn(rig);
+      _ctl(c)
+        ..pageShown(_patient, 'notes')
+        ..pageShown(const ChartPatient(id: 'p2'), 'overview')
+        ..chartClosed('p1');
+      await _ctl(c).logged;
+      expect(await _views(c), [
+        ('notes', 'opened'),
+        ('notes', 'closed'),
+        ('overview', 'opened'),
+      ]);
+    },
+  );
+
+  test('a page opened while the app is locking is not logged after the '
+      'Logout', () async {
+    final rig = await SessionRig.create();
+    final c = await _signedIn(rig);
+    final id = _unlocked(c).account.id;
+    _ctl(c).pageShown(_patient, 'orders');
+    final locking = _ctl(c).lock();
+    _ctl(c)
+      ..pageShown(_patient, 'meds')
+      ..searched('Patient', {
+        'name': ['ok'],
+      });
+    await locking;
+    await _ctl(c).unlock(accountId: id, pin: goodPin);
+    expect(await _views(c), [('orders', 'opened'), ('orders', 'closed')]);
+    expect(await _entries(c, '110112'), isEmpty);
+  });
+
+  test("one person's search is gone when the next signs in", () async {
+    final rig = await SessionRig.create();
+    final c = await _signedIn(rig);
+    final id = _unlocked(c).account.id;
+    c.read(patientSearchQueryProvider.notifier).update('ok');
+    await _ctl(c).lock();
+    expect(c.read(patientSearchQueryProvider), '');
+    await _ctl(c).unlock(accountId: id, pin: goodPin);
+    expect(c.read(patientSearchQueryProvider), '');
   });
 
   test('locking with a chart open closes its page before the Logout', () async {
@@ -182,16 +239,26 @@ void main() {
 
     final e = (await _entries(c, '110112')).single;
     expect(e.action, AuditEventAction.e);
+    // DICOM A.5.3.10: the process issuing the query, the one answering
+    // it, and the person who asked.
+    expect(
+      [for (final a in e.agent) a.type?.coding?.single.code?.valueString],
+      ['110153', '110152', 'humanuser'],
+    );
+    expect(
+      [for (final a in e.agent) a.requestor.valueBoolean],
+      [false, false, true],
+    );
     final entity = e.entity!.single;
     expect(entity.type?.code?.valueString, '2');
-    expect(entity.role?.code?.valueString, '24');
+    expect(entity.role?.code?.valueString, '3');
     expect(entity.name, isNull);
     expect(entity.what, isNull);
     expect(
       utf8.decode(base64.decode(entity.query!.valueString!)),
       'Patient?name=ok',
     );
-    expect(e.agent.single.who?.reference?.valueString, isNotNull);
+    expect(e.agent.last.who?.reference?.valueString, isNotNull);
   });
 
   test('a search with characters that need escaping is written as a FHIR '
@@ -206,19 +273,20 @@ void main() {
     expect(ChartAudit.queryText('Patient', {}), 'Patient');
   });
 
-  test('nothing can be shown while nobody is signed in', () async {
+  test('nothing is written while nobody is signed in', () async {
     final rig = await SessionRig.create();
     final c = await _signedIn(rig);
+    final id = _unlocked(c).account.id;
     await _ctl(c).lock();
-    expect(() => _ctl(c).pageShown(_patient, 'overview'), throwsStateError);
-    expect(
-      () => _ctl(c).searched('Patient', {
+    _ctl(c)
+      ..pageShown(_patient, 'overview')
+      ..searched('Patient', {
         'name': ['ok'],
-      }),
-      throwsStateError,
-    );
-    // Leaving a chart after locking is not a fault: nothing is open.
-    _ctl(c).chartClosed();
+      })
+      ..chartClosed('p1');
+    await _ctl(c).unlock(accountId: id, pin: goodPin);
+    expect(await _entries(c, '110110'), isEmpty);
+    expect(await _entries(c, '110112'), isEmpty);
   });
 
   test(

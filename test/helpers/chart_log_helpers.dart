@@ -16,7 +16,7 @@ class RecordingChartLog implements ChartLog {
   }
 
   @override
-  void chartClosed() => calls.add('closed');
+  void chartClosed(String patientId) => calls.add('closed $patientId');
 
   @override
   void searched(String resourceType, Map<String, List<String>> parameters) =>
