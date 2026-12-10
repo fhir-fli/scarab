@@ -242,5 +242,11 @@
   "notesNoText": "Esta nota não tem texto para mostrar aqui.",
   "notesNoDate": "Data não registrada",
   "notesPreliminary": "ainda não assinada",
-  "notesAmended": "alterada"
+  "notesAmended": "alterada",
+  "procStay": "Esta internação",
+  "procEarlier": "Antes",
+  "procInProgress": "em andamento",
+  "procStopped": "interrompido",
+  "procNote": "Nota",
+  "procDateUnknown": "Data desconhecida"
 }

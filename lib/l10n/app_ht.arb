@@ -242,5 +242,11 @@
   "notesNoText": "Nòt sa a pa gen tèks pou montre la a.",
   "notesNoDate": "Dat pa anrejistre",
   "notesPreliminary": "poko siyen",
-  "notesAmended": "modifye"
+  "notesAmended": "modifye",
+  "procStay": "Sejou sa a",
+  "procEarlier": "Anvan",
+  "procInProgress": "ap fèt",
+  "procStopped": "kanpe nan mitan",
+  "procNote": "Nòt",
+  "procDateUnknown": "Dat pa konnen"
 }

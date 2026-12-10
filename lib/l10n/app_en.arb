@@ -763,5 +763,29 @@
   "notesAmended": "amended",
   "@notesAmended": {
     "description": "Beside a note type: changed after it was signed (docStatus amended)."
+  },
+  "procStay": "This stay",
+  "@procStay": {
+    "description": "Procedures done during the current stay."
+  },
+  "procEarlier": "Earlier",
+  "@procEarlier": {
+    "description": "Procedures done before this stay."
+  },
+  "procInProgress": "in progress",
+  "@procInProgress": {
+    "description": "Beside a procedure still being done."
+  },
+  "procStopped": "stopped part way",
+  "@procStopped": {
+    "description": "Beside a procedure stopped before it was finished."
+  },
+  "procNote": "Note",
+  "@procNote": {
+    "description": "Link to a procedure note whose type is not recorded."
+  },
+  "procDateUnknown": "Date unknown",
+  "@procDateUnknown": {
+    "description": "A procedure with no date recorded."
   }
 }

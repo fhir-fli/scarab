@@ -242,5 +242,11 @@
   "notesNoText": "Cette note n’a pas de texte à afficher ici.",
   "notesNoDate": "Date non enregistrée",
   "notesPreliminary": "pas encore signée",
-  "notesAmended": "modifiée"
+  "notesAmended": "modifiée",
+  "procStay": "Ce séjour",
+  "procEarlier": "Avant",
+  "procInProgress": "en cours",
+  "procStopped": "arrêté en cours",
+  "procNote": "Note",
+  "procDateUnknown": "Date inconnue"
 }

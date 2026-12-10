@@ -37,6 +37,7 @@ void main() {
     expect(await count(store, 'MedicationStatement'), 2);
     expect(await count(store, 'MedicationAdministration'), 4);
     expect(await count(store, 'DocumentReference'), 7);
+    expect(await count(store, 'Procedure'), 3);
 
     final bp = await store.search(
       resourceType: 'Observation',

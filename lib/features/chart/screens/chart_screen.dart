@@ -66,6 +66,21 @@ String sectionLabel(AppLocalizations l, ChartSection s) => switch (s) {
   ChartSection.editMenu => l.menuEdit,
 };
 
+/// Opens another page of the chart from inside a page (a procedure's note
+/// link opens that note on Notes).
+class ChartNav extends InheritedWidget {
+  const ChartNav({required this.open, required super.child, super.key});
+
+  /// Opens [section]; on Notes, the note with id [note].
+  final void Function(ChartSection section, {String? note}) open;
+
+  static ChartNav of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChartNav>()!;
+
+  @override
+  bool updateShouldNotify(ChartNav old) => old.open != open;
+}
+
 /// Widths from the prototype: phone under 600, laptop over 1024; the menu
 /// is 160 wide; the chart at most 1000 and the note pane at least 440.
 const _phone = 600.0;
@@ -97,6 +112,10 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   final GlobalKey _pageKey = GlobalKey();
   final GlobalKey _paneKey = GlobalKey();
   ChartSection _section = ChartSection.overview;
+
+  /// The page router, followed so the menu marks the page shown however it
+  /// was opened (the menu, a link in a page, a deep link).
+  StackRouter? _pages;
   var _studiesOpen = false;
 
   /// Null until the first layout: the pane starts open only where it fits
@@ -114,7 +133,28 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     );
   }
 
-  void _go(ChartSection s) {
+  @override
+  void dispose() {
+    _pages?.removeListener(_follow);
+    super.dispose();
+  }
+
+  /// Marks in the menu the page the router shows.
+  void _follow() {
+    final current = _pages?.current;
+    if (current == null || !mounted) return;
+    final s = switch (current.name) {
+      OverviewRoute.name => ChartSection.overview,
+      HistoryRoute.name => ChartSection.history,
+      MedicinesRoute.name => ChartSection.meds,
+      NotesRoute.name => ChartSection.notes,
+      ProceduresRoute.name => ChartSection.procedures,
+      _ => ChartSection.values.asNameMap()[current.params.optString('section')],
+    };
+    if (s != null && s != _section) setState(() => _section = s);
+  }
+
+  void _go(ChartSection s, {String? note}) {
     setState(() => _section = s);
     _scaffold.currentState?.closeDrawer();
     unawaited(
@@ -123,7 +163,8 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           ChartSection.overview => OverviewRoute(),
           ChartSection.history => HistoryRoute(),
           ChartSection.meds => MedicinesRoute(),
-          ChartSection.notes => NotesRoute(),
+          ChartSection.notes => NotesRoute(noteId: note),
+          ChartSection.procedures => ProceduresRoute(),
           _ => NotBuiltRoute(section: s.name),
         },
       ),
@@ -155,7 +196,18 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           onDemographics: () => _go(ChartSection.demographics),
           onAllAllergies: () => _go(ChartSection.allergies),
         );
-        final page = AutoRouter(key: _pageKey);
+        final page = ChartNav(
+          open: _go,
+          child: AutoRouter(key: _pageKey),
+        );
+        if (_pages == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _pages != null) return;
+            _pages = AutoRouter.innerRouterOf(context, ChartRoute.name)
+              ?..addListener(_follow);
+            _follow();
+          });
+        }
         final pane = WritePane(
           key: _paneKey,
           onClose: () => setState(() => _writing = false),

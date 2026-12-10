@@ -14,6 +14,7 @@ import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
+import 'package:scarab/features/chart/screens/procedures_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -70,6 +71,7 @@ void main() {
           'history': HistoryScreen,
           'meds': MedicinesScreen,
           'notes': NotesScreen,
+          'procedures': ProceduresScreen,
         }[page.split('?').first]!,
       ),
       findsOneWidget,
@@ -1078,6 +1080,322 @@ void main() {
       seed: [buildPatient(id: 'p2')],
     );
     expect(find.text(l.notesNone), findsOneWidget);
+  });
+
+  // Whether the menu marks a page as the one shown (in bold).
+  bool marked(WidgetTester tester, String label) =>
+      tester
+          .widget<Text>(
+            find
+                .descendant(
+                  of: find.byType(InkWell),
+                  matching: find.text(label),
+                )
+                .first,
+          )
+          .style
+          ?.fontWeight ==
+      FontWeight.w700;
+
+  testWidgets('the menu marks the page a link opened', (tester) async {
+    await open(tester, 1440, page: 'meds');
+    expect(marked(tester, l.menuMeds), isTrue);
+    expect(marked(tester, l.menuOverview), isFalse);
+  });
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the Procedures of the fake patient at $width', (
+      tester,
+    ) async {
+      await open(tester, width, page: 'procedures', height: 1200);
+      String time(String t) {
+        final at = DateTime.parse(t).toLocal();
+        final day = at.year == DateTime.now().year
+            ? DateFormat.MMMd('en').format(at)
+            : DateFormat.yMMMd('en').format(at);
+        return '$day, ${DateFormat.Hm('en').format(at)}';
+      }
+
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      final rows = [
+        (time('2026-12-06T10:15:00-06:00'), 'Chest tube, left'),
+        (time('2026-12-06T08:40:00-06:00'), 'Needle decompression, left chest'),
+        ('2015', 'Open reduction and internal fixation, left wrist'),
+      ];
+      for (final (at, what) in rows) {
+        expect(find.text(what, findRichText: true), findsOneWidget);
+        expect(find.text(at), findsOneWidget);
+        // Its time on its line.
+        expect(
+          (y(find.text(at)) - y(find.text(what, findRichText: true))).abs(),
+          lessThan(4),
+        );
+      }
+      expect(
+        find.text('Emergency department · Dr. A. Mensah'),
+        findsNWidgets(2),
+      );
+      expect(find.text('Regional hospital'), findsOneWidget);
+      // This stay, newest first; then Earlier.
+      expect(
+        [
+          y(find.text(l.procStay)),
+          y(find.text(rows[0].$2, findRichText: true)),
+          y(find.text(rows[1].$2, findRichText: true)),
+          y(find.text(l.procEarlier)),
+          y(find.text(rows[2].$2, findRichText: true)),
+        ],
+        orderedEquals(
+          [
+            y(find.text(l.procStay)),
+            y(find.text(rows[0].$2, findRichText: true)),
+            y(find.text(rows[1].$2, findRichText: true)),
+            y(find.text(l.procEarlier)),
+            y(find.text(rows[2].$2, findRichText: true)),
+          ]..sort(),
+        ),
+      );
+      // The two notes, beside the name (under it on a phone).
+      final links = find.text('Procedure note');
+      expect(links, findsNWidgets(2));
+      final name = find.text(rows[0].$2, findRichText: true);
+      if (width < 600) {
+        expect(y(links.first), greaterThan(y(name)));
+      } else {
+        expect(
+          tester.getTopLeft(links.first).dx,
+          greaterThan(tester.getTopRight(name).dx),
+        );
+      }
+
+      // A note link opens that note on Notes, marked in the menu.
+      await tester.tap(links.first);
+      // The notes load off the test clock; the loading bar never settles.
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.byType(NotesScreen), findsOneWidget);
+      final chestTube = demoNotes.firstWhere(
+        (n) => n.text.startsWith('Procedure: left chest tube'),
+      );
+      expect(find.text(chestTube.text), findsOneWidget);
+      if (width >= 1024) expect(marked(tester, l.menuNotes), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('what Procedures shows and what it does not', (tester) async {
+    const pid = 'p1';
+    Procedure proc(
+      String id, {
+      String status = 'completed',
+      Object? performed,
+      bool stay = false,
+      List<Reference>? report,
+      Reference? location,
+      List<Reference>? who,
+      String? name,
+    }) => Procedure(
+      id: FhirString(id),
+      status: EventStatus(status),
+      subject: Reference(reference: FhirString('Patient/$pid')),
+      code: CodeableConcept(text: FhirString(name ?? 'Proc $id')),
+      performedX: switch (performed) {
+        final String d => FhirDateTime.fromString(d),
+        final PerformedXProcedure x => x,
+        _ => null,
+      },
+      encounter: stay
+          ? Reference(reference: FhirString('Encounter/stay'))
+          : null,
+      report: report,
+      location: location,
+      performer: [
+        for (final w in who ?? <Reference>[]) ProcedurePerformer(actor: w),
+      ],
+    );
+    final note = DocumentReference(
+      id: FhirString('pn'),
+      status: DocumentReferenceStatus.current,
+      subject: Reference(reference: FhirString('Patient/$pid')),
+      type: CodeableConcept(text: FhirString('Operative note')),
+      content: [
+        DocumentReferenceContent(
+          attachment: Attachment(url: FhirUrl('https://example.org/n')),
+        ),
+      ],
+    );
+    await open(
+      tester,
+      1440,
+      page: 'procedures',
+      height: 1600,
+      patientId: pid,
+      seed: [
+        buildPatient(id: pid),
+        Encounter(
+          id: FhirString('stay'),
+          status: EncounterStatus.inProgress,
+          class_: Coding(code: FhirCode('IMP')),
+          subject: Reference(reference: FhirString('Patient/$pid')),
+          period: Period(
+            start: FhirDateTime.fromString('2026-11-29T00:00:00Z'),
+          ),
+        ),
+        note,
+        note.copyWith(
+          id: FhirString('pn-err'),
+          docStatus: CompositionStatus.enteredInError,
+        ),
+        Location(id: FhirString('loc'), name: FhirString('Theatre 2')),
+        Practitioner(
+          id: FhirString('doc'),
+          name: [
+            HumanName(
+              given: [FhirString('Ama')],
+              family: FhirString('Owusu'),
+            ),
+          ],
+        ),
+        // Named to this stay; dated in it with no stay named.
+        proc(
+          'named',
+          performed: '2026-11-30T09:00:00Z',
+          stay: true,
+          report: [Reference(reference: FhirString('DocumentReference/pn'))],
+          location: Reference(reference: FhirString('Location/loc')),
+          who: [
+            Reference(reference: FhirString('Practitioner/doc')),
+            Reference(display: FhirString('K. Otieno')),
+          ],
+        ),
+        proc(
+          'dated',
+          performed: '2026-12-01T09:00:00Z',
+          status: 'in-progress',
+        ),
+        proc('stopped', performed: '2026-12-01T08:00:00Z', status: 'stopped'),
+        // Before this stay: earlier.
+        proc(
+          'before',
+          performed: '2024-05-02',
+          report: [
+            // A note entered in error, and a report not a note: no link.
+            Reference(reference: FhirString('DocumentReference/pn-err')),
+            Reference(reference: FhirString('DiagnosticReport/x')),
+          ],
+        ),
+        proc('month', performed: '2015-03'),
+        proc(
+          'period',
+          performed: Period(start: FhirDateTime.fromString('2010-07-01')),
+        ),
+        proc(
+          'a2',
+          name: 'Proc age',
+          performed: Age(
+            value: FhirDecimal(30),
+            unit: FhirString('yr'),
+            system: FhirUri('http://unitsofmeasure.org'),
+            code: FhirCode('a'),
+          ),
+        ),
+        proc('a1', name: 'Proc words', performed: FhirString('as a child')),
+        proc('a0', name: 'Proc none'),
+        // Not something done.
+        for (final st in [
+          'preparation',
+          'not-done',
+          'on-hold',
+          'entered-in-error',
+        ])
+          proc(st, status: st, performed: '2026-12-02T09:00:00Z'),
+      ],
+    );
+    for (final hidden in [
+      'preparation',
+      'not-done',
+      'on-hold',
+      'entered-in-error',
+    ]) {
+      expect(find.text('Proc $hidden', findRichText: true), findsNothing);
+    }
+    double y(String t) =>
+        tester.getTopLeft(find.text(t, findRichText: true)).dy;
+    final order = [
+      l.procStay,
+      'Proc dated · ${l.procInProgress}',
+      'Proc stopped · ${l.procStopped}',
+      'Proc named',
+      l.procEarlier,
+      'Proc before',
+      'Proc month',
+      'Proc period',
+      // No time to place them: by name.
+      'Proc age',
+      'Proc none',
+      'Proc words',
+    ];
+    expect(
+      [for (final t in order) y(t)],
+      orderedEquals([for (final t in order) y(t)]..sort()),
+    );
+    String day(String t) {
+      final at = DateTime.parse(t).toLocal();
+      return '${DateFormat.MMMd('en').format(at)}, '
+          '${DateFormat.Hm('en').format(at)}';
+    }
+
+    for (final when in [
+      day('2026-11-30T09:00:00Z'),
+      'May 2, 2024',
+      'Mar 2015',
+      'Jul 1, 2010',
+      l.atAge('30'),
+      'as a child',
+      l.procDateUnknown,
+    ]) {
+      expect(find.text(when), findsOneWidget, reason: when);
+    }
+    expect(find.text('Theatre 2 · Ama Owusu, K. Otieno'), findsOneWidget);
+    expect(find.text('Operative note'), findsOneWidget);
+    // One link: the note entered in error and the report gave none.
+    expect(
+      find.descendant(
+        of: find.byType(ProceduresScreen),
+        matching: find.byType(TextButton),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('procedures with no stay under way are all earlier', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      390,
+      page: 'procedures',
+      patientId: 'p2',
+      seed: [
+        buildPatient(id: 'p2'),
+        Procedure(
+          id: FhirString('x'),
+          status: EventStatus.completed,
+          subject: Reference(reference: FhirString('Patient/p2')),
+          code: CodeableConcept(text: FhirString('Appendicectomy')),
+        ),
+      ],
+    );
+    expect(find.text(l.historyNone), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Appendicectomy', findRichText: true)).dy,
+      greaterThan(tester.getTopLeft(find.text(l.procEarlier)).dy),
+    );
   });
 
   testWidgets('what is shown and what is not', (tester) async {

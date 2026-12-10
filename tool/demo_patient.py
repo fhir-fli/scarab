@@ -386,6 +386,49 @@ def vitals_table(html):
             for row in re.findall(r'<tr>(.*?)</tr>', table, re.S)]
 
 
+# Procedures & surgeries (visit-v36): the prototype's PROCS, each row
+# checked whole. SNOMED codes looked up on tx.fhir.org 2026-12-09 (isa
+# 71388002 Procedure); the chest tube was placed by incision and blunt
+# dissection (its note), so the open insertion. The wrist operation names
+# no bone, so it has words and no code.
+PROCS = [
+    {'t': 'Dec 6, 10:15', 'p': 'Chest tube, left', 'w': 'Emergency department · Dr. A. Mensah', 'note': 'Procedure note', 'nid': 'n3', 'stay': True},
+    {'t': 'Dec 6, 08:40', 'p': 'Needle decompression, left chest', 'w': 'Emergency department · Dr. A. Mensah', 'note': 'Procedure note', 'nid': 'n2', 'stay': True},
+    {'t': '2015', 'p': 'Open reduction and internal fixation, left wrist', 'w': 'Regional hospital', 'stay': False},
+]
+PROC_CODES = {
+    'Chest tube, left': ('709113006', 'Opening of chest and insertion of pleural tube drain'),
+    'Needle decompression, left chest': ('1290622004', 'Needle chest decompression'),
+}
+
+
+def js(v):
+    return ('true' if v else 'false') if isinstance(v, bool) else f"'{v}'"
+
+
+for x in PROCS:
+    P(x['p'], '{' + ','.join(f'{k}:{js(v)}' for k, v in x.items()) + '}')
+    where, _, who = x['w'].partition(' · ')
+    code = {'text': x['p']}
+    if x['p'] in PROC_CODES:
+        c, name = PROC_CODES[x['p']]
+        code['coding'] = [{'system': SCT, 'code': c, 'display': name}]
+    if x['stay']:
+        day, hm = x['t'].removeprefix('Dec ').split(', ')
+        performed = at(int(day), hm)
+    else:
+        performed = x['t']  # a year: a valid dateTime
+    body = dict(status='completed', code=code, subject=PT, performedDateTime=performed,
+                location={'display': where})
+    if x['stay']:
+        body['encounter'] = ENC
+    if who:
+        body['performer'] = [{'actor': {'display': who}}]
+    if 'nid' in x:
+        body['report'] = [ref('DocumentReference', 'note-' + x['nid'])]
+    RECORDS.append(rec('Procedure', 'proc-' + x['p'], 'bumblebee-procedure', **body))
+
+
 # Notes: taken whole from the prototype's NOTES (type, author, day, time,
 # text), so they are its words exactly. Type codes: LOINC document
 # ontology, displays as tx.fhir.org $lookup gives them (LOINC 2.83,
