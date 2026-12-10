@@ -270,5 +270,11 @@
   "medLastGivenAt": "ultima somministrazione {date}",
   "medEvery": "{unit, select, s{{count, plural, =1{ogni secondo} other{ogni {count} secondi}}} min{{count, plural, =1{ogni minuto} other{ogni {count} minuti}}} h{{count, plural, =1{ogni ora} other{ogni {count} ore}}} d{{count, plural, =1{una volta al giorno} other{ogni {count} giorni}}} wk{{count, plural, =1{una volta alla settimana} other{ogni {count} settimane}}} mo{{count, plural, =1{una volta al mese} other{ogni {count} mesi}}} a{{count, plural, =1{una volta all’anno} other{ogni {count} anni}}} other{ogni {count} {unit}}}",
   "medTimesPer": "{unit, select, h{{count} volte all’ora} d{{count} volte al giorno} wk{{count} volte alla settimana} mo{{count} volte al mese} other{{count} volte per {unit}}}",
-  "medRate": "a {rate}"
+  "medRate": "a {rate}",
+  "notesNone": "Nessuna nota in questo ricovero.",
+  "notesAll": "Tutte le note",
+  "notesNoText": "Questa nota non ha testo da mostrare qui.",
+  "notesNoDate": "Data non registrata",
+  "notesPreliminary": "non ancora firmata",
+  "notesAmended": "modificata"
 }

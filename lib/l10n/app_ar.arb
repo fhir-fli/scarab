@@ -270,5 +270,11 @@
   "medLastGivenAt": "آخر جرعة {date}",
   "medEvery": "{unit, select, s{{count, plural, =1{كل ثانية} other{كل {count} ثوانٍ}}} min{{count, plural, =1{كل دقيقة} other{كل {count} دقائق}}} h{{count, plural, =1{كل ساعة} other{كل {count} ساعات}}} d{{count, plural, =1{مرة يوميًا} other{كل {count} أيام}}} wk{{count, plural, =1{مرة أسبوعيًا} other{كل {count} أسابيع}}} mo{{count, plural, =1{مرة شهريًا} other{كل {count} أشهر}}} a{{count, plural, =1{مرة سنويًا} other{كل {count} سنوات}}} other{كل {count} {unit}}}",
   "medTimesPer": "{unit, select, h{{count} مرات في الساعة} d{{count} مرات يوميًا} wk{{count} مرات أسبوعيًا} mo{{count} مرات شهريًا} other{{count} مرات لكل {unit}}}",
-  "medRate": "بمعدل {rate}"
+  "medRate": "بمعدل {rate}",
+  "notesNone": "لا توجد ملاحظات في هذه الإقامة.",
+  "notesAll": "كل الملاحظات",
+  "notesNoText": "لا يوجد نص لهذه الملاحظة لعرضه هنا.",
+  "notesNoDate": "التاريخ غير مسجل",
+  "notesPreliminary": "لم يُوقَّع بعد",
+  "notesAmended": "معدَّلة"
 }

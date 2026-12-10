@@ -923,5 +923,29 @@
   "vaultPromptRetry": "That took too long. Please try again.",
   "@vaultPromptRetry": {
     "description": "Second phone prompt, shown when the first stayed open so long the phone dropped it."
+  },
+  "notesNone": "No notes in this stay.",
+  "@notesNone": {
+    "description": "Notes page, when the stay has no notes."
+  },
+  "notesAll": "All notes",
+  "@notesAll": {
+    "description": "Back from one note to the list, on a narrow screen."
+  },
+  "notesNoText": "This note has no text to show here.",
+  "@notesNoText": {
+    "description": "A note stored as a link or a PDF, not as text."
+  },
+  "notesNoDate": "Date not recorded",
+  "@notesNoDate": {
+    "description": "Notes list heading for notes with no date."
+  },
+  "notesPreliminary": "not yet signed",
+  "@notesPreliminary": {
+    "description": "Beside a note type: the note is a draft (docStatus preliminary)."
+  },
+  "notesAmended": "amended",
+  "@notesAmended": {
+    "description": "Beside a note type: changed after it was signed (docStatus amended)."
   }
 }

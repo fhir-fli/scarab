@@ -15,6 +15,7 @@ Unit labels and codes follow the R4 vital-signs examples.
 
 Usage: python3 -I tool/demo_patient.py ../the-tinkering/prototypes/visit-v44.html
 """
+import base64
 import json
 import re
 import sys
@@ -385,8 +386,45 @@ def vitals_table(html):
             for row in re.findall(r'<tr>(.*?)</tr>', table, re.S)]
 
 
+# Notes: taken whole from the prototype's NOTES (type, author, day, time,
+# text), so they are its words exactly. Type codes: LOINC document
+# ontology, displays as tx.fhir.org $lookup gives them (LOINC 2.83,
+# 2026-12-09); progress and procedure
+# notes are in US Core 3.1.0's clinical note types.
+NOTE_TYPES = {
+    'Emergency history and examination': ('78307-6', 'Emergency Department History and Physical Note'),
+    'Procedure note': ('28570-0', 'Procedure Note'),
+    'Nursing admission note': ('34744-3', 'Nurse Admission Evaluation Note'),
+    'Nursing note': ('34746-8', 'Nurse Note'),
+    'Progress note': ('11506-3', 'Progress Note'),
+}
+
+
+def notes(html):
+    found = json.loads(re.search(r'^const NOTES=(\[.*\]);$', html, re.M).group(1))
+    out = []
+    for n in found:
+        code, name = NOTE_TYPES[n['ty']]
+        author, role = n['au'].split(', ', 1)
+        out.append(rec(
+            'DocumentReference', 'note-' + n['id'], 'bumblebee-note',
+            status='current', docStatus='final',
+            type={'coding': [{'system': LOINC, 'code': code, 'display': name}], 'text': n['ty']},
+            category=[{'coding': [{
+                'system': 'http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category',
+                'code': 'clinical-note', 'display': 'Clinical Note'}]}],
+            subject=PT, date=when(f"{n['d']} {n['t']}"),
+            author=[{'display': f'{author}, {role}'}],
+            content=[{'attachment': {
+                'contentType': 'text/plain; charset=utf-8',
+                'data': base64.b64encode(n['tx'].encode('utf-8')).decode('ascii')}}],
+            context={'encounter': [ENC]}))
+    return out
+
+
 def main(prototype):
     html = open(prototype, encoding='utf-8').read()
+    RECORDS.extend(notes(html))
     missing = [t for t in SHOWN if t not in html]
     if missing:
         sys.exit(f'not in {prototype}: {missing}')
