@@ -32,7 +32,15 @@ String? genderIdentity(Patient p) {
       if (words(e.valueX) case final w?) return w;
     }
     if (e.url.valueString != _genderIdentity) continue;
-    for (final part in e.extension_ ?? <FhirExtension>[]) {
+    final parts = e.extension_ ?? <FhirExtension>[];
+    // One whose period is over is not their gender identity now.
+    final when = parts
+        .where((x) => x.url.valueString == 'period')
+        .map((x) => x.valueX)
+        .whereType<Period>()
+        .firstOrNull;
+    if (!inPeriod(when)) continue;
+    for (final part in parts) {
       if (part.url.valueString == 'value') {
         if (words(part.valueX) case final w?) return w;
       }

@@ -162,8 +162,13 @@ class _Demographics extends StatelessWidget {
       (
         l.demWhere,
         _words([
+          // Where they live now: not a work, billing or former address.
           for (final a in p.address ?? <Address>[])
-            if (a.use != AddressUse.old) _address(a),
+            if (a.use != AddressUse.old &&
+                a.use != AddressUse.work &&
+                a.use != AddressUse.billing &&
+                inPeriod(a.period))
+              _address(a),
         ], '; '),
       ),
       (l.demPhone, _phones(p.telecom)),
@@ -171,11 +176,12 @@ class _Demographics extends StatelessWidget {
         l.demContact,
         _words([
           for (final c in p.contact ?? <PatientContact>[])
-            _words([
-              if (c.name case final n?) _name(n),
-              c.relationship?.firstOrNull?.display,
-              _phones(c.telecom),
-            ], ', '),
+            if (inPeriod(c.period))
+              _words([
+                if (c.name case final n?) _name(n),
+                c.relationship?.firstOrNull?.display,
+                _phones(c.telecom),
+              ], ', '),
         ], '; '),
       ),
     ];
@@ -258,7 +264,9 @@ class _Demographics extends StatelessWidget {
 
   static String? _phones(List<ContactPoint>? telecom) => _words([
     for (final t in telecom ?? <ContactPoint>[])
-      if (t.system == ContactPointSystem.phone && t.use != ContactPointUse.old)
+      if (t.system == ContactPointSystem.phone &&
+          t.use != ContactPointUse.old &&
+          inPeriod(t.period))
         t.value?.valueString,
   ], ', ');
 }
@@ -309,7 +317,9 @@ class _Needs extends StatelessWidget {
       return n.concerns.map((c) => c.code?.display ?? '').join('; ');
     }
     if (n.score case final s?) {
-      return n.scoreSoFar ? l.snScoreSoFar('$s') : l.snScore('$s');
+      // A whole number as one (a total written 12.0 reads 12).
+      final w = s == s.roundToDouble() ? '${s.round()}' : '$s';
+      return n.scoreSoFar ? l.snScoreSoFar(w) : l.snScore(w);
     }
     if (n.verdict == NeedVerdict.declined) return '';
     // The answers given; none given, why not.

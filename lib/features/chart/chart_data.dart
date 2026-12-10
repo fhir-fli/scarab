@@ -76,7 +76,7 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 /// in remission, which stay in Chronic (the-tinkering visit-v35). A
 /// current social need is on the Social needs card instead: visit-v44's
 /// Overview does not list the transportation need its Social needs card
-/// shows. One in remission stays in Chronic; one that is over is in
+/// shows. One in remission or over is in
 /// History's Past. Newest
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
@@ -92,7 +92,7 @@ final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
           'subject': ['Patient/$id'],
         }))
           if (!_ruledOut(c.verificationStatus) &&
-              !(isSocialNeed(c) && isActiveCondition(c)) &&
+              !isSocialNeed(c) &&
               (isActiveCondition(c) || clinicalStatusCode(c) == 'remission'))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -224,13 +224,15 @@ final FutureProviderFamily<History, String> historyProvider = FutureProvider
       final store = ref.watch(fhirStoreProvider);
       final subject = ['Patient/$id'];
       // Past: over (condition-clinical inactive or resolved). Remission
-      // stays in Chronic (visit-v35).
+      // stays in Chronic (visit-v35); a social need in remission, kept
+      // off the problem lists (BumblebeeSocialNeed), is here.
       final past = [
         for (final c in await _search<Condition>(store, 'Condition', {
           'subject': subject,
         }))
           if (!_ruledOut(c.verificationStatus) &&
-              const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
+              (const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)) ||
+                  (isSocialNeed(c) && clinicalStatusCode(c) == 'remission')))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
       final family = [

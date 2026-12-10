@@ -1,19 +1,42 @@
 import 'package:fhir_r4/fhir_r4.dart';
 
+/// Whether [at] (now when left out) falls in [p]; no period is always.
+/// An end written without a time includes the whole day, month or year
+/// written (R4 Period.end: "2012-02-03T10:00:00 is in a period that has
+/// an end value of 2012-02-03", verbatim, R4B
+/// StructureDefinition-Period.json, read 2026-12-10).
+bool inPeriod(Period? p, [DateTime? at]) {
+  final now = at ?? DateTime.now();
+  if (p?.start?.valueDateTime case final s? when s.isAfter(now)) {
+    return false;
+  }
+  final end = p?.end;
+  final e = end?.valueDateTime;
+  if (e == null) return true;
+  final last = switch (end!.valueString?.length ?? 0) {
+    4 => DateTime(e.year + 1),
+    7 => DateTime(e.year, e.month + 1),
+    10 => DateTime(e.year, e.month, e.day + 1),
+    _ => e,
+  };
+  return now.isBefore(last) || now.isAtSameMomentAs(last);
+}
+
 /// Convenience extensions on FHIR resources used throughout the app.
 extension PatientDisplay on Patient {
-  /// The names in use now: not a former one (use old, or its period
-  /// over).
+  /// The names in use now: not a former one (use old or maiden, a child
+  /// of old in CodeSystem name-use), and within its period.
   Iterable<HumanName> get currentNames => (name ?? []).where(
     (n) =>
-        n.use != NameUse.old &&
-        !(n.period?.end?.valueDateTime?.isBefore(DateTime.now()) ?? false),
+        n.use != NameUse.old && n.use != NameUse.maiden && inPeriod(n.period),
   );
 
-  /// The patient's name: the official one in use, else the first in use.
+  /// The patient's name: the official one in use, else the first in use;
+  /// with none in use, the first recorded, rather than none.
   HumanName? get mainName =>
       currentNames.where((n) => n.use == NameUse.official).firstOrNull ??
-      currentNames.firstOrNull;
+      currentNames.firstOrNull ??
+      name?.firstOrNull;
 
   /// The best available name, or null when none is recorded; the screen
   /// says "unknown" in the reader's language.

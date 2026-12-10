@@ -1024,11 +1024,11 @@ void main() {
     ];
     expect(ys, orderedEquals([...ys]..sort()));
     // Days: this year's without the year, last year's with it, none.
-    expect(find.text('Dec 3'), findsOneWidget);
+    expect(find.text(day('2026-12-03T10:00:00Z')), findsOneWidget);
     expect(find.text('Dec 3, 2025'), findsOneWidget);
     expect(find.text(l.notesNoDate), findsOneWidget);
     // A day with no time shows no time; its heading is that day.
-    expect(find.text('Dec 2'), findsOneWidget);
+    expect(find.text(day('2026-12-02')), findsOneWidget);
     // Not yet signed, said beside the type.
     expect(
       find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
@@ -1063,7 +1063,7 @@ void main() {
     expect(find.text(l.notesNoText), findsOneWidget);
     await back();
     await read('mid');
-    expect(find.text('Author · Dec 2'), findsOneWidget);
+    expect(find.text('Author · ${day('2026-12-02')}'), findsOneWidget);
     await back();
     await read('arabic');
     expect(
@@ -1612,12 +1612,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  String at(String iso) {
-    final t = DateTime.parse(iso).toLocal();
-    return '${DateFormat.MMMd('en').format(t)} '
-        '${DateFormat.Hm('en').format(t)}';
-  }
-
   for (final width in [390.0, 820.0, 1440.0]) {
     testWidgets('the Orders of the fake patient at $width', (tester) async {
       await open(tester, width, page: 'orders', height: 3600);
@@ -2154,9 +2148,9 @@ void main() {
     expect(find.text(l.medStatus('onhold')), findsNWidgets(4));
     // In progress, and when, to the day.
     expect(find.text(l.ordStatus('inprogress')), findsOneWidget);
-    expect(find.text(l.ordWhen('taken', 'Dec 5')), findsOneWidget);
-    expect(find.text(l.ordWhen('from', 'Dec 5')), findsOneWidget);
-    expect(find.text('Dec 5'), findsOneWidget);
+    expect(find.text(l.ordWhen('taken', day('2026-12-05'))), findsOneWidget);
+    expect(find.text(l.ordWhen('from', day('2026-12-05'))), findsOneWidget);
+    expect(find.text(day('2026-12-05')), findsOneWidget);
     expect(find.text(l.ordWhen('from', 'Nov 2026')), findsOneWidget);
     expect(find.text(l.ordWhen('from', '2025')), findsOneWidget);
     expect(find.text('${l.ordStatus('onhold')} · Half done'), findsOneWidget);
@@ -2307,8 +2301,8 @@ void main() {
           findRichText: true,
         ),
       );
-      final dec6 = on(find.text(l.snAsked('Dec 6')));
-      final dec7 = on(find.text(l.snAsked('Dec 7')));
+      final dec6 = on(find.text(l.snAsked(day('2026-12-06'))));
+      final dec7 = on(find.text(l.snAsked(day('2026-12-07'))));
       if (width < 600) {
         expect(y(noNeed), greaterThan(y(living)));
         expect(y(need), greaterThan(y(transport)));
@@ -2619,7 +2613,7 @@ void main() {
     expect(find.textContaining('Steady'), findsNothing);
     expect(find.textContaining('Wrong'), findsNothing);
     expect(
-      y(on(find.text(l.snAsked('Dec 8')))),
+      y(on(find.text(l.snAsked(day('2026-12-08'))))),
       closeTo(y(living), 4),
     );
     final food = said('Never true');
@@ -2767,11 +2761,76 @@ void main() {
     expect(tag('food'), 'need');
     expect(tag('utilities'), 'need');
     expect(tag('transport'), 'noNeed');
-    expect(on(find.text(l.snAsked('Dec 7'))), findsNWidgets(4));
+    expect(on(find.text(l.snAsked(day('2026-12-07')))), findsNWidgets(4));
     expect(on(find.textContaining(l.snAsked(''))), findsNWidgets(4));
     expect(tag('safety'), 'noNeed');
     expect(
       on(find.textContaining(l.snScoreSoFar('4'), findRichText: true)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Demographics shows only what is current', (tester) async {
+    const pid = 'p3';
+    final over = Period(end: FhirDateTime.fromString('2020-01-31'));
+    ContactPoint phone(String v, [Period? p]) => ContactPoint(
+      system: ContactPointSystem.phone,
+      value: FhirString(v),
+      period: p,
+    );
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        buildPatient(id: pid, birthDate: '1982').copyWith(
+          address: [
+            Address(text: FhirString('Old house'), period: over),
+            Address(use: AddressUse.work, text: FhirString('The office')),
+            Address(use: AddressUse.home, text: FhirString('Barrio Sur')),
+          ],
+          telecom: [phone('+504 1111', over), phone('+504 2222')],
+          contact: [
+            PatientContact(
+              name: HumanName(text: FhirString('Ex Partner')),
+              period: over,
+            ),
+            PatientContact(name: HumanName(text: FhirString('Ana Ruiz'))),
+          ],
+        ),
+        // A total written as a decimal, the four answers not recorded.
+        Observation.fromJson({
+          'resourceType': 'Observation',
+          'id': 'total',
+          'status': 'final',
+          'code': {
+            'coding': [
+              {'system': _loinc, 'code': '95614-4'},
+            ],
+          },
+          'subject': {'reference': 'Patient/$pid'},
+          'effectiveDateTime': '2026-12-07',
+          'valueQuantity': {'value': 12.0},
+        }),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    for (final gone in ['Old house', 'The office', '+504 1111', 'Ex Partner']) {
+      expect(find.textContaining(gone), findsNothing, reason: gone);
+    }
+    for (final shown in ['Barrio Sur', '+504 2222', 'Ana Ruiz']) {
+      expect(on(find.textContaining(shown)), findsOneWidget, reason: shown);
+    }
+    // Born in 1982 only: 43 or 44, so no age on the banner.
+    for (final years in [43, 44, 45]) {
+      expect(find.text(l.bannerAge(years)), findsNothing);
+    }
+    expect(
+      on(find.textContaining(l.snScore('12'), findRichText: true)),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -2812,3 +2871,18 @@ Quantity _pct(int v) => Quantity(
   system: FhirUri('http://unitsofmeasure.org'),
   code: FhirCode('%'),
 );
+
+/// A day as the chart writes it: the year only outside this year, so
+/// these expectations hold in any year.
+String day(String iso) {
+  final t = DateTime.parse(iso);
+  final d = iso.length > 10 ? t.toLocal() : t;
+  return (d.year == DateTime.now().year
+          ? DateFormat.MMMd('en')
+          : DateFormat.yMMMd('en'))
+      .format(d);
+}
+
+/// A time as the Orders page writes it.
+String at(String iso) =>
+    '${day(iso)} ${DateFormat.Hm('en').format(DateTime.parse(iso).toLocal())}';

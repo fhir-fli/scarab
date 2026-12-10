@@ -392,7 +392,7 @@ void main() {
     expect(n.answers.map((o) => o.id?.valueString), ['a', 'b']);
   });
 
-  test('a social need in remission stays a chronic problem', () async {
+  test('a social need in remission is in History, off the problems', () async {
     final store = await memoryStore(
       seed: [
         for (final status in ['active', 'remission'])
@@ -429,7 +429,9 @@ void main() {
       overrides: [fhirStoreProvider.overrideWithValue(store)],
     );
     final problems = await c.read(problemsProvider(pid).future);
-    expect(problems.chronic.map((p) => p.id?.valueString), ['remission']);
+    expect([...problems.acute, ...problems.chronic], isEmpty);
+    final history = await c.read(historyProvider(pid).future);
+    expect(history.past.map((p) => p.id?.valueString), ['remission']);
     final needs = await c.read(socialNeedsProvider(pid).future);
     expect(needs.other.map((p) => p.id?.valueString), ['active']);
   });

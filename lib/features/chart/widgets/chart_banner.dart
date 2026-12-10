@@ -70,7 +70,10 @@ class ChartBanner extends StatelessWidget {
           children: [
             if (birth != null)
               _Fact(l.bannerDob, patient.birthDate!.valueString!),
-            if (birth != null) _Fact('', l.bannerAge(yearsOld(birth))),
+            // An age only from a full date: a year or month alone leaves
+            // it a year uncertain.
+            if (birth != null && patient.birthDate!.valueString!.length == 10)
+              _Fact('', l.bannerAge(yearsOld(birth))),
             if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
             if (gender != null) _Fact(l.bannerGender, gender),
             for (final id in patient.identifier ?? <Identifier>[])
