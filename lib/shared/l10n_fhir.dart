@@ -12,37 +12,6 @@ extension L10nFhir on AppLocalizations {
     final code = p.gender?.valueString;
     return code == null ? null : gender(code);
   }
-
-  /// A Condition's clinical status, or null when none is recorded.
-  String? conditionStatusOf(Condition c) {
-    final code = clinicalStatusCode(c);
-    return code == null ? null : conditionStatus(code);
-  }
-
-  /// A MedicationRequest's status. ICU select keys take no hyphen, so
-  /// `on-hold` is passed as `on_hold`.
-  String medicationStatusOf(MedicationRequest m) {
-    final code = m.status.valueString;
-    return code == null ? '' : medicationStatus(code.replaceAll('-', '_'));
-  }
-
-  /// An AllergyIntolerance's criticality, or null when none is recorded.
-  String? criticalityOf(AllergyIntolerance a) {
-    final code = a.criticality?.valueString;
-    return code == null ? null : allergyCriticality(code.replaceAll('-', '_'));
-  }
-
-  /// A medication's name, or "medication" when none is recorded.
-  String medicationName(MedicationRequest m) {
-    final medX = m.medicationX;
-    if (medX is CodeableConcept && medX.display.isNotEmpty) {
-      return medX.display;
-    }
-    if (medX is Reference) {
-      return medX.display?.valueString ?? medication;
-    }
-    return medication;
-  }
 }
 
 /// The Condition clinical-status code, or null when none is recorded.

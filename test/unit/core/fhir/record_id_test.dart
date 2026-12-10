@@ -15,7 +15,7 @@ void main() {
     final store = await memoryStore();
     final ids = <String>{};
     for (var i = 0; i < 50; i++) {
-      final saved = await store.create(const Patient());
+      final saved = await store.create(Patient());
       final id = saved.id!.valueString!;
       expect(id, matches(_uuidV4));
       ids.add(id);

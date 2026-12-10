@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:scarab/app.dart';
+import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/development_key_vault.dart';
@@ -20,6 +21,9 @@ Future<void> main() async {
   // App-private storage, never the user-visible documents folder.
   final dir = await getApplicationSupportDirectory();
   final rules = await PinRules.load(rootBundle);
+  final StoreOpener opener = FileStoreOpener(
+    File('${dir.path}/scarab_data/scarab.db'),
+  );
 
   runApp(
     ProviderScope(
@@ -29,7 +33,12 @@ Future<void> main() async {
           AccountRegistry(File('${dir.path}/accounts.json')),
         ),
         storeOpenerProvider.overrideWithValue(
-          FileStoreOpener(File('${dir.path}/scarab_data/scarab.db')),
+          scarabDemo
+              ? DemoStoreOpener(
+                  opener,
+                  await rootBundle.loadString('assets/demo_patient.json'),
+                )
+              : opener,
         ),
         pinRulesProvider.overrideWithValue(rules),
         languageStoreProvider.overrideWithValue(

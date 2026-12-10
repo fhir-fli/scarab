@@ -1,0 +1,468 @@
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/shared/l10n_fhir.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
+
+/// The records the chart frame and the Overview page show, read from the
+/// store for one patient id. Each provider takes the store before its first
+/// wait: a provider may be disposed while a search runs, and its ref is
+/// then unusable.
+final FutureProviderFamily<Patient, String> chartPatientProvider =
+    FutureProvider.autoDispose.family<Patient, String>((ref, id) async {
+      final r = await ref
+          .watch(fhirStoreProvider)
+          .read(resourceType: 'Patient', id: id);
+      return r is Patient ? r : throw StateError('No patient $id');
+    });
+
+/// The "no known allergy" statements of US Core 3.1.0's allergy substance
+/// value set (`ValueSet-us-core-allergy-substance.json`): a record that
+/// there is no allergy, not an allergy.
+const Set<String> noKnownAllergy = {
+  '716186003',
+  '409137002',
+  '429625007',
+  '428607008',
+  '716184000',
+};
+
+/// The allergies for the banner: every one recorded except those inactive
+/// or resolved (allergyintolerance-clinical) and those refuted or entered
+/// in error. One with no status is shown: a safety warning is not hidden
+/// for a missing field.
+final FutureProviderFamily<List<AllergyIntolerance>, String> allergiesProvider =
+    FutureProvider.autoDispose.family<List<AllergyIntolerance>, String>((
+      ref,
+      id,
+    ) async {
+      final store = ref.watch(fhirStoreProvider);
+      return [
+        for (final a in await _search<AllergyIntolerance>(
+          store,
+          'AllergyIntolerance',
+          {
+            'patient': ['Patient/$id'],
+          },
+        ))
+          if (!_ruledOut(a.verificationStatus) &&
+              !const {'inactive', 'resolved'}.contains(
+                a.clinicalStatus?.coding?.firstOrNull?.code?.valueString,
+              ))
+            a,
+      ];
+    });
+
+/// Whether [a] says the patient has no known allergy.
+bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
+  (c) => noKnownAllergy.contains(c.code?.valueString),
+);
+
+/// The Overview's problems. Acute: this stay's diagnoses (category
+/// `encounter-diagnosis`). Chronic: every other active problem, and those
+/// in remission, which stay in Chronic (the-tinkering visit-v35). Newest
+/// onset first until clinicians can reorder them.
+typedef Problems = ({List<Condition> acute, List<Condition> chronic});
+
+final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
+    .autoDispose
+    .family<Problems, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      // Searched for all, not `clinical-status=active`: recurrence and
+      // relapse are active too (isActiveCondition).
+      final all = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': ['Patient/$id'],
+        }))
+          if (!_ruledOut(c.verificationStatus) &&
+              (isActiveCondition(c) || clinicalStatusCode(c) == 'remission'))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      bool isAcute(Condition c) =>
+          clinicalStatusCode(c) != 'remission' &&
+          (c.category ?? []).any(
+            (k) => (k.coding ?? []).any(
+              (x) => x.code?.valueString == 'encounter-diagnosis',
+            ),
+          );
+      return (
+        acute: all.where(isAcute).toList(),
+        chronic: all.where((c) => !isAcute(c)).toList(),
+      );
+    });
+
+/// Refuted or entered in error: the codes shared by
+/// condition-ver-status and allergyintolerance-verification.
+bool _ruledOut(CodeableConcept? status) => (status?.coding ?? []).any(
+  (c) => const {
+    'refuted',
+    'entered-in-error',
+  }.contains(c.code?.valueString),
+);
+
+DateTime _onset(Condition c) =>
+    c.onsetDateTime?.valueDateTime ??
+    c.onsetPeriod?.start?.valueDateTime ??
+    DateTime.utc(0);
+
+/// The rows of the vitals table, top to bottom.
+enum Vital { bp, hr, rr, spo2, temp, pain }
+
+/// LOINC codes of each row: the R4B vital-signs profiles' codes
+/// (`StructureDefinition-bp.json` etc.), and US Core 3.1.0's pulse oximetry
+/// code beside the base oxygensat's.
+const Map<String, Vital> _codes = {
+  '85354-9': Vital.bp,
+  '8867-4': Vital.hr,
+  '9279-1': Vital.rr,
+  '2708-6': Vital.spo2,
+  '59408-5': Vital.spo2,
+  '8310-5': Vital.temp,
+  '72514-3': Vital.pain,
+};
+
+/// One vitals table: the times of the sets, oldest first, and each cell.
+typedef VitalsTable = ({
+  List<DateTime> times,
+  Map<(Vital, DateTime), Observation> cells,
+});
+
+final FutureProviderFamily<VitalsTable, String> vitalsProvider = FutureProvider
+    .autoDispose
+    .family<VitalsTable, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      final found = {
+        for (final o in [
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            'category': ['vital-signs'],
+          }),
+          // A pain score is not a vital sign in FHIR's category, but it is
+          // a row of the table.
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            'code': ['http://loinc.org|72514-3'],
+          }),
+        ])
+          o.id?.valueString: o,
+      }.values;
+      final cells = <(Vital, DateTime), Observation>{};
+      for (final o in found) {
+        if (!_stands(o)) continue;
+        final row = vitalOf(o);
+        final at = o.effectiveDateTime?.valueDateTime;
+        if (row != null && at != null) cells[(row, at)] = o;
+      }
+      final times = {for (final k in cells.keys) k.$2}.toList()..sort();
+      return (times: times, cells: cells);
+    });
+
+Vital? vitalOf(Observation o) {
+  for (final c in o.code.coding ?? <Coding>[]) {
+    final v = _codes[c.code?.valueString];
+    if (v != null) return v;
+  }
+  return null;
+}
+
+Future<List<T>> _search<T extends Resource>(
+  FhirStore store,
+  String type,
+  Map<String, List<String>> parameters,
+) async => (await store.search(
+  resourceType: type,
+  parameters: parameters,
+)).whereType<T>().toList();
+
+/// The History page's records beside the Overview's problems: past
+/// problems, family history and social history.
+typedef History = ({
+  List<Condition> past,
+  List<FamilyMemberHistory> family,
+  Map<SocialItem, Observation> social,
+  List<Observation> otherSocial,
+});
+
+/// The social history rows the History page always lists, "Not asked"
+/// until recorded (the-tinkering visit-v34), with their LOINC codes:
+/// IPS 1.1.0 tobacco use and alcohol use, and the H&P history codes
+/// bumblebee-social-history names.
+enum SocialItem { tobacco, alcohol, drugs, occupation, sex }
+
+const Map<String, SocialItem> _socialCodes = {
+  '72166-2': SocialItem.tobacco,
+  '11331-6': SocialItem.alcohol,
+  '74013-4': SocialItem.alcohol,
+  '11343-1': SocialItem.drugs,
+  '11341-5': SocialItem.occupation,
+  '11351-4': SocialItem.sex,
+  '11350-6': SocialItem.sex,
+};
+
+final FutureProviderFamily<History, String> historyProvider = FutureProvider
+    .autoDispose
+    .family<History, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      // Past: over (condition-clinical inactive or resolved). Remission
+      // stays in Chronic (visit-v35).
+      final past = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': subject,
+        }))
+          if (!_ruledOut(c.verificationStatus) &&
+              const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      final family = [
+        for (final f in await _search<FamilyMemberHistory>(
+          store,
+          'FamilyMemberHistory',
+          {'patient': subject},
+        ))
+          if (f.status.valueString != 'entered-in-error') f,
+      ];
+      // The newest answer to each question stands. Searched by category
+      // and by code: IPS 1.1.0's tobacco and alcohol records need no
+      // category (its examples have none).
+      final found = {
+        for (final o in [
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            'category': ['social-history'],
+          }),
+          ...await _search<Observation>(store, 'Observation', {
+            'subject': subject,
+            // One value, commas between: any of these codes.
+            'code': [
+              _socialCodes.keys.map((c) => 'http://loinc.org|$c').join(','),
+            ],
+          }),
+        ])
+          if (_stands(o)) o.id?.valueString: o,
+      }.values.toList()..sort(_newestFirst);
+      final social = <SocialItem, Observation>{};
+      final others = <String, Observation>{};
+      for (final o in found) {
+        final codes = [
+          for (final c in o.code.coding ?? <Coding>[])
+            (c.system?.valueString, c.code?.valueString),
+        ];
+        final item = codes
+            .where((c) => c.$1 == 'http://loinc.org')
+            .map((c) => _socialCodes[c.$2])
+            .nonNulls
+            .firstOrNull;
+        if (item != null) {
+          social.putIfAbsent(item, () => o);
+        } else {
+          // Other questions: the newest answer to each, too.
+          others.putIfAbsent(
+            codes.isEmpty ? o.code.display : '${codes.first}',
+            () => o,
+          );
+        }
+      }
+      final other = others.values.toList();
+      return (past: past, family: family, social: social, otherSocial: other);
+    });
+
+/// An observation whose value stands (observation-status): not one
+/// registered, cancelled or entered in error.
+bool _stands(Observation o) => const {
+  'preliminary',
+  'final',
+  'amended',
+  'corrected',
+}.contains(o.status.valueString);
+
+DateTime _effective(Observation o) =>
+    o.effectiveDateTime?.valueDateTime ??
+    o.effectiveInstant?.valueDateTime ??
+    o.effectivePeriod?.start?.valueDateTime ??
+    DateTime.utc(0);
+
+/// Newest first; for the same time, the most recently stored (meta
+/// lastUpdated), then by id, so the order never depends on the store's.
+int _newestFirst(Observation a, Observation b) {
+  final t = _effective(b).compareTo(_effective(a));
+  if (t != 0) return t;
+  final u = (b.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0)).compareTo(
+    a.meta?.lastUpdated?.valueDateTime ?? DateTime.utc(0),
+  );
+  if (u != 0) return u;
+  return (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
+}
+
+/// One row of the Medicines page (the-tinkering visit-v38): an order here,
+/// the home record it is about, or both as one row (a home medicine
+/// continued, held or stopped here); and when it was last given.
+typedef MedicineRow = ({
+  String name,
+  MedicationRequest? order,
+  MedicationStatement? home,
+
+  /// The order is about a home medicine, whether or not that record is
+  /// here to read.
+  bool fromHome,
+  DateTime? lastGiven,
+});
+
+/// The rows split as the page shows them: Current, and Past (stopped,
+/// completed, cancelled).
+typedef Medicines = ({List<MedicineRow> current, List<MedicineRow> past});
+
+final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
+    .autoDispose
+    .family<Medicines, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = {
+        'subject': ['Patient/$id'],
+      };
+      final orders = [
+        for (final r in await _search<MedicationRequest>(
+          store,
+          'MedicationRequest',
+          subject,
+        ))
+          if (r.status.valueString != 'entered-in-error') r,
+      ];
+      final homes = {
+        for (final s in await _search<MedicationStatement>(
+          store,
+          'MedicationStatement',
+          subject,
+        ))
+          if (s.status.valueString != 'entered-in-error')
+            'MedicationStatement/${s.id?.valueString}': s,
+      };
+      // Last given: the newest completed administration per order
+      // (medication-admin-status).
+      final last = <String, DateTime>{};
+      for (final a in await _search<MedicationAdministration>(
+        store,
+        'MedicationAdministration',
+        subject,
+      )) {
+        final order = refKey(a.request?.reference?.valueString);
+        final at =
+            a.effectiveDateTime?.valueDateTime ??
+            a.effectivePeriod?.end?.valueDateTime ??
+            a.effectivePeriod?.start?.valueDateTime;
+        if (a.status.valueString != 'completed' ||
+            order == null ||
+            at == null) {
+          continue;
+        }
+        if (last[order] == null || at.isAfter(last[order]!)) last[order] = at;
+      }
+      // Medicines named by reference: the referenced record's code, else
+      // the reference's own words.
+      final medication = <String, String>{};
+      for (final r in [
+        for (final o in orders) o.medicationReference,
+        for (final h in homes.values) h.medicationReference,
+      ].nonNulls) {
+        final key = refKey(r.reference?.valueString);
+        if (key == null || medication.containsKey(key)) continue;
+        final parts = key.split('/');
+        final found = parts.first == 'Medication'
+            ? await store.read(resourceType: 'Medication', id: parts.last)
+            : null;
+        final name = found is Medication ? found.code?.display : null;
+        if (name != null && name.isNotEmpty) medication[key] = name;
+      }
+      String name(MedicationRequest? o, MedicationStatement? h) {
+        String? of(CodeableConcept? c, Reference? r) =>
+            (c == null || c.display.isEmpty ? null : c.display) ??
+            medication[refKey(r?.reference?.valueString)] ??
+            r?.display?.valueString;
+        return of(o?.medicationCodeableConcept, o?.medicationReference) ??
+            of(h?.medicationCodeableConcept, h?.medicationReference) ??
+            '';
+      }
+
+      final linked = <String>{};
+      final rows = <MedicineRow>[];
+      for (final r in orders) {
+        final refs = [
+          for (final s in r.supportingInformation ?? <Reference>[])
+            refKey(s.reference?.valueString),
+        ].nonNulls.where((k) => k.startsWith('MedicationStatement/'));
+        final home = refs.where(homes.containsKey).firstOrNull;
+        if (home != null) linked.add(home);
+        rows.add((
+          name: name(r, homes[home]),
+          order: r,
+          home: homes[home],
+          fromHome: refs.isNotEmpty,
+          lastGiven: last['MedicationRequest/${r.id?.valueString}'],
+        ));
+      }
+      // A home medicine nobody has decided about yet: a row of its own.
+      for (final MapEntry(:key, :value) in homes.entries) {
+        if (!linked.contains(key)) {
+          rows.add((
+            name: name(null, value),
+            order: null,
+            home: value,
+            fromHome: true,
+            lastGiven: null,
+          ));
+        }
+      }
+      rows.sort(_medicineOrder);
+      return (
+        current: rows.where((m) => !isPastMedicine(m)).toList(),
+        past: rows.where(isPastMedicine).toList(),
+      );
+    });
+
+/// Over: an order stopped, completed or cancelled
+/// (medicationrequest-status); a home medicine, with no order, no longer
+/// taken (medication-statement-status completed, stopped, not-taken).
+bool isPastMedicine(MedicineRow m) => m.order != null
+    ? const {
+        'stopped',
+        'completed',
+        'cancelled',
+      }.contains(m.order!.status.valueString)
+    : const {
+        'completed',
+        'stopped',
+        'not-taken',
+      }.contains(m.home!.status.valueString);
+
+/// Active first, then held, then other orders, then home medicines not yet
+/// decided; within each, the oldest order first, then by name.
+int _medicineOrder(MedicineRow a, MedicineRow b) {
+  int rank(MedicineRow m) => switch (m.order?.status.valueString) {
+    'active' => 0,
+    'on-hold' => 1,
+    null => 3,
+    _ => 2,
+  };
+  final r = rank(a).compareTo(rank(b));
+  if (r != 0) return r;
+  final t = (a.order?.authoredOn?.valueDateTime ?? DateTime.utc(0)).compareTo(
+    b.order?.authoredOn?.valueDateTime ?? DateTime.utc(0),
+  );
+  if (t != 0) return t;
+  return medicineName(a).compareTo(medicineName(b));
+}
+
+/// The medicine's name and form, as ordered, else as taken at home.
+String medicineName(MedicineRow m) => m.name;
+
+/// A reference as `Type/id`, whether written relative, absolute or with a
+/// version (`…/Type/id/_history/2`).
+String? refKey(String? reference) {
+  if (reference == null) return null;
+  final parts = reference.split('/');
+  final at = parts.indexOf('_history');
+  final end = at < 0 ? parts.length : at;
+  return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
+}

@@ -31,7 +31,7 @@ void main() {
       });
 
       test('is null when no names, and the screen says unknown', () {
-        const patient = Patient();
+        final patient = Patient();
         expect(patient.displayName, isNull);
         expect(en.patientName(patient), 'Unknown');
       });

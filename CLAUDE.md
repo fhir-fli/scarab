@@ -85,7 +85,7 @@ flutter test test/specific_test.dart
 
 ### Stack
 - **State management**: Riverpod 3.x (without codegen — riverpod_generator conflicts with auto_route_generator)
-- **Routing**: AutoRoute 11.x with code generation (`router.gr.dart`)
+- **Routing**: AutoRoute 11.x with code generation (`router.gr.dart`). Kept over go_router (Grey 2026-12-09): go_router had 7 major versions in 2023 (pub.dev version list), its README calls it "feature-complete" (bug fixes only), and its 3 open P1 issues in flutter/flutter (label "p: go_router", 2026-12-09) are crashes or a race on back navigation (two on Android system back, one of them in a shell route; one on iOS swipe-back)
 - **FHIR**: fhir_r4 from pub.dev; `FhirStore` (`lib/core/fhir/fhir_store.dart`) over fhirant_db's `FhirAntDb`, opened in `main.dart` and given to the app by overriding `fhirStoreProvider`
 - **Sign-in**: on the device only (`lib/core/security/`): per-person PIN + the phone's screen lock lock the store key; `sessionProvider` opens and closes the store. No server sign-in.
 
