@@ -20,6 +20,7 @@ void main() {
     id: 'a1',
     name: 'Achieng',
     practitionerId: 'pr1',
+    personId: 'urn:uuid:00000000-0000-4000-8000-000000000001',
     salt: [1, 2, 3],
     kdf: fastKdf,
   );
@@ -64,6 +65,7 @@ void main() {
       id: 'a2',
       name: 'Okello',
       practitionerId: 'pr2',
+      personId: 'urn:uuid:00000000-0000-4000-8000-000000000002',
       salt: [4],
       kdf: fastKdf,
     );

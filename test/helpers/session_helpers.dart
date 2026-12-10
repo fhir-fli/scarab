@@ -3,12 +3,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/auth/screens/person_code_screens.dart';
 
 /// The real blocklist shipped with the app.
 PinRules realPinRules() => PinRules.fromAsset(
@@ -155,6 +157,10 @@ class SessionRig {
   final MemoryKeyVault vault;
   final TestClock clock;
 
+  /// What the stand-in for the camera reads when its button is tapped:
+  /// tests have no camera.
+  String? codeToScan;
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -172,6 +178,18 @@ class SessionRig {
     pinWrapProvider.overrideWithValue(pinWrap),
     kdfParamsProvider.overrideWithValue(fastKdf),
     clockProvider.overrideWithValue(() => clock.now),
+    codeScannerProvider.overrideWithValue(
+      (onCode) => Center(
+        child: IconButton(
+          key: const ValueKey('fake-scanner'),
+          icon: const Icon(Icons.qr_code_scanner),
+          onPressed: () {
+            final code = codeToScan;
+            if (code != null) onCode(code);
+          },
+        ),
+      ),
+    ),
   ];
 
   /// A container on this rig, disposed (closing any open store) after the

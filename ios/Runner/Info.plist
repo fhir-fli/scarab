@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scarab uses the camera to read a colleague's code from another phone, so they are added as the same person.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Scarab</string>
 	<key>CFBundleExecutable</key>
