@@ -2677,7 +2677,15 @@ void main() {
       seed: [
         buildPatient(id: pid, birthDate: '1982-03').copyWith(
           // A name written whole; US Core's gender identity extension.
-          name: [HumanName(text: FhirString('Jefferson Ramírez'))],
+          // A former name first in the list is not their name.
+          name: [
+            HumanName(
+              given: [FhirString('Former')],
+              family: FhirString('Shaw'),
+              period: Period(end: FhirDateTime.fromString('2020-07-22')),
+            ),
+            HumanName(text: FhirString('Jefferson Ramírez')),
+          ],
           extension_: [
             FhirExtension(
               url: FhirString(
@@ -2730,6 +2738,7 @@ void main() {
       y(on(find.text(l.demName))),
     );
     expect(on(find.text(l.demGiven)), findsNothing);
+    expect(find.textContaining('Shaw'), findsNothing);
     expect(
       y(on(find.text('Woman'))),
       y(on(find.text(l.demGender))),
@@ -2762,7 +2771,7 @@ void main() {
     expect(on(find.textContaining(l.snAsked(''))), findsNWidgets(4));
     expect(tag('safety'), 'noNeed');
     expect(
-      on(find.textContaining('Never; Never; Rarely', findRichText: true)),
+      on(find.textContaining(l.snScoreSoFar('4'), findRichText: true)),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

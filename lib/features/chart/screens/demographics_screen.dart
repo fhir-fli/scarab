@@ -136,10 +136,8 @@ class _Demographics extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final p = patient;
-    final names = [...?p.name];
-    final main =
-        names.where((n) => n.use == NameUse.official).firstOrNull ??
-        names.firstOrNull;
+    final now = p.currentNames.toList();
+    final main = p.mainName;
     final given = _words([...?main?.given?.map((g) => g.valueString)], ' ');
     final family = main?.family?.valueString;
     final rows = <(String, String?)>[
@@ -153,8 +151,8 @@ class _Demographics extends StatelessWidget {
       (
         l.demAka,
         _words([
-          for (final n in names)
-            if (!identical(n, main) && n.use != NameUse.old) _name(n),
+          for (final n in now)
+            if (!identical(n, main)) _name(n),
         ], '; '),
       ),
       (l.demDob, _born(l, p)),
@@ -310,7 +308,9 @@ class _Needs extends StatelessWidget {
     if (n.concerns.isNotEmpty) {
       return n.concerns.map((c) => c.code?.display ?? '').join('; ');
     }
-    if (n.score case final s?) return l.snScore('$s');
+    if (n.score case final s?) {
+      return n.scoreSoFar ? l.snScoreSoFar('$s') : l.snScore('$s');
+    }
     if (n.verdict == NeedVerdict.declined) return '';
     // The answers given; none given, why not.
     final given = n.answers.where((o) => o.valueX != null);

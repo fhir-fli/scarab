@@ -335,5 +335,6 @@
   "snVerdict": "{verdict, select, need{احتياج} noNeed{لا احتياج} declined{رفض الإجابة} other{{verdict}}}",
   "snAsked": "سُئل في {date}",
   "snScore": "النتيجة {score} من 20",
-  "demName": "الاسم"
+  "demName": "الاسم",
+  "snScoreSoFar": "النتيجة حتى الآن {score} (لم تُجب كل الأسئلة)"
 }

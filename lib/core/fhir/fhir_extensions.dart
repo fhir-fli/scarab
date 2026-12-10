@@ -2,11 +2,23 @@ import 'package:fhir_r4/fhir_r4.dart';
 
 /// Convenience extensions on FHIR resources used throughout the app.
 extension PatientDisplay on Patient {
+  /// The names in use now: not a former one (use old, or its period
+  /// over).
+  Iterable<HumanName> get currentNames => (name ?? []).where(
+    (n) =>
+        n.use != NameUse.old &&
+        !(n.period?.end?.valueDateTime?.isBefore(DateTime.now()) ?? false),
+  );
+
+  /// The patient's name: the official one in use, else the first in use.
+  HumanName? get mainName =>
+      currentNames.where((n) => n.use == NameUse.official).firstOrNull ??
+      currentNames.firstOrNull;
+
   /// The best available name, or null when none is recorded; the screen
   /// says "unknown" in the reader's language.
   String? get displayName {
-    final official = name?.where((n) => n.use == NameUse.official).firstOrNull;
-    final hn = official ?? name?.firstOrNull;
+    final hn = mainName;
     if (hn == null) return null;
     final parts = <String>[
       ...?hn.prefix?.map((p) => p.valueString ?? ''),

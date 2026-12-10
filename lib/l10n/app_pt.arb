@@ -335,5 +335,6 @@
   "snVerdict": "{verdict, select, need{Necessidade} noNeed{Sem necessidade} declined{Recusou responder} other{{verdict}}}",
   "snAsked": "perguntado em {date}",
   "snScore": "Pontuação {score} de 20",
-  "demName": "Nome"
+  "demName": "Nome",
+  "snScoreSoFar": "Pontuação até agora {score} (nem todas as perguntas respondidas)"
 }

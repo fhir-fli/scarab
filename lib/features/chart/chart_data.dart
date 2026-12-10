@@ -76,7 +76,8 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 /// in remission, which stay in Chronic (the-tinkering visit-v35). A
 /// current social need is on the Social needs card instead: visit-v44's
 /// Overview does not list the transportation need its Social needs card
-/// shows. One that is over is in History's Past. Newest
+/// shows. One in remission stays in Chronic; one that is over is in
+/// History's Past. Newest
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
 
@@ -91,7 +92,7 @@ final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
           'subject': ['Patient/$id'],
         }))
           if (!_ruledOut(c.verificationStatus) &&
-              !isSocialNeed(c) &&
+              !(isSocialNeed(c) && isActiveCondition(c)) &&
               (isActiveCondition(c) || clinicalStatusCode(c) == 'remission'))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -939,6 +940,7 @@ typedef SocialNeed = ({
   List<Observation> answers,
   List<Condition> concerns,
   num? score,
+  bool scoreSoFar,
 });
 
 /// The Social needs card: each domain asked (one not asked is absent), and
@@ -1023,7 +1025,12 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
           'subject': subject,
           'code': [_ahcItems.keys.map((c) => 'http://loinc.org|$c').join(',')],
         }))
-          if (_stands(o)) o.id?.valueString: o,
+          // One with neither a value nor a reason for none only groups
+          // the answers of a choose-all question (US Core 6.1.0
+          // screening-assessment: such an observation "should not have a
+          // value", verbatim, read 2026-12-10): not an answer.
+          if (_stands(o) && (o.valueX != null || o.dataAbsentReason != null))
+            o.id?.valueString: o,
       }.values.toList()..sort(_newestFirst);
       // The newest answers to each question stand: all of them when asked
       // at the same time, as a choose-all-that-apply question records one
@@ -1054,15 +1061,16 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
             if (_ahcItems[key] == domain) key: value,
         };
         if (items.isEmpty) continue;
-        // One screening: the answers given on the day of the domain's
-        // newest answer. A question last answered on an earlier day was
-        // not asked this time.
-        final day = items.values
-            .map((a) => _day(a.first))
-            .reduce(
-              (a, b) => a.compareTo(b) >= 0 ? a : b,
-            );
-        items.removeWhere((_, a) => _day(a.first) != day);
+        // One screening: the answers given within a day before the
+        // domain's newest answer, by the clock, whatever the time zone
+        // written. A question last answered before that was not asked
+        // this time. (A day is our choice: the tool gives no rule.)
+        final newest = items.values
+            .map((a) => _effective(a.first))
+            .reduce((a, b) => a.isAfter(b) ? a : b);
+        items.removeWhere(
+          (_, a) => newest.difference(_effective(a.first)) >= _screening,
+        );
         // Newest first; asked together, in the tool's order.
         final order = _ahcItems.keys.toList();
         int asked(Observation o) =>
@@ -1087,14 +1095,15 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
               c,
         ];
         linked.addAll(mine);
-        final (verdict, score) = domain == NeedDomain.safety
+        final (verdict, score, soFar) = domain == NeedDomain.safety
             ? _safety(items)
-            : (_verdict(domain, items), null);
+            : (_verdict(domain, items), null, false);
         domains[domain] = (
           verdict: mine.isNotEmpty ? NeedVerdict.need : verdict,
           answers: answers,
           concerns: mine,
           score: score,
+          scoreSoFar: soFar,
         );
       }
       return (
@@ -1106,15 +1115,8 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
       );
     });
 
-/// The day an observation was made, as written (its first ten
-/// characters): not moved to another time zone.
-String _day(Observation o) {
-  final at =
-      (o.effectiveDateTime ?? o.effectiveInstant ?? o.effectivePeriod?.start)
-          ?.valueString ??
-      '';
-  return at.length < 10 ? at : at.substring(0, 10);
-}
+/// How far apart the answers of one screening may be.
+const _screening = Duration(days: 1);
 
 /// A social need: a Condition with US Core's sdoh category. The Social
 /// needs card shows the current ones; Overview does not.
@@ -1173,23 +1175,13 @@ NeedVerdict? _verdict(NeedDomain domain, Map<String, List<Observation>> items) {
   return declined ? NeedVerdict.declined : null;
 }
 
-/// Safety by the HITS score: the total when recorded, else the sum of the
-/// four answers. Part answered: need once the sum reaches 11; no need when
+/// Safety by the HITS score: the sum of the four answers ("the numerical
+/// values for answers to questions 7-10 are added", CMS tool page 5,
+/// verbatim, read 2026-12-10); with not all four answered, the total
+/// when recorded. Part answered: need once the sum reaches 11; no need when
 /// it cannot reach 11 even if every question left were answered
 /// Frequently (5). Nothing answered: declined, or nothing decided.
-(NeedVerdict?, num?) _safety(Map<String, List<Observation>> items) {
-  final total = items['95614-4']?.first;
-  final points = switch (total?.valueX) {
-    final Quantity q => q.value?.valueNum,
-    final FhirInteger i => i.valueNum,
-    _ => null,
-  };
-  if (points != null) {
-    return (
-      points >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
-      points,
-    );
-  }
+(NeedVerdict?, num?, bool) _safety(Map<String, List<Observation>> items) {
   var sum = 0;
   var scored = 0;
   for (final item in _hitsItems) {
@@ -1204,13 +1196,34 @@ NeedVerdict? _verdict(NeedDomain domain, Map<String, List<Observation>> items) {
   }
   final left = _hitsItems.length - scored;
   if (left == 0) {
-    return (sum >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed, sum);
+    return (
+      sum >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
+      sum,
+      false,
+    );
   }
-  if (sum >= _hitsNeed) return (NeedVerdict.need, null);
-  if (sum + left * _hitsMost < _hitsNeed) return (NeedVerdict.noNeed, null);
+  // Not all four answered: the total, if one was recorded.
+  final total = items['95614-4']?.first;
+  final points = switch (total?.valueX) {
+    final Quantity q => q.value?.valueNum,
+    final FhirInteger i => i.valueNum,
+    _ => null,
+  };
+  if (points != null) {
+    return (
+      points >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
+      points,
+      false,
+    );
+  }
+  // Part answered: the sum so far.
+  if (sum >= _hitsNeed) return (NeedVerdict.need, sum, true);
+  if (sum + left * _hitsMost < _hitsNeed) {
+    return (NeedVerdict.noNeed, sum, true);
+  }
   final asked = items.values.expand((a) => a);
   if (asked.every((o) => o.valueX == null)) {
-    return (_verdict(NeedDomain.safety, items), null);
+    return (_verdict(NeedDomain.safety, items), null, false);
   }
-  return (null, null);
+  return (null, scored == 0 ? null : sum, true);
 }

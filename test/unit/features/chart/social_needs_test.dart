@@ -278,13 +278,22 @@ void main() {
       expect(q!.verdict, NeedVerdict.need);
     });
 
-    test('the total stands over the answers', () async {
+    test('the four answers stand over a recorded total', () async {
       final n = await domain(NeedDomain.safety, [
         ...hits([5, 5, 5, 5]),
         answer('t', '95614-4', value: FhirInteger(4)),
       ]);
-      expect(n!.verdict, NeedVerdict.noNeed);
-      expect(n.score, 4);
+      expect(n!.verdict, NeedVerdict.need);
+      expect(n.score, 20);
+      expect(n.scoreSoFar, isFalse);
+      // Part answered, the total stands.
+      final p = await domain(NeedDomain.safety, [
+        ...hits([1, 1]),
+        answer('t', '95614-4', value: FhirInteger(12)),
+      ]);
+      expect(p!.verdict, NeedVerdict.need);
+      expect(p.score, 12);
+      expect(p.scoreSoFar, isFalse);
     });
 
     test('the sum of the four answers', () async {
@@ -315,7 +324,9 @@ void main() {
         ]) {
           final n = await domain(NeedDomain.safety, hits(scores));
           expect(n!.verdict, expected, reason: '$scores');
-          expect(n.score, isNull, reason: '$scores');
+          // The sum so far, marked as such.
+          expect(n.score, scores.reduce((a, b) => a + b), reason: '$scores');
+          expect(n.scoreSoFar, isTrue, reason: '$scores');
         }
       },
     );
@@ -328,6 +339,99 @@ void main() {
         NeedVerdict.declined,
       );
     });
+  });
+
+  test('one screening spans midnight and time zones', () async {
+    Observation at(String id, String q, String code, String when) => answer(
+      id,
+      q,
+      code: code,
+    ).copyWith(effectiveX: FhirDateTime.fromString(when));
+    // Two minutes apart, either side of midnight.
+    expect(
+      await verdict(NeedDomain.food, [
+        at('a', '88122-7', 'LA28397-0', '2026-12-09T23:58:00-05:00'),
+        at('b', '88123-5', 'LA28398-8', '2026-12-10T00:01:00-05:00'),
+      ]),
+      NeedVerdict.need,
+    );
+    // The later answer written with an earlier date in another zone.
+    final n = await domain(NeedDomain.food, [
+      at('a', '88122-7', 'LA28398-8', '2026-12-10T01:00:00Z'),
+      at('b', '88123-5', 'LA28397-0', '2026-12-09T22:00:00-05:00'),
+    ]);
+    expect(n!.verdict, NeedVerdict.need);
+    expect(n.answers, hasLength(2));
+    // A day and more apart: not one screening.
+    expect(
+      await verdict(NeedDomain.food, [
+        at('a', '88122-7', 'LA28397-0', '2026-12-08T23:00:00Z'),
+        at('b', '88123-5', 'LA28398-8', '2026-12-10T00:00:00Z'),
+      ]),
+      isNull,
+    );
+  });
+
+  test('a record that only groups answers is not an answer', () async {
+    final group = Observation(
+      id: FhirString('g'),
+      status: ObservationStatus('final'),
+      code: CodeableConcept(
+        coding: [Coding(system: FhirUri(loinc), code: FhirCode('96778-6'))],
+      ),
+      subject: Reference(reference: FhirString('Patient/$pid')),
+      effectiveX: FhirDateTime.fromString('2026-12-07'),
+      hasMember: [Reference(reference: FhirString('Observation/b'))],
+    );
+    final n = await domain(NeedDomain.living, [
+      answer('a', '71802-3', code: 'LA31993-1'),
+      group,
+      answer('b', '96778-6', code: 'LA9-3'),
+    ]);
+    expect(n!.verdict, NeedVerdict.noNeed);
+    expect(n.answers.map((o) => o.id?.valueString), ['a', 'b']);
+  });
+
+  test('a social need in remission stays a chronic problem', () async {
+    final store = await memoryStore(
+      seed: [
+        for (final status in ['active', 'remission'])
+          Condition(
+            id: FhirString(status),
+            subject: Reference(reference: FhirString('Patient/$pid')),
+            code: CodeableConcept(text: FhirString(status)),
+            clinicalStatus: CodeableConcept(
+              coding: [
+                Coding(
+                  system: FhirUri(
+                    'http://terminology.hl7.org/CodeSystem/condition-clinical',
+                  ),
+                  code: FhirCode(status),
+                ),
+              ],
+            ),
+            category: [
+              CodeableConcept(
+                coding: [
+                  Coding(
+                    system: FhirUri(
+                      'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
+                    ),
+                    code: FhirCode('sdoh'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+      ],
+    );
+    final c = createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    );
+    final problems = await c.read(problemsProvider(pid).future);
+    expect(problems.chronic.map((p) => p.id?.valueString), ['remission']);
+    final needs = await c.read(socialNeedsProvider(pid).future);
+    expect(needs.other.map((p) => p.id?.valueString), ['active']);
   });
 
   test('a domain not asked is absent; a question outside the tool is '

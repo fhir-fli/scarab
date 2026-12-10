@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
@@ -32,7 +33,7 @@ class ChartBanner extends StatelessWidget {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final name = patient.name?.firstOrNull;
+    final name = patient.mainName;
     final family = name?.family?.valueString ?? '';
     final given = (name?.given ?? []).map((g) => g.valueString).join(' ');
     final birth = patient.birthDate?.valueDateTime;
