@@ -761,3 +761,134 @@ final FutureProviderFamily<DocumentReference?, String> noteProvider =
           ? d
           : null;
     });
+
+/// Which group of the Orders page an order shows under.
+enum OrderGroup { care, tests, referrals }
+
+/// An order that is not a medicine: the request, where it has got to (its
+/// newest live Task), and the order that replaced it, if one did.
+typedef ServiceOrder = ({
+  ServiceRequest request,
+  OrderGroup group,
+  Task? progress,
+  ServiceRequest? replacedBy,
+});
+
+/// The Orders page (the-tinkering visit-v43, visit-v44): every order, as
+/// a place to read them. Care and nursing orders, tests and referrals are
+/// ServiceRequests, grouped by category (bumblebee orders.fsh); the diet a
+/// NutritionOrder; medicines the Medicines page's own rows (one record,
+/// several views). Only orders are read (intent order and its kinds), not
+/// plans or proposals; entered-in-error and drafts are not shown.
+typedef Orders = ({
+  List<ServiceOrder> services,
+  List<NutritionOrder> diets,
+  Medicines medicines,
+});
+
+final FutureProviderFamily<Orders, String> ordersProvider = FutureProvider
+    .autoDispose
+    .family<Orders, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final medicines = ref.watch(medicinesProvider(id).future);
+      const shown = {
+        'active',
+        'on-hold',
+        'completed',
+        'revoked',
+        'unknown',
+      };
+      const orders = {
+        'order',
+        'original-order',
+        'reflex-order',
+        'filler-order',
+        'instance-order',
+      };
+      final requests = [
+        for (final r in await _search<ServiceRequest>(
+          store,
+          'ServiceRequest',
+          {
+            'subject': ['Patient/$id'],
+          },
+        ))
+          if (shown.contains(r.status.valueString) &&
+              orders.contains(r.intent.valueString))
+            r,
+      ];
+      final tasks = await _search<Task>(store, 'Task', {
+        'patient': ['Patient/$id'],
+      });
+      const dead = {'cancelled', 'rejected', 'failed', 'entered-in-error'};
+      final progress = <String, Task>{};
+      DateTime when(Task t) =>
+          t.executionPeriod?.start?.valueDateTime ??
+          t.authoredOn?.valueDateTime ??
+          t.meta?.lastUpdated?.valueDateTime ??
+          DateTime.utc(0);
+      for (final t in tasks) {
+        if (dead.contains(t.status.valueString)) continue;
+        for (final key in {
+          for (final r in [...?t.basedOn, ?t.focus])
+            ?refKey(r.reference?.valueString),
+        }) {
+          final had = progress[key];
+          if (had == null || when(t).isAfter(when(had))) progress[key] = t;
+        }
+      }
+      final replacedBy = <String, ServiceRequest>{};
+      for (final r in requests) {
+        for (final old in r.replaces ?? <Reference>[]) {
+          final key = refKey(old.reference?.valueString);
+          if (key != null) replacedBy[key] = r;
+        }
+      }
+      final diets = [
+        for (final n in await _search<NutritionOrder>(
+          store,
+          'NutritionOrder',
+          {
+            'patient': ['Patient/$id'],
+          },
+        ))
+          if (shown.contains(n.status.valueString) &&
+              orders.contains(n.intent.valueString))
+            n,
+      ];
+      return (
+        services: [
+          for (final r in requests)
+            (
+              request: r,
+              group: orderGroup(r),
+              progress: progress['ServiceRequest/${r.id?.valueString}'],
+              replacedBy: replacedBy['ServiceRequest/${r.id?.valueString}'],
+            ),
+        ],
+        diets: diets,
+        medicines: await medicines,
+      );
+    });
+
+/// The group of an order by its category (SNOMED CT, bumblebee
+/// orders.fsh): tests, referrals, else care and nursing. A transfer
+/// referral (bumblebee-referral) is a referral.
+OrderGroup orderGroup(ServiceRequest r) {
+  final codes = {
+    for (final c in r.category ?? <CodeableConcept>[])
+      for (final cd in c.coding ?? <Coding>[])
+        if (cd.system?.valueString == 'http://snomed.info/sct')
+          cd.code?.valueString,
+  };
+  if (codes.intersection({'108252007', '363679005', '386053000'}).isNotEmpty) {
+    return OrderGroup.tests;
+  }
+  final referral = (r.meta?.profile ?? []).any(
+    (p) => (p.valueString ?? '').endsWith('/bumblebee-referral'),
+  );
+  if (referral || codes.intersection({'3457005', '410606002'}).isNotEmpty) {
+    return OrderGroup.referrals;
+  }
+  return OrderGroup.care;
+}

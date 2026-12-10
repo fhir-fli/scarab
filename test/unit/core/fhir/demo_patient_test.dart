@@ -38,6 +38,11 @@ void main() {
     expect(await count(store, 'MedicationAdministration'), 4);
     expect(await count(store, 'DocumentReference'), 7);
     expect(await count(store, 'Procedure'), 3);
+    // The prototype's orders: 8 care orders and a diet, 4 tests, 2
+    // referrals; where 4 of them have got to.
+    expect(await count(store, 'ServiceRequest'), 14);
+    expect(await count(store, 'NutritionOrder'), 1);
+    expect(await count(store, 'Task'), 4);
 
     final bp = await store.search(
       resourceType: 'Observation',

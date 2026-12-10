@@ -298,5 +298,21 @@
   "procDateUnknown": "Dat pa konnen",
   "procStatusUnknown": "estati pa konnen",
   "procAgeFrom": "a laj {age} oswa plis",
-  "procAgeTo": "a laj {age} oswa mwens"
+  "procAgeTo": "a laj {age} oswa mwens",
+  "ordCare": "Swen ak enfimyè",
+  "ordTests": "Egzamen",
+  "ordReferrals": "Referans",
+  "ordColOrder": "Lòd",
+  "ordColWhen": "Kilè",
+  "ordNone": "Okenn.",
+  "ordDiet": "Rejim",
+  "ordWhen": "{label, select, from{depi} due{pou} taken{pran} done{fèt} held{sispann} other{}} {time}",
+  "ordStatus": "{code, select, active{Aktif} ordered{Mande} requested{Mande} onhold{An atant} completed{Fèt} stopped{Sispann} unknown{Estati pa konnen} other{{code}}}",
+  "ordStoppedAt": "Sispann {time}",
+  "ordReplacedAt": "Ranplase {time}",
+  "ordDueAt": "pou {time}",
+  "ordTwice": "Mande de fwa",
+  "ordAlso": "tou: {others}",
+  "ordResultsInStudies": "Rezilta nan Etid",
+  "ordDosesInMedicines": "Dòz ak dènye fwa nan Medikaman"
 }

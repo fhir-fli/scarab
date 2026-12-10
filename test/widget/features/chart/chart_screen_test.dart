@@ -13,6 +13,7 @@ import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
+import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -72,6 +73,7 @@ void main() {
           'meds': MedicinesScreen,
           'notes': NotesScreen,
           'procedures': ProceduresScreen,
+          'orders': OrdersScreen,
         }[page.split('?').first]!,
       ),
       findsOneWidget,
@@ -1597,6 +1599,522 @@ void main() {
     expect(find.text('95 O₂'), findsOneWidget);
     expect(find.text('100.4 °F'), findsOneWidget);
     expect(find.text('95'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  String at(String iso) {
+    final t = DateTime.parse(iso).toLocal();
+    return '${DateFormat.MMMd('en').format(t)} '
+        '${DateFormat.Hm('en').format(t)}';
+  }
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the Orders of the fake patient at $width', (tester) async {
+      await open(tester, width, page: 'orders', height: 3600);
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      const osei = 'Dr. B. Osei';
+      // Each group newest first by the time shown, then by name: the
+      // order, its detail, when, the status, who ordered it when.
+      final care = [
+        (
+          'Clamp the left chest tube',
+          'at 10:00; unclamp and call the doctor if short of breath or SpO2 '
+              'below 92%',
+          l.ordWhen('from', at('2026-12-08T10:00:00-06:00')),
+          'Clamped at 10:00',
+          '$osei, ${at('2026-12-08T07:40:00-06:00')}',
+        ),
+        (
+          'Oxygen by nasal cannula',
+          'wean to room air, keep SpO2 94% or above',
+          l.ordWhen('from', at('2026-12-08T07:40:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-08T07:40:00-06:00')}',
+        ),
+        (
+          'Chest tube on water seal',
+          'check every 4 hours for swing and bubbling; record drainage',
+          l.ordWhen('from', at('2026-12-07T14:00:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-07T08:15:00-06:00')}',
+        ),
+        (
+          'Activity',
+          'walk with help; no lifting',
+          l.ordWhen('from', at('2026-12-07T08:15:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-07T08:15:00-06:00')}',
+        ),
+        (
+          'Observations',
+          'every 4 hours: HR, BP, RR, SpO2, temperature, pain',
+          l.ordWhen('from', at('2026-12-07T08:15:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-07T08:15:00-06:00')}',
+        ),
+        (
+          l.ordDiet,
+          'normal diet',
+          l.ordWhen('from', at('2026-12-06T11:00:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-06T11:00:00-06:00')}',
+        ),
+        (
+          'Incentive spirometer',
+          '10 times an hour while awake',
+          l.ordWhen('from', at('2026-12-06T11:00:00-06:00')),
+          l.ordStatus('active'),
+          '$osei, ${at('2026-12-06T11:00:00-06:00')}',
+        ),
+      ];
+      final cbcDue = DateTime.parse('2026-12-08T16:00:00-06:00').toLocal();
+      final xrayDue = DateTime.parse('2026-12-08T14:00:00-06:00').toLocal();
+      final tests = [
+        (
+          'CBC',
+          '',
+          l.ordWhen('due', at('2026-12-08T16:00:00-06:00')),
+          '${l.ordStatus('ordered')} — '
+              '${l.ordDueAt(DateFormat.Hm('en').format(cbcDue))}',
+          '',
+        ),
+        (
+          'Chest X-ray, portable, after clamping the chest tube',
+          '',
+          l.ordWhen('due', at('2026-12-08T14:00:00-06:00')),
+          '${l.ordStatus('ordered')} — '
+              '${l.ordDueAt(DateFormat.Hm('en').format(xrayDue))}',
+          '$osei, ${at('2026-12-08T07:40:00-06:00')}',
+        ),
+        (
+          'Urinalysis',
+          '',
+          l.ordWhen('taken', at('2026-12-06T09:05:00-06:00')),
+          'Collected — in lab',
+          '',
+        ),
+        (
+          'ECG, 12-lead',
+          '',
+          l.ordWhen('done', at('2026-12-06T08:25:00-06:00')),
+          'Cardiology read pending',
+          '',
+        ),
+      ];
+      final referrals = [
+        (
+          'Physiotherapy',
+          'chest physiotherapy and mobilising after rib fractures',
+          l.ordWhen('from', at('2026-12-08T07:40:00-06:00')),
+          '${l.ordStatus('requested')} · to see today',
+          '$osei, ${at('2026-12-08T07:40:00-06:00')}',
+        ),
+        (
+          'Social work',
+          'no way home on discharge; lives 2 hours away',
+          l.ordWhen('from', at('2026-12-07T09:00:00-06:00')),
+          l.ordStatus('requested'),
+          '$osei, ${at('2026-12-07T09:00:00-06:00')}',
+        ),
+      ];
+      Finder row(String name) => find.text(name, findRichText: true);
+      final all = [...care, ...tests, ...referrals];
+      final tops = [for (final r in all) y(row(r.$1))];
+      for (final (name, detail, time, status, by) in all) {
+        expect(row(name), findsOneWidget, reason: name);
+        if (detail.isNotEmpty) expect(find.text(detail), findsOneWidget);
+        // Each row's own when, status and who: inside this row, before the
+        // next one starts; when and status level with the name on a wide
+        // page.
+        final top = y(row(name));
+        final next = [
+          for (final t in tops)
+            if (t > top) t,
+          y(find.text(l.ordTests)),
+          y(find.text(l.menuMeds).last),
+          y(find.text(l.ordReferrals)),
+          double.infinity,
+        ].where((t) => t > top).reduce((a, b) => a < b ? a : b);
+        bool inRow(Finder f, {bool level = false}) => f.evaluate().any((e) {
+          final d = tester.getTopLeft(find.byWidget(e.widget)).dy;
+          return d > top - 4 && d < (level ? top + 4 : next);
+        });
+        final wide = width >= 600;
+        expect(inRow(find.text(time), level: wide), isTrue, reason: time);
+        expect(inRow(find.text(status), level: wide), isTrue, reason: status);
+        if (by.isNotEmpty) {
+          expect(inRow(find.text(by)), isTrue, reason: by);
+        }
+        if (width >= 600) {
+          // When beside the order; status beside when.
+          expect(
+            tester.getTopLeft(find.text(time).first).dx,
+            greaterThan(tester.getTopRight(row(name)).dx),
+          );
+        }
+      }
+      final bands = [l.ordCare, l.ordTests, l.menuMeds, l.ordReferrals];
+      final names = [
+        for (final g in [care, tests]) ...g.map((r) => r.$1),
+      ];
+      final order = [
+        y(find.text(bands[0])),
+        for (final n in names.take(care.length)) y(row(n)),
+        y(find.text(bands[1])),
+        for (final n in names.skip(care.length)) y(row(n)),
+        y(find.text(bands[2]).last),
+        y(find.text(bands[3])),
+        for (final r in referrals) y(row(r.$1)),
+      ];
+      expect(order, orderedEquals([...order]..sort()));
+      // Medicines: the Medicines page's 7 orders, name and dose together.
+      for (final m in [
+        'morphine 2.5 mg',
+        'amlodipine 5 mg',
+        'enoxaparin 40 mg',
+        'senna 15 mg',
+        'ibuprofen 400 mg',
+      ]) {
+        expect(
+          find.text(m.replaceAll(' ', ' '), findRichText: true),
+          findsNothing,
+        );
+        expect(
+          find.textContaining(m.replaceAll(' ', ' '), findRichText: true),
+          findsOneWidget,
+          reason: m,
+        );
+      }
+      expect(
+        find.textContaining('paracetamol 1 g', findRichText: true),
+        findsNWidgets(2),
+      );
+      // The held medicine stays in Current, with why and when to restart.
+      expect(find.text(l.medStatus('onhold')), findsOneWidget);
+      expect(
+        find.text('on enoxaparin; restart when enoxaparin stops'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l.ordWhen('held', at('2026-12-07T08:15:00-06:00'))),
+        findsOneWidget,
+      );
+      // Paracetamol by mouth and into the vein: each row names the other.
+      expect(find.text(l.ordTwice), findsNWidgets(2));
+      expect(
+        find.textContaining(
+          l.ordAlso(
+            'paracetamol 1 g intravenous every 6 hours when required, '
+            'Dr. K. Boateng, ${at('2026-12-07T23:10:00-06:00')}',
+          ),
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          l.ordAlso(
+            'paracetamol 1 g oral every 6 hours, '
+            '$osei, ${at('2026-12-06T11:00:00-06:00')}',
+          ),
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.ordNone), findsNothing);
+
+      // Past: the replaced and the stopped orders; nothing else.
+      await tester.tap(find.text(l.medPast));
+      await tester.pump();
+      expect(row('Observations'), findsOneWidget);
+      expect(
+        find.text(l.ordReplacedAt(at('2026-12-07T08:15:00-06:00'))),
+        findsOneWidget,
+      );
+      expect(row('Chest tube to suction'), findsOneWidget);
+      expect(
+        find.text(l.ordStoppedAt(at('2026-12-07T14:00:00-06:00'))),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Dr. A. Mensah, ${at('2026-12-06T10:15:00-06:00')}'),
+        findsOneWidget,
+      );
+      expect(find.text(l.ordNone), findsNWidgets(3));
+      expect(find.text(l.ordResultsInStudies), findsNothing);
+      expect(row('Clamp the left chest tube'), findsNothing);
+
+      // The link to Medicines opens it, marked in the menu.
+      await tester.tap(find.text(l.ordDosesInMedicines));
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.byType(MedicinesScreen), findsOneWidget);
+      if (width >= 600) expect(marked(tester, l.menuMeds), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Results in Studies opens Studies', (tester) async {
+    await open(tester, 1440, page: 'orders', height: 3600);
+    await tester.tap(find.text(l.ordResultsInStudies));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+    }
+    expect(find.byType(OrdersScreen), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(NotBuiltScreen),
+        matching: find.text(l.menuStudies),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('what Orders shows and what it does not', (tester) async {
+    const pid = 'p1';
+    final patient = Reference(reference: FhirString('Patient/$pid'));
+    CodeableConcept sct(String code) => CodeableConcept(
+      coding: [
+        Coding(
+          system: FhirUri('http://snomed.info/sct'),
+          code: FhirCode(code),
+        ),
+      ],
+    );
+    ServiceRequest sr(
+      String id, {
+      String status = 'active',
+      String intent = 'order',
+      String? category = '9632001',
+      String? name,
+      String? authored,
+      String? occurrence,
+      Period? period,
+      List<String>? replaces,
+      String? profile,
+    }) => ServiceRequest(
+      id: FhirString(id),
+      meta: profile == null
+          ? null
+          : FhirMeta(profile: [FhirCanonical(profile)]),
+      status: RequestStatus(status),
+      intent: RequestIntent(intent),
+      category: category == null ? null : [sct(category)],
+      code: CodeableConcept(text: FhirString(name ?? 'Order $id')),
+      subject: patient,
+      authoredOn: authored == null ? null : FhirDateTime.fromString(authored),
+      occurrenceX: occurrence != null
+          ? FhirDateTime.fromString(occurrence)
+          : period,
+      replaces: [
+        for (final r in replaces ?? <String>[])
+          Reference(reference: FhirString('ServiceRequest/$r')),
+      ],
+    );
+    Task task(
+      String id,
+      String order, {
+      String status = 'in-progress',
+      String? words,
+      String? start,
+      bool focusOnly = false,
+    }) => Task(
+      id: FhirString(id),
+      status: TaskStatus(status),
+      intent: TaskIntent('order'),
+      businessStatus: words == null
+          ? null
+          : CodeableConcept(text: FhirString(words)),
+      basedOn: focusOnly
+          ? null
+          : [Reference(reference: FhirString('ServiceRequest/$order'))],
+      focus: focusOnly
+          ? Reference(reference: FhirString('ServiceRequest/$order'))
+          : null,
+      for_: patient,
+      executionPeriod: start == null
+          ? null
+          : Period(start: FhirDateTime.fromString(start)),
+    );
+    await open(
+      tester,
+      1440,
+      page: 'orders',
+      height: 2400,
+      patientId: pid,
+      seed: [
+        buildPatient(id: pid),
+        // Not orders: a plan, a draft, one entered in error.
+        sr('plan', intent: 'plan', name: 'A plan'),
+        sr('draft', status: 'draft', name: 'A draft'),
+        sr('err', status: 'entered-in-error', name: 'An error'),
+        // Care, newest first, undated last; the same name twice.
+        sr('c1', name: 'Turn every 2 hours', authored: '2026-12-01T10:00:00Z'),
+        sr('c2', name: 'turn every 2 hours', authored: '2026-12-03T10:00:00Z'),
+        sr('c3', name: 'Undated B'),
+        sr('c4', name: 'Undated A'),
+        sr('hold', status: 'on-hold', name: 'Held order'),
+        sr('odd', status: 'unknown', name: 'Odd order'),
+        // Past: stopped with no end, replaced, done.
+        sr('stop', status: 'revoked', name: 'Stopped order'),
+        sr('old', status: 'revoked', name: 'Old order'),
+        sr(
+          'new',
+          name: 'New order',
+          authored: '2026-12-02T09:00:00Z',
+          replaces: ['old'],
+        ),
+        sr('done', status: 'completed', name: 'Done order'),
+        // Tests: the newest live progress wins; a cancelled one is not
+        // read; progress may point by focus alone.
+        sr('lab', category: '108252007', name: 'Lab test'),
+        task('t1', 'lab', words: 'Older words', start: '2026-12-01T08:00:00Z'),
+        task('t2', 'lab', words: 'Newer words', start: '2026-12-02T08:00:00Z'),
+        task(
+          't3',
+          'lab',
+          status: 'cancelled',
+          words: 'Cancelled words',
+          start: '2026-12-05T08:00:00Z',
+        ),
+        sr('img', category: '363679005', name: 'Imaging test'),
+        task(
+          't4',
+          'img',
+          status: 'completed',
+          words: 'Read pending',
+          start: '2026-12-04T08:00:00Z',
+          focusOnly: true,
+        ),
+        // Referrals: by category, or by the transfer profile.
+        sr('soc', category: '410606002', name: 'Social service'),
+        sr(
+          'xfer',
+          category: null,
+          name: 'Transfer',
+          profile: 'http://fhirfli.dev/bumblebee/StructureDefinition/bumblebee-referral',
+        ),
+        // Not diet orders: a plan and a draft.
+        for (final (id, status, intent) in [
+          ('dplan', 'active', 'plan'),
+          ('ddraft', 'draft', 'order'),
+        ])
+          NutritionOrder(
+            id: FhirString(id),
+            status: RequestStatus(status),
+            intent: RequestIntent(intent),
+            patient: patient,
+            dateTime: FhirDateTime.fromString('2026-12-01T10:00:00Z'),
+            oralDiet: NutritionOrderOralDiet(
+              type: [CodeableConcept(text: FhirString('Diet $id'))],
+            ),
+          ),
+        // A medicine held after it was started: its time is when it was
+        // held, not its first dose.
+        MedicationRequest(
+          id: FhirString('mheld'),
+          status: MedicationRequestStatus('on-hold'),
+          intent: MedicationRequestIntent('order'),
+          medicationX: CodeableConcept(text: FhirString('Heldamine')),
+          subject: patient,
+          authoredOn: FhirDateTime.fromString('2026-12-03T07:00:00Z'),
+          dosageInstruction: [
+            Dosage(
+              timing: Timing(
+                repeat: TimingRepeat(
+                  boundsX: Period(
+                    start: FhirDateTime.fromString('2026-11-30T07:00:00Z'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        NutritionOrder(
+          id: FhirString('diet'),
+          status: RequestStatus('revoked'),
+          intent: RequestIntent('order'),
+          patient: patient,
+          dateTime: FhirDateTime.fromString('2026-12-01T10:00:00Z'),
+          oralDiet: NutritionOrderOralDiet(
+            type: [CodeableConcept(text: FhirString('Soft'))],
+            instruction: FhirString('no nuts'),
+          ),
+        ),
+      ],
+    );
+    double y(String name) =>
+        tester.getTopLeft(find.text(name, findRichText: true)).dy;
+    expect(
+      find.text(l.ordWhen('held', at('2026-12-03T07:00:00Z'))),
+      findsOneWidget,
+    );
+    for (final n in [
+      'A plan',
+      'A draft',
+      'An error',
+      'Diet dplan',
+      'Diet ddraft',
+    ]) {
+      expect(find.text(n, findRichText: true), findsNothing);
+    }
+    final care = [
+      'turn every 2 hours',
+      'New order',
+      'Turn every 2 hours',
+      'Held order',
+      'Odd order',
+      'Undated A',
+      'Undated B',
+    ];
+    final ys = [for (final n in care) y(n)];
+    expect(ys, orderedEquals([...ys]..sort()));
+    expect(find.text(l.ordTwice), findsNWidgets(2));
+    expect(
+      find.textContaining(
+        l.ordAlso('Turn every 2 hours, ${at('2026-12-01T10:00:00Z')}'),
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l.ordStatus('onhold')), findsOneWidget);
+    expect(find.text(l.ordStatus('unknown')), findsOneWidget);
+    expect(find.text('Newer words'), findsOneWidget);
+    expect(
+      find.text(l.ordWhen('taken', at('2026-12-02T08:00:00Z'))),
+      findsOneWidget,
+    );
+    expect(find.text('Older words'), findsNothing);
+    expect(find.text('Cancelled words'), findsNothing);
+    expect(find.text('Read pending'), findsOneWidget);
+    expect(
+      find.text(l.ordWhen('done', at('2026-12-04T08:00:00Z'))),
+      findsOneWidget,
+    );
+    // An order with nothing dated shows a dash.
+    expect(find.text('—'), findsWidgets);
+    final refs = y(l.ordReferrals);
+    expect(y('Social service'), greaterThan(refs));
+    expect(y('Transfer'), greaterThan(refs));
+    expect(y('Lab test'), lessThan(refs));
+    for (final n in ['Stopped order', 'Old order', 'Done order', 'Soft']) {
+      expect(find.text(n, findRichText: true), findsNothing);
+    }
+
+    await tester.tap(find.text(l.medPast));
+    await tester.pump();
+    expect(find.text(l.ordStatus('stopped')), findsNWidgets(2));
+    expect(
+      find.text(l.ordReplacedAt(at('2026-12-02T09:00:00Z'))),
+      findsOneWidget,
+    );
+    expect(find.text(l.ordStatus('completed')), findsOneWidget);
+    expect(find.text('Soft; no nuts'), findsOneWidget);
+    expect(find.text('New order', findRichText: true), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

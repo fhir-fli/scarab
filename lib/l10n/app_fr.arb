@@ -298,5 +298,21 @@
   "procDateUnknown": "Date inconnue",
   "procStatusUnknown": "statut inconnu",
   "procAgeFrom": "à {age} ans ou plus",
-  "procAgeTo": "à {age} ans ou moins"
+  "procAgeTo": "à {age} ans ou moins",
+  "ordCare": "Soins et soins infirmiers",
+  "ordTests": "Examens",
+  "ordReferrals": "Orientations",
+  "ordColOrder": "Prescription",
+  "ordColWhen": "Quand",
+  "ordNone": "Aucune.",
+  "ordDiet": "Régime",
+  "ordWhen": "{label, select, from{depuis} due{prévu} taken{prélevé} done{fait} held{suspendu} other{}} {time}",
+  "ordStatus": "{code, select, active{Active} ordered{Prescrit} requested{Demandée} onhold{En attente} completed{Fait} stopped{Arrêté} unknown{Statut inconnu} other{{code}}}",
+  "ordStoppedAt": "Arrêté {time}",
+  "ordReplacedAt": "Remplacé {time}",
+  "ordDueAt": "prévu à {time}",
+  "ordTwice": "Prescrit deux fois",
+  "ordAlso": "aussi : {others}",
+  "ordResultsInStudies": "Résultats dans Examens",
+  "ordDosesInMedicines": "Doses et dernière prise dans Médicaments"
 }

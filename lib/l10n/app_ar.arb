@@ -298,5 +298,21 @@
   "procDateUnknown": "التاريخ غير معروف",
   "procStatusUnknown": "الحالة غير معروفة",
   "procAgeFrom": "في سن {age} أو أكبر",
-  "procAgeTo": "في سن {age} أو أصغر"
+  "procAgeTo": "في سن {age} أو أصغر",
+  "ordCare": "الرعاية والتمريض",
+  "ordTests": "الفحوصات",
+  "ordReferrals": "الإحالات",
+  "ordColOrder": "الطلب",
+  "ordColWhen": "متى",
+  "ordNone": "لا شيء.",
+  "ordDiet": "النظام الغذائي",
+  "ordWhen": "{label, select, from{من} due{موعده} taken{أُخذت} done{أُجريت} held{أُوقف} other{}} {time}",
+  "ordStatus": "{code, select, active{نشط} ordered{مطلوب} requested{مطلوبة} onhold{معلّق} completed{تم} stopped{أُوقف} unknown{الحالة غير معروفة} other{{code}}}",
+  "ordStoppedAt": "أُوقف {time}",
+  "ordReplacedAt": "استُبدل {time}",
+  "ordDueAt": "موعده {time}",
+  "ordTwice": "طُلب مرتين",
+  "ordAlso": "أيضًا: {others}",
+  "ordResultsInStudies": "النتائج في الدراسات",
+  "ordDosesInMedicines": "الجرعات وآخر إعطاء في الأدوية"
 }

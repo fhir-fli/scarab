@@ -149,6 +149,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
       MedicinesRoute.name => ChartSection.meds,
       NotesRoute.name => ChartSection.notes,
       ProceduresRoute.name => ChartSection.procedures,
+      OrdersRoute.name => ChartSection.orders,
       _ => ChartSection.values.asNameMap()[current.params.optString('section')],
     };
     if (s != null && s != _section) setState(() => _section = s);
@@ -165,6 +166,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           ChartSection.meds => MedicinesRoute(),
           ChartSection.notes => NotesRoute(noteId: note),
           ChartSection.procedures => ProceduresRoute(),
+          ChartSection.orders => OrdersRoute(),
           _ => NotBuiltRoute(section: s.name),
         },
       ),
