@@ -334,7 +334,5 @@
   "snDomain": "{domain, select, living{Vivienda} food{Alimentación} transport{Transporte} utilities{Servicios básicos} safety{Seguridad} other{{domain}}}",
   "snVerdict": "{verdict, select, need{Necesidad} noNeed{Sin necesidad} declined{No quiso responder} other{{verdict}}}",
   "snAsked": "preguntado {date}",
-  "snScore": "Puntuación {score} de 20",
-  "demName": "Nombre",
-  "snScoreSoFar": "Puntuación hasta ahora {score} (no se respondieron todas las preguntas)"
+  "demName": "Nombre"
 }

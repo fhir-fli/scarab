@@ -271,8 +271,8 @@ class _Demographics extends StatelessWidget {
   ], ', ');
 }
 
-/// One row per AHC domain, in the tool's order, then any other social
-/// need recorded.
+/// One row per area, each the clinician's newest call on it, then any
+/// other social need recorded.
 class _Needs extends StatelessWidget {
   const _Needs(this.needs);
 
@@ -295,9 +295,9 @@ class _Needs extends StatelessWidget {
               _Verdict(need.verdict, _said(l, need)),
               switch (writtenTime(
                 l,
-                need.answers.first.effectiveDateTime ??
-                    need.answers.first.effectiveInstant ??
-                    need.answers.first.effectivePeriod?.start,
+                need.assessment.effectiveDateTime ??
+                    need.assessment.effectiveInstant ??
+                    need.assessment.effectivePeriod?.start,
               )) {
                 '' => null,
                 final date => l.snAsked(date),
@@ -310,31 +310,19 @@ class _Needs extends StatelessWidget {
     );
   }
 
-  /// What to read beside the verdict: the need as recorded; else the safety
-  /// score; else the answers given; none given, the reason recorded.
+  /// What to read beside the verdict: the clinician's words; else, for a
+  /// need, the social need recorded from it; with no verdict, why not.
   static String _said(AppLocalizations l, SocialNeed n) {
-    if (n.concerns.isNotEmpty) {
+    final a = n.assessment;
+    final words = [
+      for (final note in a.note ?? <Annotation>[]) note.text.valueString ?? '',
+    ].where((s) => s.isNotEmpty);
+    if (words.isNotEmpty) return words.join('; ');
+    if (n.verdict == NeedVerdict.need) {
       return n.concerns.map((c) => c.code?.display ?? '').join('; ');
     }
-    if (n.score case final s?) {
-      // A whole number as one (a total written 12.0 reads 12).
-      final w = s == s.roundToDouble() ? '${s.round()}' : '$s';
-      return n.scoreSoFar ? l.snScoreSoFar(w) : l.snScore(w);
-    }
-    if (n.verdict == NeedVerdict.declined) return '';
-    // The answers given; none given, why not.
-    final given = n.answers.where((o) => o.valueX != null);
-    return [
-      if (given.isEmpty)
-        for (final o in n.answers) o.dataAbsentReason?.display ?? ''
-      else
-        for (final o in given)
-          switch (o.valueX) {
-            final CodeableConcept c => c.display,
-            final PrimitiveType p => p.valueString ?? '',
-            _ => '',
-          },
-    ].where((s) => s.isNotEmpty).join('; ');
+    if (n.verdict == null) return a.dataAbsentReason?.display ?? '';
+    return '';
   }
 }
 

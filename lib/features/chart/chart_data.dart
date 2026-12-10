@@ -925,98 +925,40 @@ FhirDateTime? statusChanged(MedicationRequest o) => [
       e.valueX! as FhirDateTime,
 ].firstOrNull;
 
-/// The five core domains of the CMS Accountable Health Communities (AHC)
-/// health-related social needs screening tool, in its order.
+/// The areas of the Social needs card, in its order (visit-v44): the five
+/// core domains of the CMS Accountable Health Communities screening tool.
 enum NeedDomain { living, food, transport, utilities, safety }
 
-/// What the answers to one domain say. Null in a [SocialNeed]: answered,
-/// but the answers decide nothing (an answer as words only, a safety
-/// screen part asked).
+/// The clinician's call on one area.
 enum NeedVerdict { need, noNeed, declined }
 
-/// One domain of the Social needs card: the standing answers, newest first;
-/// the active social needs recorded from them; and, for safety, the HITS
-/// score.
+/// The SNOMED CT finding each area's assessment is about (all active on
+/// tx.fhir.org 2026-12-10). True means the finding is present: a need.
+const Map<NeedDomain, String> needFinding = {
+  NeedDomain.living: '1156191002', // Housing instability
+  NeedDomain.food: '733423003', // Food insecurity
+  NeedDomain.transport: '713458007', // Lack of access to transportation
+  NeedDomain.utilities: '1354853004', // Household energy poverty
+  NeedDomain.safety: '65108000', // At increased risk for violence
+};
+
+/// One area of the Social needs card: the clinician's newest assessment
+/// (an SDOHCC Observation Assessment, HL7 SDOH Clinical Care 2.2.0), what
+/// it says, and the current social needs recorded from it.
 typedef SocialNeed = ({
   NeedVerdict? verdict,
-  List<Observation> answers,
+  Observation assessment,
   List<Condition> concerns,
-  num? score,
-  bool scoreSoFar,
 });
 
-/// The Social needs card: each domain asked (one not asked is absent), and
-/// the active social needs not drawn from any answer.
+/// The Social needs card: each area assessed (one not assessed is
+/// absent), and the current social needs drawn from no assessment.
 typedef SocialNeeds = ({
   Map<NeedDomain, SocialNeed> domains,
   List<Condition> other,
 });
 
-/// The core questions of the AHC tool (CMS, "AHC HRSN Screening Tool Core
-/// Questions", questions 1–10) by LOINC code (panel 96777-8; codes looked
-/// up on tx.fhir.org 2026-12-10).
-const Map<String, NeedDomain> _ahcItems = {
-  '71802-3': NeedDomain.living,
-  '96778-6': NeedDomain.living,
-  '88122-7': NeedDomain.food,
-  '88123-5': NeedDomain.food,
-  '93030-5': NeedDomain.transport,
-  '96779-4': NeedDomain.utilities,
-  '95618-5': NeedDomain.safety,
-  '95617-7': NeedDomain.safety,
-  '95616-9': NeedDomain.safety,
-  '95615-1': NeedDomain.safety,
-  '95614-4': NeedDomain.safety,
-};
-
-/// The answers the tool underlines ("If someone chooses the underlined
-/// answers, they might have an unmet health-related social need", CMS
-/// tool page 3, verbatim, read 2026-12-10), as LOINC answer codes.
-/// Question 2 (96778-6) underlines every answer but None of the above.
-const Map<String, Set<String>> _ahcPositive = {
-  '71802-3': {'LA31994-9', 'LA31995-6'},
-  '96778-6': {
-    'LA31996-4',
-    'LA28580-1',
-    'LA31997-2',
-    'LA31998-0',
-    'LA31999-8',
-    'LA32000-4',
-    'LA32001-2',
-  },
-  '88122-7': {'LA28397-0', 'LA6729-3'},
-  '88123-5': {'LA28397-0', 'LA6729-3'},
-  '93030-5': {'LA33-6'},
-  '96779-4': {'LA33-6', 'LA32002-0'},
-};
-
-/// The tool's answers it does not underline. Any other answer (another
-/// tool's answer list asks some of the same questions) decides nothing.
-const Map<String, Set<String>> _ahcNegative = {
-  '71802-3': {'LA31993-1'},
-  '96778-6': {'LA9-3'},
-  '88122-7': {'LA28398-8'},
-  '88123-5': {'LA28398-8'},
-  '93030-5': {'LA32-8'},
-  '96779-4': {'LA32-8'},
-};
-
-/// The safety questions (HITS) and each answer's number, Never (1) to
-/// Frequently (5); the total is 95614-4. "A score of 11 or more … shows
-/// that the person might not be safe" (CMS tool page 5, verbatim, read
-/// 2026-12-10).
-const Set<String> _hitsItems = {'95618-5', '95617-7', '95616-9', '95615-1'};
-const Map<String, int> _hitsPoints = {
-  'LA6270-8': 1,
-  'LA10066-1': 2,
-  'LA10082-8': 3,
-  'LA16644-9': 4,
-  'LA6482-9': 5,
-};
-const _hitsNeed = 11;
-const _hitsMost = 5;
-
-const _absent = 'http://terminology.hl7.org/CodeSystem/data-absent-reason';
+const _snomed = 'http://snomed.info/sct';
 
 final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
     FutureProvider.autoDispose.family<SocialNeeds, String>((ref, id) async {
@@ -1025,27 +967,10 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
       final found = {
         for (final o in await _search<Observation>(store, 'Observation', {
           'subject': subject,
-          'code': [_ahcItems.keys.map((c) => 'http://loinc.org|$c').join(',')],
+          'code': [needFinding.values.map((c) => '$_snomed|$c').join(',')],
         }))
-          // One with neither a value nor a reason for none only groups
-          // the answers of a choose-all question (US Core 6.1.0
-          // screening-assessment: such an observation "should not have a
-          // value", verbatim, read 2026-12-10): not an answer.
-          if (_stands(o) && (o.valueX != null || o.dataAbsentReason != null))
-            o.id?.valueString: o,
+          if (_stands(o)) o.id?.valueString: o,
       }.values.toList()..sort(_newestFirst);
-      // The newest answers to each question stand: all of them when asked
-      // at the same time, as a choose-all-that-apply question records one
-      // answer each (US Core 6.1.0 multi-select examples).
-      final byItem = <String, List<Observation>>{};
-      for (final o in found) {
-        final item = _loinc(o.code).where(_ahcItems.containsKey).firstOrNull;
-        if (item == null) continue;
-        final kept = byItem.putIfAbsent(item, () => []);
-        if (kept.isEmpty || _effective(kept.first) == _effective(o)) {
-          kept.add(o);
-        }
-      }
       final concerns = [
         for (final c in await _search<Condition>(store, 'Condition', {
           'subject': subject,
@@ -1058,36 +983,17 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
       final domains = <NeedDomain, SocialNeed>{};
       final linked = <Condition>{};
       for (final domain in NeedDomain.values) {
-        final items = {
-          for (final MapEntry(:key, :value) in byItem.entries)
-            if (_ahcItems[key] == domain) key: value,
-        };
-        if (items.isEmpty) continue;
-        // One screening: the answers given within a day before the
-        // domain's newest answer, by the clock, whatever the time zone
-        // written. A question last answered before that was not asked
-        // this time. (A day is our choice: the tool gives no rule.)
-        final newest = items.values
-            .map((a) => _effective(a.first))
-            .reduce((a, b) => a.isAfter(b) ? a : b);
-        items.removeWhere(
-          (_, a) => newest.difference(_effective(a.first)) >= _screening,
+        bool about(Observation o) => (o.code.coding ?? []).any(
+          (x) =>
+              x.system?.valueString == _snomed &&
+              x.code?.valueString == needFinding[domain],
         );
-        // Newest first; asked together, in the tool's order.
-        final order = _ahcItems.keys.toList();
-        int asked(Observation o) =>
-            order.indexOf(_loinc(o.code).firstWhere(order.contains));
-        final answers = items.values.expand((a) => a).toList()
-          ..sort((a, b) {
-            final t = _effective(b).compareTo(_effective(a));
-            if (t != 0) return t;
-            final q = asked(a).compareTo(asked(b));
-            return q != 0 ? q : _newestFirst(a, b);
-          });
-        final refs = {
-          for (final o in answers) 'Observation/${o.id?.valueString}',
-        };
-        final mine = [
+        final mine = found.where(about).toList();
+        if (mine.isEmpty) continue;
+        // A social need recorded from any assessment of this area belongs
+        // to it; its words show while the newest says Need.
+        final refs = {for (final o in mine) 'Observation/${o.id?.valueString}'};
+        final from = [
           for (final c in concerns)
             if ((c.evidence ?? []).any(
               (e) => (e.detail ?? []).any(
@@ -1096,16 +1002,12 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
             ))
               c,
         ];
-        linked.addAll(mine);
-        final (verdict, score, soFar) = domain == NeedDomain.safety
-            ? _safety(items)
-            : (_verdict(domain, items), null, false);
+        linked.addAll(from);
+        final newest = mine.first;
         domains[domain] = (
-          verdict: mine.isNotEmpty ? NeedVerdict.need : verdict,
-          answers: answers,
-          concerns: mine,
-          score: score,
-          scoreSoFar: soFar,
+          verdict: _verdict(newest),
+          assessment: newest,
+          concerns: from,
         );
       }
       return (
@@ -1116,9 +1018,6 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
         ],
       );
     });
-
-/// How far apart the answers of one screening may be.
-const _screening = Duration(days: 1);
 
 /// A social need: a Condition with US Core's sdoh category. The Social
 /// needs card shows the current ones; Overview does not.
@@ -1131,101 +1030,18 @@ bool isSocialNeed(Condition c) => (c.category ?? []).any(
   ),
 );
 
-/// The LOINC codes of [c].
-Iterable<String> _loinc(CodeableConcept? c) => [
-  for (final x in c?.coding ?? <Coding>[])
-    if (x.system?.valueString == 'http://loinc.org') ?x.code?.valueString,
-];
-
-/// Need when any answer is underlined. No need only when every question
-/// of the domain was answered and none with an underlined answer: one
-/// left unanswered could be the need. Declined when nothing was answered
-/// and the person declined (data-absent-reason asked-declined). Anything
-/// else decides nothing.
-NeedVerdict? _verdict(NeedDomain domain, Map<String, List<Observation>> items) {
-  Set<String> codes(Observation o) => o.valueX is CodeableConcept
-      ? _loinc(o.valueX! as CodeableConcept).toSet()
-      : const {};
-  bool underlined(String item, Observation o) =>
-      codes(o).intersection(_ahcPositive[item] ?? const {}).isNotEmpty;
-  bool notUnderlined(String item, Observation o) =>
-      codes(o).intersection(_ahcNegative[item] ?? const {}).isNotEmpty;
-  if (items.entries.any((e) => e.value.any((o) => underlined(e.key, o)))) {
-    return NeedVerdict.need;
-  }
-  final questions = [
-    for (final MapEntry(:key, :value) in _ahcItems.entries)
-      if (value == domain) key,
-  ];
-  if (questions.every(
-    (q) =>
-        (items[q] ?? []).isNotEmpty &&
-        items[q]!.every((o) => notUnderlined(q, o)),
-  )) {
-    return NeedVerdict.noNeed;
-  }
-  final asked = items.values.expand((a) => a);
-  final declined =
-      asked.every((o) => o.valueX == null) &&
-      asked.any(
-        (o) => (o.dataAbsentReason?.coding ?? []).any(
-          (c) =>
-              c.system?.valueString == _absent &&
-              c.code?.valueString == 'asked-declined',
-        ),
-      );
-  return declined ? NeedVerdict.declined : null;
-}
-
-/// Safety by the HITS score: the sum of the four answers ("the numerical
-/// values for answers to questions 7-10 are added", CMS tool page 5,
-/// verbatim, read 2026-12-10); with not all four answered, the total
-/// when recorded. Part answered: need once the sum reaches 11; no need when
-/// it cannot reach 11 even if every question left were answered
-/// Frequently (5). Nothing answered: declined, or nothing decided.
-(NeedVerdict?, num?, bool) _safety(Map<String, List<Observation>> items) {
-  var sum = 0;
-  var scored = 0;
-  for (final item in _hitsItems) {
-    final value = items[item]?.first.valueX;
-    final n = value is CodeableConcept
-        ? _loinc(value).map((c) => _hitsPoints[c]).nonNulls.firstOrNull
-        : null;
-    if (n != null) {
-      sum += n;
-      scored++;
-    }
-  }
-  final left = _hitsItems.length - scored;
-  if (left == 0) {
-    return (
-      sum >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
-      sum,
-      false,
-    );
-  }
-  // Not all four answered: the total, if one was recorded.
-  final total = items['95614-4']?.first;
-  final points = switch (total?.valueX) {
-    final Quantity q => q.value?.valueNum,
-    final FhirInteger i => i.valueNum,
-    _ => null,
-  };
-  if (points != null) {
-    return (
-      points >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
-      points,
-      false,
-    );
-  }
-  // Part answered: the sum so far.
-  if (sum >= _hitsNeed) return (NeedVerdict.need, sum, true);
-  if (sum + left * _hitsMost < _hitsNeed) {
-    return (NeedVerdict.noNeed, sum, true);
-  }
-  final asked = items.values.expand((a) => a);
-  if (asked.every((o) => o.valueX == null)) {
-    return (_verdict(NeedDomain.safety, items), null, false);
-  }
-  return (null, scored == 0 ? null : sum, true);
-}
+/// True: Need. False: No need. No value, the person declined
+/// (data-absent-reason asked-declined): Declined. Anything else: none.
+NeedVerdict? _verdict(Observation o) => switch (o.valueX) {
+  FhirBoolean(valueBoolean: true) => NeedVerdict.need,
+  FhirBoolean(valueBoolean: false) => NeedVerdict.noNeed,
+  null
+      when (o.dataAbsentReason?.coding ?? []).any(
+        (c) =>
+            c.system?.valueString ==
+                'http://terminology.hl7.org/CodeSystem/data-absent-reason' &&
+            c.code?.valueString == 'asked-declined',
+      ) =>
+    NeedVerdict.declined,
+  _ => null,
+};

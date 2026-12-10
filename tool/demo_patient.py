@@ -398,44 +398,43 @@ for m in MEDS:
             context=ENC, effectiveDateTime=when(m['last']), request=ref('MedicationRequest', key),
             dosage={'route': d['route'], 'dose': d['doseAndRate'][0]['doseQuantity']}))
 
-# Social needs (the prototype's SN): one AHC screening answer per question
-# asked, as US Core 6.1.0's screening examples; the transportation need in
-# its own words as a health concern pointing at its answer. The prototype
-# gives a day only, so the date is a day. Its "Has a steady place to live"
-# is answer LA31993-1, kept in the tool's words; the tool's second living
-# question (problems with the place) is answered None of the above, as
-# "No need" needs both answered. Food, utilities and safety were not
-# asked: no record.
+# Social needs (the prototype's SN): the clinician's call on each area,
+# one SDOHCC Observation Assessment each (HL7 SDOH Clinical Care 2.3.0,
+# as its TransportTooExpensive example): US Core category sdoh and the
+# area's SDOH category, a SNOMED CT finding, true for a need and false for
+# none, the clinician's words in a note. The prototype names no clinician,
+# so no performer. The transportation need in its own words as a health
+# concern pointing at the assessment. Food, utilities and safety were not
+# assessed: no record.
 SDOH = {'coding': [{'system': 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
                     'code': 'sdoh', 'display': 'SDOH'}]}
+SDOHCC = 'http://hl7.org/fhir/us/sdoh-clinicalcare/'
 P('', "['food','Food',null,'','']")
 P('', "['utilities','Utilities',null,'','']")
 P('', "['safety','Safety',null,'','']")
 
 
-def answer(key, question, name, value, day, shown):
-    P(value[1], shown)
-    return rec('Observation', key, 'bumblebee-screening-answer', status='final',
-               category=[SDOH, {'coding': [{
-                   'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
-                   'code': 'survey', 'display': 'Survey'}]}],
-               code=loinc((question, name)), subject=PT,
-               effectiveDateTime=f'2026-12-{day:02d}', performer=[PT],
-               valueCodeableConcept={'coding': [{'system': LOINC, 'code': value[0], 'display': value[2]}],
-                                     'text': value[2]})
+def assessed(key, area, finding, need, words, day, shown):
+    P(words, shown)
+    r = rec('Observation', key, 'bumblebee-need-assessment', status='final',
+            category=[SDOH,
+                {'coding': [{'system': SDOHCC + 'CodeSystem/SDOHCC-CodeSystemTemporaryCodes',
+                             'code': area[0], 'display': area[1]}]}],
+            code={'coding': [{'system': SCT, 'code': finding[0], 'display': finding[1]}]},
+            subject=PT, effectiveDateTime=f'2026-12-{day:02d}',
+            valueBoolean=need, note=[{'text': words}])
+    r['meta']['profile'].append(SDOHCC + 'StructureDefinition/SDOHCC-ObservationAssessment')
+    return r
 
 
 needs = [
-    answer('sn-living', '71802-3', 'Housing status',
-           ('LA31993-1', 'Has a steady place to live', 'I have a steady place to live'), 6,
-           "['living','Living situation','no','Has a steady place to live','Dec 6']"),
-    answer('sn-living-place', '96778-6', 'Problems with place where you live',
-           ('LA9-3', 'no', 'None of the above'), 6,
-           "['living','Living situation','no','Has a steady place to live','Dec 6']"),
-    answer('sn-transport', '93030-5',
-           'Has lack of transportation kept you from medical appointments, meetings, work, or from getting things needed for daily living',
-           ('LA33-6', 'need', 'Yes'), 7,
-           "['transport','Transportation','need','No way home from the hospital; lives 2 hours away','Dec 7']"),
+    assessed('sn-living', ('housing-instability', 'Housing Instability'),
+             ('1156191002', 'Housing instability'), False, 'Has a steady place to live', 6,
+             "['living','Living situation','no','Has a steady place to live','Dec 6']"),
+    assessed('sn-transport', ('transportation-insecurity', 'Transportation Insecurity'),
+             ('713458007', 'Lack of access to transportation'), True,
+             'No way home from the hospital; lives 2 hours away', 7,
+             "['transport','Transportation','need','No way home from the hospital; lives 2 hours away','Dec 7']"),
     rec('Condition', 'sn-transport-need', 'bumblebee-social-need',
         clinicalStatus=status('active'),
         verificationStatus={'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/condition-ver-status',
@@ -444,7 +443,7 @@ needs = [
                                'code': 'health-concern', 'display': 'Health Concern'}]}, SDOH],
         code={'coding': [{'system': SCT, 'code': '713458007',
                           'display': 'Lack of access to transportation'}],
-              'text': P('No way home from the hospital; lives 2 hours away')},
+              'text': 'No way home from the hospital; lives 2 hours away'},
         subject=PT, recordedDate='2026-12-07',
         evidence=[{'detail': [ref('Observation', 'sn-transport')]}]),
 ]

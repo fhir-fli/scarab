@@ -1199,26 +1199,8 @@
       }
     }
   },
-  "snScore": "Score {score} of 20",
-  "@snScore": {
-    "description": "The safety (HITS) screening score; 11 or more is a need.",
-    "placeholders": {
-      "score": {
-        "type": "String"
-      }
-    }
-  },
   "demName": "Name",
   "@demName": {
     "description": "A name recorded only as written, not in parts."
-  },
-  "snScoreSoFar": "Score so far {score} (not every question answered)",
-  "@snScoreSoFar": {
-    "description": "The safety (HITS) score when not all four questions were answered.",
-    "placeholders": {
-      "score": {
-        "type": "String"
-      }
-    }
   }
 }

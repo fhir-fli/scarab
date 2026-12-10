@@ -2291,7 +2291,7 @@ void main() {
       expect(need, findsOneWidget);
       final steady = on(
         find.textContaining(
-          'I have a steady place to live',
+          'Has a steady place to live',
           findRichText: true,
         ),
       );
@@ -2359,48 +2359,32 @@ void main() {
   });
 
   const sdoh = 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category';
-  Observation answer(
+  // The clinician's call on an area (an SDOHCC Observation Assessment).
+  Observation assessed(
     String id,
     String pid,
-    String question,
+    NeedDomain area,
     String day, {
-    String? code,
-    String? text,
+    bool? need,
+    String? words,
     String? absent,
     String status = 'final',
-    ValueXObservation? value,
-  }) =>
-      buildVitalSign(
-        id: id,
-        patientId: pid,
-        effective: '2026-12-$day',
-        loinc: question,
-        display: 'Question $question',
-      ).copyWith(
-        status: ObservationStatus(status),
-        category: [_code(sdoh, 'sdoh')],
-        valueX:
-            value ??
-            (code == null && text == null
-                ? null
-                : CodeableConcept(
-                    coding: code == null
-                        ? null
-                        : [
-                            Coding(
-                              system: FhirUri(_loinc),
-                              code: FhirCode(code),
-                            ),
-                          ],
-                    text: text == null ? null : FhirString(text),
-                  )),
-        dataAbsentReason: absent == null
-            ? null
-            : _code(
-                'http://terminology.hl7.org/CodeSystem/data-absent-reason',
-                absent,
-              ),
-      );
+  }) => Observation(
+    id: FhirString(id),
+    status: ObservationStatus(status),
+    category: [_code(sdoh, 'sdoh')],
+    code: _code('http://snomed.info/sct', needFinding[area]!),
+    subject: Reference(reference: FhirString('Patient/$pid')),
+    effectiveX: FhirDateTime.fromString('2026-12-$day'),
+    valueX: need == null ? null : FhirBoolean(need),
+    note: words == null ? null : [Annotation(text: FhirMarkdown(words))],
+    dataAbsentReason: absent == null
+        ? null
+        : _code(
+            'http://terminology.hl7.org/CodeSystem/data-absent-reason',
+            absent,
+          ),
+  );
   Condition need(
     String id,
     String pid,
@@ -2526,41 +2510,63 @@ void main() {
             ),
           ],
         ),
-        // Living: the newest answer stands (an entered-in-error one does
+        // Living: the newest call stands (an entered-in-error one does
         // not), and the need recorded from it says what it is.
-        answer('l1', pid, '71802-3', '06', code: 'LA31993-1', text: 'Steady'),
-        // A need recorded from it stands over the answer itself.
-        answer('l2', pid, '71802-3', '08', code: 'LA31993-1', text: 'Steady'),
-        answer(
+        assessed(
+          'l1',
+          pid,
+          NeedDomain.living,
+          '06',
+          need: false,
+          words: 'Steady',
+        ),
+        assessed('l2', pid, NeedDomain.living, '08', need: true),
+        assessed(
           'l3',
           pid,
-          '71802-3',
+          NeedDomain.living,
           '09',
-          code: 'LA31993-1',
-          text: 'Wrong',
+          need: false,
+          words: 'Wrong',
           status: 'entered-in-error',
         ),
         need('n1', pid, 'Rent two months late', from: 'l2'),
-        // Food: one question answered Never, the other declined: either
-        // could be the need, so nothing is decided.
-        answer(
+        // Food: no need, in the clinician's words.
+        assessed(
           'f1',
           pid,
-          '88122-7',
+          NeedDomain.food,
           '07',
-          code: 'LA28398-8',
-          text: 'Never true',
+          need: false,
+          words: "Eats at her sister's",
         ),
-        answer('f2', pid, '88123-5', '07', absent: 'asked-declined'),
         // Transportation: declined.
-        answer('t1', pid, '93030-5', '07', absent: 'asked-declined'),
+        assessed(
+          't1',
+          pid,
+          NeedDomain.transport,
+          '07',
+          absent: 'asked-declined',
+        ),
         // Utilities: asked, and not known: the reason, and no verdict.
-        answer('u1', pid, '96779-4', '07', absent: 'asked-unknown'),
-        // Safety: the HITS total, 11 or more.
-        answer('s1', pid, '95614-4', '07', value: FhirInteger(12)),
-        answer('s2', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
-        // A need from no answer has its own row; one over, refuted or not
-        // social has none.
+        assessed(
+          'u1',
+          pid,
+          NeedDomain.utilities,
+          '07',
+          absent: 'asked-unknown',
+        ),
+        // Safety: a need, in the clinician's words.
+        assessed(
+          's1',
+          pid,
+          NeedDomain.safety,
+          '07',
+          need: true,
+          words: 'Partner threatens her',
+        ),
+        // A need from no assessment has its own row; one over, refuted or
+        // not social has none.
         need('n2', pid, 'Unemployed since the storm'),
         need('n3', pid, 'Was homeless', status: 'resolved'),
         need('n4', pid, 'Not true', verification: 'refuted'),
@@ -2616,9 +2622,9 @@ void main() {
       y(on(find.text(l.snAsked(day('2026-12-08'))))),
       closeTo(y(living), 4),
     );
-    final food = said('Never true');
+    final food = said("Eats at her sister's");
     row(l.snDomain('food'), food);
-    expect(tag(food), isNull);
+    expect(tag(food), 'noNeed');
     final transport = on(find.text(l.snVerdict('declined')));
     row(l.snDomain('transport'), transport);
     // Declined says so once, not again as the reason code.
@@ -2626,7 +2632,7 @@ void main() {
     final utilities = said('asked-unknown');
     row(l.snDomain('utilities'), utilities);
     expect(tag(utilities), isNull);
-    final safety = said(l.snScore('12'));
+    final safety = said('Partner threatens her');
     row(l.snDomain('safety'), safety);
     expect(tag(safety), 'need');
     final other = on(find.text('Unemployed since the storm'));
@@ -2660,7 +2666,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('more of what Social needs decides', (tester) async {
+  testWidgets('more of what Demographics shows', (tester) async {
     const pid = 'p2';
     await open(
       tester,
@@ -2690,34 +2696,6 @@ void main() {
             ),
           ],
         ),
-        // Choose all that apply: every answer given at the newest time.
-        answer('l1', pid, '96778-6', '05', code: 'LA9-3', text: 'None'),
-        answer('l2', pid, '96778-6', '07', code: 'LA31996-4', text: 'Pests'),
-        answer('l3', pid, '96778-6', '07', text: 'Damp walls'),
-        answer('f1', pid, '88122-7', '07', code: 'LA6729-3', text: 'Sometimes'),
-        answer('u1', pid, '96779-4', '07', code: 'LA32002-0', text: 'Shut off'),
-        // No date: no "asked".
-        Observation.fromJson({
-          'resourceType': 'Observation',
-          'id': 't1',
-          'status': 'final',
-          'code': {
-            'coding': [
-              {'system': _loinc, 'code': '93030-5'},
-            ],
-          },
-          'subject': {'reference': 'Patient/$pid'},
-          'valueCodeableConcept': {
-            'coding': [
-              {'system': _loinc, 'code': 'LA32-8'},
-            ],
-            'text': 'No',
-          },
-        }),
-        // Safety part answered: 1 + 1 + 2 can reach 9 at most.
-        answer('s1', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
-        answer('s2', pid, '95617-7', '07', code: 'LA6270-8', text: 'Never'),
-        answer('s3', pid, '95616-9', '07', code: 'LA10066-1', text: 'Rarely'),
       ],
     );
     final page = find.byType(DemographicsScreen);
@@ -2736,37 +2714,6 @@ void main() {
     expect(
       y(on(find.text('Woman'))),
       y(on(find.text(l.demGender))),
-    );
-    String? tag(String domain) {
-      final row = y(on(find.text(l.snDomain(domain))));
-      for (final v in ['need', 'noNeed', 'declined']) {
-        if (on(find.text(l.snVerdict(v))).evaluate().any(
-          (e) => (y(find.byWidget(e.widget)) - row).abs() < 4,
-        )) {
-          return v;
-        }
-      }
-      return null;
-    }
-
-    expect(tag('living'), 'need');
-    // Both answers given at once, in no order of their own.
-    final pests = on(find.textContaining('Pests', findRichText: true));
-    expect(pests, findsOneWidget);
-    expect(
-      tester.widget<RichText>(pests).text.toPlainText(),
-      allOf(contains('Damp walls'), isNot(contains('None'))),
-    );
-    expect(find.textContaining('None'), findsNothing);
-    expect(tag('food'), 'need');
-    expect(tag('utilities'), 'need');
-    expect(tag('transport'), 'noNeed');
-    expect(on(find.text(l.snAsked(day('2026-12-07')))), findsNWidgets(4));
-    expect(on(find.textContaining(l.snAsked(''))), findsNWidgets(4));
-    expect(tag('safety'), 'noNeed');
-    expect(
-      on(find.textContaining(l.snScoreSoFar('4'), findRichText: true)),
-      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });
@@ -2801,20 +2748,6 @@ void main() {
             PatientContact(name: HumanName(text: FhirString('Ana Ruiz'))),
           ],
         ),
-        // A total written as a decimal, the four answers not recorded.
-        Observation.fromJson({
-          'resourceType': 'Observation',
-          'id': 'total',
-          'status': 'final',
-          'code': {
-            'coding': [
-              {'system': _loinc, 'code': '95614-4'},
-            ],
-          },
-          'subject': {'reference': 'Patient/$pid'},
-          'effectiveDateTime': '2026-12-07',
-          'valueQuantity': {'value': 12.0},
-        }),
       ],
     );
     final page = find.byType(DemographicsScreen);
@@ -2829,10 +2762,6 @@ void main() {
     for (final years in [43, 44, 45]) {
       expect(find.text(l.bannerAge(years)), findsNothing);
     }
-    expect(
-      on(find.textContaining(l.snScore('12'), findRichText: true)),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 }
