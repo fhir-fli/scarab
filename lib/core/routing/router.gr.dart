@@ -9,24 +9,25 @@
 // coverage:ignore-file
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'package:auto_route/auto_route.dart' as _i8;
-import 'package:material_ui/material_ui.dart' as _i9;
+import 'package:auto_route/auto_route.dart' as _i9;
+import 'package:material_ui/material_ui.dart' as _i10;
 import 'package:scarab/features/chart/screens/chart_screen.dart' as _i1;
 import 'package:scarab/features/chart/screens/history_screen.dart' as _i2;
 import 'package:scarab/features/chart/screens/medicines_screen.dart' as _i3;
 import 'package:scarab/features/chart/screens/not_built_screen.dart' as _i4;
 import 'package:scarab/features/chart/screens/notes_screen.dart' as _i5;
 import 'package:scarab/features/chart/screens/overview_screen.dart' as _i6;
+import 'package:scarab/features/chart/screens/procedures_screen.dart' as _i8;
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart'
     as _i7;
 
 /// generated route for
 /// [_i1.ChartScreen]
-class ChartRoute extends _i8.PageRouteInfo<ChartRouteArgs> {
+class ChartRoute extends _i9.PageRouteInfo<ChartRouteArgs> {
   ChartRoute({
     required String patientId,
-    _i9.Key? key,
-    List<_i8.PageRouteInfo>? children,
+    _i10.Key? key,
+    List<_i9.PageRouteInfo>? children,
   }) : super(
          ChartRoute.name,
          args: ChartRouteArgs(patientId: patientId, key: key),
@@ -36,7 +37,7 @@ class ChartRoute extends _i8.PageRouteInfo<ChartRouteArgs> {
 
   static const String name = 'ChartRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -54,7 +55,7 @@ class ChartRouteArgs {
 
   final String patientId;
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -74,8 +75,8 @@ class ChartRouteArgs {
 
 /// generated route for
 /// [_i2.HistoryScreen]
-class HistoryRoute extends _i8.PageRouteInfo<HistoryRouteArgs> {
-  HistoryRoute({_i9.Key? key, List<_i8.PageRouteInfo>? children})
+class HistoryRoute extends _i9.PageRouteInfo<HistoryRouteArgs> {
+  HistoryRoute({_i10.Key? key, List<_i9.PageRouteInfo>? children})
     : super(
         HistoryRoute.name,
         args: HistoryRouteArgs(key: key),
@@ -84,7 +85,7 @@ class HistoryRoute extends _i8.PageRouteInfo<HistoryRouteArgs> {
 
   static const String name = 'HistoryRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -102,7 +103,7 @@ class HistoryRoute extends _i8.PageRouteInfo<HistoryRouteArgs> {
 class HistoryRouteArgs {
   const HistoryRouteArgs({this.key});
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -122,8 +123,8 @@ class HistoryRouteArgs {
 
 /// generated route for
 /// [_i3.MedicinesScreen]
-class MedicinesRoute extends _i8.PageRouteInfo<MedicinesRouteArgs> {
-  MedicinesRoute({_i9.Key? key, List<_i8.PageRouteInfo>? children})
+class MedicinesRoute extends _i9.PageRouteInfo<MedicinesRouteArgs> {
+  MedicinesRoute({_i10.Key? key, List<_i9.PageRouteInfo>? children})
     : super(
         MedicinesRoute.name,
         args: MedicinesRouteArgs(key: key),
@@ -132,7 +133,7 @@ class MedicinesRoute extends _i8.PageRouteInfo<MedicinesRouteArgs> {
 
   static const String name = 'MedicinesRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -150,7 +151,7 @@ class MedicinesRoute extends _i8.PageRouteInfo<MedicinesRouteArgs> {
 class MedicinesRouteArgs {
   const MedicinesRouteArgs({this.key});
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -170,11 +171,11 @@ class MedicinesRouteArgs {
 
 /// generated route for
 /// [_i4.NotBuiltScreen]
-class NotBuiltRoute extends _i8.PageRouteInfo<NotBuiltRouteArgs> {
+class NotBuiltRoute extends _i9.PageRouteInfo<NotBuiltRouteArgs> {
   NotBuiltRoute({
     required String section,
-    _i9.Key? key,
-    List<_i8.PageRouteInfo>? children,
+    _i10.Key? key,
+    List<_i9.PageRouteInfo>? children,
   }) : super(
          NotBuiltRoute.name,
          args: NotBuiltRouteArgs(section: section, key: key),
@@ -184,7 +185,7 @@ class NotBuiltRoute extends _i8.PageRouteInfo<NotBuiltRouteArgs> {
 
   static const String name = 'NotBuiltRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -202,7 +203,7 @@ class NotBuiltRouteArgs {
 
   final String section;
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -222,8 +223,8 @@ class NotBuiltRouteArgs {
 
 /// generated route for
 /// [_i5.NotesScreen]
-class NotesRoute extends _i8.PageRouteInfo<NotesRouteArgs> {
-  NotesRoute({String? noteId, _i9.Key? key, List<_i8.PageRouteInfo>? children})
+class NotesRoute extends _i9.PageRouteInfo<NotesRouteArgs> {
+  NotesRoute({String? noteId, _i10.Key? key, List<_i9.PageRouteInfo>? children})
     : super(
         NotesRoute.name,
         args: NotesRouteArgs(noteId: noteId, key: key),
@@ -233,7 +234,7 @@ class NotesRoute extends _i8.PageRouteInfo<NotesRouteArgs> {
 
   static const String name = 'NotesRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -255,7 +256,7 @@ class NotesRouteArgs {
 
   final String? noteId;
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -275,8 +276,8 @@ class NotesRouteArgs {
 
 /// generated route for
 /// [_i6.OverviewScreen]
-class OverviewRoute extends _i8.PageRouteInfo<OverviewRouteArgs> {
-  OverviewRoute({_i9.Key? key, List<_i8.PageRouteInfo>? children})
+class OverviewRoute extends _i9.PageRouteInfo<OverviewRouteArgs> {
+  OverviewRoute({_i10.Key? key, List<_i9.PageRouteInfo>? children})
     : super(
         OverviewRoute.name,
         args: OverviewRouteArgs(key: key),
@@ -285,7 +286,7 @@ class OverviewRoute extends _i8.PageRouteInfo<OverviewRouteArgs> {
 
   static const String name = 'OverviewRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
@@ -303,7 +304,7 @@ class OverviewRoute extends _i8.PageRouteInfo<OverviewRouteArgs> {
 class OverviewRouteArgs {
   const OverviewRouteArgs({this.key});
 
-  final _i9.Key? key;
+  final _i10.Key? key;
 
   @override
   String toString() {
@@ -323,16 +324,64 @@ class OverviewRouteArgs {
 
 /// generated route for
 /// [_i7.PatientListHubScreen]
-class PatientListHubRoute extends _i8.PageRouteInfo<void> {
-  const PatientListHubRoute({List<_i8.PageRouteInfo>? children})
+class PatientListHubRoute extends _i9.PageRouteInfo<void> {
+  const PatientListHubRoute({List<_i9.PageRouteInfo>? children})
     : super(PatientListHubRoute.name, initialChildren: children);
 
   static const String name = 'PatientListHubRoute';
 
-  static _i8.PageInfo page = _i8.PageInfo(
+  static _i9.PageInfo page = _i9.PageInfo(
     name,
     builder: (data) {
       return const _i7.PatientListHubScreen();
     },
   );
+}
+
+/// generated route for
+/// [_i8.ProceduresScreen]
+class ProceduresRoute extends _i9.PageRouteInfo<ProceduresRouteArgs> {
+  ProceduresRoute({_i10.Key? key, List<_i9.PageRouteInfo>? children})
+    : super(
+        ProceduresRoute.name,
+        args: ProceduresRouteArgs(key: key),
+        initialChildren: children,
+      );
+
+  static const String name = 'ProceduresRoute';
+
+  static _i9.PageInfo page = _i9.PageInfo(
+    name,
+    builder: (data) {
+      final pathParams = data.inheritedPathParams;
+      final args = data.argsAs<ProceduresRouteArgs>(
+        orElse: () => ProceduresRouteArgs(),
+      );
+      return _i8.ProceduresScreen(
+        patientId: pathParams.getString('patientId'),
+        key: args.key,
+      );
+    },
+  );
+}
+
+class ProceduresRouteArgs {
+  const ProceduresRouteArgs({this.key});
+
+  final _i10.Key? key;
+
+  @override
+  String toString() {
+    return 'ProceduresRouteArgs{key: $key}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ProceduresRouteArgs) return false;
+    return key == other.key;
+  }
+
+  @override
+  int get hashCode => key.hashCode;
 }

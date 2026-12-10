@@ -469,6 +469,42 @@ String? refKey(String? reference) {
   return end >= 2 ? '${parts[end - 2]}/${parts[end - 1]}' : null;
 }
 
+/// The stay under way: the patient's encounter in progress (the newest,
+/// if several), or null.
+Future<({String key, DateTime? start})?> _currentStay(
+  FhirStore store,
+  String patientId,
+) async {
+  final stays = [
+    for (final e in await _search<Encounter>(store, 'Encounter', {
+      'subject': ['Patient/$patientId'],
+    }))
+      if (e.status.valueString == 'in-progress') e,
+  ];
+  DateTime? begun(Encounter e) => e.period?.start?.valueDateTime;
+  stays.sort(
+    (a, b) =>
+        (begun(b) ?? DateTime.utc(0)).compareTo(begun(a) ?? DateTime.utc(0)),
+  );
+  final stay = stays.firstOrNull;
+  return stay == null
+      ? null
+      : (key: 'Encounter/${stay.id?.valueString}', start: begun(stay));
+}
+
+extension on ({String key, DateTime? start}) {
+  /// A record is of this stay when it names the stay's encounter, or,
+  /// naming none, when it happened since the stay began.
+  bool holds(List<Reference>? encounters, DateTime? at) {
+    final named = [
+      for (final e in encounters ?? <Reference>[])
+        refKey(e.reference?.valueString),
+    ].nonNulls;
+    if (named.isNotEmpty) return named.contains(key);
+    return at != null && (start == null || !at.isBefore(start!));
+  }
+}
+
 /// The Notes page's notes (the-tinkering visit-v39/v41): every note of
 /// this stay, newest first; with no stay under way, every note. The stay
 /// is the patient's encounter in progress (the newest, if several); a note
@@ -491,29 +527,9 @@ final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
         'DocumentReference',
         subject,
       );
-      final stays = [
-        for (final e in await _search<Encounter>(store, 'Encounter', subject))
-          if (e.status.valueString == 'in-progress') e,
-      ];
-      DateTime? begun(Encounter e) => e.period?.start?.valueDateTime;
-      stays.sort(
-        (a, b) => (begun(b) ?? DateTime.utc(0)).compareTo(
-          begun(a) ?? DateTime.utc(0),
-        ),
-      );
-      final stay = stays.firstOrNull;
-      final stayKey = 'Encounter/${stay?.id?.valueString}';
-      bool ofStay(DocumentReference d) {
-        if (stay == null) return true;
-        final named = [
-          for (final e in d.context?.encounter ?? <Reference>[])
-            refKey(e.reference?.valueString),
-        ].nonNulls;
-        if (named.isNotEmpty) return named.contains(stayKey);
-        final at = noteTime(d)?.at;
-        final start = begun(stay);
-        return at != null && (start == null || !at.isBefore(start));
-      }
+      final stay = await _currentStay(store, id);
+      bool ofStay(DocumentReference d) =>
+          stay == null || stay.holds(d.context?.encounter, noteTime(d)?.at);
 
       return [
         for (final d in docs)
@@ -578,3 +594,170 @@ final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
           .firstOrNull ??
       texts.firstOrNull;
 }
+
+/// One procedure as the page shows it: the record, where and who as words,
+/// and its note (id and type) when the note is here to open.
+typedef ProcedureRow = ({
+  Procedure procedure,
+  String where,
+  String who,
+  ({String id, String type})? note,
+});
+
+/// The Procedures & surgeries page (the-tinkering visit-v36): one-time
+/// events, newest first, split into this stay and earlier. Shown: done,
+/// being done, stopped part way, or status unknown (event-status
+/// completed, in-progress, stopped, unknown; the page says which of the
+/// last three, since unknown may be any status); a procedure planned, not
+/// done, on hold or entered in error is not something done to the
+/// patient. Its note links even when the note is of another stay.
+final FutureProviderFamily<
+  ({List<ProcedureRow> stay, List<ProcedureRow> earlier}),
+  String
+>
+proceduresProvider = FutureProvider.autoDispose
+    .family<({List<ProcedureRow> stay, List<ProcedureRow> earlier}), String>((
+      ref,
+      id,
+    ) async {
+      final store = ref.watch(fhirStoreProvider);
+      final found = [
+        for (final p in await _search<Procedure>(store, 'Procedure', {
+          'subject': ['Patient/$id'],
+        }))
+          if (const {
+            'completed',
+            'in-progress',
+            'stopped',
+            'unknown',
+          }.contains(p.status.valueString))
+            p,
+      ];
+      final stay = await _currentStay(store, id);
+
+      // Names of who and where by reference, when the reference has no
+      // words of its own.
+      final names = <String, String?>{};
+      Future<String?> name(Reference? r) async {
+        final own = r?.display?.valueString;
+        if (own != null && own.isNotEmpty) return own;
+        final key = refKey(r?.reference?.valueString);
+        if (key == null) return null;
+        if (names.containsKey(key)) return names[key];
+        final [type, rid] = key.split('/');
+        final res = await store.read(resourceType: type, id: rid);
+        return names[key] = switch (res) {
+          final Location x => x.name?.valueString,
+          final Organization x => x.name?.valueString,
+          final Practitioner x => _personName(x.name),
+          final Patient x => _personName(x.name),
+          final RelatedPerson x => _personName(x.name),
+          // A role: its person, else the role's own words.
+          final PractitionerRole x =>
+            await name(x.practitioner) ??
+                x.code?.firstOrNull?.display ??
+                await name(x.organization),
+          final Device x =>
+            x.deviceName?.firstOrNull?.name.valueString ?? x.type?.display,
+          _ => null,
+        };
+      }
+
+      final rows = <(ProcedureRow, bool)>[];
+      for (final p in found) {
+        ({String id, String type})? note;
+        for (final r in p.report ?? <Reference>[]) {
+          final key = refKey(r.reference?.valueString);
+          if (key == null || !key.startsWith('DocumentReference/')) continue;
+          final doc = await store.read(
+            resourceType: 'DocumentReference',
+            id: key.split('/').last,
+          );
+          if (doc is DocumentReference &&
+              doc.status.valueString == 'current' &&
+              doc.docStatus?.valueString != 'entered-in-error') {
+            note = (
+              id: doc.id!.valueString!,
+              type: doc.type?.display ?? r.display?.valueString ?? '',
+            );
+            break;
+          }
+        }
+        final who = [
+          for (final f in p.performer ?? <ProcedurePerformer>[])
+            await name(f.actor),
+        ].nonNulls.where((s) => s.isNotEmpty);
+        rows.add((
+          (
+            procedure: p,
+            where: await name(p.location) ?? '',
+            who: who.join(', '),
+            note: note,
+          ),
+          stay != null &&
+              stay.holds(
+                p.encounter == null ? null : [p.encounter!],
+                procedureTime(p),
+              ),
+        ));
+      }
+      rows.sort((a, b) {
+        // Newest first; with no time to place it (an age, words, none),
+        // last, by name.
+        final x = procedureTime(a.$1.procedure);
+        final y = procedureTime(b.$1.procedure);
+        if (x != null && y != null) return y.compareTo(x);
+        if (x != null || y != null) return x == null ? 1 : -1;
+        return (a.$1.procedure.code?.display ?? '').compareTo(
+          b.$1.procedure.code?.display ?? '',
+        );
+      });
+      return (
+        stay: [
+          for (final (r, s) in rows)
+            if (s) r,
+        ],
+        earlier: [
+          for (final (r, s) in rows)
+            if (!s) r,
+        ],
+      );
+    });
+
+/// A person's name as written: its text, else given and family names.
+String? _personName(List<HumanName>? names) {
+  final n = names?.firstOrNull;
+  if (n == null) return null;
+  final text = n.text?.valueString;
+  if (text != null && text.isNotEmpty) return text;
+  final parts = [
+    ...?n.given?.map((g) => g.valueString),
+    n.family?.valueString,
+  ].nonNulls.where((s) => s.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(' ');
+}
+
+/// When a procedure was done, as a time to sort by: performedDateTime, or
+/// the start (else end) of performedPeriod. Null for an age, a range or
+/// words.
+DateTime? procedureTime(Procedure p) => switch (p.performedX) {
+  final FhirDateTime d => d.valueDateTime,
+  final Period d => d.start?.valueDateTime ?? d.end?.valueDateTime,
+  _ => null,
+};
+
+/// One note by id, for a note link to a note not in the Notes list (of
+/// another stay); null when it is not here or not to be shown.
+final FutureProviderFamily<DocumentReference?, String> noteProvider =
+    FutureProvider.autoDispose.family<DocumentReference?, String>((
+      ref,
+      id,
+    ) async {
+      final store = ref.watch(fhirStoreProvider);
+      final d = await store.read(resourceType: 'DocumentReference', id: id);
+      return d is DocumentReference &&
+              d.status.valueString == 'current' &&
+              d.docStatus?.valueString != 'entered-in-error'
+          ? d
+          : null;
+    });

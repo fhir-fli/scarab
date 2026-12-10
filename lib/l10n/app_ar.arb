@@ -289,5 +289,14 @@
   "notesNoText": "لا يوجد نص لهذه الملاحظة لعرضه هنا.",
   "notesNoDate": "التاريخ غير مسجل",
   "notesPreliminary": "لم يُوقَّع بعد",
-  "notesAmended": "معدَّلة"
+  "notesAmended": "معدَّلة",
+  "procStay": "هذه الإقامة",
+  "procEarlier": "سابقًا",
+  "procInProgress": "قيد التنفيذ",
+  "procStopped": "توقف قبل اكتماله",
+  "procNote": "ملاحظة",
+  "procDateUnknown": "التاريخ غير معروف",
+  "procStatusUnknown": "الحالة غير معروفة",
+  "procAgeFrom": "في سن {age} أو أكبر",
+  "procAgeTo": "في سن {age} أو أصغر"
 }

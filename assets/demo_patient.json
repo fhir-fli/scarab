@@ -3875,6 +3875,174 @@
    }
   },
   {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Procedure/97696b44-68e0-50f3-bd44-039784a9cc7e",
+   "resource": {
+    "resourceType": "Procedure",
+    "id": "97696b44-68e0-50f3-bd44-039784a9cc7e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-procedure"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "code": {
+     "text": "Chest tube, left",
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "31198006",
+       "display": "Tube thoracostomy with water seal"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "performedDateTime": "2026-12-06T10:15:00-06:00",
+    "location": {
+     "display": "Emergency department"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "performer": [
+     {
+      "actor": {
+       "display": "Dr. A. Mensah"
+      }
+     }
+    ],
+    "report": [
+     {
+      "reference": "DocumentReference/6cfdbe12-64ac-59fb-b6f9-373f756fcc37"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Procedure/f7bb80ca-f9a0-5532-9f1d-05419b2dfe60",
+   "resource": {
+    "resourceType": "Procedure",
+    "id": "f7bb80ca-f9a0-5532-9f1d-05419b2dfe60",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-procedure"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "code": {
+     "text": "Needle decompression, left chest",
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "1290622004",
+       "display": "Needle chest decompression"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "performedDateTime": "2026-12-06T08:40:00-06:00",
+    "location": {
+     "display": "Emergency department"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "performer": [
+     {
+      "actor": {
+       "display": "Dr. A. Mensah"
+      }
+     }
+    ],
+    "report": [
+     {
+      "reference": "DocumentReference/22e80d0f-90e8-5100-9c1b-26c02ff045fe"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Procedure/26d5a2e9-4a53-56b7-a11e-278bf818ef7f",
+   "resource": {
+    "resourceType": "Procedure",
+    "id": "26d5a2e9-4a53-56b7-a11e-278bf818ef7f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-procedure"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "code": {
+     "text": "Open reduction and internal fixation, left wrist",
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "133863002",
+       "display": "Open reduction with internal fixation"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "performedDateTime": "2015",
+    "location": {
+     "display": "Regional hospital"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
    "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/8d61b846-090d-5f3e-a413-9681eaf5a4f7",
    "resource": {
     "resourceType": "DocumentReference",

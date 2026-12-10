@@ -289,5 +289,14 @@
   "notesNoText": "Questa nota non ha testo da mostrare qui.",
   "notesNoDate": "Data non registrata",
   "notesPreliminary": "non ancora firmata",
-  "notesAmended": "modificata"
+  "notesAmended": "modificata",
+  "procStay": "Questo ricovero",
+  "procEarlier": "Prima",
+  "procInProgress": "in corso",
+  "procStopped": "interrotto a metà",
+  "procNote": "Nota",
+  "procDateUnknown": "Data sconosciuta",
+  "procStatusUnknown": "stato sconosciuto",
+  "procAgeFrom": "a {age} anni o più",
+  "procAgeTo": "a {age} anni o meno"
 }

@@ -988,5 +988,51 @@
   "notesAmended": "amended",
   "@notesAmended": {
     "description": "Beside a note type: changed after it was signed (docStatus amended)."
+  },
+  "procStay": "This stay",
+  "@procStay": {
+    "description": "Procedures done during the current stay."
+  },
+  "procEarlier": "Earlier",
+  "@procEarlier": {
+    "description": "Procedures done before this stay."
+  },
+  "procInProgress": "in progress",
+  "@procInProgress": {
+    "description": "Beside a procedure still being done."
+  },
+  "procStopped": "stopped part way",
+  "@procStopped": {
+    "description": "Beside a procedure stopped before it was finished."
+  },
+  "procNote": "Note",
+  "@procNote": {
+    "description": "Link to a procedure note whose type is not recorded."
+  },
+  "procDateUnknown": "Date unknown",
+  "@procDateUnknown": {
+    "description": "A procedure with no date recorded."
+  },
+  "procStatusUnknown": "status not known",
+  "@procStatusUnknown": {
+    "description": "Beside a procedure whose record does not say whether it was done (event-status unknown)."
+  },
+  "procAgeFrom": "at age {age} or older",
+  "@procAgeFrom": {
+    "description": "A procedure done at an age with only a lower bound.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "procAgeTo": "at age {age} or younger",
+  "@procAgeTo": {
+    "description": "A procedure done at an age with only an upper bound.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
   }
 }

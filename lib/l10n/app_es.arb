@@ -289,5 +289,14 @@
   "notesNoText": "Esta nota no tiene texto para mostrar aquí.",
   "notesNoDate": "Fecha no registrada",
   "notesPreliminary": "aún sin firmar",
-  "notesAmended": "modificada"
+  "notesAmended": "modificada",
+  "procStay": "Esta estancia",
+  "procEarlier": "Antes",
+  "procInProgress": "en curso",
+  "procStopped": "detenido a mitad",
+  "procNote": "Nota",
+  "procDateUnknown": "Fecha desconocida",
+  "procStatusUnknown": "estado desconocido",
+  "procAgeFrom": "a los {age} años o más",
+  "procAgeTo": "a los {age} años o menos"
 }
