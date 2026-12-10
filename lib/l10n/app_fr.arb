@@ -307,7 +307,7 @@
   "ordNone": "Aucune.",
   "ordDiet": "Régime",
   "ordWhen": "{label, select, from{depuis} due{prévu} taken{prélevé} done{fait} held{suspendu} other{}} {time}",
-  "ordStatus": "{code, select, active{Active} ordered{Prescrit} requested{Demandée} onhold{En attente} completed{Fait} stopped{Arrêté} unknown{Statut inconnu} other{{code}}}",
+  "ordStatus": "{code, select, active{Actif} ordered{Prescrit} requested{Demandé} onhold{Suspendu} completed{Fait} stopped{Arrêté} inprogress{En cours} unknown{Statut inconnu} other{{code}}}",
   "ordStoppedAt": "Arrêté {time}",
   "ordReplacedAt": "Remplacé {time}",
   "ordDueAt": "prévu à {time}",

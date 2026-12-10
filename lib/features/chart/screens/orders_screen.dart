@@ -114,19 +114,34 @@ class _Groups extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final muted = chartMuted(context);
-    String at(DateTime? t) {
-      if (t == null) return '';
-      final local = t.toLocal();
-      return '${DateFormat.MMMd(l.formatLocale).format(local)} '
-          '${DateFormat.Hm(l.formatLocale).format(local)}';
+    // A time as precise as it was written: day and time, in this device's
+    // time zone; a day; a month; a year. No time is made up for a date.
+    String at(FhirDateTime? t) {
+      final time = t?.valueDateTime;
+      final written = t?.valueString ?? '';
+      if (time == null) return '';
+      final f = l.formatLocale;
+      return switch (written.length) {
+        > 10 =>
+          '${DateFormat.MMMd(f).format(time.toLocal())} '
+              '${DateFormat.Hm(f).format(time.toLocal())}',
+        10 => DateFormat.MMMd(f).format(time),
+        7 => DateFormat.yMMM(f).format(time),
+        _ => DateFormat.y(f).format(time),
+      };
     }
 
-    String by(String? who, DateTime? on) =>
-        [?who, at(on)].where((s) => s.isNotEmpty).join(', ');
     String words(List<String?> parts, String sep) =>
         parts.nonNulls.where((s) => s.isNotEmpty).join(sep);
+    String by(String? who, FhirDateTime? on) => words([who, at(on)], ', ');
+    // How another row names this one in "also: …" (visit-v44: the order,
+    // then who and when).
+    String also(String what, String? who, FhirDateTime? on) => words([
+      what,
+      words([who, at(on)], ' '),
+    ], ', ');
     bool isPast(String status) =>
-        const {'completed', 'revoked', 'stopped'}.contains(status);
+        const {'completed', 'revoked'}.contains(status);
     const bold = TextStyle(fontWeight: FontWeight.w700);
 
     _Line service(ServiceOrder o) {
@@ -135,8 +150,8 @@ class _Groups extends StatelessWidget {
       final test = o.group == OrderGroup.tests;
       final status = r.status.valueString ?? '';
       final occurrence = switch (r.occurrenceX) {
-        final FhirDateTime d => d.valueDateTime,
-        final Period p => p.start?.valueDateTime,
+        final FhirDateTime d => d,
+        final Period p => p.start,
         _ => null,
       };
       final task = o.progress;
@@ -152,6 +167,9 @@ class _Groups extends StatelessWidget {
             'ready',
           }.contains(task.status.valueString);
       final taskWords = task?.businessStatus?.display ?? '';
+      // Only an order in force is described by where it has got to; a
+      // stopped, replaced or finished one by its own status.
+      final live = status == 'active' || status == 'on-hold';
       final word = switch (status) {
         'active' => l.ordStatus(switch (o.group) {
           OrderGroup.tests => 'ordered',
@@ -160,30 +178,38 @@ class _Groups extends StatelessWidget {
         }),
         'on-hold' => l.ordStatus('onhold'),
         'revoked' when o.replacedBy != null => l.ordReplacedAt(
-          at(o.replacedBy!.authoredOn?.valueDateTime),
+          at(o.replacedBy!.authoredOn),
         ),
-        'revoked' => switch (r.occurrencePeriod?.end?.valueDateTime) {
-          final end? => l.ordStoppedAt(at(end)),
-          null => l.ordStatus('stopped'),
+        'revoked' => switch (r.occurrencePeriod?.end) {
+          final end? when end.valueDateTime != null => l.ordStoppedAt(at(end)),
+          _ => l.ordStatus('stopped'),
         },
         'completed' => l.ordStatus('completed'),
         _ => l.ordStatus('unknown'),
       };
+      final dueAt = occurrence?.valueDateTime;
       final due =
-          test && status == 'active' && task == null && occurrence != null
-          ? l.ordDueAt(
-              DateFormat.Hm(l.formatLocale).format(occurrence.toLocal()),
-            )
+          test &&
+              status == 'active' &&
+              task == null &&
+              dueAt != null &&
+              (occurrence?.valueString?.length ?? 0) > 10
+          ? l.ordDueAt(DateFormat.Hm(l.formatLocale).format(dueAt.toLocal()))
           : null;
-      final statusText = acted && taskWords.isNotEmpty
-          ? taskWords
-          : words([word, taskWords, due], test ? ' — ' : ' · ');
+      final statusText = switch ((live, acted)) {
+        (true, true) when taskWords.isNotEmpty => taskWords,
+        (true, true) => l.ordStatus(
+          task!.status.valueString == 'completed' ? 'completed' : 'inprogress',
+        ),
+        (true, false) => words([word, taskWords, due], test ? ' — ' : ' · '),
+        _ => word,
+      };
       // When: taken or done for a test under way; due for one waiting;
       // else from when it starts, or was written.
-      final done = task?.executionPeriod?.start?.valueDateTime;
-      final start = occurrence ?? r.authoredOn?.valueDateTime;
+      final done = task?.executionPeriod?.start;
+      final start = occurrence ?? r.authoredOn;
       final (label, shown) = switch (done) {
-        final t? when test => (
+        final t? when test && t.valueDateTime != null => (
           task!.status.valueString == 'in-progress' ? 'taken' : 'done',
           t,
         ),
@@ -191,16 +217,16 @@ class _Groups extends StatelessWidget {
         _ => ('from', start),
       };
       final who = r.requester?.display?.valueString;
-      final on = r.authoredOn?.valueDateTime;
+      final on = r.authoredOn;
       return _Line(
         key: '${o.group.name}:${name.toLowerCase()}',
-        label: words([name, by(who, on)], ', '),
+        label: also(name, who, on),
         order: TextSpan(text: name, style: bold),
         detail: words([
           for (final d in r.orderDetail ?? <CodeableConcept>[]) d.display,
         ], '; '),
-        when: shown == null ? '' : l.ordWhen(label, at(shown)),
-        at: shown,
+        when: at(shown).isEmpty ? '' : l.ordWhen(label, at(shown)),
+        at: shown?.valueDateTime,
         status: statusText,
         by: by(who, on),
       );
@@ -208,18 +234,18 @@ class _Groups extends StatelessWidget {
 
     _Line diet(NutritionOrder n) {
       final who = n.orderer?.display?.valueString;
-      final on = n.dateTime.valueDateTime;
+      final on = n.dateTime;
       final what = words([
         for (final t in n.oralDiet?.type ?? <CodeableConcept>[]) t.display,
         n.oralDiet?.instruction?.valueString,
       ], '; ');
       return _Line(
         key: 'care:${l.ordDiet.toLowerCase()}',
-        label: words([l.ordDiet, what, by(who, on)], ', '),
+        label: also(words([l.ordDiet, what], ', '), who, on),
         order: TextSpan(text: l.ordDiet, style: bold),
         detail: what,
-        when: on == null ? '' : l.ordWhen('from', at(on)),
-        at: on,
+        when: at(on).isEmpty ? '' : l.ordWhen('from', at(on)),
+        at: on.valueDateTime,
         status: l.ordStatus(switch (n.status.valueString) {
           'active' => 'active',
           'on-hold' => 'onhold',
@@ -233,15 +259,33 @@ class _Groups extends StatelessWidget {
 
     _Line? medicine(MedicineRow m) {
       final o = m.order;
-      if (o == null) return null;
+      // Orders only, as for the other groups: not a proposal, a plan or a
+      // draft.
+      if (o == null ||
+          o.status.valueString == 'draft' ||
+          !const {
+            'order',
+            'original-order',
+            'reflex-order',
+            'filler-order',
+            'instance-order',
+          }.contains(o.intent.valueString)) {
+        return null;
+      }
       final d = o.dosageInstruction?.firstOrNull;
       final name = m.name.split(' – ').first;
       final held = o.status.valueString == 'on-hold';
       final first = [
         for (final x in o.dosageInstruction ?? <Dosage>[])
-          ?x.timing?.repeat?.boundsPeriod?.start?.valueDateTime,
+          ?x.timing?.repeat?.boundsPeriod?.start,
       ].firstOrNull;
-      final on = o.authoredOn?.valueDateTime;
+      // When it was held: the time its status changed (R5
+      // MedicationRequest.statusChanged, carried in R4 by its cross-version
+      // extension); blank when not recorded. authoredOn is when it was
+      // written, not when it was held.
+      final heldAt = held ? statusChanged(o) : null;
+      final shown = held ? heldAt : first ?? o.authoredOn;
+      final on = o.authoredOn;
       final who = o.requester?.display?.valueString;
       final head = words([name, if (d != null) medicineDose(d)], ' ');
       final rest = words([
@@ -253,10 +297,7 @@ class _Groups extends StatelessWidget {
       ], ', ');
       return _Line(
         key: 'meds:${name.toLowerCase()}',
-        label: words([
-          words([head, rest], ' '),
-          by(who, on),
-        ], ', '),
+        label: also(words([head, rest], ' '), who, on),
         order: TextSpan(
           children: [
             // Name and dose never wrap apart.
@@ -265,10 +306,9 @@ class _Groups extends StatelessWidget {
           ],
         ),
         detail: reasons.isEmpty ? '' : l.medFor(reasons),
-        when: switch (held ? on : first ?? on) {
-          final t? => l.ordWhen(held ? 'held' : 'from', at(t)),
-          null => '',
-        },
+        when: at(shown).isEmpty
+            ? ''
+            : l.ordWhen(held ? 'held' : 'from', at(shown)),
         status: l.medStatus((o.status.valueString ?? '').replaceAll('-', '')),
         held: held,
         why: held

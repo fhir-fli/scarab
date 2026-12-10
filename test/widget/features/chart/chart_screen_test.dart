@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
@@ -170,12 +171,12 @@ void main() {
   ) async {
     await open(tester, 1440);
     await tester.enterText(find.byType(TextField), 'Slept better.');
-    await tester.tap(find.text(l.menuOrders));
+    await tester.tap(find.text(l.menuDemographics));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(NotBuiltScreen),
-        matching: find.text(l.menuOrders),
+        matching: find.text(l.menuDemographics),
       ),
       findsOneWidget,
     );
@@ -1805,7 +1806,7 @@ void main() {
         find.textContaining(
           l.ordAlso(
             'paracetamol 1 g intravenous every 6 hours when required, '
-            'Dr. K. Boateng, ${at('2026-12-07T23:10:00-06:00')}',
+            'Dr. K. Boateng ${at('2026-12-07T23:10:00-06:00')}',
           ),
           findRichText: true,
         ),
@@ -1815,7 +1816,7 @@ void main() {
         find.textContaining(
           l.ordAlso(
             'paracetamol 1 g oral every 6 hours, '
-            '$osei, ${at('2026-12-06T11:00:00-06:00')}',
+            '$osei ${at('2026-12-06T11:00:00-06:00')}',
           ),
           findRichText: true,
         ),
@@ -1861,9 +1862,8 @@ void main() {
   testWidgets('Results in Studies opens Studies', (tester) async {
     await open(tester, 1440, page: 'orders', height: 3600);
     await tester.tap(find.text(l.ordResultsInStudies));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump();
-    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(OrdersScreen), findsNothing);
     expect(
       find.descendant(
@@ -2013,27 +2013,63 @@ void main() {
               type: [CodeableConcept(text: FhirString('Diet $id'))],
             ),
           ),
-        // A medicine held after it was started: its time is when it was
-        // held, not its first dose.
-        MedicationRequest(
-          id: FhirString('mheld'),
-          status: MedicationRequestStatus('on-hold'),
-          intent: MedicationRequestIntent('order'),
-          medicationX: CodeableConcept(text: FhirString('Heldamine')),
-          subject: patient,
-          authoredOn: FhirDateTime.fromString('2026-12-03T07:00:00Z'),
-          dosageInstruction: [
-            Dosage(
-              timing: Timing(
-                repeat: TimingRepeat(
-                  boundsX: Period(
-                    start: FhirDateTime.fromString('2026-11-30T07:00:00Z'),
+        // Held medicines: the time shown is when it was held (R5
+        // statusChanged, as an extension), never when it was written or
+        // first given; blank when not recorded.
+        for (final (id, changed) in [
+          ('mheld', '2026-12-03T07:00:00Z'),
+          ('mheld2', null),
+        ])
+          MedicationRequest(
+            id: FhirString(id),
+            extension_: [
+              if (changed != null)
+                FhirExtension(
+                  url: FhirString(statusChangedUrl),
+                  valueX: FhirDateTime.fromString(changed),
+                ),
+            ],
+            status: MedicationRequestStatus('on-hold'),
+            intent: MedicationRequestIntent('order'),
+            medicationX: CodeableConcept(text: FhirString('Held $id')),
+            subject: patient,
+            authoredOn: FhirDateTime.fromString('2026-12-01T07:00:00Z'),
+            dosageInstruction: [
+              Dosage(
+                timing: Timing(
+                  repeat: TimingRepeat(
+                    boundsX: Period(
+                      start: FhirDateTime.fromString('2026-11-30T07:00:00Z'),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        // Not orders: a proposed medicine, a draft one.
+        for (final (id, status, intent) in [
+          ('mprop', 'active', 'proposal'),
+          ('mdraft', 'draft', 'order'),
+        ])
+          MedicationRequest(
+            id: FhirString(id),
+            status: MedicationRequestStatus(status),
+            intent: MedicationRequestIntent(intent),
+            medicationX: CodeableConcept(text: FhirString('Med $id')),
+            subject: patient,
+          ),
+        // A stopped order whose progress was under way: its own status.
+        sr(
+          'stopped2',
+          status: 'revoked',
+          name: 'Clamp stopped',
+          period: Period(end: FhirDateTime.fromString('2026-12-04T09:00:00Z')),
         ),
+        task('t5', 'stopped2', words: 'Clamped', start: '2026-12-03T08:00:00Z'),
+        // Under way with no words: in progress; a day without a time.
+        sr('quiet', category: '108252007', name: 'Quiet test'),
+        task('t6', 'quiet', start: '2026-12-05'),
+        sr('dayonly', name: 'Day only', authored: '2026-12-05'),
         NutritionOrder(
           id: FhirString('diet'),
           status: RequestStatus('revoked'),
@@ -2053,6 +2089,25 @@ void main() {
       find.text(l.ordWhen('held', at('2026-12-03T07:00:00Z'))),
       findsOneWidget,
     );
+    for (final t in ['2026-12-01T07:00:00Z', '2026-11-30T07:00:00Z']) {
+      expect(find.text(l.ordWhen('held', at(t))), findsNothing);
+      expect(find.text(l.ordWhen('from', at(t))), findsNothing);
+    }
+    expect(
+      find.textContaining('Held\u00a0mheld2', findRichText: true),
+      findsOneWidget,
+    );
+    // Held: the two medicines and the held care order, in the same word.
+    expect(l.ordStatus('onhold'), l.medStatus('onhold'));
+    expect(find.text(l.medStatus('onhold')), findsNWidgets(3));
+    // In progress, and when, to the day.
+    expect(find.text(l.ordStatus('inprogress')), findsOneWidget);
+    expect(find.text(l.ordWhen('taken', 'Dec 5')), findsOneWidget);
+    expect(find.text(l.ordWhen('from', 'Dec 5')), findsOneWidget);
+    expect(find.text('Dec 5'), findsOneWidget);
+    for (final n in ['Med\u00a0mprop', 'Med\u00a0mdraft']) {
+      expect(find.textContaining(n, findRichText: true), findsNothing);
+    }
     for (final n in [
       'A plan',
       'A draft',
@@ -2081,7 +2136,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text(l.ordStatus('onhold')), findsOneWidget);
+
     expect(find.text(l.ordStatus('unknown')), findsOneWidget);
     expect(find.text('Newer words'), findsOneWidget);
     expect(
@@ -2108,6 +2163,11 @@ void main() {
     await tester.tap(find.text(l.medPast));
     await tester.pump();
     expect(find.text(l.ordStatus('stopped')), findsNWidgets(2));
+    expect(find.text('Clamped'), findsNothing);
+    expect(
+      find.text(l.ordStoppedAt(at('2026-12-04T09:00:00Z'))),
+      findsOneWidget,
+    );
     expect(
       find.text(l.ordReplacedAt(at('2026-12-02T09:00:00Z'))),
       findsOneWidget,

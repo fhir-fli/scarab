@@ -3845,6 +3845,10 @@
     ],
     "extension": [
      {
+      "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged",
+      "valueDateTime": "2026-12-07T08:15:00-06:00"
+     },
+     {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
       "valueIdentifier": {
        "system": "http://fhir-fli.dev/bumblebee/deployment",

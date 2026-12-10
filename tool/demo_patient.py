@@ -367,6 +367,11 @@ for m in MEDS:
             'system': 'http://terminology.hl7.org/CodeSystem/medicationrequest-status-reason',
             'code': 'sddi', 'display': 'Drug interacts with another drug'}], 'text': m['note']}
         order['note'] = [{'text': m['resume']}]
+        # When it was held: R5 MedicationRequest.statusChanged, in R4 by its
+        # cross-version extension (hl7.fhir.uv.xver-r5.r4 0.1.0).
+        order['extension'].insert(0, {
+            'url': 'http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged',
+            'valueDateTime': when(m['heldAt'])})
     medicines.append(order)
     if m['last']:
         d = dosage(m)

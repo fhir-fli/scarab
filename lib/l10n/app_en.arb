@@ -1065,7 +1065,7 @@
   },
   "ordWhen": "{label, select, from{from} due{due} taken{taken} done{done} held{held} other{}} {time}",
   "@ordWhen": {
-    "description": "When an order starts, is due, was taken or done, or was held.",
+    "description": "When an order starts, is due, was taken or done, or was held. Held and stopped use the Medicines page words.",
     "placeholders": {
       "label": {
         "type": "String"
@@ -1075,9 +1075,9 @@
       }
     }
   },
-  "ordStatus": "{code, select, active{Active} ordered{Ordered} requested{Requested} onhold{On hold} completed{Done} stopped{Stopped} unknown{Status not known} other{{code}}}",
+  "ordStatus": "{code, select, active{Active} ordered{Ordered} requested{Requested} onhold{Held} completed{Done} stopped{Stopped} inprogress{In progress} unknown{Status not known} other{{code}}}",
   "@ordStatus": {
-    "description": "An order status word.",
+    "description": "An order status word; held and stopped are the Medicines page words (medStatus).",
     "placeholders": {
       "code": {
         "type": "String"

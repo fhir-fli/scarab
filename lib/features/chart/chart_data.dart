@@ -892,3 +892,19 @@ OrderGroup orderGroup(ServiceRequest r) {
   }
   return OrderGroup.care;
 }
+
+/// R5 MedicationRequest.statusChanged as an R4 extension, from the
+/// cross-version package hl7.fhir.uv.xver-r5.r4 0.1.0
+/// (StructureDefinition-ext-R5-MedicationRequest.statusChanged.json, read
+/// 2026-12-10; R5 definition, verbatim: "The date (and perhaps time) when
+/// the status was changed.").
+const statusChangedUrl =
+    'http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged';
+
+/// When the order's status last changed (for a held order, when it was
+/// held), or null when not recorded.
+FhirDateTime? statusChanged(MedicationRequest o) => [
+  for (final e in o.extension_ ?? <FhirExtension>[])
+    if (e.url.valueString == statusChangedUrl && e.valueX is FhirDateTime)
+      e.valueX! as FhirDateTime,
+].firstOrNull;
