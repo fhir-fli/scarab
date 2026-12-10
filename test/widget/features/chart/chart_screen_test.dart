@@ -1874,6 +1874,22 @@ void main() {
     );
   });
 
+  test('held and stopped orders use the Medicines words in every language', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final t = lookupAppLocalizations(locale);
+      final held = t.medStatus('onhold');
+      final stopped = t.medStatus('stopped');
+      expect(t.ordStatus('onhold'), held, reason: '$locale');
+      expect(t.ordStatus('stopped'), stopped, reason: '$locale');
+      expect(t.ordStoppedAt('X'), '$stopped X', reason: '$locale');
+      expect(
+        t.ordWhen('held', 'X'),
+        '${held.toLowerCase()} X',
+        reason: '$locale',
+      );
+    }
+  });
+
   testWidgets('what Orders shows and what it does not', (tester) async {
     const pid = 'p1';
     final patient = Reference(reference: FhirString('Patient/$pid'));
@@ -2070,6 +2086,14 @@ void main() {
         sr('quiet', category: '108252007', name: 'Quiet test'),
         task('t6', 'quiet', start: '2026-12-05'),
         sr('dayonly', name: 'Day only', authored: '2026-12-05'),
+        sr('monthonly', name: 'Month only', authored: '2026-11'),
+        sr('yearonly', name: 'Year only', authored: '2025'),
+        // Held with its work under way: held first, then where it got to.
+        sr('hold2', status: 'on-hold', name: 'Held with work'),
+        task('t7', 'hold2', words: 'Half done', start: '2026-12-03T08:00:00Z'),
+        // Work paused, no words: held.
+        sr('paused', category: '108252007', name: 'Paused test'),
+        task('t8', 'paused', status: 'on-hold', start: '2026-12-02T09:00:00Z'),
         NutritionOrder(
           id: FhirString('diet'),
           status: RequestStatus('revoked'),
@@ -2097,14 +2121,22 @@ void main() {
       find.textContaining('Held\u00a0mheld2', findRichText: true),
       findsOneWidget,
     );
-    // Held: the two medicines and the held care order, in the same word.
-    expect(l.ordStatus('onhold'), l.medStatus('onhold'));
-    expect(find.text(l.medStatus('onhold')), findsNWidgets(3));
+    // Held: the two medicines, the held care order and the paused test,
+    // in the same word.
+    expect(find.text(l.medStatus('onhold')), findsNWidgets(4));
     // In progress, and when, to the day.
     expect(find.text(l.ordStatus('inprogress')), findsOneWidget);
     expect(find.text(l.ordWhen('taken', 'Dec 5')), findsOneWidget);
     expect(find.text(l.ordWhen('from', 'Dec 5')), findsOneWidget);
     expect(find.text('Dec 5'), findsOneWidget);
+    expect(find.text(l.ordWhen('from', 'Nov 2026')), findsOneWidget);
+    expect(find.text(l.ordWhen('from', '2025')), findsOneWidget);
+    expect(find.text('${l.ordStatus('onhold')} · Half done'), findsOneWidget);
+    expect(find.text('Half done'), findsNothing);
+    expect(
+      find.text(l.ordWhen('taken', at('2026-12-02T09:00:00Z'))),
+      findsOneWidget,
+    );
     for (final n in ['Med\u00a0mprop', 'Med\u00a0mdraft']) {
       expect(find.textContaining(n, findRichText: true), findsNothing);
     }
@@ -2131,7 +2163,7 @@ void main() {
     expect(find.text(l.ordTwice), findsNWidgets(2));
     expect(
       find.textContaining(
-        l.ordAlso('Turn every 2 hours, ${at('2026-12-01T10:00:00Z')}'),
+        l.ordAlso('Turn every 2 hours ${at('2026-12-01T10:00:00Z')}'),
         findRichText: true,
       ),
       findsOneWidget,

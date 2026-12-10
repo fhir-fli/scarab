@@ -134,12 +134,12 @@ class _Groups extends StatelessWidget {
     String words(List<String?> parts, String sep) =>
         parts.nonNulls.where((s) => s.isNotEmpty).join(sep);
     String by(String? who, FhirDateTime? on) => words([who, at(on)], ', ');
-    // How another row names this one in "also: …" (visit-v44: the order,
-    // then who and when).
+    // How another row names this one in "also: …", as visit-v44 writes it:
+    // the order, ", who" when known, then " when".
     String also(String what, String? who, FhirDateTime? on) => words([
-      what,
-      words([who, at(on)], ' '),
-    ], ', ');
+      words([what, who], ', '),
+      at(on),
+    ], ' ');
     bool isPast(String status) =>
         const {'completed', 'revoked'}.contains(status);
     const bold = TextStyle(fontWeight: FontWeight.w700);
@@ -167,9 +167,13 @@ class _Groups extends StatelessWidget {
             'ready',
           }.contains(task.status.valueString);
       final taskWords = task?.businessStatus?.display ?? '';
-      // Only an order in force is described by where it has got to; a
-      // stopped, replaced or finished one by its own status.
-      final live = status == 'active' || status == 'on-hold';
+      // Only an order in force is described by where it has got to; a held,
+      // stopped, replaced or finished one by its own status first. R4
+      // request-status on-hold, verbatim (CodeSystem-request-status.json
+      // 4.0.1, read 2026-12-10): "The request (and any implicit
+      // authorization to act) has been temporarily withdrawn but is expected
+      // to resume in the future."
+      final live = status == 'active';
       final word = switch (status) {
         'active' => l.ordStatus(switch (o.group) {
           OrderGroup.tests => 'ordered',
@@ -196,12 +200,22 @@ class _Groups extends StatelessWidget {
               (occurrence?.valueString?.length ?? 0) > 10
           ? l.ordDueAt(DateFormat.Hm(l.formatLocale).format(dueAt.toLocal()))
           : null;
+      final sep = test ? ' — ' : ' · ';
+      // Where the work stands with no words for it: completed, under way,
+      // paused (R4 task-status on-hold, verbatim, CodeSystem-task-status.json
+      // 4.0.1, read 2026-12-10: "The task has been started but work has been
+      // paused."); else the order's own word.
+      final taskWord = switch (task?.status.valueString) {
+        'completed' => l.ordStatus('completed'),
+        'in-progress' => l.ordStatus('inprogress'),
+        'on-hold' => l.ordStatus('onhold'),
+        _ => word,
+      };
       final statusText = switch ((live, acted)) {
         (true, true) when taskWords.isNotEmpty => taskWords,
-        (true, true) => l.ordStatus(
-          task!.status.valueString == 'completed' ? 'completed' : 'inprogress',
-        ),
-        (true, false) => words([word, taskWords, due], test ? ' — ' : ' · '),
+        (true, true) => taskWord,
+        (true, false) => words([word, taskWords, due], sep),
+        _ when status == 'on-hold' => words([word, taskWords], sep),
         _ => word,
       };
       // When: taken or done for a test under way; due for one waiting;
@@ -210,7 +224,7 @@ class _Groups extends StatelessWidget {
       final start = occurrence ?? r.authoredOn;
       final (label, shown) = switch (done) {
         final t? when test && t.valueDateTime != null => (
-          task!.status.valueString == 'in-progress' ? 'taken' : 'done',
+          task!.status.valueString == 'completed' ? 'done' : 'taken',
           t,
         ),
         _ when test && occurrence != null => ('due', occurrence),
