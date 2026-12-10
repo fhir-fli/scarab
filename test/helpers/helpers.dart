@@ -1,3 +1,4 @@
+export 'chart_log_helpers.dart';
 export 'fake_http_client.dart';
 export 'fhir_builders.dart';
 export 'l10n_helpers.dart';

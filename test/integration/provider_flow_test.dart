@@ -25,6 +25,7 @@ void main() {
         overrides: [
           fhirStoreProvider.overrideWithValue(store),
           recentPatientsServiceProvider.overrideWithValue(recentService),
+          chartLogProvider.overrideWithValue(RecordingChartLog()),
         ],
       );
     }
