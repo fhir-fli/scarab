@@ -248,5 +248,8 @@
   "procInProgress": "em andamento",
   "procStopped": "interrompido",
   "procNote": "Nota",
-  "procDateUnknown": "Data desconhecida"
+  "procDateUnknown": "Data desconhecida",
+  "procStatusUnknown": "situação desconhecida",
+  "procAgeFrom": "aos {age} anos ou mais",
+  "procAgeTo": "aos {age} anos ou menos"
 }

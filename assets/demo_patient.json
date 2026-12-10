@@ -3897,8 +3897,8 @@
      "coding": [
       {
        "system": "http://snomed.info/sct",
-       "code": "709113006",
-       "display": "Opening of chest and insertion of pleural tube drain"
+       "code": "31198006",
+       "display": "Tube thoracostomy with water seal"
       }
      ]
     },
@@ -4015,7 +4015,14 @@
     },
     "status": "completed",
     "code": {
-     "text": "Open reduction and internal fixation, left wrist"
+     "text": "Open reduction and internal fixation, left wrist",
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "133863002",
+       "display": "Open reduction with internal fixation"
+      }
+     ]
     },
     "subject": {
      "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"

@@ -248,5 +248,8 @@
   "procInProgress": "قيد التنفيذ",
   "procStopped": "توقف قبل اكتماله",
   "procNote": "ملاحظة",
-  "procDateUnknown": "التاريخ غير معروف"
+  "procDateUnknown": "التاريخ غير معروف",
+  "procStatusUnknown": "الحالة غير معروفة",
+  "procAgeFrom": "في سن {age} أو أكبر",
+  "procAgeTo": "في سن {age} أو أصغر"
 }

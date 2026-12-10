@@ -90,6 +90,7 @@ class _Row extends StatelessWidget {
     final status = switch (p.status.valueString) {
       'in-progress' => l.procInProgress,
       'stopped' => l.procStopped,
+      'unknown' => l.procStatusUnknown,
       _ => null,
     };
     final what = Text.rich(
@@ -107,10 +108,13 @@ class _Row extends StatelessWidget {
     final link = note == null
         ? null
         : TextButton(
+            // The prototype's link: bold, no padding of its own; the
+            // touch target stays 48 high (Material's minimum).
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.padded,
-              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(fontWeight: FontWeight.w600),
             ),
             onPressed: () => ChartNav.of(
               context,
@@ -220,11 +224,13 @@ String _ageRange(AppLocalizations l, Range r) {
     if (low != null) ageYears(low),
     if (high != null) ageYears(high),
   ];
-  if (years.isNotEmpty && years.every((y) => y != null)) {
-    return l.atAge(years.join('–'));
+  // One end only: "at age 30 or older", "at age 40 or younger".
+  if (low == null || high == null) {
+    final end = low ?? high;
+    if (end == null) return '';
+    final text = ageYears(end) ?? ageText(l, end);
+    return low != null ? l.procAgeFrom(text) : l.procAgeTo(text);
   }
-  return [
-    if (low != null) ageText(l, low),
-    if (high != null) ageText(l, high),
-  ].join('–');
+  if (years.every((y) => y != null)) return l.atAge(years.join('–'));
+  return '${ageText(l, low)}–${ageText(l, high)}';
 }

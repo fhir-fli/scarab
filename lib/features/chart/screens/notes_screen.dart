@@ -69,7 +69,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   child: Text(l.loadFailed('$e')),
                 ),
                 data: (list) {
-                  if (list.isEmpty) {
+                  // A note asked for by a link but not in this stay's list
+                  // (a procedure's note from another stay): shown too.
+                  final asked = _open;
+                  final linked =
+                      asked == null ||
+                          list.any((n) => n.id?.valueString == asked)
+                      ? null
+                      : ref.watch(noteProvider(asked)).value;
+                  if (list.isEmpty && linked == null) {
                     return Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(l.notesNone, style: chartMuted(context)),
@@ -78,9 +86,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   return LayoutBuilder(
                     builder: (context, size) {
                       final wide = size.maxWidth >= _wide;
-                      final open = list
-                          .where((n) => n.id?.valueString == _open)
-                          .firstOrNull;
+                      final open =
+                          list
+                              .where((n) => n.id?.valueString == _open)
+                              .firstOrNull ??
+                          linked;
                       final shown = open ?? (wide ? list.first : null);
                       final picker = _List(
                         list,

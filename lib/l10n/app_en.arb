@@ -787,5 +787,27 @@
   "procDateUnknown": "Date unknown",
   "@procDateUnknown": {
     "description": "A procedure with no date recorded."
+  },
+  "procStatusUnknown": "status not known",
+  "@procStatusUnknown": {
+    "description": "Beside a procedure whose record does not say whether it was done (event-status unknown)."
+  },
+  "procAgeFrom": "at age {age} or older",
+  "@procAgeFrom": {
+    "description": "A procedure done at an age with only a lower bound.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "procAgeTo": "at age {age} or younger",
+  "@procAgeTo": {
+    "description": "A procedure done at an age with only an upper bound.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
   }
 }

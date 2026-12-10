@@ -387,18 +387,20 @@ def vitals_table(html):
 
 
 # Procedures & surgeries (visit-v36): the prototype's PROCS, each row
-# checked whole. SNOMED codes looked up on tx.fhir.org 2026-12-09 (isa
-# 71388002 Procedure); the chest tube was placed by incision and blunt
-# dissection (its note), so the open insertion. The wrist operation names
-# no bone, so it has words and no code.
+# checked whole. SNOMED codes and their synonyms read on tx.fhir.org
+# 2026-12-09 ($lookup, edition 20260701): the chest tube's note says
+# "Connected to underwater seal", and 31198006 has the synonym "Insertion
+# of UWSD (underwater seal drain)"; the wrist operation names no bone, so
+# the general 133863002 with the words as text.
 PROCS = [
     {'t': 'Dec 6, 10:15', 'p': 'Chest tube, left', 'w': 'Emergency department · Dr. A. Mensah', 'note': 'Procedure note', 'nid': 'n3', 'stay': True},
     {'t': 'Dec 6, 08:40', 'p': 'Needle decompression, left chest', 'w': 'Emergency department · Dr. A. Mensah', 'note': 'Procedure note', 'nid': 'n2', 'stay': True},
     {'t': '2015', 'p': 'Open reduction and internal fixation, left wrist', 'w': 'Regional hospital', 'stay': False},
 ]
 PROC_CODES = {
-    'Chest tube, left': ('709113006', 'Opening of chest and insertion of pleural tube drain'),
+    'Chest tube, left': ('31198006', 'Tube thoracostomy with water seal'),
     'Needle decompression, left chest': ('1290622004', 'Needle chest decompression'),
+    'Open reduction and internal fixation, left wrist': ('133863002', 'Open reduction with internal fixation'),
 }
 
 

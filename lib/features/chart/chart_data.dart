@@ -607,9 +607,10 @@ typedef ProcedureRow = ({
 /// The Procedures & surgeries page (the-tinkering visit-v36): one-time
 /// events, newest first, split into this stay and earlier. Shown: done,
 /// being done, stopped part way, or status unknown (event-status
-/// completed, in-progress, stopped, unknown); a procedure planned, not
+/// completed, in-progress, stopped, unknown; the page says which of the
+/// last three, since unknown may be any status); a procedure planned, not
 /// done, on hold or entered in error is not something done to the
-/// patient.
+/// patient. Its note links even when the note is of another stay.
 final FutureProviderFamily<
   ({List<ProcedureRow> stay, List<ProcedureRow> earlier}),
   String
@@ -648,12 +649,16 @@ proceduresProvider = FutureProvider.autoDispose
         return names[key] = switch (res) {
           final Location x => x.name?.valueString,
           final Organization x => x.name?.valueString,
-          final Practitioner x =>
-            x.name?.firstOrNull?.text?.valueString ??
-                [
-                  ...?x.name?.firstOrNull?.given?.map((g) => g.valueString),
-                  x.name?.firstOrNull?.family?.valueString,
-                ].nonNulls.join(' '),
+          final Practitioner x => _personName(x.name),
+          final Patient x => _personName(x.name),
+          final RelatedPerson x => _personName(x.name),
+          // A role: its person, else the role's own words.
+          final PractitionerRole x =>
+            await name(x.practitioner) ??
+                x.code?.firstOrNull?.display ??
+                await name(x.organization),
+          final Device x =>
+            x.deviceName?.firstOrNull?.name.valueString ?? x.type?.display,
           _ => null,
         };
       }
@@ -719,6 +724,19 @@ proceduresProvider = FutureProvider.autoDispose
       );
     });
 
+/// A person's name as written: its text, else given and family names.
+String? _personName(List<HumanName>? names) {
+  final n = names?.firstOrNull;
+  if (n == null) return null;
+  final text = n.text?.valueString;
+  if (text != null && text.isNotEmpty) return text;
+  final parts = [
+    ...?n.given?.map((g) => g.valueString),
+    n.family?.valueString,
+  ].nonNulls.where((s) => s.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(' ');
+}
+
 /// When a procedure was done, as a time to sort by: performedDateTime, or
 /// the start (else end) of performedPeriod. Null for an age, a range or
 /// words.
@@ -727,3 +745,19 @@ DateTime? procedureTime(Procedure p) => switch (p.performedX) {
   final Period d => d.start?.valueDateTime ?? d.end?.valueDateTime,
   _ => null,
 };
+
+/// One note by id, for a note link to a note not in the Notes list (of
+/// another stay); null when it is not here or not to be shown.
+final FutureProviderFamily<DocumentReference?, String> noteProvider =
+    FutureProvider.autoDispose.family<DocumentReference?, String>((
+      ref,
+      id,
+    ) async {
+      final store = ref.watch(fhirStoreProvider);
+      final d = await store.read(resourceType: 'DocumentReference', id: id);
+      return d is DocumentReference &&
+              d.status.valueString == 'current' &&
+              d.docStatus?.valueString != 'entered-in-error'
+          ? d
+          : null;
+    });

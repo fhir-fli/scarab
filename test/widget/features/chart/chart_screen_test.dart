@@ -1182,7 +1182,8 @@ void main() {
         (n) => n.text.startsWith('Procedure: left chest tube'),
       );
       expect(find.text(chestTube.text), findsOneWidget);
-      if (width >= 1024) expect(marked(tester, l.menuNotes), isTrue);
+      // The menu shows beside the page from tablet width up.
+      if (width >= 600) expect(marked(tester, l.menuNotes), isTrue);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1250,7 +1251,41 @@ void main() {
           id: FhirString('pn-err'),
           docStatus: CompositionStatus.enteredInError,
         ),
+        // A note of an earlier stay.
+        DocumentReference(
+          id: FhirString('oldnote'),
+          status: DocumentReferenceStatus.current,
+          subject: Reference(reference: FhirString('Patient/$pid')),
+          type: CodeableConcept(text: FhirString('Old op note')),
+          date: FhirInstant.fromString('2019-04-01T10:00:00Z'),
+          content: [
+            DocumentReferenceContent(
+              attachment: Attachment(
+                contentType: FhirCode('text/plain'),
+                data: FhirBase64Binary(
+                  base64.encode(utf8.encode('Old operative words')),
+                ),
+              ),
+            ),
+          ],
+          context: DocumentReferenceContext(
+            encounter: [Reference(reference: FhirString('Encounter/old'))],
+          ),
+        ),
         Location(id: FhirString('loc'), name: FhirString('Theatre 2')),
+        PractitionerRole(
+          id: FhirString('role'),
+          practitioner: Reference(reference: FhirString('Practitioner/doc')),
+        ),
+        Device(
+          id: FhirString('robot'),
+          deviceName: [
+            DeviceDeviceName(
+              name: FhirString('Surgical robot'),
+              type: DeviceNameType.userFriendlyName,
+            ),
+          ],
+        ),
         Practitioner(
           id: FhirString('doc'),
           name: [
@@ -1289,6 +1324,35 @@ void main() {
           ],
         ),
         proc('month', performed: '2015-03'),
+        proc(
+          'oldop',
+          performed: '2019-04-01T09:00:00Z',
+          report: [
+            Reference(reference: FhirString('DocumentReference/oldnote')),
+          ],
+          who: [
+            Reference(reference: FhirString('PractitionerRole/role')),
+            Reference(reference: FhirString('Device/robot')),
+          ],
+        ),
+        proc(
+          'a3',
+          name: 'Proc unk',
+          status: 'unknown',
+          performed: FhirString('long ago'),
+        ),
+        proc(
+          'a4',
+          name: 'Proc from',
+          performed: Range(
+            low: Quantity(
+              value: FhirDecimal(30),
+              unit: FhirString('yr'),
+              system: FhirUri('http://unitsofmeasure.org'),
+              code: FhirCode('a'),
+            ),
+          ),
+        ),
         proc(
           'period',
           performed: Period(start: FhirDateTime.fromString('2010-07-01')),
@@ -1332,11 +1396,14 @@ void main() {
       'Proc named',
       l.procEarlier,
       'Proc before',
+      'Proc oldop',
       'Proc month',
       'Proc period',
       // No time to place them: by name.
       'Proc age',
+      'Proc from',
       'Proc none',
+      'Proc unk · ${l.procStatusUnknown}',
       'Proc words',
     ];
     expect(
@@ -1355,6 +1422,7 @@ void main() {
       'Mar 2015',
       'Jul 1, 2010',
       l.atAge('30'),
+      l.procAgeFrom('30'),
       'as a child',
       l.procDateUnknown,
     ]) {
@@ -1362,14 +1430,26 @@ void main() {
     }
     expect(find.text('Theatre 2 · Ama Owusu, K. Otieno'), findsOneWidget);
     expect(find.text('Operative note'), findsOneWidget);
-    // One link: the note entered in error and the report gave none.
+    // A role names its person; a device its name.
+    expect(find.text('Ama Owusu, Surgical robot'), findsOneWidget);
+    // Two links: the note entered in error and the report gave none.
     expect(
       find.descendant(
         of: find.byType(ProceduresScreen),
         matching: find.byType(TextButton),
       ),
-      findsOneWidget,
+      findsNWidgets(2),
     );
+    // A note of an earlier stay opens, though Notes lists this stay's.
+    await tester.tap(find.text('Old op note'));
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(find.byType(NotesScreen), findsOneWidget);
+    expect(find.text('Old operative words'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

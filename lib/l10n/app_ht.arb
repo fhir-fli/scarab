@@ -248,5 +248,8 @@
   "procInProgress": "ap fèt",
   "procStopped": "kanpe nan mitan",
   "procNote": "Nòt",
-  "procDateUnknown": "Dat pa konnen"
+  "procDateUnknown": "Dat pa konnen",
+  "procStatusUnknown": "estati pa konnen",
+  "procAgeFrom": "a laj {age} oswa plis",
+  "procAgeTo": "a laj {age} oswa mwens"
 }
