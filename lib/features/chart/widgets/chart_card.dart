@@ -165,17 +165,20 @@ String problemWhen(AppLocalizations l, Condition c) {
 }
 
 /// A time as precise as it was written: day and time, in this device's
-/// time zone; a day; a month; a year. No time is made up for a date.
+/// time zone; a day; a month; a year. No time is made up for a date. The
+/// year is left out only within this year.
 String writtenTime(AppLocalizations l, FhirDateTimeBase? t) {
   final time = t?.valueDateTime;
   final written = t?.valueString ?? '';
   if (time == null) return '';
   final f = l.formatLocale;
+  DateFormat day(DateTime d) =>
+      d.year == DateTime.now().year ? DateFormat.MMMd(f) : DateFormat.yMMMd(f);
   return switch (written.length) {
     > 10 =>
-      '${DateFormat.MMMd(f).format(time.toLocal())} '
+      '${day(time.toLocal()).format(time.toLocal())} '
           '${DateFormat.Hm(f).format(time.toLocal())}',
-    10 => DateFormat.MMMd(f).format(time),
+    10 => day(time).format(time),
     7 => DateFormat.yMMM(f).format(time),
     _ => DateFormat.y(f).format(time),
   };

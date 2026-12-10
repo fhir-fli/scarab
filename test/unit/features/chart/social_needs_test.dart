@@ -64,11 +64,28 @@ void main() {
   test('each answer of each question, as the tool underlines it', () async {
     const need = NeedVerdict.need;
     const no = NeedVerdict.noNeed;
+    // The domain's other question, answered with the tool's answer that is
+    // not a need, so that this answer alone decides.
+    const other = {
+      '71802-3': ('96778-6', 'LA9-3'),
+      '96778-6': ('71802-3', 'LA31993-1'),
+      '88122-7': ('88123-5', 'LA28398-8'),
+      '88123-5': ('88122-7', 'LA28398-8'),
+    };
     for (final (d, question, code, expected) in [
       (NeedDomain.living, '71802-3', 'LA31993-1', no),
       (NeedDomain.living, '71802-3', 'LA31994-9', need),
       (NeedDomain.living, '71802-3', 'LA31995-6', need),
-      (NeedDomain.living, '96778-6', 'LA31996-4', need),
+      for (final c in [
+        'LA31996-4',
+        'LA28580-1',
+        'LA31997-2',
+        'LA31998-0',
+        'LA31999-8',
+        'LA32000-4',
+        'LA32001-2',
+      ])
+        (NeedDomain.living, '96778-6', c, need),
       (NeedDomain.living, '96778-6', 'LA9-3', no),
       (NeedDomain.food, '88122-7', 'LA28397-0', need),
       (NeedDomain.food, '88122-7', 'LA6729-3', need),
@@ -83,11 +100,76 @@ void main() {
       (NeedDomain.utilities, '96779-4', 'LA32-8', no),
     ]) {
       expect(
-        await verdict(d, [answer('a', question, code: code)]),
+        await verdict(d, [
+          answer('a', question, code: code),
+          if (other[question] case (final q, final c)) answer('b', q, code: c),
+        ]),
         expected,
         reason: '$question $code',
       );
     }
+  });
+
+  test('no need only when every question of the domain was answered', () async {
+    expect(
+      await verdict(NeedDomain.living, [
+        answer('a', '71802-3', code: 'LA31993-1'),
+      ]),
+      isNull,
+    );
+    expect(
+      await verdict(NeedDomain.food, [
+        answer('a', '88122-7', absent: 'asked-declined'),
+        answer('b', '88123-5', code: 'LA28398-8'),
+      ]),
+      isNull,
+    );
+  });
+
+  test("another tool's answer to the same question decides nothing", () async {
+    // PRAPARE asks 71802-3 and 93030-5 with its own answers; US Core
+    // 6.1.0's Observation-PRAPARE-item-example-71802-3.json answers
+    // LA30190-5, "I do not have housing".
+    expect(
+      await verdict(NeedDomain.living, [
+        answer('a', '71802-3', code: 'LA30190-5'),
+        answer('b', '96778-6', code: 'LA9-3'),
+      ]),
+      isNull,
+    );
+    expect(
+      await verdict(NeedDomain.transport, [
+        answer('a', '93030-5', code: 'LA30133-5'),
+      ]),
+      isNull,
+    );
+    // Nor is an answer outside the list on the choose-all question.
+    expect(
+      await verdict(NeedDomain.living, [
+        answer('a', '71802-3', code: 'LA31993-1'),
+        answer('b', '96778-6', code: 'LA30190-5'),
+      ]),
+      isNull,
+    );
+  });
+
+  test('one screening: answers from an earlier day are not mixed in', () async {
+    final n = await domain(NeedDomain.food, [
+      answer('a', '88122-7', code: 'LA28397-0', day: '01'),
+      answer('b', '88122-7', code: 'LA28398-8'),
+      answer('c', '88123-5', code: 'LA28397-0', day: '03'),
+    ]);
+    // Only 88122-7 was asked on the 7th, the default day, Never true:
+    // nothing decided.
+    expect(n!.verdict, isNull);
+    expect(n.answers.map((o) => o.id?.valueString), ['b']);
+    final s = await domain(NeedDomain.safety, [
+      answer('t', '95614-4', value: FhirInteger(12), day: '01'),
+      for (final (i, q) in ['95618-5', '95617-7', '95616-9', '95615-1'].indexed)
+        answer('h$i', q, code: 'LA6270-8'),
+    ]);
+    expect(s!.verdict, NeedVerdict.noNeed);
+    expect(s.score, 4);
   });
 
   test('a need in one question of a domain is the need', () async {
@@ -130,13 +212,13 @@ void main() {
       ]),
       isNull,
     );
-    // An answer given beside a declined one decides.
+    // A need beside a declined question is the need.
     expect(
       await verdict(NeedDomain.food, [
         answer('a', '88122-7', absent: 'asked-declined'),
-        answer('b', '88123-5', code: 'LA28398-8'),
+        answer('b', '88123-5', code: 'LA6729-3'),
       ]),
-      NeedVerdict.noNeed,
+      NeedVerdict.need,
     );
   });
 

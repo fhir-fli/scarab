@@ -334,5 +334,6 @@
   "snDomain": "{domain, select, living{Lojman} food{Manje} transport{Transpò} utilities{Sèvis (dlo, kouran)} safety{Sekirite} other{{domain}}}",
   "snVerdict": "{verdict, select, need{Bezwen} noNeed{Pa gen bezwen} declined{Pa t vle reponn} other{{verdict}}}",
   "snAsked": "yo mande l {date}",
-  "snScore": "Nòt {score} sou 20"
+  "snScore": "Nòt {score} sou 20",
+  "demName": "Non"
 }

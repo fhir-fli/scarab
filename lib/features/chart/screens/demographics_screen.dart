@@ -140,9 +140,16 @@ class _Demographics extends StatelessWidget {
     final main =
         names.where((n) => n.use == NameUse.official).firstOrNull ??
         names.firstOrNull;
+    final given = _words([...?main?.given?.map((g) => g.valueString)], ' ');
+    final family = main?.family?.valueString;
     final rows = <(String, String?)>[
-      (l.demGiven, _words([...?main?.given?.map((g) => g.valueString)], ' ')),
-      (l.demFamily, main?.family?.valueString),
+      // A name written whole, with no parts, is shown whole.
+      if (given == null && family == null && main?.text != null)
+        (l.demName, main!.text!.valueString)
+      else ...[
+        (l.demGiven, given),
+        (l.demFamily, family),
+      ],
       (
         l.demAka,
         _words([

@@ -73,8 +73,10 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 
 /// The Overview's problems. Acute: this stay's diagnoses (category
 /// `encounter-diagnosis`). Chronic: every other active problem, and those
-/// in remission, which stay in Chronic (the-tinkering visit-v35). Social
-/// needs are on the Social needs card instead (visit-v42). Newest
+/// in remission, which stay in Chronic (the-tinkering visit-v35). A
+/// current social need is on the Social needs card instead: visit-v44's
+/// Overview does not list the transportation need its Social needs card
+/// shows. One that is over is in History's Past. Newest
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
 
@@ -227,7 +229,6 @@ final FutureProviderFamily<History, String> historyProvider = FutureProvider
           'subject': subject,
         }))
           if (!_ruledOut(c.verificationStatus) &&
-              !isSocialNeed(c) &&
               const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -967,14 +968,33 @@ const Map<String, NeedDomain> _ahcItems = {
 /// The answers the tool underlines ("If someone chooses the underlined
 /// answers, they might have an unmet health-related social need", CMS
 /// tool page 3, verbatim, read 2026-12-10), as LOINC answer codes.
-/// Question 2 (96778-6) underlines every answer but None of the above
-/// (LA9-3).
+/// Question 2 (96778-6) underlines every answer but None of the above.
 const Map<String, Set<String>> _ahcPositive = {
   '71802-3': {'LA31994-9', 'LA31995-6'},
+  '96778-6': {
+    'LA31996-4',
+    'LA28580-1',
+    'LA31997-2',
+    'LA31998-0',
+    'LA31999-8',
+    'LA32000-4',
+    'LA32001-2',
+  },
   '88122-7': {'LA28397-0', 'LA6729-3'},
   '88123-5': {'LA28397-0', 'LA6729-3'},
   '93030-5': {'LA33-6'},
   '96779-4': {'LA33-6', 'LA32002-0'},
+};
+
+/// The tool's answers it does not underline. Any other answer (another
+/// tool's answer list asks some of the same questions) decides nothing.
+const Map<String, Set<String>> _ahcNegative = {
+  '71802-3': {'LA31993-1'},
+  '96778-6': {'LA9-3'},
+  '88122-7': {'LA28398-8'},
+  '88123-5': {'LA28398-8'},
+  '93030-5': {'LA32-8'},
+  '96779-4': {'LA32-8'},
 };
 
 /// The safety questions (HITS) and each answer's number, Never (1) to
@@ -1034,6 +1054,15 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
             if (_ahcItems[key] == domain) key: value,
         };
         if (items.isEmpty) continue;
+        // One screening: the answers given on the day of the domain's
+        // newest answer. A question last answered on an earlier day was
+        // not asked this time.
+        final day = items.values
+            .map((a) => _day(a.first))
+            .reduce(
+              (a, b) => a.compareTo(b) >= 0 ? a : b,
+            );
+        items.removeWhere((_, a) => _day(a.first) != day);
         // Newest first; asked together, in the tool's order.
         final order = _ahcItems.keys.toList();
         int asked(Observation o) =>
@@ -1060,7 +1089,7 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
         linked.addAll(mine);
         final (verdict, score) = domain == NeedDomain.safety
             ? _safety(items)
-            : (_verdict(items), null);
+            : (_verdict(domain, items), null);
         domains[domain] = (
           verdict: mine.isNotEmpty ? NeedVerdict.need : verdict,
           answers: answers,
@@ -1077,8 +1106,18 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
       );
     });
 
+/// The day an observation was made, as written (its first ten
+/// characters): not moved to another time zone.
+String _day(Observation o) {
+  final at =
+      (o.effectiveDateTime ?? o.effectiveInstant ?? o.effectivePeriod?.start)
+          ?.valueString ??
+      '';
+  return at.length < 10 ? at : at.substring(0, 10);
+}
+
 /// A social need: a Condition with US Core's sdoh category. The Social
-/// needs card shows these; the problem lists do not.
+/// needs card shows the current ones; Overview does not.
 bool isSocialNeed(Condition c) => (c.category ?? []).any(
   (k) => (k.coding ?? []).any(
     (x) =>
@@ -1094,38 +1133,43 @@ Iterable<String> _loinc(CodeableConcept? c) => [
     if (x.system?.valueString == 'http://loinc.org') ?x.code?.valueString,
 ];
 
-/// Need when any answer is underlined; no need when every answer is a
-/// coded one that is not; declined when nothing was answered and the
-/// person declined (data-absent-reason asked-declined). Anything else
-/// decides nothing.
-NeedVerdict? _verdict(Map<String, List<Observation>> items) {
-  var open = false;
-  var declined = false;
-  var answered = false;
-  for (final MapEntry(key: item, value: answers) in items.entries) {
-    for (final o in answers) {
-      if (o.valueX == null) {
-        declined |= (o.dataAbsentReason?.coding ?? []).any(
+/// Need when any answer is underlined. No need only when every question
+/// of the domain was answered and none with an underlined answer: one
+/// left unanswered could be the need. Declined when nothing was answered
+/// and the person declined (data-absent-reason asked-declined). Anything
+/// else decides nothing.
+NeedVerdict? _verdict(NeedDomain domain, Map<String, List<Observation>> items) {
+  Set<String> codes(Observation o) => o.valueX is CodeableConcept
+      ? _loinc(o.valueX! as CodeableConcept).toSet()
+      : const {};
+  bool underlined(String item, Observation o) =>
+      codes(o).intersection(_ahcPositive[item] ?? const {}).isNotEmpty;
+  bool notUnderlined(String item, Observation o) =>
+      codes(o).intersection(_ahcNegative[item] ?? const {}).isNotEmpty;
+  if (items.entries.any((e) => e.value.any((o) => underlined(e.key, o)))) {
+    return NeedVerdict.need;
+  }
+  final questions = [
+    for (final MapEntry(:key, :value) in _ahcItems.entries)
+      if (value == domain) key,
+  ];
+  if (questions.every(
+    (q) =>
+        (items[q] ?? []).isNotEmpty &&
+        items[q]!.every((o) => notUnderlined(q, o)),
+  )) {
+    return NeedVerdict.noNeed;
+  }
+  final asked = items.values.expand((a) => a);
+  final declined =
+      asked.every((o) => o.valueX == null) &&
+      asked.any(
+        (o) => (o.dataAbsentReason?.coding ?? []).any(
           (c) =>
               c.system?.valueString == _absent &&
               c.code?.valueString == 'asked-declined',
-        );
-        continue;
-      }
-      answered = true;
-      final codes = o.valueX is CodeableConcept
-          ? _loinc(o.valueX! as CodeableConcept).toSet()
-          : const <String>{};
-      if (codes.isEmpty) {
-        open = true;
-      } else if (item == '96778-6'
-          ? !codes.contains('LA9-3')
-          : codes.intersection(_ahcPositive[item] ?? const {}).isNotEmpty) {
-        return NeedVerdict.need;
-      }
-    }
-  }
-  if (answered) return open ? null : NeedVerdict.noNeed;
+        ),
+      );
   return declined ? NeedVerdict.declined : null;
 }
 
@@ -1166,7 +1210,7 @@ NeedVerdict? _verdict(Map<String, List<Observation>> items) {
   if (sum + left * _hitsMost < _hitsNeed) return (NeedVerdict.noNeed, null);
   final asked = items.values.expand((a) => a);
   if (asked.every((o) => o.valueX == null)) {
-    return (_verdict(items), null);
+    return (_verdict(NeedDomain.safety, items), null);
   }
   return (null, null);
 }

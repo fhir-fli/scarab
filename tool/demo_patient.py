@@ -402,8 +402,10 @@ for m in MEDS:
 # asked, as US Core 6.1.0's screening examples; the transportation need in
 # its own words as a health concern pointing at its answer. The prototype
 # gives a day only, so the date is a day. Its "Has a steady place to live"
-# is answer LA31993-1, kept in the tool's words. Food, utilities and safety
-# were not asked: no record.
+# is answer LA31993-1, kept in the tool's words; the tool's second living
+# question (problems with the place) is answered None of the above, as
+# "No need" needs both answered. Food, utilities and safety were not
+# asked: no record.
 SDOH = {'coding': [{'system': 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
                     'code': 'sdoh', 'display': 'SDOH'}]}
 P('', "['food','Food',null,'','']")
@@ -426,6 +428,9 @@ def answer(key, question, name, value, day, shown):
 needs = [
     answer('sn-living', '71802-3', 'Housing status',
            ('LA31993-1', 'Has a steady place to live', 'I have a steady place to live'), 6,
+           "['living','Living situation','no','Has a steady place to live','Dec 6']"),
+    answer('sn-living-place', '96778-6', 'Problems with place where you live',
+           ('LA9-3', 'no', 'None of the above'), 6,
            "['living','Living situation','no','Has a steady place to live','Dec 6']"),
     answer('sn-transport', '93030-5',
            'Has lack of transportation kept you from medical appointments, meetings, work, or from getting things needed for daily living',

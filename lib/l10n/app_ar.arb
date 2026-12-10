@@ -334,5 +334,6 @@
   "snDomain": "{domain, select, living{السكن} food{الطعام} transport{المواصلات} utilities{المرافق} safety{الأمان} other{{domain}}}",
   "snVerdict": "{verdict, select, need{احتياج} noNeed{لا احتياج} declined{رفض الإجابة} other{{verdict}}}",
   "snAsked": "سُئل في {date}",
-  "snScore": "النتيجة {score} من 20"
+  "snScore": "النتيجة {score} من 20",
+  "demName": "الاسم"
 }

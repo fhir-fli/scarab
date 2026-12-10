@@ -334,5 +334,6 @@
   "snDomain": "{domain, select, living{Logement} food{Alimentation} transport{Transport} utilities{Services (eau, énergie)} safety{Sécurité} other{{domain}}}",
   "snVerdict": "{verdict, select, need{Besoin} noNeed{Pas de besoin} declined{Refus de répondre} other{{verdict}}}",
   "snAsked": "demandé le {date}",
-  "snScore": "Score {score} sur 20"
+  "snScore": "Score {score} sur 20",
+  "demName": "Nom"
 }

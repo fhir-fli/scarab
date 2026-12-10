@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
@@ -18,6 +19,7 @@ import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -1881,6 +1883,25 @@ void main() {
     );
   });
 
+  test('a date in another year says the year', () async {
+    await initializeDateFormatting();
+    final f = l.formatLocale;
+    final now = DateTime.now();
+    String day(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    final thisYear = DateTime(now.year, 1, 15);
+    final lastYear = DateTime(now.year - 1, 12, 7);
+    expect(
+      writtenTime(l, FhirDateTime.fromString(day(thisYear))),
+      DateFormat.MMMd(f).format(thisYear),
+    );
+    expect(
+      writtenTime(l, FhirDateTime.fromString(day(lastYear))),
+      DateFormat.yMMMd(f).format(lastYear),
+    );
+  });
+
   test('held and stopped orders use the Medicines words in every language', () {
     for (final locale in AppLocalizations.supportedLocales) {
       final t = lookupAppLocalizations(locale);
@@ -2526,7 +2547,8 @@ void main() {
           status: 'entered-in-error',
         ),
         need('n1', pid, 'Rent two months late', from: 'l2'),
-        // Food: one question answered Never, the other declined: no need.
+        // Food: one question answered Never, the other declined: either
+        // could be the need, so nothing is decided.
         answer(
           'f1',
           pid,
@@ -2602,7 +2624,7 @@ void main() {
     );
     final food = said('Never true');
     row(l.snDomain('food'), food);
-    expect(tag(food), 'noNeed');
+    expect(tag(food), isNull);
     final transport = on(find.text(l.snVerdict('declined')));
     row(l.snDomain('transport'), transport);
     // Declined says so once, not again as the reason code.
@@ -2620,7 +2642,7 @@ void main() {
     expect(find.textContaining('Not true'), findsNothing);
     expect(on(find.text(l.historyNotAsked)), findsNothing);
 
-    // Social needs, current or over, are on neither problem list.
+    // A current social need is on neither problem list.
     for (final menu in [l.menuOverview, l.menuHistory]) {
       await tester.tap(
         find
@@ -2634,7 +2656,11 @@ void main() {
       expect(find.byType(DemographicsScreen), findsNothing);
       expect(find.text('Unemployed since the storm'), findsNothing);
       expect(find.text('Rent two months late'), findsNothing);
-      expect(find.text('Was homeless'), findsNothing);
+      // One that is over is past history.
+      expect(
+        find.text('Was homeless'),
+        menu == l.menuHistory ? findsOneWidget : findsNothing,
+      );
     }
     expect(find.byType(HistoryScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -2649,7 +2675,19 @@ void main() {
       patientId: pid,
       page: 'demographics',
       seed: [
-        buildPatient(id: pid, birthDate: '1982-03'),
+        buildPatient(id: pid, birthDate: '1982-03').copyWith(
+          // A name written whole; US Core's gender identity extension.
+          name: [HumanName(text: FhirString('Jefferson Ramírez'))],
+          extension_: [
+            FhirExtension(
+              url: FhirString(
+                'http://hl7.org/fhir/us/core/StructureDefinition/'
+                'us-core-genderIdentity',
+              ),
+              valueX: CodeableConcept(text: FhirString('Woman')),
+            ),
+          ],
+        ),
         // Choose all that apply: every answer given at the newest time.
         answer('l1', pid, '96778-6', '05', code: 'LA9-3', text: 'None'),
         answer('l2', pid, '96778-6', '07', code: 'LA31996-4', text: 'Pests'),
@@ -2686,6 +2724,15 @@ void main() {
     expect(
       on(find.text(DateFormat.yMMMM(l.formatLocale).format(DateTime(1982, 3)))),
       findsOneWidget,
+    );
+    expect(
+      y(on(find.text('Jefferson Ramírez'))),
+      y(on(find.text(l.demName))),
+    );
+    expect(on(find.text(l.demGiven)), findsNothing);
+    expect(
+      y(on(find.text('Woman'))),
+      y(on(find.text(l.demGender))),
     );
     String? tag(String domain) {
       final row = y(on(find.text(l.snDomain(domain))));

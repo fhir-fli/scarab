@@ -1207,5 +1207,9 @@
         "type": "String"
       }
     }
+  },
+  "demName": "Name",
+  "@demName": {
+    "description": "A name recorded only as written, not in parts."
   }
 }

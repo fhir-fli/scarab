@@ -16,17 +16,25 @@ extension L10nFhir on AppLocalizations {
 
 const _genderIdentity =
     'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity';
+const _usCoreGenderIdentity =
+    'http://hl7.org/fhir/us/core/StructureDefinition/us-core-genderIdentity';
 
 /// The gender identity the patient gave, as written, or null when none is
-/// recorded.
+/// recorded: the core extension (its value in a `value` part) or US
+/// Core's (its value on the extension, as US Core 6.1.0's
+/// Patient-example.json writes it).
 String? genderIdentity(Patient p) {
+  String? words(DataType? v) => v is CodeableConcept
+      ? v.text?.valueString ?? v.coding?.firstOrNull?.display?.valueString
+      : null;
   for (final e in p.extension_ ?? <FhirExtension>[]) {
+    if (e.url.valueString == _usCoreGenderIdentity) {
+      if (words(e.valueX) case final w?) return w;
+    }
     if (e.url.valueString != _genderIdentity) continue;
     for (final part in e.extension_ ?? <FhirExtension>[]) {
-      if (part.url.valueString == 'value' && part.valueX is CodeableConcept) {
-        final c = part.valueX! as CodeableConcept;
-        return c.text?.valueString ??
-            c.coding?.firstOrNull?.display?.valueString;
+      if (part.url.valueString == 'value') {
+        if (words(part.valueX) case final w?) return w;
       }
     }
   }
