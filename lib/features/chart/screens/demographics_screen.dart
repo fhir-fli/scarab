@@ -280,14 +280,15 @@ class _Needs extends StatelessWidget {
             final need => _Row(
               l.snDomain(domain.name),
               _Verdict(need.verdict, _said(l, need)),
-              l.snAsked(
-                writtenTime(
-                  l,
-                  need.answers.first.effectiveDateTime ??
-                      need.answers.first.effectiveInstant ??
-                      need.answers.first.effectivePeriod?.start,
-                ),
-              ),
+              switch (writtenTime(
+                l,
+                need.answers.first.effectiveDateTime ??
+                    need.answers.first.effectiveInstant ??
+                    need.answers.first.effectivePeriod?.start,
+              )) {
+                '' => null,
+                final date => l.snAsked(date),
+              },
             ),
           },
         for (final c in needs.other)
@@ -297,21 +298,25 @@ class _Needs extends StatelessWidget {
   }
 
   /// What to read beside the verdict: the need as recorded; else the safety
-  /// score; else the answers as given, or why there is none.
+  /// score; else the answers given; none given, the reason recorded.
   static String _said(AppLocalizations l, SocialNeed n) {
     if (n.concerns.isNotEmpty) {
       return n.concerns.map((c) => c.code?.display ?? '').join('; ');
     }
     if (n.score case final s?) return l.snScore('$s');
     if (n.verdict == NeedVerdict.declined) return '';
+    // The answers given; none given, why not.
+    final given = n.answers.where((o) => o.valueX != null);
     return [
-      for (final o in n.answers)
-        switch (o.valueX) {
-          final CodeableConcept c => c.display,
-          final PrimitiveType p => p.valueString ?? '',
-          null => o.dataAbsentReason?.display ?? '',
-          _ => '',
-        },
+      if (given.isEmpty)
+        for (final o in n.answers) o.dataAbsentReason?.display ?? ''
+      else
+        for (final o in given)
+          switch (o.valueX) {
+            final CodeableConcept c => c.display,
+            final PrimitiveType p => p.valueString ?? '',
+            _ => '',
+          },
     ].where((s) => s.isNotEmpty).join('; ');
   }
 }

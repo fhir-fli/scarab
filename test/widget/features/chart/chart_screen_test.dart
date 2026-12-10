@@ -2323,6 +2323,8 @@ void main() {
     await open(tester, 1440);
     await tester.tap(find.text(l.bannerDemographics));
     await load(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(OverviewScreen), findsNothing);
     expect(find.byType(DemographicsScreen), findsOneWidget);
     expect(marked(tester, l.menuDemographics), isTrue);
     expect(marked(tester, l.menuOverview), isFalse);
@@ -2333,7 +2335,11 @@ void main() {
     expect(find.textContaining('No way home'), findsNothing);
     await tester.tap(find.text(l.menuHistory));
     await load(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await load(tester);
+    expect(find.byType(OverviewScreen), findsNothing);
     expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(find.text('Hypertension'), findsWidgets);
     expect(find.textContaining('No way home'), findsNothing);
   });
 
@@ -2345,7 +2351,7 @@ void main() {
     String day, {
     String? code,
     String? text,
-    String? declined,
+    String? absent,
     String status = 'final',
     ValueXObservation? value,
   }) =>
@@ -2373,11 +2379,11 @@ void main() {
                           ],
                     text: text == null ? null : FhirString(text),
                   )),
-        dataAbsentReason: declined == null
+        dataAbsentReason: absent == null
             ? null
             : _code(
                 'http://terminology.hl7.org/CodeSystem/data-absent-reason',
-                declined,
+                absent,
               ),
       );
   Condition need(
@@ -2508,7 +2514,8 @@ void main() {
         // Living: the newest answer stands (an entered-in-error one does
         // not), and the need recorded from it says what it is.
         answer('l1', pid, '71802-3', '06', code: 'LA31993-1', text: 'Steady'),
-        answer('l2', pid, '71802-3', '08', code: 'LA31994-9', text: 'Worried'),
+        // A need recorded from it stands over the answer itself.
+        answer('l2', pid, '71802-3', '08', code: 'LA31993-1', text: 'Steady'),
         answer(
           'l3',
           pid,
@@ -2528,11 +2535,11 @@ void main() {
           code: 'LA28398-8',
           text: 'Never true',
         ),
-        answer('f2', pid, '88123-5', '07', declined: 'asked-declined'),
+        answer('f2', pid, '88123-5', '07', absent: 'asked-declined'),
         // Transportation: declined.
-        answer('t1', pid, '93030-5', '07', declined: 'asked-declined'),
-        // Utilities: words only decide nothing.
-        answer('u1', pid, '96779-4', '07', text: 'Not sure'),
+        answer('t1', pid, '93030-5', '07', absent: 'asked-declined'),
+        // Utilities: asked, and not known: the reason, and no verdict.
+        answer('u1', pid, '96779-4', '07', absent: 'asked-unknown'),
         // Safety: the HITS total, 11 or more.
         answer('s1', pid, '95614-4', '07', value: FhirInteger(12)),
         answer('s2', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
@@ -2587,7 +2594,7 @@ void main() {
     final living = said('Rent two months late');
     row(l.snDomain('living'), living);
     expect(tag(living), 'need');
-    expect(find.textContaining('Worried'), findsNothing);
+    expect(find.textContaining('Steady'), findsNothing);
     expect(find.textContaining('Wrong'), findsNothing);
     expect(
       y(on(find.text(l.snAsked('Dec 8')))),
@@ -2598,7 +2605,9 @@ void main() {
     expect(tag(food), 'noNeed');
     final transport = on(find.text(l.snVerdict('declined')));
     row(l.snDomain('transport'), transport);
-    final utilities = said('Not sure');
+    // Declined says so once, not again as the reason code.
+    expect(find.textContaining('asked-declined'), findsNothing);
+    final utilities = said('asked-unknown');
     row(l.snDomain('utilities'), utilities);
     expect(tag(utilities), isNull);
     final safety = said(l.snScore('12'));
@@ -2610,6 +2619,24 @@ void main() {
     expect(find.textContaining('homeless'), findsNothing);
     expect(find.textContaining('Not true'), findsNothing);
     expect(on(find.text(l.historyNotAsked)), findsNothing);
+
+    // Social needs, current or over, are on neither problem list.
+    for (final menu in [l.menuOverview, l.menuHistory]) {
+      await tester.tap(
+        find
+            .descendant(of: find.byType(InkWell), matching: find.text(menu))
+            .first,
+      );
+      // The page change waits on the store, then animates.
+      await load(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await load(tester);
+      expect(find.byType(DemographicsScreen), findsNothing);
+      expect(find.text('Unemployed since the storm'), findsNothing);
+      expect(find.text('Rent two months late'), findsNothing);
+      expect(find.text('Was homeless'), findsNothing);
+    }
+    expect(find.byType(HistoryScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -2629,7 +2656,24 @@ void main() {
         answer('l3', pid, '96778-6', '07', text: 'Damp walls'),
         answer('f1', pid, '88122-7', '07', code: 'LA6729-3', text: 'Sometimes'),
         answer('u1', pid, '96779-4', '07', code: 'LA32002-0', text: 'Shut off'),
-        answer('t1', pid, '93030-5', '07', code: 'LA32-8', text: 'No'),
+        // No date: no "asked".
+        Observation.fromJson({
+          'resourceType': 'Observation',
+          'id': 't1',
+          'status': 'final',
+          'code': {
+            'coding': [
+              {'system': _loinc, 'code': '93030-5'},
+            ],
+          },
+          'subject': {'reference': 'Patient/$pid'},
+          'valueCodeableConcept': {
+            'coding': [
+              {'system': _loinc, 'code': 'LA32-8'},
+            ],
+            'text': 'No',
+          },
+        }),
         // Safety part answered: 1 + 1 + 2 can reach 9 at most.
         answer('s1', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
         answer('s2', pid, '95617-7', '07', code: 'LA6270-8', text: 'Never'),
@@ -2667,6 +2711,8 @@ void main() {
     expect(tag('food'), 'need');
     expect(tag('utilities'), 'need');
     expect(tag('transport'), 'noNeed');
+    expect(on(find.text(l.snAsked('Dec 7'))), findsNWidgets(4));
+    expect(on(find.textContaining(l.snAsked(''))), findsNWidgets(4));
     expect(tag('safety'), 'noNeed');
     expect(
       on(find.textContaining('Never; Never; Rarely', findRichText: true)),
