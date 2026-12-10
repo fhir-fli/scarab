@@ -164,6 +164,23 @@ String problemWhen(AppLocalizations l, Condition c) {
   return over ? words : l.problemSince(words);
 }
 
+/// A time as precise as it was written: day and time, in this device's
+/// time zone; a day; a month; a year. No time is made up for a date.
+String writtenTime(AppLocalizations l, FhirDateTimeBase? t) {
+  final time = t?.valueDateTime;
+  final written = t?.valueString ?? '';
+  if (time == null) return '';
+  final f = l.formatLocale;
+  return switch (written.length) {
+    > 10 =>
+      '${DateFormat.MMMd(f).format(time.toLocal())} '
+          '${DateFormat.Hm(f).format(time.toLocal())}',
+    10 => DateFormat.MMMd(f).format(time),
+    7 => DateFormat.yMMM(f).format(time),
+    _ => DateFormat.y(f).format(time),
+  };
+}
+
 /// The number of an Age in years (UCUM `a`), or null in other units.
 String? ageYears(Age a) =>
     a.code?.valueString == 'a' || a.code == null && a.unit?.valueString == 'yr'

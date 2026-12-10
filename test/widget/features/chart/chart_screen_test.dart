@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
@@ -27,6 +28,16 @@ import '../../../helpers/helpers.dart';
 void main() {
   const id = 'a8f59b39-fd98-51c1-98cc-09c3315fbad8';
   final l = lookupAppLocalizations(const Locale('en'));
+
+  /// Lets the store's reads finish: they run outside the test's fake time.
+  Future<void> load(WidgetTester tester) async {
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+  }
 
   Future<void> open(
     WidgetTester tester,
@@ -60,12 +71,7 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 50; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await load(tester);
     expect(
       find.byType(
         const {
@@ -75,6 +81,7 @@ void main() {
           'notes': NotesScreen,
           'procedures': ProceduresScreen,
           'orders': OrdersScreen,
+          'demographics': DemographicsScreen,
         }[page.split('?').first]!,
       ),
       findsOneWidget,
@@ -171,12 +178,12 @@ void main() {
   ) async {
     await open(tester, 1440);
     await tester.enterText(find.byType(TextField), 'Slept better.');
-    await tester.tap(find.text(l.menuDemographics));
+    await tester.tap(find.text(l.menuStudies));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(NotBuiltScreen),
-        matching: find.text(l.menuDemographics),
+        matching: find.text(l.menuStudies),
       ),
       findsOneWidget,
     );
@@ -2207,6 +2214,464 @@ void main() {
     expect(find.text(l.ordStatus('completed')), findsOneWidget);
     expect(find.text('Soft; no nuts'), findsOneWidget);
     expect(find.text('New order', findRichText: true), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the Demographics & social needs of the fake patient at '
+        '$width', (tester) async {
+      await open(tester, width, page: 'demographics', height: 1600);
+      final born = DateTime(1982, 3, 11);
+      final rows = [
+        (l.demGiven, 'Jefferson'),
+        (l.demFamily, 'Ramírez'),
+        (l.demAka, l.demNotRecorded),
+        (
+          l.demDob,
+          l.demBorn(
+            DateFormat.yMMMMd(l.formatLocale).format(born),
+            yearsOld(born),
+          ),
+        ),
+        (l.demSex, l.gender('male')),
+        (l.demGender, 'Man'),
+        (l.demLanguage, l.demAlsoSpeaks('Spanish', 'English')),
+        (l.demWhere, 'Barrio La Ceiba, house 14'),
+        (l.demPhone, '+504 9812 4471'),
+        (l.demContact, 'Lucía Ramírez, wife, +504 9812 4470'),
+      ];
+      final page = find.byType(DemographicsScreen);
+      Finder on(Finder f) => find.descendant(of: page, matching: f);
+      for (final (label, value) in rows) {
+        final k = tester.getTopLeft(on(find.text(label)).first);
+        final v = tester.getTopLeft(on(find.text(value)));
+        // A phone puts the label on its own line (visit-v42, under 600).
+        if (width < 600) {
+          expect(v.dy, greaterThan(k.dy), reason: label);
+        } else {
+          expect(v.dy, k.dy, reason: label);
+          expect(v.dx, greaterThan(k.dx), reason: label);
+        }
+      }
+      // In the prototype's order.
+      final tops = [
+        for (final (label, _) in rows)
+          tester.getTopLeft(on(find.text(label)).first).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+
+      // Social needs: the five domains in the tool's order.
+      final domains = [
+        for (final d in NeedDomain.values)
+          tester.getTopLeft(on(find.text(l.snDomain(d.name)))).dy,
+      ];
+      expect(domains, orderedEquals([...domains]..sort()));
+      expect(domains.first, greaterThan(tops.last));
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      final living = on(find.text(l.snDomain('living')));
+      final transport = on(find.text(l.snDomain('transport')));
+      final noNeed = on(find.text(l.snVerdict('noNeed')));
+      final need = on(find.text(l.snVerdict('need')));
+      expect(noNeed, findsOneWidget);
+      expect(need, findsOneWidget);
+      final steady = on(
+        find.textContaining(
+          'I have a steady place to live',
+          findRichText: true,
+        ),
+      );
+      final way = on(
+        find.textContaining(
+          'No way home from the hospital; lives 2 hours away',
+          findRichText: true,
+        ),
+      );
+      final dec6 = on(find.text(l.snAsked('Dec 6')));
+      final dec7 = on(find.text(l.snAsked('Dec 7')));
+      if (width < 600) {
+        expect(y(noNeed), greaterThan(y(living)));
+        expect(y(need), greaterThan(y(transport)));
+      } else {
+        expect(y(noNeed), closeTo(y(living), 4));
+        expect(y(need), closeTo(y(transport), 4));
+      }
+      expect(y(steady), closeTo(y(noNeed), 4));
+      expect(y(way), closeTo(y(need), 4));
+      expect(y(dec6), closeTo(y(steady), 4));
+      expect(y(dec7), closeTo(y(way), 4));
+      // Food, utilities and safety were not asked.
+      expect(on(find.text(l.historyNotAsked)), findsNWidgets(3));
+      for (final d in ['food', 'utilities', 'safety']) {
+        final row = y(on(find.text(l.snDomain(d))));
+        expect(
+          find
+              .text(l.historyNotAsked)
+              .evaluate()
+              .map((e) => tester.getTopLeft(find.byWidget(e.widget)).dy)
+              .any((t) => width < 600 ? t > row && t < row + 40 : t == row),
+          isTrue,
+          reason: d,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the banner opens Demographics and the menu marks it', (
+    tester,
+  ) async {
+    await open(tester, 1440);
+    await tester.tap(find.text(l.bannerDemographics));
+    await load(tester);
+    expect(find.byType(DemographicsScreen), findsOneWidget);
+    expect(marked(tester, l.menuDemographics), isTrue);
+    expect(marked(tester, l.menuOverview), isFalse);
+  });
+
+  testWidgets('a social need is not on the problem lists', (tester) async {
+    await open(tester, 1440, height: 1600);
+    expect(find.textContaining('No way home'), findsNothing);
+    await tester.tap(find.text(l.menuHistory));
+    await load(tester);
+    expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(find.textContaining('No way home'), findsNothing);
+  });
+
+  const sdoh = 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category';
+  Observation answer(
+    String id,
+    String pid,
+    String question,
+    String day, {
+    String? code,
+    String? text,
+    String? declined,
+    String status = 'final',
+    ValueXObservation? value,
+  }) =>
+      buildVitalSign(
+        id: id,
+        patientId: pid,
+        effective: '2026-12-$day',
+        loinc: question,
+        display: 'Question $question',
+      ).copyWith(
+        status: ObservationStatus(status),
+        category: [_code(sdoh, 'sdoh')],
+        valueX:
+            value ??
+            (code == null && text == null
+                ? null
+                : CodeableConcept(
+                    coding: code == null
+                        ? null
+                        : [
+                            Coding(
+                              system: FhirUri(_loinc),
+                              code: FhirCode(code),
+                            ),
+                          ],
+                    text: text == null ? null : FhirString(text),
+                  )),
+        dataAbsentReason: declined == null
+            ? null
+            : _code(
+                'http://terminology.hl7.org/CodeSystem/data-absent-reason',
+                declined,
+              ),
+      );
+  Condition need(
+    String id,
+    String pid,
+    String words, {
+    String status = 'active',
+    String? from,
+    String? verification,
+  }) =>
+      buildCondition(
+        id: id,
+        patientId: pid,
+        clinicalStatus: status,
+        displayText: words,
+      ).copyWith(
+        category: [
+          _code(
+            'http://hl7.org/fhir/us/core/CodeSystem/condition-category',
+            'health-concern',
+          ),
+          _code(sdoh, 'sdoh'),
+        ],
+        verificationStatus: verification == null
+            ? null
+            : _code(_conditionVerification, verification),
+        evidence: from == null
+            ? null
+            : [
+                ConditionEvidence(
+                  detail: [
+                    Reference(reference: FhirString('Observation/$from')),
+                  ],
+                ),
+              ],
+      );
+
+  testWidgets('what Demographics & social needs shows and what it does not', (
+    tester,
+  ) async {
+    const pid = 'p1';
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        Patient(
+          id: FhirString(pid),
+          // The official name, wherever it is in the list; an old name is
+          // not one they are known by now.
+          name: [
+            HumanName(
+              use: NameUse.usual,
+              given: [FhirString('Jeff')],
+              family: FhirString('Ramírez'),
+            ),
+            HumanName(
+              use: NameUse.official,
+              given: [FhirString('Jefferson'), FhirString('Andrés')],
+              family: FhirString('Ramírez López'),
+            ),
+            HumanName(use: NameUse.old, text: FhirString('Old Name')),
+            HumanName(text: FhirString('El Techero')),
+          ],
+          extension_: [
+            FhirExtension(
+              url: FhirString(
+                'http://fhir-fli.dev/bumblebee/StructureDefinition/'
+                'estimated-age',
+              ),
+              valueX: _age(40, 'a'),
+            ),
+          ],
+          // None marked preferred: every language as recorded.
+          communication: [
+            PatientCommunication(
+              language: CodeableConcept(text: FhirString('Garifuna')),
+            ),
+            PatientCommunication(
+              language: CodeableConcept(
+                coding: [
+                  Coding(
+                    system: FhirUri('urn:ietf:bcp:47'),
+                    code: FhirCode('es'),
+                    display: FhirString('Spanish'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          address: [
+            Address(
+              line: [FhirString('House 14')],
+              city: FhirString('La Ceiba'),
+              country: FhirString('HN'),
+            ),
+            Address(use: AddressUse.old, text: FhirString('Old house')),
+          ],
+          telecom: [
+            ContactPoint(
+              system: ContactPointSystem.email,
+              value: FhirString('j@example.org'),
+            ),
+            ContactPoint(
+              system: ContactPointSystem.phone,
+              value: FhirString('+504 1111 1111'),
+            ),
+            ContactPoint(
+              system: ContactPointSystem.phone,
+              use: ContactPointUse.old,
+              value: FhirString('+504 0000 0000'),
+            ),
+          ],
+          contact: [
+            PatientContact(
+              relationship: [CodeableConcept(text: FhirString('neighbour'))],
+              telecom: [
+                ContactPoint(
+                  system: ContactPointSystem.phone,
+                  value: FhirString('+504 2222 2222'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        // Living: the newest answer stands (an entered-in-error one does
+        // not), and the need recorded from it says what it is.
+        answer('l1', pid, '71802-3', '06', code: 'LA31993-1', text: 'Steady'),
+        answer('l2', pid, '71802-3', '08', code: 'LA31994-9', text: 'Worried'),
+        answer(
+          'l3',
+          pid,
+          '71802-3',
+          '09',
+          code: 'LA31993-1',
+          text: 'Wrong',
+          status: 'entered-in-error',
+        ),
+        need('n1', pid, 'Rent two months late', from: 'l2'),
+        // Food: one question answered Never, the other declined: no need.
+        answer(
+          'f1',
+          pid,
+          '88122-7',
+          '07',
+          code: 'LA28398-8',
+          text: 'Never true',
+        ),
+        answer('f2', pid, '88123-5', '07', declined: 'asked-declined'),
+        // Transportation: declined.
+        answer('t1', pid, '93030-5', '07', declined: 'asked-declined'),
+        // Utilities: words only decide nothing.
+        answer('u1', pid, '96779-4', '07', text: 'Not sure'),
+        // Safety: the HITS total, 11 or more.
+        answer('s1', pid, '95614-4', '07', value: FhirInteger(12)),
+        answer('s2', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
+        // A need from no answer has its own row; one over, refuted or not
+        // social has none.
+        need('n2', pid, 'Unemployed since the storm'),
+        need('n3', pid, 'Was homeless', status: 'resolved'),
+        need('n4', pid, 'Not true', verification: 'refuted'),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    void row(String label, Finder value) {
+      expect(value, findsOneWidget, reason: label);
+      expect(
+        y(value),
+        closeTo(y(on(find.text(label)).first), 4),
+        reason: label,
+      );
+    }
+
+    row(l.demGiven, on(find.text('Jefferson Andrés')));
+    row(l.demFamily, on(find.text('Ramírez López')));
+    row(l.demAka, on(find.text('Jeff Ramírez; El Techero')));
+    row(l.demDob, on(find.text(l.demAgeEstimated('40'))));
+    row(l.demSex, on(find.text(l.demNotRecorded)).at(0));
+    row(l.demGender, on(find.text(l.demNotRecorded)).at(1));
+    expect(on(find.text(l.demNotRecorded)), findsNWidgets(2));
+    row(l.demLanguage, on(find.text('Garifuna, Spanish')));
+    row(l.demWhere, on(find.text('House 14, La Ceiba, HN')));
+    row(l.demPhone, on(find.text('+504 1111 1111')));
+    row(l.demContact, on(find.text('neighbour, +504 2222 2222')));
+    expect(find.textContaining('Old'), findsNothing);
+    expect(find.textContaining('example.org'), findsNothing);
+    expect(find.textContaining('0000'), findsNothing);
+
+    Finder said(String words) =>
+        on(find.textContaining(words, findRichText: true));
+    String? tag(Finder words) {
+      for (final v in ['need', 'noNeed', 'declined']) {
+        final t = on(find.text(l.snVerdict(v)));
+        if (t.evaluate().any(
+          (e) => (y(find.byWidget(e.widget)) - y(words)).abs() < 4,
+        )) {
+          return v;
+        }
+      }
+      return null;
+    }
+
+    final living = said('Rent two months late');
+    row(l.snDomain('living'), living);
+    expect(tag(living), 'need');
+    expect(find.textContaining('Worried'), findsNothing);
+    expect(find.textContaining('Wrong'), findsNothing);
+    expect(
+      y(on(find.text(l.snAsked('Dec 8')))),
+      closeTo(y(living), 4),
+    );
+    final food = said('Never true');
+    row(l.snDomain('food'), food);
+    expect(tag(food), 'noNeed');
+    final transport = on(find.text(l.snVerdict('declined')));
+    row(l.snDomain('transport'), transport);
+    final utilities = said('Not sure');
+    row(l.snDomain('utilities'), utilities);
+    expect(tag(utilities), isNull);
+    final safety = said(l.snScore('12'));
+    row(l.snDomain('safety'), safety);
+    expect(tag(safety), 'need');
+    final other = on(find.text('Unemployed since the storm'));
+    row('Unemployed since the storm', other);
+    expect(y(other), greaterThan(y(safety)));
+    expect(find.textContaining('homeless'), findsNothing);
+    expect(find.textContaining('Not true'), findsNothing);
+    expect(on(find.text(l.historyNotAsked)), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('more of what Social needs decides', (tester) async {
+    const pid = 'p2';
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        buildPatient(id: pid, birthDate: '1982-03'),
+        // Choose all that apply: every answer given at the newest time.
+        answer('l1', pid, '96778-6', '05', code: 'LA9-3', text: 'None'),
+        answer('l2', pid, '96778-6', '07', code: 'LA31996-4', text: 'Pests'),
+        answer('l3', pid, '96778-6', '07', text: 'Damp walls'),
+        answer('f1', pid, '88122-7', '07', code: 'LA6729-3', text: 'Sometimes'),
+        answer('u1', pid, '96779-4', '07', code: 'LA32002-0', text: 'Shut off'),
+        answer('t1', pid, '93030-5', '07', code: 'LA32-8', text: 'No'),
+        // Safety part answered: 1 + 1 + 2 can reach 9 at most.
+        answer('s1', pid, '95618-5', '07', code: 'LA6270-8', text: 'Never'),
+        answer('s2', pid, '95617-7', '07', code: 'LA6270-8', text: 'Never'),
+        answer('s3', pid, '95616-9', '07', code: 'LA10066-1', text: 'Rarely'),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    expect(
+      on(find.text(DateFormat.yMMMM(l.formatLocale).format(DateTime(1982, 3)))),
+      findsOneWidget,
+    );
+    String? tag(String domain) {
+      final row = y(on(find.text(l.snDomain(domain))));
+      for (final v in ['need', 'noNeed', 'declined']) {
+        if (on(find.text(l.snVerdict(v))).evaluate().any(
+          (e) => (y(find.byWidget(e.widget)) - row).abs() < 4,
+        )) {
+          return v;
+        }
+      }
+      return null;
+    }
+
+    expect(tag('living'), 'need');
+    // Both answers given at once, in no order of their own.
+    final pests = on(find.textContaining('Pests', findRichText: true));
+    expect(pests, findsOneWidget);
+    expect(
+      tester.widget<RichText>(pests).text.toPlainText(),
+      allOf(contains('Damp walls'), isNot(contains('None'))),
+    );
+    expect(find.textContaining('None'), findsNothing);
+    expect(tag('food'), 'need');
+    expect(tag('utilities'), 'need');
+    expect(tag('transport'), 'noNeed');
+    expect(tag('safety'), 'noNeed');
+    expect(
+      on(find.textContaining('Never; Never; Rarely', findRichText: true)),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

@@ -57,6 +57,15 @@ final FutureProviderFamily<List<AllergyIntolerance>, String> allergiesProvider =
       ];
     });
 
+/// Whole years from [birth] to today.
+int yearsOld(DateTime birth) {
+  final now = DateTime.now();
+  final had =
+      now.month > birth.month ||
+      (now.month == birth.month && now.day >= birth.day);
+  return now.year - birth.year - (had ? 0 : 1);
+}
+
 /// Whether [a] says the patient has no known allergy.
 bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
   (c) => noKnownAllergy.contains(c.code?.valueString),
@@ -64,7 +73,8 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 
 /// The Overview's problems. Acute: this stay's diagnoses (category
 /// `encounter-diagnosis`). Chronic: every other active problem, and those
-/// in remission, which stay in Chronic (the-tinkering visit-v35). Newest
+/// in remission, which stay in Chronic (the-tinkering visit-v35). Social
+/// needs are on the Social needs card instead (visit-v42). Newest
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
 
@@ -79,6 +89,7 @@ final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
           'subject': ['Patient/$id'],
         }))
           if (!_ruledOut(c.verificationStatus) &&
+              !isSocialNeed(c) &&
               (isActiveCondition(c) || clinicalStatusCode(c) == 'remission'))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -216,6 +227,7 @@ final FutureProviderFamily<History, String> historyProvider = FutureProvider
           'subject': subject,
         }))
           if (!_ruledOut(c.verificationStatus) &&
+              !isSocialNeed(c) &&
               const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -908,3 +920,253 @@ FhirDateTime? statusChanged(MedicationRequest o) => [
     if (e.url.valueString == statusChangedUrl && e.valueX is FhirDateTime)
       e.valueX! as FhirDateTime,
 ].firstOrNull;
+
+/// The five core domains of the CMS Accountable Health Communities (AHC)
+/// health-related social needs screening tool, in its order.
+enum NeedDomain { living, food, transport, utilities, safety }
+
+/// What the answers to one domain say. Null in a [SocialNeed]: answered,
+/// but the answers decide nothing (an answer as words only, a safety
+/// screen part asked).
+enum NeedVerdict { need, noNeed, declined }
+
+/// One domain of the Social needs card: the standing answers, newest first;
+/// the active social needs recorded from them; and, for safety, the HITS
+/// score.
+typedef SocialNeed = ({
+  NeedVerdict? verdict,
+  List<Observation> answers,
+  List<Condition> concerns,
+  num? score,
+});
+
+/// The Social needs card: each domain asked (one not asked is absent), and
+/// the active social needs not drawn from any answer.
+typedef SocialNeeds = ({
+  Map<NeedDomain, SocialNeed> domains,
+  List<Condition> other,
+});
+
+/// The core questions of the AHC tool (CMS, "AHC HRSN Screening Tool Core
+/// Questions", questions 1–10) by LOINC code (panel 96777-8; codes looked
+/// up on tx.fhir.org 2026-12-10).
+const Map<String, NeedDomain> _ahcItems = {
+  '71802-3': NeedDomain.living,
+  '96778-6': NeedDomain.living,
+  '88122-7': NeedDomain.food,
+  '88123-5': NeedDomain.food,
+  '93030-5': NeedDomain.transport,
+  '96779-4': NeedDomain.utilities,
+  '95618-5': NeedDomain.safety,
+  '95617-7': NeedDomain.safety,
+  '95616-9': NeedDomain.safety,
+  '95615-1': NeedDomain.safety,
+  '95614-4': NeedDomain.safety,
+};
+
+/// The answers the tool underlines ("If someone chooses the underlined
+/// answers, they might have an unmet health-related social need", CMS
+/// tool page 3, verbatim, read 2026-12-10), as LOINC answer codes.
+/// Question 2 (96778-6) underlines every answer but None of the above
+/// (LA9-3).
+const Map<String, Set<String>> _ahcPositive = {
+  '71802-3': {'LA31994-9', 'LA31995-6'},
+  '88122-7': {'LA28397-0', 'LA6729-3'},
+  '88123-5': {'LA28397-0', 'LA6729-3'},
+  '93030-5': {'LA33-6'},
+  '96779-4': {'LA33-6', 'LA32002-0'},
+};
+
+/// The safety questions (HITS) and each answer's number, Never (1) to
+/// Frequently (5); the total is 95614-4. "A score of 11 or more … shows
+/// that the person might not be safe" (CMS tool page 5, verbatim, read
+/// 2026-12-10).
+const Set<String> _hitsItems = {'95618-5', '95617-7', '95616-9', '95615-1'};
+const Map<String, int> _hitsPoints = {
+  'LA6270-8': 1,
+  'LA10066-1': 2,
+  'LA10082-8': 3,
+  'LA16644-9': 4,
+  'LA6482-9': 5,
+};
+const _hitsNeed = 11;
+const _hitsMost = 5;
+
+const _absent = 'http://terminology.hl7.org/CodeSystem/data-absent-reason';
+
+final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
+    FutureProvider.autoDispose.family<SocialNeeds, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      final found = {
+        for (final o in await _search<Observation>(store, 'Observation', {
+          'subject': subject,
+          'code': [_ahcItems.keys.map((c) => 'http://loinc.org|$c').join(',')],
+        }))
+          if (_stands(o)) o.id?.valueString: o,
+      }.values.toList()..sort(_newestFirst);
+      // The newest answers to each question stand: all of them when asked
+      // at the same time, as a choose-all-that-apply question records one
+      // answer each (US Core 6.1.0 multi-select examples).
+      final byItem = <String, List<Observation>>{};
+      for (final o in found) {
+        final item = _loinc(o.code).where(_ahcItems.containsKey).firstOrNull;
+        if (item == null) continue;
+        final kept = byItem.putIfAbsent(item, () => []);
+        if (kept.isEmpty || _effective(kept.first) == _effective(o)) {
+          kept.add(o);
+        }
+      }
+      final concerns = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': subject,
+        }))
+          if (isSocialNeed(c) &&
+              !_ruledOut(c.verificationStatus) &&
+              isActiveCondition(c))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      final domains = <NeedDomain, SocialNeed>{};
+      final linked = <Condition>{};
+      for (final domain in NeedDomain.values) {
+        final items = {
+          for (final MapEntry(:key, :value) in byItem.entries)
+            if (_ahcItems[key] == domain) key: value,
+        };
+        if (items.isEmpty) continue;
+        // Newest first; asked together, in the tool's order.
+        final order = _ahcItems.keys.toList();
+        int asked(Observation o) =>
+            order.indexOf(_loinc(o.code).firstWhere(order.contains));
+        final answers = items.values.expand((a) => a).toList()
+          ..sort((a, b) {
+            final t = _effective(b).compareTo(_effective(a));
+            if (t != 0) return t;
+            final q = asked(a).compareTo(asked(b));
+            return q != 0 ? q : _newestFirst(a, b);
+          });
+        final refs = {
+          for (final o in answers) 'Observation/${o.id?.valueString}',
+        };
+        final mine = [
+          for (final c in concerns)
+            if ((c.evidence ?? []).any(
+              (e) => (e.detail ?? []).any(
+                (d) => refs.contains(d.reference?.valueString),
+              ),
+            ))
+              c,
+        ];
+        linked.addAll(mine);
+        final (verdict, score) = domain == NeedDomain.safety
+            ? _safety(items)
+            : (_verdict(items), null);
+        domains[domain] = (
+          verdict: mine.isNotEmpty ? NeedVerdict.need : verdict,
+          answers: answers,
+          concerns: mine,
+          score: score,
+        );
+      }
+      return (
+        domains: domains,
+        other: [
+          for (final c in concerns)
+            if (!linked.contains(c)) c,
+        ],
+      );
+    });
+
+/// A social need: a Condition with US Core's sdoh category. The Social
+/// needs card shows these; the problem lists do not.
+bool isSocialNeed(Condition c) => (c.category ?? []).any(
+  (k) => (k.coding ?? []).any(
+    (x) =>
+        x.code?.valueString == 'sdoh' &&
+        x.system?.valueString ==
+            'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
+  ),
+);
+
+/// The LOINC codes of [c].
+Iterable<String> _loinc(CodeableConcept? c) => [
+  for (final x in c?.coding ?? <Coding>[])
+    if (x.system?.valueString == 'http://loinc.org') ?x.code?.valueString,
+];
+
+/// Need when any answer is underlined; no need when every answer is a
+/// coded one that is not; declined when nothing was answered and the
+/// person declined (data-absent-reason asked-declined). Anything else
+/// decides nothing.
+NeedVerdict? _verdict(Map<String, List<Observation>> items) {
+  var open = false;
+  var declined = false;
+  var answered = false;
+  for (final MapEntry(key: item, value: answers) in items.entries) {
+    for (final o in answers) {
+      if (o.valueX == null) {
+        declined |= (o.dataAbsentReason?.coding ?? []).any(
+          (c) =>
+              c.system?.valueString == _absent &&
+              c.code?.valueString == 'asked-declined',
+        );
+        continue;
+      }
+      answered = true;
+      final codes = o.valueX is CodeableConcept
+          ? _loinc(o.valueX! as CodeableConcept).toSet()
+          : const <String>{};
+      if (codes.isEmpty) {
+        open = true;
+      } else if (item == '96778-6'
+          ? !codes.contains('LA9-3')
+          : codes.intersection(_ahcPositive[item] ?? const {}).isNotEmpty) {
+        return NeedVerdict.need;
+      }
+    }
+  }
+  if (answered) return open ? null : NeedVerdict.noNeed;
+  return declined ? NeedVerdict.declined : null;
+}
+
+/// Safety by the HITS score: the total when recorded, else the sum of the
+/// four answers. Part answered: need once the sum reaches 11; no need when
+/// it cannot reach 11 even if every question left were answered
+/// Frequently (5). Nothing answered: declined, or nothing decided.
+(NeedVerdict?, num?) _safety(Map<String, List<Observation>> items) {
+  final total = items['95614-4']?.first;
+  final points = switch (total?.valueX) {
+    final Quantity q => q.value?.valueNum,
+    final FhirInteger i => i.valueNum,
+    _ => null,
+  };
+  if (points != null) {
+    return (
+      points >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed,
+      points,
+    );
+  }
+  var sum = 0;
+  var scored = 0;
+  for (final item in _hitsItems) {
+    final value = items[item]?.first.valueX;
+    final n = value is CodeableConcept
+        ? _loinc(value).map((c) => _hitsPoints[c]).nonNulls.firstOrNull
+        : null;
+    if (n != null) {
+      sum += n;
+      scored++;
+    }
+  }
+  final left = _hitsItems.length - scored;
+  if (left == 0) {
+    return (sum >= _hitsNeed ? NeedVerdict.need : NeedVerdict.noNeed, sum);
+  }
+  if (sum >= _hitsNeed) return (NeedVerdict.need, null);
+  if (sum + left * _hitsMost < _hitsNeed) return (NeedVerdict.noNeed, null);
+  final asked = items.values.expand((a) => a);
+  if (asked.every((o) => o.valueX == null)) {
+    return (_verdict(items), null);
+  }
+  return (null, null);
+}

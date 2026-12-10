@@ -15,6 +15,7 @@ import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/chart/screens/chart_screen.dart';
+import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
@@ -386,6 +387,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
           ChartSection.notes: NotesScreen,
           ChartSection.procedures: ProceduresScreen,
           ChartSection.orders: OrdersScreen,
+          ChartSection.demographics: DemographicsScreen,
         }[s]
         case final page?) {
       await _until(tester, find.byType(page));

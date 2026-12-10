@@ -6,9 +6,6 @@ import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
 
-const _genderIdentity =
-    'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity';
-
 /// The patient banner (NHS CUI patient banner, visit-v44): who this is, in
 /// the facts that identify them and rarely change, and their allergies.
 /// On a phone it takes two rows: buttons and allergies, then the person.
@@ -39,7 +36,7 @@ class ChartBanner extends StatelessWidget {
     final family = name?.family?.valueString ?? '';
     final given = (name?.given ?? []).map((g) => g.valueString).join(' ');
     final birth = patient.birthDate?.valueDateTime;
-    final gender = _genderOf(patient);
+    final gender = genderIdentity(patient);
 
     final back = IconButton(
       tooltip: l.chartBack,
@@ -72,7 +69,7 @@ class ChartBanner extends StatelessWidget {
           children: [
             if (birth != null)
               _Fact(l.bannerDob, patient.birthDate!.valueString!),
-            if (birth != null) _Fact('', l.bannerAge(_years(birth))),
+            if (birth != null) _Fact('', l.bannerAge(yearsOld(birth))),
             if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
             if (gender != null) _Fact(l.bannerGender, gender),
             for (final id in patient.identifier ?? <Identifier>[])
@@ -141,29 +138,6 @@ class ChartBanner extends StatelessWidget {
               ),
       ),
     );
-  }
-
-  static int _years(DateTime birth) {
-    final now = DateTime.now();
-    final had =
-        now.month > birth.month ||
-        (now.month == birth.month && now.day >= birth.day);
-    return now.year - birth.year - (had ? 0 : 1);
-  }
-
-  /// The gender identity the patient gave, as written.
-  static String? _genderOf(Patient p) {
-    for (final e in p.extension_ ?? <FhirExtension>[]) {
-      if (e.url.valueString != _genderIdentity) continue;
-      for (final part in e.extension_ ?? <FhirExtension>[]) {
-        if (part.url.valueString == 'value' && part.valueX is CodeableConcept) {
-          final c = part.valueX! as CodeableConcept;
-          return c.text?.valueString ??
-              c.coding?.firstOrNull?.display?.valueString;
-        }
-      }
-    }
-    return null;
   }
 }
 

@@ -14,6 +14,25 @@ extension L10nFhir on AppLocalizations {
   }
 }
 
+const _genderIdentity =
+    'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity';
+
+/// The gender identity the patient gave, as written, or null when none is
+/// recorded.
+String? genderIdentity(Patient p) {
+  for (final e in p.extension_ ?? <FhirExtension>[]) {
+    if (e.url.valueString != _genderIdentity) continue;
+    for (final part in e.extension_ ?? <FhirExtension>[]) {
+      if (part.url.valueString == 'value' && part.valueX is CodeableConcept) {
+        final c = part.valueX! as CodeableConcept;
+        return c.text?.valueString ??
+            c.coding?.firstOrNull?.display?.valueString;
+      }
+    }
+  }
+  return null;
+}
+
 /// The Condition clinical-status code, or null when none is recorded.
 String? clinicalStatusCode(Condition c) =>
     c.clinicalStatus?.coding?.firstOrNull?.code?.valueString;

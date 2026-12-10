@@ -24,6 +24,7 @@ class AppRouter extends RootStackRouter {
         AutoRoute(page: NotesRoute.page, path: 'notes'),
         AutoRoute(page: ProceduresRoute.page, path: 'procedures'),
         AutoRoute(page: OrdersRoute.page, path: 'orders'),
+        AutoRoute(page: DemographicsRoute.page, path: 'demographics'),
         AutoRoute(page: NotBuiltRoute.page, path: ':section'),
       ],
     ),

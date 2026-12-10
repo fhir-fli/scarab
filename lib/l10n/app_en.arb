@@ -1127,5 +1127,85 @@
   "ordDosesInMedicines": "Doses and last given in Medicines",
   "@ordDosesInMedicines": {
     "description": "Link from Orders to the Medicines page."
+  },
+  "demCard": "Demographics",
+  "demGiven": "Given names",
+  "demFamily": "Family name",
+  "demAka": "Also known as",
+  "demDob": "Date of birth",
+  "demSex": "Sex",
+  "demGender": "Gender",
+  "demLanguage": "Preferred language",
+  "demWhere": "Where they live",
+  "demPhone": "Phone",
+  "demContact": "Person to contact",
+  "demNotRecorded": "Not recorded",
+  "demBorn": "{date} ({years, plural, =1{1 year} other{{years} years}})",
+  "@demBorn": {
+    "description": "Date of birth and the age it gives.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "demAgeEstimated": "About {age} (estimated; date of birth not known)",
+  "@demAgeEstimated": {
+    "description": "An estimated age when the date of birth is not known; age is a number with its unit as the age is written elsewhere.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "demAlsoSpeaks": "{preferred}; also speaks {others}",
+  "@demAlsoSpeaks": {
+    "placeholders": {
+      "preferred": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "snCard": "Social needs",
+  "snDomain": "{domain, select, living{Living situation} food{Food} transport{Transportation} utilities{Utilities} safety{Safety} other{{domain}}}",
+  "@snDomain": {
+    "description": "The five core domains of the CMS Accountable Health Communities social needs screening tool.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "snVerdict": "{verdict, select, need{Need} noNeed{No need} declined{Declined to answer} other{{verdict}}}",
+  "@snVerdict": {
+    "description": "What the screening answers for one domain say.",
+    "placeholders": {
+      "verdict": {
+        "type": "String"
+      }
+    }
+  },
+  "snAsked": "asked {date}",
+  "@snAsked": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "snScore": "Score {score} of 20",
+  "@snScore": {
+    "description": "The safety (HITS) screening score; 11 or more is a need.",
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
   }
 }
