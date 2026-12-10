@@ -1034,5 +1034,98 @@
         "type": "String"
       }
     }
+  },
+  "ordCare": "Care and nursing",
+  "@ordCare": {
+    "description": "Orders group: nursing and care orders."
+  },
+  "ordTests": "Tests",
+  "@ordTests": {
+    "description": "Orders group: lab, imaging and other tests."
+  },
+  "ordReferrals": "Referrals",
+  "@ordReferrals": {
+    "description": "Orders group: referrals to other teams."
+  },
+  "ordColOrder": "Order",
+  "@ordColOrder": {
+    "description": "Orders table column."
+  },
+  "ordColWhen": "When",
+  "@ordColWhen": {
+    "description": "Orders table column."
+  },
+  "ordNone": "None.",
+  "@ordNone": {
+    "description": "An Orders group with nothing in it."
+  },
+  "ordDiet": "Diet",
+  "@ordDiet": {
+    "description": "The diet order."
+  },
+  "ordWhen": "{label, select, from{from} due{due} taken{taken} done{done} held{held} other{}} {time}",
+  "@ordWhen": {
+    "description": "When an order starts, is due, was taken or done, or was held. Held and stopped use the Medicines page words.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ordStatus": "{code, select, active{Active} ordered{Ordered} requested{Requested} onhold{Held} completed{Done} stopped{Stopped} inprogress{In progress} unknown{Status not known} other{{code}}}",
+  "@ordStatus": {
+    "description": "An order status word; held and stopped are the Medicines page words (medStatus).",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "ordStoppedAt": "Stopped {time}",
+  "@ordStoppedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ordReplacedAt": "Replaced {time}",
+  "@ordReplacedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ordDueAt": "due {time}",
+  "@ordDueAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ordTwice": "Ordered twice",
+  "@ordTwice": {
+    "description": "Tag on an order that is also ordered by another order."
+  },
+  "ordAlso": "also: {others}",
+  "@ordAlso": {
+    "placeholders": {
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "ordResultsInStudies": "Results in Studies",
+  "@ordResultsInStudies": {
+    "description": "Link from Orders to the Studies page."
+  },
+  "ordDosesInMedicines": "Doses and last given in Medicines",
+  "@ordDosesInMedicines": {
+    "description": "Link from Orders to the Medicines page."
   }
 }

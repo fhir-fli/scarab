@@ -19,6 +19,7 @@ import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
+import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
@@ -384,6 +385,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
           ChartSection.meds: MedicinesScreen,
           ChartSection.notes: NotesScreen,
           ChartSection.procedures: ProceduresScreen,
+          ChartSection.orders: OrdersScreen,
         }[s]
         case final page?) {
       await _until(tester, find.byType(page));

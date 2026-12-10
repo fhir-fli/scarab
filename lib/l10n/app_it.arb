@@ -298,5 +298,21 @@
   "procDateUnknown": "Data sconosciuta",
   "procStatusUnknown": "stato sconosciuto",
   "procAgeFrom": "a {age} anni o più",
-  "procAgeTo": "a {age} anni o meno"
+  "procAgeTo": "a {age} anni o meno",
+  "ordCare": "Assistenza e infermieristica",
+  "ordTests": "Esami",
+  "ordReferrals": "Consulenze",
+  "ordColOrder": "Prescrizione",
+  "ordColWhen": "Quando",
+  "ordNone": "Nessuna.",
+  "ordDiet": "Dieta",
+  "ordWhen": "{label, select, from{dal} due{previsto} taken{prelevato} done{fatto} held{sospeso} other{}} {time}",
+  "ordStatus": "{code, select, active{Attivo} ordered{Richiesto} requested{Richiesto} onhold{Sospeso} completed{Fatto} stopped{Interrotto} inprogress{In corso} unknown{Stato sconosciuto} other{{code}}}",
+  "ordStoppedAt": "Interrotto {time}",
+  "ordReplacedAt": "Sostituito {time}",
+  "ordDueAt": "previsto alle {time}",
+  "ordTwice": "Prescritto due volte",
+  "ordAlso": "anche: {others}",
+  "ordResultsInStudies": "Risultati in Esami",
+  "ordDosesInMedicines": "Dosi e ultima somministrazione in Farmaci"
 }

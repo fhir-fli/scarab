@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
+import 'package:scarab/features/chart/widgets/medicine_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 
 /// The Medicines page (the-tinkering visit-v38): one table, a row per
@@ -277,21 +278,18 @@ class _Medicine extends StatelessWidget {
   /// wheezy").
   static Widget? _line(AppLocalizations l, TextStyle muted, Dosage d) {
     final amount = d.doseAndRate?.firstOrNull;
-    final dose = switch (amount?.doseX) {
-      final Quantity q => _quantity(q),
-      final Range r => _rangeOf(r),
-      _ => null,
-    };
+    final dose = medicineDose(d);
     final rate = switch (amount?.rateX) {
-      final Quantity q => _quantity(q),
-      final Range r => _rangeOf(r),
-      final Ratio r => '${_quantity(r.numerator)}/${_quantity(r.denominator)}',
+      final Quantity q => quantityText(q),
+      final Range r => rangeText(r),
+      final Ratio r =>
+        '${quantityText(r.numerator)}/${quantityText(r.denominator)}',
       _ => null,
     };
     final route = d.route?.display;
     final rest = [
       if (route != null && route.isNotEmpty) route,
-      ?_often(l, d),
+      ?medicineOften(l, d),
       if (rate != null && rate.isNotEmpty) l.medRate(rate),
     ];
     if (dose == null && d.text?.valueString != null) {
@@ -320,51 +318,6 @@ class _Medicine extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  static String _quantity(Quantity? q) => [
-    q?.value?.valueString,
-    q?.unit?.valueString ?? q?.code?.valueString,
-  ].nonNulls.join(' ');
-
-  static String _rangeOf(Range r) {
-    final unit = r.low?.unit ?? r.high?.unit ?? r.low?.code ?? r.high?.code;
-    return [
-      '${r.low?.value?.valueString ?? ''}–${r.high?.value?.valueString ?? ''}',
-      ?unit?.valueString,
-    ].join(' ');
-  }
-
-  /// How often, in words: the timing's own words (its code's text), else
-  /// its repeat rule, else its code ("every 8 hours", "3 times a day");
-  /// with "when required" for a medicine given as needed (Dosage.asNeeded,
-  /// either form).
-  static String? _often(AppLocalizations l, Dosage d) {
-    final asNeeded =
-        (d.asNeededBoolean?.valueBoolean ?? false) ||
-        d.asNeededCodeableConcept != null;
-    final code = d.timing?.code;
-    final words =
-        code?.text?.valueString ??
-        _repeat(l, d.timing?.repeat) ??
-        (code == null || code.display.isEmpty ? null : code.display);
-    if (words == null || words.isEmpty) {
-      return asNeeded ? l.medWhenRequired : null;
-    }
-    return asNeeded ? l.medAsNeeded(words) : words;
-  }
-
-  /// A Timing.repeat as words, for the forms orders take: once every
-  /// period, or several times a period of one.
-  static String? _repeat(AppLocalizations l, TimingRepeat? r) {
-    final times = int.tryParse(r?.frequency?.valueString ?? '1') ?? 1;
-    final period = r?.period?.valueNum;
-    final unit = r?.periodUnit?.valueString;
-    if (period == null || unit == null) return null;
-    final n = period.toInt();
-    if (n != period) return null;
-    if (times == 1) return l.medEvery(n, unit);
-    return n == 1 ? l.medTimesPer(times, unit) : null;
   }
 }
 

@@ -367,6 +367,11 @@ for m in MEDS:
             'system': 'http://terminology.hl7.org/CodeSystem/medicationrequest-status-reason',
             'code': 'sddi', 'display': 'Drug interacts with another drug'}], 'text': m['note']}
         order['note'] = [{'text': m['resume']}]
+        # When it was held: R5 MedicationRequest.statusChanged, in R4 by its
+        # cross-version extension (hl7.fhir.uv.xver-r5.r4 0.1.0).
+        order['extension'].insert(0, {
+            'url': 'http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged',
+            'valueDateTime': when(m['heldAt'])})
     medicines.append(order)
     if m['last']:
         d = dosage(m)
@@ -429,6 +434,137 @@ for x in PROCS:
     if 'nid' in x:
         body['report'] = [ref('DocumentReference', 'note-' + x['nid'])]
     RECORDS.append(rec('Procedure', 'proc-' + x['p'], 'bumblebee-procedure', **body))
+
+
+# Orders (visit-v43, visit-v44): the prototype's CARE, REFS and PENDING,
+# each row checked whole. Modelled as in bumblebee's orders.fsh: a
+# ServiceRequest per order, grouped by category; where it has got to, a
+# Task; the diet a NutritionOrder. Codes looked up on tx.fhir.org
+# 2026-12-10; care orders have the team's words only.
+CARE = [
+    {'o': 'Clamp the left chest tube', 'from': 'Dec 8 10:00', 'd': 'at 10:00; unclamp and call the doctor if short of breath or SpO2 below 92%', 'st': 'Clamped at 10:00', 'on': 'Dec 8 07:40', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Oxygen by nasal cannula', 'd': 'wean to room air, keep SpO2 94% or above', 'st': 'Active', 'on': 'Dec 8 07:40', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Observations', 'd': 'every 4 hours: HR, BP, RR, SpO2, temperature, pain', 'st': 'Active', 'on': 'Dec 7 08:15', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Chest tube on water seal', 'from': 'Dec 7 14:00', 'd': 'check every 4 hours for swing and bubbling; record drainage', 'st': 'Active', 'on': 'Dec 7 08:15', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Incentive spirometer', 'd': '10 times an hour while awake', 'st': 'Active', 'on': 'Dec 6 11:00', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Diet', 'd': 'normal diet', 'st': 'Active', 'on': 'Dec 6 11:00', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Activity', 'd': 'walk with help; no lifting', 'st': 'Active', 'on': 'Dec 7 08:15', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Chest tube to suction', 'd': '−20 cm water', 'st': 'Stopped Dec 7 14:00', 'on': 'Dec 6 10:15', 'by': 'Dr. A. Mensah', 'cur': False},
+    {'o': 'Observations', 'd': 'every hour for 4 hours, then every 2 hours', 'st': 'Replaced Dec 7 08:15', 'on': 'Dec 6 11:00', 'by': 'Dr. B. Osei', 'cur': False},
+]
+REFS = [
+    {'o': 'Physiotherapy', 'd': 'chest physiotherapy and mobilising after rib fractures', 'st': 'Requested · to see today', 'on': 'Dec 8 07:40', 'by': 'Dr. B. Osei', 'cur': True},
+    {'o': 'Social work', 'd': 'no way home on discharge; lives 2 hours away', 'st': 'Requested', 'on': 'Dec 7 09:00', 'by': 'Dr. B. Osei', 'cur': True},
+]
+PENDING = [
+    {'t': '12-08 14:00', 'p': 'Chest X-ray, portable, after clamping the chest tube', 's': 'Ordered · due 14:00', 'by': 'Dr. B. Osei', 'on': 'Dec 8 07:40'},
+    {'t': '12-06 09:05', 'p': 'Urinalysis', 's': 'Collected · in lab'},
+    {'t': '12-08 16:00', 'p': 'CBC', 's': 'Ordered · due 16:00'},
+    {'t': '12-06 08:25', 'p': 'ECG, 12-lead', 's': 'Cardiology read pending'},
+]
+for x in CARE + REFS:
+    P(x['o'], '{' + ','.join(f'{k}:{js(v)}' for k, v in x.items()) + '}')
+for x in PENDING:
+    P(x['p'], '{' + ','.join(f'{k}:{js(v)}' for k, v in x.items()) + '}')
+
+CATEGORY = {
+    'care': ('9632001', 'Nursing procedure'),
+    'lab': ('108252007', 'Laboratory procedure'),
+    'imaging': ('363679005', 'Imaging'),
+    'evaluation': ('386053000', 'Evaluation procedure'),
+    'referral': ('3457005', 'Patient referral'),
+}
+TEST = {
+    'Chest X-ray, portable, after clamping the chest tube': ('imaging', LOINC, '30746-2', 'Portable XR Chest Views'),
+    'Urinalysis': ('lab', LOINC, '24356-8', 'Urinalysis complete panel - Urine'),
+    'CBC': ('lab', LOINC, '58410-2', 'CBC panel - Blood by Automated count'),
+    'ECG, 12-lead': ('evaluation', SCT, '268400002', '12 lead ECG'),
+}
+
+
+def category(kind):
+    code, name = CATEGORY[kind]
+    return [{'coding': [{'system': SCT, 'code': code, 'display': name}]}]
+
+
+def order(key, kind, x, code, **more):
+    body = dict(status='active', intent='order', category=category(kind), code=code,
+                subject=PT, encounter=ENC)
+    if x.get('d'):
+        body['orderDetail'] = [{'text': x['d']}]
+    if x.get('on'):
+        body['authoredOn'] = when(x['on'])
+    if x.get('by'):
+        body['requester'] = {'display': x['by']}
+    body.update(more)
+    return rec('ServiceRequest', key, 'bumblebee-order', **body)
+
+
+def progress(key, request, status, words, done=None):
+    body = dict(status=status, intent='order', businessStatus={'text': words},
+                basedOn=[ref('ServiceRequest', request)], focus=ref('ServiceRequest', request),
+                **{'for': PT}, encounter=ENC)
+    if done:
+        body['executionPeriod'] = {'start': done}
+    return rec('Task', key, 'bumblebee-order-progress', **body)
+
+
+for i, x in enumerate(CARE):
+    key = f"order-care-{i}"
+    if x['o'] == 'Diet':
+        RECORDS.append(rec('NutritionOrder', key, 'bumblebee-diet-order', status='active',
+                           intent='order', patient=PT, encounter=ENC, dateTime=when(x['on']),
+                           orderer={'display': x['by']}, oralDiet={'type': [{'text': x['d']}]}))
+        continue
+    more = {}
+    if x.get('from'):
+        more['occurrenceDateTime'] = when(x['from'])
+    if x['st'].startswith('Stopped '):
+        more = {'status': 'revoked', 'occurrencePeriod': {
+            'start': when(x['on']), 'end': when(x['st'].removeprefix('Stopped '))}}
+    elif x['st'].startswith('Replaced '):
+        more = {'status': 'revoked'}
+        # The current order of the same name, written at that time.
+        new = next(i2 for i2, y in enumerate(CARE)
+                   if y['o'] == x['o'] and y['cur'] and y['on'] == x['st'].removeprefix('Replaced '))
+        replaced_by = f'order-care-{new}'
+    else:
+        assert x['st'] in ('Active', 'Clamped at 10:00'), x
+    r = order(key, 'care', x, {'text': x['o']}, **more)
+    RECORDS.append(r)
+    if x['st'].startswith('Replaced '):
+        r_new = next(y for y in RECORDS if y['id'] == rid(replaced_by))
+        r_new['replaces'] = [ref('ServiceRequest', key)]
+    if x['st'] == 'Clamped at 10:00':
+        RECORDS.append(progress(key + '-progress', key, 'in-progress', x['st'], when(x['from'])))
+
+for i, x in enumerate(REFS):
+    key = f'order-referral-{i}'
+    RECORDS.append(order(key, 'referral', x, {'text': x['o']}))
+    status, _, words = x['st'].partition(' · ')
+    assert status == 'Requested', x
+    if words:
+        # Not yet acted on: the request stands, with when it is wanted.
+        RECORDS.append(progress(key + '-progress', key, 'requested', words))
+
+for i, x in enumerate(PENDING):
+    key = f'order-test-{i}'
+    kind, system, code, name = TEST[x['p']]
+    month, rest = x['t'].split('-')
+    day, hm = rest.split()
+    assert month == '12', x
+    t = at(int(day), hm)
+    status, _, words = x['s'].partition(' · ')
+    if status == 'Ordered':
+        RECORDS.append(order(key, kind, x, {'coding': [{'system': system, 'code': code, 'display': name}], 'text': x['p']},
+                             occurrenceDateTime=t))
+        assert words == 'due ' + hm, x
+        continue
+    RECORDS.append(order(key, kind, x, {'coding': [{'system': system, 'code': code, 'display': name}], 'text': x['p']}))
+    # Taken and in the lab: under way; recorded and waiting for its reading:
+    # the act is done.
+    done = 'in-progress' if status == 'Collected' else 'completed'
+    RECORDS.append(progress(key + '-progress', key, done, x['s'].replace(' · ', ' — '), t))
 
 
 # Notes: taken whole from the prototype's NOTES (type, author, day, time,

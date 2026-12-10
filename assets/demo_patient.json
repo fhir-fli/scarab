@@ -3845,6 +3845,10 @@
     ],
     "extension": [
      {
+      "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged",
+      "valueDateTime": "2026-12-07T08:15:00-06:00"
+     },
+     {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
       "valueIdentifier": {
        "system": "http://fhir-fli.dev/bumblebee/deployment",
@@ -4030,6 +4034,1085 @@
     "performedDateTime": "2015",
     "location": {
      "display": "Regional hospital"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/b8d5671c-a091-52ea-8312-1b5125fe90af",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "b8d5671c-a091-52ea-8312-1b5125fe90af",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Clamp the left chest tube"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "at 10:00; unclamp and call the doctor if short of breath or SpO2 below 92%"
+     }
+    ],
+    "authoredOn": "2026-12-08T07:40:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "occurrenceDateTime": "2026-12-08T10:00:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Task/b0ea3da3-875c-5663-8da9-92b82f793f79",
+   "resource": {
+    "resourceType": "Task",
+    "id": "b0ea3da3-875c-5663-8da9-92b82f793f79",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order-progress"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "in-progress",
+    "intent": "order",
+    "businessStatus": {
+     "text": "Clamped at 10:00"
+    },
+    "basedOn": [
+     {
+      "reference": "ServiceRequest/b8d5671c-a091-52ea-8312-1b5125fe90af"
+     }
+    ],
+    "focus": {
+     "reference": "ServiceRequest/b8d5671c-a091-52ea-8312-1b5125fe90af"
+    },
+    "for": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "executionPeriod": {
+     "start": "2026-12-08T10:00:00-06:00"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/f978777a-7252-5ec2-9cc3-42ecdb9c7fce",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "f978777a-7252-5ec2-9cc3-42ecdb9c7fce",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Oxygen by nasal cannula"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "wean to room air, keep SpO2 94% or above"
+     }
+    ],
+    "authoredOn": "2026-12-08T07:40:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/9bb1b472-ee24-549e-b845-66a1148ca66a",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "9bb1b472-ee24-549e-b845-66a1148ca66a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Observations"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "every 4 hours: HR, BP, RR, SpO2, temperature, pain"
+     }
+    ],
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ],
+    "replaces": [
+     {
+      "reference": "ServiceRequest/2f802c63-baf7-5bdb-b22b-5b358774c4ec"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/b8c19cc0-bb56-5fd5-8c9b-05a1493eb90a",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "b8c19cc0-bb56-5fd5-8c9b-05a1493eb90a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Chest tube on water seal"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "check every 4 hours for swing and bubbling; record drainage"
+     }
+    ],
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "occurrenceDateTime": "2026-12-07T14:00:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/265171d8-ec74-5704-a7a7-5d1c0e97b39e",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "265171d8-ec74-5704-a7a7-5d1c0e97b39e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Incentive spirometer"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "10 times an hour while awake"
+     }
+    ],
+    "authoredOn": "2026-12-06T11:00:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/NutritionOrder/30e31c70-c153-55e6-a5de-49d8d2d75fa4",
+   "resource": {
+    "resourceType": "NutritionOrder",
+    "id": "30e31c70-c153-55e6-a5de-49d8d2d75fa4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-diet-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "patient": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "dateTime": "2026-12-06T11:00:00-06:00",
+    "orderer": {
+     "display": "Dr. B. Osei"
+    },
+    "oralDiet": {
+     "type": [
+      {
+       "text": "normal diet"
+      }
+     ]
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/0f8d2bba-e8f3-5fd7-8269-63338ae81290",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "0f8d2bba-e8f3-5fd7-8269-63338ae81290",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Activity"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "walk with help; no lifting"
+     }
+    ],
+    "authoredOn": "2026-12-07T08:15:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/225a61fb-aa5b-5290-8359-d3236249cf37",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "225a61fb-aa5b-5290-8359-d3236249cf37",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "revoked",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Chest tube to suction"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "−20 cm water"
+     }
+    ],
+    "authoredOn": "2026-12-06T10:15:00-06:00",
+    "requester": {
+     "display": "Dr. A. Mensah"
+    },
+    "occurrencePeriod": {
+     "start": "2026-12-06T10:15:00-06:00",
+     "end": "2026-12-07T14:00:00-06:00"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/2f802c63-baf7-5bdb-b22b-5b358774c4ec",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "2f802c63-baf7-5bdb-b22b-5b358774c4ec",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "revoked",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "9632001",
+        "display": "Nursing procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Observations"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "every hour for 4 hours, then every 2 hours"
+     }
+    ],
+    "authoredOn": "2026-12-06T11:00:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/9d32a1c5-0dd9-5b1d-8a02-743afddbb22f",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "9d32a1c5-0dd9-5b1d-8a02-743afddbb22f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "3457005",
+        "display": "Patient referral"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Physiotherapy"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "chest physiotherapy and mobilising after rib fractures"
+     }
+    ],
+    "authoredOn": "2026-12-08T07:40:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Task/a5ead073-49a0-5a26-9bec-a9eac90ff686",
+   "resource": {
+    "resourceType": "Task",
+    "id": "a5ead073-49a0-5a26-9bec-a9eac90ff686",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order-progress"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "requested",
+    "intent": "order",
+    "businessStatus": {
+     "text": "to see today"
+    },
+    "basedOn": [
+     {
+      "reference": "ServiceRequest/9d32a1c5-0dd9-5b1d-8a02-743afddbb22f"
+     }
+    ],
+    "focus": {
+     "reference": "ServiceRequest/9d32a1c5-0dd9-5b1d-8a02-743afddbb22f"
+    },
+    "for": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/496034c1-391e-581e-9a64-48ffa06d8ce0",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "496034c1-391e-581e-9a64-48ffa06d8ce0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "3457005",
+        "display": "Patient referral"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Social work"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "orderDetail": [
+     {
+      "text": "no way home on discharge; lives 2 hours away"
+     }
+    ],
+    "authoredOn": "2026-12-07T09:00:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/8cb1f56d-dadd-5683-a286-2d4ef96cded9",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "8cb1f56d-dadd-5683-a286-2d4ef96cded9",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "363679005",
+        "display": "Imaging"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "30746-2",
+       "display": "Portable XR Chest Views"
+      }
+     ],
+     "text": "Chest X-ray, portable, after clamping the chest tube"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "authoredOn": "2026-12-08T07:40:00-06:00",
+    "requester": {
+     "display": "Dr. B. Osei"
+    },
+    "occurrenceDateTime": "2026-12-08T14:00:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/c75c7af4-ae4f-5920-99e7-894ad32233d7",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "c75c7af4-ae4f-5920-99e7-894ad32233d7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "108252007",
+        "display": "Laboratory procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "24356-8",
+       "display": "Urinalysis complete panel - Urine"
+      }
+     ],
+     "text": "Urinalysis"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Task/1dc9b671-3e08-5b4d-be51-334051fd1bec",
+   "resource": {
+    "resourceType": "Task",
+    "id": "1dc9b671-3e08-5b4d-be51-334051fd1bec",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order-progress"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "in-progress",
+    "intent": "order",
+    "businessStatus": {
+     "text": "Collected — in lab"
+    },
+    "basedOn": [
+     {
+      "reference": "ServiceRequest/c75c7af4-ae4f-5920-99e7-894ad32233d7"
+     }
+    ],
+    "focus": {
+     "reference": "ServiceRequest/c75c7af4-ae4f-5920-99e7-894ad32233d7"
+    },
+    "for": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "executionPeriod": {
+     "start": "2026-12-06T09:05:00-06:00"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/79226d6b-3a8a-501c-859a-4de5961e068b",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "79226d6b-3a8a-501c-859a-4de5961e068b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "108252007",
+        "display": "Laboratory procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "58410-2",
+       "display": "CBC panel - Blood by Automated count"
+      }
+     ],
+     "text": "CBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "occurrenceDateTime": "2026-12-08T16:00:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/ServiceRequest/1312ebe0-4ed5-5e9d-b8ce-240a5a83ab8f",
+   "resource": {
+    "resourceType": "ServiceRequest",
+    "id": "1312ebe0-4ed5-5e9d-b8ce-240a5a83ab8f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "active",
+    "intent": "order",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "386053000",
+        "display": "Evaluation procedure"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "268400002",
+       "display": "12 lead ECG"
+      }
+     ],
+     "text": "ECG, 12-lead"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Task/fccab996-aadb-593f-959f-7798b56b741d",
+   "resource": {
+    "resourceType": "Task",
+    "id": "fccab996-aadb-593f-959f-7798b56b741d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-order-progress"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "completed",
+    "intent": "order",
+    "businessStatus": {
+     "text": "Cardiology read pending"
+    },
+    "basedOn": [
+     {
+      "reference": "ServiceRequest/1312ebe0-4ed5-5e9d-b8ce-240a5a83ab8f"
+     }
+    ],
+    "focus": {
+     "reference": "ServiceRequest/1312ebe0-4ed5-5e9d-b8ce-240a5a83ab8f"
+    },
+    "for": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "executionPeriod": {
+     "start": "2026-12-06T08:25:00-06:00"
     },
     "extension": [
      {
