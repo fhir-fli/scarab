@@ -3,7 +3,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
-import 'package:scarab/shared/providers/patient_provider.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../helpers/helpers.dart';
@@ -31,10 +30,7 @@ void main() {
         ],
       );
 
-      // Simulate opening a patient chart.
-      await container.read(currentPatientProvider.notifier).select('p1');
-
-      // After selecting, track the recent patient (as PatientShellScreen does).
+      // Opening a chart records it (as ChartScreen does).
       recentService.addRecent('p1');
       container.invalidate(recentPatientsProvider);
 
@@ -59,17 +55,11 @@ void main() {
         ],
       );
 
-      // Open p1.
-      await container.read(currentPatientProvider.notifier).select('p1');
-      recentService.addRecent('p1');
-
-      // Open p2.
-      await container.read(currentPatientProvider.notifier).select('p2');
-      recentService.addRecent('p2');
-
-      // Reopen p1 — should move to top.
-      await container.read(currentPatientProvider.notifier).select('p1');
-      recentService.addRecent('p1');
+      // Open p1, then p2, then p1 again: p1 moves to the top.
+      recentService
+        ..addRecent('p1')
+        ..addRecent('p2')
+        ..addRecent('p1');
 
       container.invalidate(recentPatientsProvider);
       final recent = container.read(recentPatientsProvider);

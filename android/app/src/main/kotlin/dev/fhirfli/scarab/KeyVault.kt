@@ -130,7 +130,12 @@ class KeyVault(
         val cancel: String,
         /** Unmatched fingerprints or faces this prompt may take. */
         val allowed: Int,
+        /** The subtitle of the second prompt, after the first one took too long. */
+        val retry: String,
     ) {
+        /** The second prompt: the retry words, and the tries still left. */
+        fun again(usedTries: Int) = Prompt(biometric, title, retry, description, cancel, allowed - usedTries, retry)
+
         val alias get() = if (biometric) BIOMETRIC_ALIAS else ALIAS
         /** The error code for a key Android has invalidated. */
         val invalidated get() = if (biometric) "biometricChanged" else "invalidated"
@@ -147,23 +152,27 @@ class KeyVault(
                     else call.argument<String>("description") ?: "This is not your Scarab PIN or password.",
                     call.argument<String>("cancel") ?: "Use PIN or password",
                     call.argument<Int>("allowed") ?: 0,
+                    call.argument<String>("retry") ?: "That took too long. Please try again.",
                 )
             }
         }
     }
 
     private fun put(name: String, secret: ByteArray, prompt: Prompt, result: MethodChannel.Result) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        try {
-            cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(prompt.alias))
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            if (!prompt.biometric) throw e
-            // The fingerprints changed since the biometric key was made: it
-            // can never be used again, so a new one replaces it.
-            keyStore.deleteEntry(BIOMETRIC_ALIAS)
-            cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(BIOMETRIC_ALIAS))
+        fun writer(): Cipher {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(prompt.alias))
+            } catch (e: KeyPermanentlyInvalidatedException) {
+                if (!prompt.biometric) throw e
+                // The fingerprints changed since the biometric key was made: it
+                // can never be used again, so a new one replaces it.
+                keyStore.deleteEntry(BIOMETRIC_ALIAS)
+                cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(BIOMETRIC_ALIAS))
+            }
+            return cipher
         }
-        confirm(cipher, prompt, result) { c ->
+        confirm(::writer, prompt, result) { c ->
             val sealed = c.doFinal(secret)
             // iv length, iv, ciphertext with tag.
             val iv = c.iv
@@ -196,14 +205,16 @@ class KeyVault(
             result.error(prompt.invalidated, "vault key missing", null)
             return
         }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
+        fun reader() = Cipher.getInstance(TRANSFORMATION).apply {
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+        }
         try {
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            reader()
         } catch (e: KeyPermanentlyInvalidatedException) {
             result.error(prompt.invalidated, e.message, null)
             return
         }
-        confirm(cipher, prompt, result) { c ->
+        confirm(::reader, prompt, result) { c ->
             try {
                 c.doFinal(sealed)
             } catch (e: AEADBadTagException) {
@@ -216,8 +227,26 @@ class KeyVault(
     /**
      * Asks for the phone's screen lock, or a strong fingerprint or face match,
      * then runs [use] with the unlocked cipher. Answers [result] exactly once.
+     *
+     * The operation starts when [fresh] makes the cipher, before the prompt,
+     * because the confirmation is bound to that one operation. A StrongBox
+     * drops an operation left open too long: on the OnePlus CPH2749 (NXP
+     * SN220, Android 16) a wait of 20 s worked and 25 s or more failed every
+     * time, with INVALID_OPERATION_HANDLE, while the TEE still worked at 40 s
+     * (measured 2026-12-08, scarab PR #23). NXP's StrongBox closes its session
+     * 20 s after an operation begins (react-native-biometrics PR #111, merged
+     * 2026-10-21, same error on a Redmi Note 15 Pro+). So when the operation is
+     * found dropped after a confirmation, a fresh one is made and the person
+     * is asked once more, as that library does; a second drop is an error.
      */
-    private fun confirm(cipher: Cipher, words: Prompt, result: MethodChannel.Result, use: (Cipher) -> Any?) {
+    private fun confirm(
+        fresh: () -> Cipher,
+        words: Prompt,
+        result: MethodChannel.Result,
+        retried: Boolean = false,
+        use: (Cipher) -> Any?,
+    ) {
+        val cipher = fresh()
         if (words.biometric && words.allowed <= 0) {
             result.error("biometricLockedOut", "no tries left", null)
             return
@@ -237,10 +266,21 @@ class KeyVault(
                 override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = answer {
                     try {
                         result.success(use(r.cryptoObject!!.cipher!!))
-                    } catch (e: KeyPermanentlyInvalidatedException) {
-                        result.error(words.invalidated, e.message, null)
                     } catch (e: Exception) {
-                        result.error("failure", "${e.javaClass.simpleName}: ${e.message}", null)
+                        when {
+                            e is KeyPermanentlyInvalidatedException -> result.error(words.invalidated, e.message, null)
+                            !dropped(e) -> result.error("failure", "${e.javaClass.simpleName}: ${e.message}", null)
+                            retried -> result.error("expired", "the vault operation was dropped twice", null)
+                            // After the first prompt has closed (500 ms, as the
+                            // library found the second prompt needs).
+                            else -> android.os.Handler(activity.mainLooper).postDelayed({
+                                try {
+                                    confirm(fresh, words.again(failures), result, retried = true, use = use)
+                                } catch (e2: Exception) {
+                                    result.error("failure", "${e2.javaClass.simpleName}: ${e2.message}", null)
+                                }
+                            }, 500)
+                        }
                     }
                 }
 
@@ -286,6 +326,13 @@ class KeyVault(
             .build()
         prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
+
+    /** Whether [e] says the Keystore had dropped the operation (seen as "Invalid operation handle"). */
+    private fun dropped(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.any {
+            it.message?.contains("INVALID_OPERATION_HANDLE") == true ||
+                it.message?.contains("invalid operation handle", ignoreCase = true) == true
+        }
 
     private fun file(name: String): File {
         require(NAME.matches(name)) { "bad vault name" }

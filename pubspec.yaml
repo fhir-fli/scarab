@@ -11,14 +11,25 @@ dependencies:
   cryptography: ^2.9.0
   # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
   cupertino_ui: ^1.1.7
-  fhir_r4: ^0.14.0
+  fhir_r4: ^0.15.0
   # The device's own FHIR store: the same encrypted SQLite store, schema and
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
+  #
+  # fhirant_server gives the phone its sync with a site (SiteSync: the
+  # one-scan join, field stamps, whole-record merge) and its device identity
+  # (SYNC-PLAN S1). Both packages are pinned to one fhirant commit, because
+  # the server's copy of the store must be the same code as the app's.
   fhirant_db:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
+      ref: bd947cf8a95e17a7e98544aff7be3b3b3fb7d0f9
+  fhirant_server:
+    git:
+      url: https://github.com/fhir-fli/fhirant.git
+      path: packages/fhirant_server
+      ref: bd947cf8a95e17a7e98544aff7be3b3b3fb7d0f9
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -58,3 +69,5 @@ flutter:
   assets:
     - assets/pin_blocklist.txt
     - assets/password_blocklist.txt
+    # The fake patient, stored only in a demo build (SCARAB_DEMO).
+    - assets/demo_patient.json

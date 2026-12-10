@@ -354,11 +354,15 @@ class SessionController extends Notifier<SessionState> {
     Uint8List? storeKey;
     Object? failure;
     try {
-      storeKey = await _vault.getBiometric(
+      final read = await _vault.getBiometric(
         account.biometricVaultName,
         allowedFailures: maxBiometricFailures - account.biometricFailures,
         onUnmatched: onUnmatched,
       );
+      // The phone hands the bytes back read-only, so a copy is kept: Lock
+      // wipes the key it holds, and wiping a read-only list threw, leaving
+      // the session open (OnePlus CPH2749, 2026-12-08).
+      storeKey = read == null ? null : Uint8List.fromList(read);
     } on Exception catch (e) {
       failure = e;
     }

@@ -378,40 +378,6 @@
       }
     }
   },
-  "dobLabel": "DOB: {date}",
-  "@dobLabel": {
-    "description": "Date of birth, in the patient banner.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "mrnLabel": "MRN: {mrn}",
-  "@mrnLabel": {
-    "description": "Medical record number, in the patient banner.",
-    "placeholders": {
-      "mrn": {
-        "type": "String"
-      }
-    }
-  },
-  "noneRecorded": "None recorded",
-  "addItem": "Add {title}",
-  "@addItem": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "tabSummary": "Summary",
-  "tabProblems": "Problems",
-  "tabMeds": "Meds",
-  "tabAllergies": "Allergies",
-  "tabVitals": "Vitals",
-  "tabNotes": "Notes",
-  "patientTitle": "Patient",
   "patientLoadFailed": "Error loading patient: {detail}",
   "@patientLoadFailed": {
     "placeholders": {
@@ -420,68 +386,9 @@
       }
     }
   },
-  "notesTitle": "Clinical Notes",
-  "notesComing": "Coming in Phase 2 — APSO note editor.",
   "noVitals": "No vitals recorded.",
   "noProblems": "No problems recorded.",
-  "problemsActive": "Active",
-  "problemsResolved": "Resolved",
-  "addProblemTooltip": "Add problem",
-  "unknownCondition": "Unknown condition",
-  "recordedOn": "Recorded: {date}",
-  "@recordedOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "conditionStatus": "{code, select, active{Active} recurrence{Recurrence} relapse{Relapse} inactive{Inactive} remission{Remission} resolved{Resolved} other{{code}}}",
-  "@conditionStatus": {
-    "description": "Condition clinical status (CodeSystem condition-clinical, R4B).",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "addProblemTitle": "Add Problem",
-  "addProblemLabel": "Problem description",
-  "addProblemHint": "e.g. Type 2 Diabetes Mellitus",
-  "noMedications": "No medications recorded.",
-  "medication": "Medication",
-  "@medication": {
-    "description": "Shown for a medication with no name recorded."
-  },
-  "medicationStatus": "{code, select, active{Active} on_hold{On Hold} cancelled{Cancelled} completed{Completed} entered_in_error{Entered in Error} stopped{Stopped} draft{Draft} unknown{Unknown} other{{code}}}",
-  "@medicationStatus": {
-    "description": "MedicationRequest status (CodeSystem medicationrequest-status, R4B); a hyphen in a code is passed as an underscore.",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "noAllergies": "No allergies recorded.",
-  "addAllergyTooltip": "Add allergy",
-  "unknownAllergen": "Unknown allergen",
-  "reactions": "Reactions: {list}",
-  "@reactions": {
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "addAllergyTitle": "Add Allergy",
-  "addAllergyLabel": "Allergen",
-  "addAllergyHint": "e.g. Penicillin",
-  "summaryActiveProblems": "Active Problems",
-  "summaryCurrentMedications": "Current Medications",
-  "summaryAllergies": "Allergies",
-  "summaryRecentVitals": "Recent Vitals",
-  "criticalityHighShort": "High",
-  "criticalityLowShort": "Low",
   "loadFailed": "Failed to load: {detail}",
   "@loadFailed": {
     "placeholders": {
@@ -537,15 +444,6 @@
   "@deleteListBody": {
     "placeholders": {
       "title": {
-        "type": "String"
-      }
-    }
-  },
-  "allergyCriticality": "{code, select, low{Low Risk} high{High Risk} unable_to_assess{Unable to Assess Risk} other{{code}}}",
-  "@allergyCriticality": {
-    "description": "AllergyIntolerance criticality (CodeSystem allergy-intolerance-criticality, R4B); a hyphen in a code is passed as an underscore.",
-    "placeholders": {
-      "code": {
         "type": "String"
       }
     }
@@ -770,5 +668,325 @@
         "type": "String"
       }
     }
+  },
+  "chartBack": "Back to patients",
+  "chartMenu": "Chart menu",
+  "bannerDob": "DOB",
+  "bannerAge": "{years} y",
+  "@bannerAge": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "bannerSex": "Sex",
+  "bannerGender": "Gender",
+  "bannerNumber": "No.",
+  "bannerDemographics": "Demographics",
+  "allergiesKnown": "Known allergies ({count})",
+  "@allergiesKnown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allergiesTitle": "Known allergies",
+  "allergyRecorded": "Recorded {date}",
+  "@allergyRecorded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesViewAll": "View all allergies",
+  "allergySeverity": "{code, select, mild{mild} moderate{moderate} severe{severe} other{}}",
+  "@allergySeverity": {
+    "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity)."
+  },
+  "menuOverview": "Overview",
+  "menuNotes": "Notes",
+  "menuMeds": "Medicines",
+  "menuHistory": "History",
+  "menuStudies": "Studies",
+  "menuStudyGroups": "Show study groups",
+  "menuLabs": "Labs",
+  "menuMicro": "Microbiology",
+  "menuPath": "Pathology",
+  "menuImaging": "Imaging",
+  "menuTracings": "Tracings",
+  "menuProcedures": "Procedures & surgeries",
+  "menuOrders": "Orders",
+  "menuDemographics": "Demographics & social needs",
+  "menuEdit": "Edit menu",
+  "sectionAllergies": "Allergies",
+  "notBuilt": "Not built yet. This page only shows where it sits in the menu.",
+  "problemsTitle": "Problems",
+  "problemsAcute": "Acute",
+  "problemsChronic": "Chronic",
+  "problemToday": "today {time}",
+  "@problemToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "problemSince": "since {when}",
+  "@problemSince": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "vitalsTitle": "Vitals",
+  "vitalBp": "BP",
+  "vitalHr": "HR",
+  "vitalRr": "RR",
+  "vitalSpo2": "SpO₂",
+  "vitalTemp": "Temp",
+  "vitalPain": "Pain",
+  "spo2Air": "RA",
+  "@spo2Air": {
+    "description": "Breathing room air, after an SpO2 value."
+  },
+  "spo2Oxygen": "O₂",
+  "@spo2Oxygen": {
+    "description": "On supplemental oxygen, after an SpO2 value."
+  },
+  "writeNote": "Write note",
+  "noteType": "Note type",
+  "noteProgress": "Progress note",
+  "noteProcedure": "Procedure note",
+  "noteCriticalCare": "Critical care time",
+  "closeNote": "Close note",
+  "tabIntervalHistory": "Interval history",
+  "tabExam": "Physical exam",
+  "tabAssessmentPlan": "Assessment & plan",
+  "noteTypeNotBuilt": "Not built yet. This only shows where this note type is written.",
+  "allergiesNone": "No known allergies",
+  "allergiesUnread": "Allergies could not be read",
+  "problemRemission": "in remission",
+  "problemSinceAge": "since age {years}",
+  "@problemSinceAge": {
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "historyMedical": "Medical history",
+  "historyFamily": "Family history",
+  "historySocial": "Social history",
+  "problemsPast": "Past",
+  "historyNone": "None recorded",
+  "historyNotAsked": "Not asked",
+  "@historyNotAsked": {
+    "description": "Nobody has asked this question yet. Not the same as None."
+  },
+  "historyMother": "Mother",
+  "historyFather": "Father",
+  "familyConditionAt": "{condition} at {age}",
+  "@familyConditionAt": {
+    "description": "A relative's condition and the age it began; age comes from ageYears or has its own unit.",
+    "placeholders": {
+      "condition": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDiedAt": "died at {age}",
+  "@familyDiedAt": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDied": "died",
+  "familyLivingAge": "living, {age}",
+  "@familyLivingAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyLiving": "living",
+  "atAge": "at age {years}",
+  "@atAge": {
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "socialTobacco": "Tobacco",
+  "socialAlcohol": "Alcohol",
+  "socialDrugs": "Other drugs",
+  "socialOccupation": "Occupation",
+  "socialSex": "Sexual history",
+  "ageYears": "{years}",
+  "@ageYears": {
+    "description": "An age in years, inside a sentence such as died at 64.",
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "familyAge": "age {age}",
+  "@familyAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "familyDiedWhen": "died {when}",
+  "@familyDiedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "familyConditionWhen": "{condition} ({when})",
+  "@familyConditionWhen": {
+    "placeholders": {
+      "condition": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "historyUnknown": "Unknown",
+  "@historyUnknown": {
+    "description": "Nothing is known about this relative's health."
+  },
+  "medCurrent": "Current",
+  "medPast": "Past",
+  "medNoCurrent": "No current medicines.",
+  "medNoPast": "No past medicines.",
+  "medColMedicine": "Medicine",
+  "medColStatus": "Status",
+  "medColStarted": "Started here",
+  "medColLastGiven": "Last given",
+  "medDose": "DOSE",
+  "@medDose": {
+    "description": "Small label before the dose, in capitals where the script has them."
+  },
+  "medFor": "for {reason}",
+  "@medFor": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "medWhenRequired": "when required",
+  "medAsNeeded": "{frequency} when required",
+  "@medAsNeeded": {
+    "placeholders": {
+      "frequency": {
+        "type": "String"
+      }
+    }
+  },
+  "medStatus": "{code, select, active{Active} onhold{Held} stopped{Stopped} completed{Completed} cancelled{Cancelled} draft{Draft} other{Unknown}}",
+  "@medStatus": {
+    "description": "MedicationRequest.status (hl7.org/fhir/CodeSystem/medicationrequest-status), with on-hold written onhold."
+  },
+  "medNotReviewed": "Not reviewed here",
+  "@medNotReviewed": {
+    "description": "A home medicine nobody has yet decided to continue, hold or stop here."
+  },
+  "medStartedHere": "started here",
+  "medFromHome": "home medicine",
+  "medFromHomeContinued": "home, continued",
+  "medSince": "since {date}",
+  "@medSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "medLastGivenAt": "last given {date}",
+  "@medLastGivenAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "medEvery": "{unit, select, s{{count, plural, =1{every second} other{every {count} seconds}}} min{{count, plural, =1{every minute} other{every {count} minutes}}} h{{count, plural, =1{every hour} other{every {count} hours}}} d{{count, plural, =1{once a day} other{every {count} days}}} wk{{count, plural, =1{once a week} other{every {count} weeks}}} mo{{count, plural, =1{once a month} other{every {count} months}}} a{{count, plural, =1{once a year} other{every {count} years}}} other{every {count} {unit}}}",
+  "@medEvery": {
+    "description": "Timing.repeat with frequency 1: unit is the UCUM periodUnit (s, min, h, d, wk, mo, a).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "medTimesPer": "{unit, select, h{{count} times an hour} d{{count} times a day} wk{{count} times a week} mo{{count} times a month} other{{count} times per {unit}}}",
+  "@medTimesPer": {
+    "description": "Timing.repeat, several times in one period; unit is the UCUM periodUnit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "medRate": "at {rate}",
+  "@medRate": {
+    "description": "An infusion rate after the dose.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultPromptRetry": "That took too long. Please try again.",
+  "@vaultPromptRetry": {
+    "description": "Second phone prompt, shown when the first stayed open so long the phone dropped it."
+  },
+  "notesNone": "No notes in this stay.",
+  "@notesNone": {
+    "description": "Notes page, when the stay has no notes."
+  },
+  "notesAll": "All notes",
+  "@notesAll": {
+    "description": "Back from one note to the list, on a narrow screen."
+  },
+  "notesNoText": "This note has no text to show here.",
+  "@notesNoText": {
+    "description": "A note stored as a link or a PDF, not as text."
+  },
+  "notesNoDate": "Date not recorded",
+  "@notesNoDate": {
+    "description": "Notes list heading for notes with no date."
+  },
+  "notesPreliminary": "not yet signed",
+  "@notesPreliminary": {
+    "description": "Beside a note type: the note is a draft (docStatus preliminary)."
+  },
+  "notesAmended": "amended",
+  "@notesAmended": {
+    "description": "Beside a note type: changed after it was signed (docStatus amended)."
   }
 }

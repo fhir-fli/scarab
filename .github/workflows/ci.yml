@@ -3,9 +3,19 @@
 # in one package does not stop the others from being checked.
 name: CI
 on:
+  # A pull request's commits run once, as pull_request. Push runs only for
+  # the branch that lands. With push on every branch, each commit on a
+  # branch with an open pull request ran twice, and in a private repository
+  # every run costs Actions minutes.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A newer commit on the same branch or pull request cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

@@ -112,6 +112,7 @@ class VaultPromptWords {
     this.screenLockNote = 'This is not your Scarab PIN or password.',
     this.biometric = 'Use your fingerprint or face',
     this.usePin = 'Use PIN or password',
+    this.retry = 'That took too long. Please try again.',
   });
 
   final String title;
@@ -125,9 +126,14 @@ class VaultPromptWords {
   /// The fingerprint prompt's other button, back to the PIN or password.
   final String usePin;
 
+  /// The second prompt's line, when the phone dropped the first try because
+  /// it stayed open too long (KeyVault.kt, confirm).
+  final String retry;
+
   Map<String, String> toArgs(VaultGate gate) => {
     'title': title,
     'subtitle': gate == VaultGate.biometric ? biometric : screenLock,
+    'retry': retry,
     if (gate == VaultGate.biometric) 'cancel': usePin,
     if (gate == VaultGate.screenLock) 'description': screenLockNote,
   };

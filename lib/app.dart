@@ -152,6 +152,7 @@ BuildContext _withVaultWords(BuildContext context) {
     screenLockNote: l10n.vaultPromptScreenLockNote,
     biometric: l10n.vaultPromptBiometric,
     usePin: l10n.vaultPromptUsePin,
+    retry: l10n.vaultPromptRetry,
   );
   return context;
 }
