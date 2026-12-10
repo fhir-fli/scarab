@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/session_message_text.dart';
 import 'package:scarab/features/auth/widgets/name_then_pin.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
+import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -102,7 +106,7 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _create(String name, String pin) async {
+  Future<void> _create(String name, String pin, SecretKind kind) async {
     final l10n = context.l10n;
     setState(() {
       _busy = true;
@@ -111,7 +115,7 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .createFirstAccount(name: name, pin: pin);
+          .createFirstAccount(name: name, pin: pin, kind: kind);
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -165,6 +169,10 @@ class _SignInState extends ConsumerState<SignInScreen> {
   /// nor a code message on the PIN pad.
   bool _lastTryWasCode = false;
 
+  /// The account the phone has already been asked to match a fingerprint
+  /// or face for, so dismissing the prompt does not bring it straight back.
+  String? _biometricAsked;
+
   String? _text(SessionMessage? m) =>
       m == null ? null : sessionMessageText(context.l10n, m);
 
@@ -185,6 +193,14 @@ class _SignInState extends ConsumerState<SignInScreen> {
     if (id == null) return;
     setState(() => _busy = true);
     await ref.read(sessionProvider.notifier).unlock(accountId: id, pin: pin);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _biometric(String id) async {
+    _lastTryWasCode = false;
+    _biometricAsked = id;
+    setState(() => _busy = true);
+    await ref.read(sessionProvider.notifier).unlockWithBiometric(accountId: id);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -234,6 +250,17 @@ class _SignInState extends ConsumerState<SignInScreen> {
       );
     }
 
+    final ctl = ref.read(sessionProvider.notifier);
+    final biometric = ctl.biometricReady(chosen);
+    // Asked once when the screen opens; the button asks again.
+    if (biometric && _biometricAsked != chosen.id && !_busy) {
+      _biometricAsked = chosen.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_biometric(chosen.id));
+      });
+    }
+    final password = chosen.secretKind == SecretKind.password;
+
     return SignInFrame(
       children: [
         signInTitle(context, chosen.name),
@@ -246,11 +273,31 @@ class _SignInState extends ConsumerState<SignInScreen> {
         const SizedBox(height: 8),
         if (chosen.disabled && _pinMessage == null)
           Text(
-            l10n.signInPinStopped(chosen.name),
+            password
+                ? l10n.signInPasswordStopped(chosen.name)
+                : l10n.signInPinStopped(chosen.name),
             textAlign: TextAlign.center,
           )
-        else if (!chosen.disabled)
-          PinPad(onSubmit: _unlock, busy: _busy),
+        else if (!chosen.disabled) ...[
+          if (biometric) ...[
+            OutlinedButton.icon(
+              key: const ValueKey('use-biometric'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(pinKeySize),
+              ),
+              icon: const Icon(Icons.fingerprint),
+              label: Text(l10n.biometricUse),
+              onPressed: _busy ? null : () => _biometric(chosen.id),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (password)
+            PasswordField(onSubmit: _unlock, busy: _busy)
+          else
+            Center(
+              child: PinPad(onSubmit: _unlock, busy: _busy),
+            ),
+        ],
         const SizedBox(height: 8),
         _codeLink,
       ],
@@ -272,7 +319,11 @@ class _AccountRow extends StatelessWidget {
       leading: const Icon(Icons.person_outline),
       title: Text(account.name),
       subtitle: account.disabled
-          ? Text(context.l10n.signInPinStoppedShort)
+          ? Text(
+              account.secretKind == SecretKind.password
+                  ? context.l10n.signInPasswordStoppedShort
+                  : context.l10n.signInPinStoppedShort,
+            )
           : null,
       onTap: onTap,
     ),
@@ -377,7 +428,8 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
               label: Text(l10n.peopleAddPerson),
               onPressed: () => _push(
                 AddPersonScreen(
-                  onAdd: (name, pin) => ctl.addAccount(name: name, pin: pin),
+                  onAdd: (name, pin, kind) =>
+                      ctl.addAccount(name: name, pin: pin, kind: kind),
                 ),
               ),
             )
@@ -411,13 +463,11 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                   title: a.name,
                   subtitle: [
                     if (a.lead) l10n.peopleLead,
-                    if (a.disabled)
-                      l10n.peoplePinStopped
-                    else if (a.failures > 0)
-                      l10n.peopleWrongPins(a.failures)
-                    else
-                      l10n.peopleCanSignIn,
+                    accountStatus(l10n, a),
                   ].join(' · '),
+                  below: a.id == me?.id
+                      ? _BiometricSetting(me: a, people: accounts.length)
+                      : null,
                   action: Wrap(
                     alignment: WrapAlignment.end,
                     children: [
@@ -433,8 +483,11 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                           onPressed: () => _push(
                             ResetPinScreen(
                               account: a,
-                              onReset: (pin) =>
-                                  ctl.resetPin(accountId: a.id, newPin: pin),
+                              onReset: (pin, kind) => ctl.resetPin(
+                                accountId: a.id,
+                                newPin: pin,
+                                kind: kind,
+                              ),
                             ),
                           ),
                           child: Text(l10n.peopleSetNewPin),
@@ -472,12 +525,12 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _change(String pin) async {
+  Future<void> _change(String pin, SecretKind kind) async {
     final l10n = context.l10n;
     final navigator = Navigator.of(context);
     setState(() => _busy = true);
     try {
-      await ref.read(sessionProvider.notifier).changeOwnPin(pin);
+      await ref.read(sessionProvider.notifier).changeOwnPin(pin, kind: kind);
       // Pushed from People: go back there. Shown in place of the app when
       // the change was required: the app replaces it once the flag clears.
       if (mounted && navigator.canPop()) navigator.pop();
@@ -506,7 +559,14 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
         if (required) Text(l10n.changePinBody, textAlign: TextAlign.center),
         _message(context, _error),
         const SizedBox(height: 16),
-        NewPinForm(onChosen: _change, busy: _busy),
+        NewPinForm(
+          onChosen: _change,
+          busy: _busy,
+          name: session is SessionUnlocked ? session.account.name : null,
+          initialKind: session is SessionUnlocked
+              ? session.account.secretKind
+              : SecretKind.pin,
+        ),
       ],
     );
   }
@@ -516,7 +576,7 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
 class AddPersonScreen extends ConsumerStatefulWidget {
   const AddPersonScreen({required this.onAdd, super.key});
 
-  final Future<void> Function(String name, String pin) onAdd;
+  final Future<void> Function(String name, String pin, SecretKind kind) onAdd;
 
   @override
   ConsumerState<AddPersonScreen> createState() => _AddPersonState();
@@ -526,11 +586,11 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _add(String name, String pin) async {
+  Future<void> _add(String name, String pin, SecretKind kind) async {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onAdd(name, pin);
+      await widget.onAdd(name, pin, kind);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -553,6 +613,14 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(context.l10n.addPersonBody, textAlign: TextAlign.center),
+          if (_biometricOn(ref.watch(sessionProvider))) ...[
+            const SizedBox(height: 8),
+            Text(
+              context.l10n.addPersonBiometricOff,
+              key: const ValueKey('add-person-biometric-off'),
+              textAlign: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 12),
           _message(context, _error),
           NameThenPin(
@@ -576,7 +644,7 @@ class ResetPinScreen extends ConsumerStatefulWidget {
   });
 
   final DeviceAccount account;
-  final Future<void> Function(String pin) onReset;
+  final Future<void> Function(String pin, SecretKind kind) onReset;
 
   @override
   ConsumerState<ResetPinScreen> createState() => _ResetPinState();
@@ -586,11 +654,11 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _reset(String pin) async {
+  Future<void> _reset(String pin, SecretKind kind) async {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onReset(pin);
+      await widget.onReset(pin, kind);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -620,7 +688,12 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
           ),
           _message(context, _error),
           const SizedBox(height: 16),
-          NewPinForm(onChosen: _reset, busy: _busy),
+          NewPinForm(
+            onChosen: _reset,
+            busy: _busy,
+            name: widget.account.name,
+            initialKind: widget.account.secretKind,
+          ),
         ],
       ),
     ),
@@ -637,6 +710,7 @@ class ActionCard extends StatelessWidget {
     required this.subtitle,
     this.action,
     this.leading,
+    this.below,
     super.key,
   });
 
@@ -644,6 +718,9 @@ class ActionCard extends StatelessWidget {
   final String subtitle;
   final Widget? action;
   final Widget? leading;
+
+  /// Shown under the title, above the action.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -655,6 +732,7 @@ class ActionCard extends StatelessWidget {
           title: Text(title),
           subtitle: Text(subtitle),
         ),
+        ?below,
         if (action != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
@@ -666,4 +744,108 @@ class ActionCard extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A person's sign-in state for the people and recovery screens, in the
+/// words for their PIN or password.
+String accountStatus(AppLocalizations l10n, DeviceAccount a) {
+  final password = a.secretKind == SecretKind.password;
+  if (a.disabled) {
+    return password ? l10n.peoplePasswordStopped : l10n.peoplePinStopped;
+  }
+  if (a.failures > 0) {
+    return password
+        ? l10n.peopleWrongPasswords(a.failures)
+        : l10n.peopleWrongPins(a.failures);
+  }
+  return l10n.peopleCanSignIn;
+}
+
+bool _biometricOn(SessionState s) =>
+    s is SessionUnlocked && s.account.biometric;
+
+/// The fingerprint-or-face switch on the person's own card in People, or
+/// the reason it is not there. Nothing when the organisation turned it off.
+class _BiometricSetting extends ConsumerStatefulWidget {
+  const _BiometricSetting({required this.me, required this.people});
+
+  final DeviceAccount me;
+
+  /// How many people the screen lists. The offer depends on it (one
+  /// person only), so it is read again when it changes: after a person
+  /// was added the switch stayed (OnePlus CPH2749, 2026-12-08).
+  final int people;
+
+  @override
+  ConsumerState<_BiometricSetting> createState() => _BiometricSettingState();
+}
+
+class _BiometricSettingState extends ConsumerState<_BiometricSetting> {
+  late Future<BiometricOffer> _offer = _read();
+  bool _busy = false;
+
+  Future<BiometricOffer> _read() =>
+      ref.read(sessionProvider.notifier).biometricOffer();
+
+  @override
+  void didUpdateWidget(_BiometricSetting old) {
+    super.didUpdateWidget(old);
+    if (old.people != widget.people) _offer = _read();
+  }
+
+  Future<void> _set(bool on) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final ctl = ref.read(sessionProvider.notifier);
+    setState(() => _busy = true);
+    try {
+      on ? await ctl.enableBiometric() : await ctl.disableBiometric();
+    } on VaultCancelled {
+      // Dismissed the fingerprint prompt: nothing changed.
+    } on Object catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.biometricFailed('$e'))),
+      );
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _offer = _read();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final session = ref.watch(sessionProvider);
+    final on = session is SessionUnlocked && session.account.biometric;
+    return FutureBuilder(
+      future: _offer,
+      builder: (context, snap) {
+        Widget note(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            text,
+            key: const ValueKey('biometric-note'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        );
+        return switch (snap.data) {
+          null || BiometricOffer.turnedOff => const SizedBox.shrink(),
+          BiometricOffer.offered => SwitchListTile(
+            key: const ValueKey('biometric-switch'),
+            secondary: const Icon(Icons.fingerprint),
+            title: Text(l10n.biometricSwitch),
+            subtitle: Text(l10n.biometricOnHint),
+            value: on,
+            onChanged: _busy ? null : _set,
+          ),
+          BiometricOffer.notEnrolled => note(l10n.biometricNotEnrolled),
+          BiometricOffer.sharedDevice => note(l10n.biometricShared),
+          BiometricOffer.noSensor => note(l10n.biometricNoSensor),
+        };
+      },
+    );
+  }
 }

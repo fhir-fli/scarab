@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/l10n/l10n.dart';
 
-/// Asks for a person's name, then their new PIN.
+/// Asks for a person's name, then their new PIN or password.
 ///
 /// The PIN pad shows only once there is a name, so a chosen PIN is never
 /// thrown away for want of one (Grey on the device, 2026-11-28: "you should
@@ -17,8 +18,8 @@ class NameThenPin extends StatefulWidget {
 
   final String nameLabel;
 
-  /// Called with the trimmed name and the PIN, entered twice.
-  final void Function(String name, String pin) onChosen;
+  /// Called with the trimmed name and the PIN or password, entered twice.
+  final void Function(String name, String pin, SecretKind kind) onChosen;
   final bool busy;
 
   @override
@@ -90,8 +91,9 @@ class _NameThenPinState extends State<NameThenPin> {
         ),
         const SizedBox(height: 8),
         NewPinForm(
-          onChosen: (pin) => widget.onChosen(named, pin),
+          onChosen: (pin, kind) => widget.onChosen(named, pin, kind),
           busy: widget.busy,
+          name: named,
         ),
       ],
     );

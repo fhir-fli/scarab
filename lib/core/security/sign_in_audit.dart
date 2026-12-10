@@ -52,6 +52,7 @@ abstract final class SignInAudit {
     required String practitionerId,
     required String name,
     required SignInOutcome outcome,
+    SignInMethod method = SignInMethod.pin,
   }) => AuditEvent(
     type: _dcm('110114', 'User Authentication'),
     subtype: [_dcm('110122', 'Login')],
@@ -59,12 +60,14 @@ abstract final class SignInAudit {
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: switch (outcome) {
       SignInOutcome.success => AuditEventOutcome.value0,
-      SignInOutcome.wrongPin => AuditEventOutcome.value4,
-      SignInOutcome.pinStopped => AuditEventOutcome.value8,
+      SignInOutcome.wrongPin ||
+      SignInOutcome.wrongBiometric => AuditEventOutcome.value4,
+      SignInOutcome.pinStopped ||
+      SignInOutcome.biometricStopped => AuditEventOutcome.value8,
     },
     agent: [_user(practitionerId, name)],
     source: source,
-    entity: [_method],
+    entity: [_method(method)],
   );
 
   /// [practitionerId]'s session ended, as [ended].
@@ -151,13 +154,13 @@ abstract final class SignInAudit {
     ],
   );
 
-  /// The method of authentication (HL7 TI.2.1.2.2-08): the person's PIN and
-  /// the phone's screen lock, through the phone's key store.
-  static final _method = AuditEventEntity(
+  /// The method of authentication (HL7 TI.2.1.2.2-08), through the phone's
+  /// key store.
+  static AuditEventEntity _method(SignInMethod method) => AuditEventEntity(
     detail: [
       AuditEventDetail(
         type: FhirString('authentication-method'),
-        valueX: FhirString('pin+device-screen-lock'),
+        valueX: FhirString(method.code),
       ),
     ],
   );
@@ -192,8 +195,33 @@ abstract final class SignInAudit {
   );
 }
 
-/// How a sign-in attempt ended.
-enum SignInOutcome { success, wrongPin, pinStopped }
+/// How a sign-in attempt ended. A wrong PIN or password is [wrongPin]; a
+/// fingerprint or face not matched is [wrongBiometric]; the one that
+/// reached the limit is the `Stopped` kind.
+enum SignInOutcome {
+  success,
+  wrongPin,
+  pinStopped,
+  wrongBiometric,
+  biometricStopped,
+}
+
+/// How the person signed in, recorded in each sign-in event as HL7
+/// TI.2.1.2.2-08 asks (see the class comment for the source).
+enum SignInMethod {
+  /// Their PIN and the phone's screen lock.
+  pin('pin+device-screen-lock'),
+
+  /// Their password and the phone's screen lock.
+  password('password+device-screen-lock'),
+
+  /// The phone's strong (Class 3) fingerprint or face match.
+  biometric('biometric');
+
+  const SignInMethod(this.code);
+
+  final String code;
+}
 
 /// How a session ended (HL7 TI.2.1.2.5-08).
 enum SessionEnd {
@@ -229,4 +257,11 @@ enum AccountChange {
 
   /// A person was made a lead.
   madeLead,
+
+  /// Fingerprint or face sign-in was turned on.
+  biometricOn,
+
+  /// Fingerprint or face sign-in was turned off: by the person, or because
+  /// a second person was added to the phone.
+  biometricOff,
 }

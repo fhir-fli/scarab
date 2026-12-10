@@ -37,6 +37,15 @@ void main() {
     expect(await unwrap(await wrap(goodPin), otherPin), isNull);
   });
 
+  test('two passwords that differ only above the first byte differ', () async {
+    // U+0100 and U+0200 share their low byte. The secret is fed to Argon2id
+    // as UTF-8, so no character of a password is lost.
+    const a = '\u0100\u0100\u0100kiwi';
+    const b = '\u0200\u0200\u0200kiwi';
+    expect(await unwrap(await wrap(a), a), key);
+    expect(await unwrap(await wrap(a), b), isNull);
+  });
+
   test("one account's locked key does not open as another's", () async {
     expect(await unwrap(await wrap(goodPin), goodPin, account: 'a2'), isNull);
   });

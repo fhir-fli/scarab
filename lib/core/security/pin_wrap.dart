@@ -1,8 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
-/// Locks and unlocks the store key with a person's PIN.
+/// Locks and unlocks the store key with a person's PIN or password.
 ///
 /// The PIN is turned into a key with Argon2id and that key encrypts the
 /// store key with AES-256-GCM. A wrong PIN fails the decryption itself, so
@@ -76,7 +77,10 @@ class PinWrap {
         iterations: params.iterations,
         parallelism: params.parallelism,
         hashLength: 32,
-      ).deriveKey(secretKey: SecretKey(pin.codeUnits), nonce: salt);
+        // UTF-8, so every character of a password counts. A PIN or a
+        // recovery code is ASCII, whose UTF-8 bytes are its code units, so
+        // keys locked before this change open the same.
+      ).deriveKey(secretKey: SecretKey(utf8.encode(pin)), nonce: salt);
 }
 
 /// Argon2id settings, as kept in an account record.

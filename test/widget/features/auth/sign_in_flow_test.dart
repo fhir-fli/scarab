@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/app.dart';
 import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 
@@ -30,13 +31,43 @@ Future<void> _typePin(WidgetTester tester, String pin) async {
   await tester.pump();
 }
 
-Future<void> _pumpApp(WidgetTester tester, SessionRig rig) async {
+Future<void> _typePassword(WidgetTester tester, String password) async {
+  await tester.enterText(find.byKey(const ValueKey('password')), password);
+  await tester.pump();
+  await tester.tap(find.byKey(const ValueKey('password-ok')));
+  await tester.pump();
+}
+
+Future<void> _pumpApp(
+  WidgetTester tester,
+  SessionRig rig, {
+  bool biometricsAllowed = true,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    ProviderScope(overrides: rig.overrides().cast(), child: const ScarabApp()),
+    ProviderScope(
+      overrides: rig.overrides(biometricsAllowed: biometricsAllowed).cast(),
+      child: const ScarabApp(),
+    ),
   );
+}
+
+/// A new phone set up for Achieng with [goodPin], at the hub.
+Future<SessionRig> _setUp(
+  WidgetTester tester, {
+  bool biometricsAllowed = true,
+}) async {
+  final rig = (await tester.runAsync(SessionRig.create))!;
+  await _pumpApp(tester, rig, biometricsAllowed: biometricsAllowed);
+  await _until(tester, find.text('Set up this device'));
+  await enterName(tester, 'Achieng');
+  await _typePin(tester, goodPin);
+  await _typePin(tester, goodPin);
+  await recordRecoveryCode(tester);
+  await _until(tester, _hub);
+  return rig;
 }
 
 Finder get _hub => find.byType(PatientListHubScreen);
@@ -224,15 +255,201 @@ void main() {
     // Okello is not a lead: he may change his own PIN, nothing else.
     await tester.tap(find.byTooltip('People on this device'));
     // The list of people is read from disk; wait for it.
-    await _until(tester, find.text('Change my PIN'));
+    await _until(tester, find.text('Change my PIN or password'));
     expect(
-      find.text('Only a lead can add people or set PINs.'),
+      find.text('Only a lead can add people or set PINs and passwords.'),
       findsOneWidget,
     );
     expect(find.text('Add a person'), findsNothing);
     expect(find.byKey(const ValueKey('make-recovery-code')), findsNothing);
     expect(find.text('Make lead'), findsNothing);
-    expect(find.text('Set new PIN'), findsNothing);
+    expect(find.text('Set new PIN or password'), findsNothing);
+  });
+
+  // Grey, 2026-11-29: "We should allow letters, but we shouldn't call it a
+  // pin, we should call it a password".
+  testWidgets('setup with a password; sign-in then asks for the password', (
+    tester,
+  ) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    // A PIN is the default.
+    expect(find.byType(PinPad), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('secret-kind-password')));
+    await tester.pump();
+    expect(find.byType(PinPad), findsNothing);
+    expect(
+      find.text('Choose a password of 6 or more characters'),
+      findsOneWidget,
+    );
+
+    // Common, and the person's own name, are refused with the reason.
+    await _typePassword(tester, 'iloveyou');
+    expect(
+      find.text('This password is one of the most often used. Pick another.'),
+      findsOneWidget,
+    );
+    await _typePassword(tester, 'achieng');
+    expect(
+      find.text("Do not use your name or the app's name. Pick another."),
+      findsOneWidget,
+    );
+    await _typePassword(tester, 'mango-tree-41');
+    expect(find.text('Enter it again'), findsOneWidget);
+    await _typePassword(tester, 'mango-tree-41');
+    await recordRecoveryCode(tester);
+    await _until(tester, _hub);
+
+    await tester.tap(find.byTooltip('Lock'));
+    await _until(tester, find.byType(PasswordField));
+    expect(find.byType(PinPad), findsNothing);
+    await _typePassword(tester, 'mango-tree-42');
+    await _until(tester, find.text('Wrong password. 9 tries left.'));
+    await _typePassword(tester, 'mango-tree-41');
+    await _until(tester, _hub);
+  });
+
+  testWidgets('the password can be shown while it is typed', (tester) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await tester.tap(find.byKey(const ValueKey('secret-kind-password')));
+    await tester.pump();
+    final field = find.byKey(const ValueKey('password'));
+    bool hidden() => tester.widget<TextField>(field).obscureText;
+    expect(hidden(), isTrue);
+    await tester.tap(find.byKey(const ValueKey('password-show')));
+    await tester.pump();
+    expect(hidden(), isFalse);
+  });
+
+  // Grey, 2026-11-29: "yes, we should use a fingerprint or face".
+  testWidgets('after a second person is added, People shows the '
+      'shared-phone note, not the fingerprint switch', (tester) async {
+    await _setUp(tester);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.byKey(const ValueKey('biometric-switch')));
+
+    await tester.tap(find.text('Add a person'));
+    await _until(tester, find.text('Their name'));
+    await enterName(tester, 'Okello');
+    await _typePin(tester, otherPin);
+    await _typePin(tester, otherPin);
+    await _until(tester, find.widgetWithText(ListTile, 'Okello'));
+
+    // Seen on the OnePlus CPH2749, 2026-12-08: the switch stayed.
+    await _until(tester, find.byKey(const ValueKey('biometric-note')));
+    expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
+  });
+
+  testWidgets('fingerprint turned on in People signs in without the PIN', (
+    tester,
+  ) async {
+    final rig = await _setUp(tester);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.byKey(const ValueKey('biometric-switch')));
+    await tester.tap(find.byKey(const ValueKey('biometric-switch')));
+    await _until(
+      tester,
+      find.byWidgetPredicate((w) => w is SwitchListTile && w.value),
+    );
+    await tester.pageBack();
+    await _until(tester, _hub);
+
+    final before = rig.vault.reads.length;
+    await tester.tap(find.byTooltip('Lock'));
+    // The sign-in screen asks for the fingerprint at once; the fake phone
+    // matches it, so the hub opens with no PIN typed.
+    await _until(tester, find.byType(PinPad));
+    await _until(tester, _hub);
+    expect(rig.vault.reads.skip(before).single.$2, VaultGate.biometric);
+  });
+
+  testWidgets('a dismissed fingerprint prompt leaves the button and the PIN', (
+    tester,
+  ) async {
+    final rig = await _setUp(tester);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.byKey(const ValueKey('biometric-switch')));
+    await tester.tap(find.byKey(const ValueKey('biometric-switch')));
+    await _until(
+      tester,
+      find.byWidgetPredicate((w) => w is SwitchListTile && w.value),
+    );
+    await tester.pageBack();
+    await _until(tester, _hub);
+
+    rig.vault.nextFailure = const VaultCancelled();
+    await tester.tap(find.byTooltip('Lock'));
+    // The first prompt is asked by itself and dismissed; the button stays,
+    // and is not used up.
+    await _until(tester, find.byKey(const ValueKey('use-biometric')));
+    final enabled = find.byWidgetPredicate(
+      (w) =>
+          w is OutlinedButton &&
+          w.key == const ValueKey('use-biometric') &&
+          w.onPressed != null,
+    );
+    // While the first prompt is up the button is greyed; it comes back
+    // once the prompt is dismissed.
+    await _until(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is OutlinedButton &&
+            w.key == const ValueKey('use-biometric') &&
+            w.onPressed == null,
+      ),
+    );
+    expect(rig.vault.nextFailure, isNull, reason: 'asked once by itself');
+    await _until(tester, enabled);
+    expect(find.byType(PinPad), findsOneWidget);
+    // Not asked again by itself: the read count stays where it is.
+    final reads = rig.vault.reads.length;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    expect(rig.vault.reads, hasLength(reads));
+    await tester.tap(find.byKey(const ValueKey('use-biometric')));
+    await _until(tester, _hub);
+  });
+
+  testWidgets('turned off by the organisation, People has no switch', (
+    tester,
+  ) async {
+    await _setUp(tester, biometricsAllowed: false);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(tester, find.text('Change my PIN or password'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
+    expect(find.byKey(const ValueKey('biometric-note')), findsNothing);
+  });
+
+  testWidgets('no fingerprint on the phone: People says to add one', (
+    tester,
+  ) async {
+    final rig = (await tester.runAsync(
+      () => SessionRig.create(
+        vault: MemoryKeyVault(biometric: BiometricAvailability.notEnrolled),
+      ),
+    ))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
+    await _until(tester, _hub);
+    await tester.tap(find.byTooltip('People on this device'));
+    await _until(
+      tester,
+      find.text("Add a fingerprint or face in the phone's settings first."),
+    );
+    expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
   });
 
   test('PIN keys are about 10 mm', () {

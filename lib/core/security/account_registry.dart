@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 
 /// The people who can sign in on this device.
@@ -148,6 +149,9 @@ class DeviceAccount {
     this.acknowledged = const [],
     this.lead = false,
     this.mustChangePin = false,
+    this.secretKind = SecretKind.pin,
+    this.biometric = false,
+    this.biometricFailures = 0,
   });
 
   factory DeviceAccount.fromJson(Map<String, dynamic> json) => DeviceAccount(
@@ -164,6 +168,12 @@ class DeviceAccount {
     ],
     lead: json['lead'] as bool? ?? false,
     mustChangePin: json['mustChangePin'] as bool? ?? false,
+    // Accounts made before passwords and biometrics existed: a PIN, off.
+    secretKind: SecretKind.values.byName(
+      json['secretKind'] as String? ?? SecretKind.pin.name,
+    ),
+    biometric: json['biometric'] as bool? ?? false,
+    biometricFailures: json['biometricFailures'] as int? ?? 0,
   );
 
   final String id;
@@ -198,8 +208,24 @@ class DeviceAccount {
   /// choose a new one when they next sign in (HL7 TI.1.1-09).
   final bool mustChangePin;
 
+  /// A PIN on the keypad, or a password on the keyboard.
+  final SecretKind secretKind;
+
+  /// Signs in with the phone's fingerprint or face, the PIN or password
+  /// kept as the other way in (Grey, 2026-11-29). A copy of the store key
+  /// sits in the vault under [biometricVaultName], usable only after a
+  /// strong (Class 3) fingerprint or face match.
+  final bool biometric;
+
+  /// Fingerprints or faces not matched since the last sign-in. At
+  /// SessionController.maxBiometricFailures the PIN or password is needed.
+  final int biometricFailures;
+
   /// Where this account's locked store key is kept in the vault.
   String get vaultName => 'account-$id';
+
+  /// Where the copy of the store key opened by fingerprint or face is kept.
+  String get biometricVaultName => 'biometric-$id';
 
   DeviceAccount copyWith({
     int? failures,
@@ -209,6 +235,9 @@ class DeviceAccount {
     List<String>? acknowledged,
     bool? lead,
     bool? mustChangePin,
+    SecretKind? secretKind,
+    bool? biometric,
+    int? biometricFailures,
   }) => DeviceAccount(
     id: id,
     name: name,
@@ -220,6 +249,9 @@ class DeviceAccount {
     acknowledged: acknowledged ?? this.acknowledged,
     lead: lead ?? this.lead,
     mustChangePin: mustChangePin ?? this.mustChangePin,
+    secretKind: secretKind ?? this.secretKind,
+    biometric: biometric ?? this.biometric,
+    biometricFailures: biometricFailures ?? this.biometricFailures,
   );
 
   Map<String, dynamic> toJson() => {
@@ -233,6 +265,9 @@ class DeviceAccount {
     'acknowledged': acknowledged,
     'lead': lead,
     'mustChangePin': mustChangePin,
+    'secretKind': secretKind.name,
+    'biometric': biometric,
+    'biometricFailures': biometricFailures,
   };
 }
 
@@ -297,6 +332,12 @@ enum PendingSignInKind {
 
   /// The wrong PIN that stopped the PIN.
   pinStopped,
+
+  /// A fingerprint or face not matched.
+  wrongBiometric,
+
+  /// The unmatched fingerprint or face that reached the limit.
+  biometricStopped,
 }
 
 /// A sign-in event that happened while the store was locked.

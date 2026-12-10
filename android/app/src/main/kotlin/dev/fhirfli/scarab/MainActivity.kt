@@ -23,7 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KeyVault.CHANNEL)
-            .setMethodCallHandler(KeyVault(this))
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KeyVault.CHANNEL)
+        channel.setMethodCallHandler(KeyVault(this, channel))
     }
 }

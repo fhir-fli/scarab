@@ -20,7 +20,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // App-private storage, never the user-visible documents folder.
   final dir = await getApplicationSupportDirectory();
-  final blocklist = await rootBundle.loadString('assets/pin_blocklist.txt');
+  final rules = await PinRules.load(rootBundle);
   final StoreOpener opener = FileStoreOpener(
     File('${dir.path}/scarab_data/scarab.db'),
   );
@@ -40,7 +40,7 @@ Future<void> main() async {
                 )
               : opener,
         ),
-        pinRulesProvider.overrideWithValue(PinRules.fromAsset(blocklist)),
+        pinRulesProvider.overrideWithValue(rules),
         languageStoreProvider.overrideWithValue(
           FileLanguageStore(File('${dir.path}/language.json')),
         ),
@@ -84,6 +84,7 @@ class _EmulatorKeyVault extends PlatformKeyVault {
             screenLockSet: s.screenLockSet,
             securityLevel: VaultSecurityLevel.development,
             platform: s.platform,
+            biometric: s.biometric,
           )
         : s;
   }

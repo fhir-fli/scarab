@@ -19,11 +19,26 @@ class DevelopmentKeyVault implements KeyVault {
     platform: 'development build, no security hardware',
   );
 
+  /// No fingerprint on a desktop: biometric gates are refused.
   @override
-  Future<void> put(String name, Uint8List secret) async {
+  Future<void> put(
+    String name,
+    Uint8List secret, {
+    VaultGate gate = VaultGate.screenLock,
+  }) async {
+    if (gate == VaultGate.biometric) {
+      throw const VaultFailure('No fingerprint or face on this platform');
+    }
     dir.createSync(recursive: true);
     File('${dir.path}/$name').writeAsBytesSync(secret, flush: true);
   }
+
+  @override
+  Future<Uint8List?> getBiometric(
+    String name, {
+    required int allowedFailures,
+    required Future<void> Function() onUnmatched,
+  }) => throw const VaultFailure('No fingerprint or face on this platform');
 
   @override
   Future<Uint8List?> get(String name) async {

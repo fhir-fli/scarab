@@ -42,6 +42,7 @@ dependencies:
   intl: ^0.20.2
   material_ui: ^1.11.1
   path_provider: ^2.1.5
+  unorm_dart: ^0.3.4
 
 dev_dependencies:
   auto_route_generator: ^10.4.0
@@ -65,5 +66,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/pin_blocklist.txt
+    - assets/password_blocklist.txt
     # The fake patient, stored only in a demo build (SCARAB_DEMO).
     - assets/demo_patient.json

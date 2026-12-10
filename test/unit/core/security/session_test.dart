@@ -442,7 +442,7 @@ void main() {
       await _ctl(c).checkLimits();
       expect(
         englishText((_state(c) as SessionLocked).message),
-        'Signed out after 12 hours. Enter your PIN.',
+        'Signed out after 12 hours. Sign in again.',
       );
     });
   });
