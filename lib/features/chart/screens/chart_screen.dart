@@ -5,6 +5,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/core/security/chart_audit.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
@@ -125,6 +127,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   @override
   void initState() {
     super.initState();
+    _log = ref.read(chartLogProvider);
     unawaited(
       Future.microtask(() {
         ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
@@ -136,13 +139,22 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   @override
   void dispose() {
     _pages?.removeListener(_follow);
+    _log.chartClosed();
     super.dispose();
   }
 
-  /// Marks in the menu the page the router shows.
+  /// Held from the start, since dispose cannot read providers.
+  late final ChartLog _log;
+
+  /// Marks in the menu the page the router shows, and logs it as shown
+  /// (ACCESS-ROLES.md, "The log of who looked"): every way a page opens
+  /// (the menu, a link in a page, a deep link) passes here.
   void _follow() {
     final current = _pages?.current;
-    if (current == null || !mounted) return;
+    // Before its first page the inner router reports the chart itself.
+    if (current == null || current.name == ChartRoute.name || !mounted) {
+      return;
+    }
     final s = switch (current.name) {
       OverviewRoute.name => ChartSection.overview,
       HistoryRoute.name => ChartSection.history,
@@ -152,6 +164,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
       OrdersRoute.name => ChartSection.orders,
       _ => ChartSection.values.asNameMap()[current.params.optString('section')],
     };
+    final patient = ref.read(chartPatientProvider(widget.patientId)).value;
+    if (patient != null) {
+      _log.pageShown(
+        ChartPatient(
+          id: widget.patientId,
+          name: bannerName(context.l10n, patient),
+        ),
+        s?.name ?? current.name,
+      );
+    }
     if (s != null && s != _section) setState(() => _section = s);
   }
 

@@ -75,7 +75,7 @@ abstract final class SignInAudit {
       SignInOutcome.pinStopped ||
       SignInOutcome.biometricStopped => AuditEventOutcome.value8,
     },
-    agent: [_user(person)],
+    agent: [user(person)],
     source: sourceOf(deviceId),
     entity: [_method(method)],
   );
@@ -99,7 +99,7 @@ abstract final class SignInAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_user(person)],
+    agent: [user(person)],
     source: sourceOf(deviceId),
   );
 
@@ -116,7 +116,7 @@ abstract final class SignInAudit {
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
-    agent: [_user(by)],
+    agent: [user(by)],
     source: sourceOf(deviceId),
     entity: [
       AuditEventEntity(
@@ -178,7 +178,8 @@ abstract final class SignInAudit {
     ],
   );
 
-  static AuditEventAgent _user(AuditPerson person) => AuditEventAgent(
+  /// [person] as the one who acted: a human user who asked for it.
+  static AuditEventAgent user(AuditPerson person) => AuditEventAgent(
     type: CodeableConcept(
       coding: [
         Coding(

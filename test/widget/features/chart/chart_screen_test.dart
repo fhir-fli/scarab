@@ -9,6 +9,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
@@ -27,6 +29,9 @@ import '../../../helpers/helpers.dart';
 void main() {
   const id = 'a8f59b39-fd98-51c1-98cc-09c3315fbad8';
   final l = lookupAppLocalizations(const Locale('en'));
+  // What the chart reported as shown, for the open below (the log of who
+  // looked; the session's writing of it is tested in chart_audit_test).
+  late RecordingChartLog log;
 
   Future<void> open(
     WidgetTester tester,
@@ -50,7 +55,10 @@ void main() {
     }))!;
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [fhirStoreProvider.overrideWithValue(store)],
+        overrides: [
+          fhirStoreProvider.overrideWithValue(store),
+          chartLogProvider.overrideWithValue(log = RecordingChartLog()),
+        ],
         child: MaterialApp.router(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -69,13 +77,14 @@ void main() {
     expect(
       find.byType(
         const {
-          'overview': OverviewScreen,
-          'history': HistoryScreen,
-          'meds': MedicinesScreen,
-          'notes': NotesScreen,
-          'procedures': ProceduresScreen,
-          'orders': OrdersScreen,
-        }[page.split('?').first]!,
+              'overview': OverviewScreen,
+              'history': HistoryScreen,
+              'meds': MedicinesScreen,
+              'notes': NotesScreen,
+              'procedures': ProceduresScreen,
+              'orders': OrdersScreen,
+            }[page.split('?').first] ??
+            NotBuiltScreen,
       ),
       findsOneWidget,
     );
@@ -1099,6 +1108,52 @@ void main() {
           .style
           ?.fontWeight ==
       FontWeight.w700;
+
+  group('the log of who looked', () {
+    // Every chart page, from the route table itself rather than a list
+    // written here, plus a page name outside it.
+    final chart = AppRouter().routes.singleWhere(
+      (r) => r.path == '/patient/:patientId',
+    );
+    final pages = [
+      for (final r in chart.children!)
+        if (!r.path.startsWith(':')) r.path,
+    ];
+
+    test('the route table has the chart pages built so far', () {
+      expect(pages, hasLength(6));
+      expect(pages, contains('orders'));
+    });
+
+    for (final page in [...pages, 'labs', 'no-such-page']) {
+      testWidgets('opening $page logs it shown once, naming the patient', (
+        tester,
+      ) async {
+        await open(tester, 1440, page: page);
+        expect(log.calls, [
+          'shown $id ${page == 'no-such-page' ? NotBuiltRoute.name : page}',
+        ]);
+        expect(log.patients.single.name, 'Ramírez, Jefferson');
+      });
+    }
+
+    testWidgets('a page opened from the menu is logged, and leaving the '
+        'chart closes it', (tester) async {
+      await open(tester, 1440);
+      await tester.tap(find.text(l.menuMeds));
+      // Medicines reads the store, which runs outside the fake clock.
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.byType(MedicinesScreen), findsOneWidget);
+      // The chart leaves the screen (here, the whole app does).
+      await tester.pumpWidget(const SizedBox());
+      expect(log.calls, ['shown $id overview', 'shown $id meds', 'closed']);
+    });
+  });
 
   testWidgets('the menu marks the page a link opened', (tester) async {
     await open(tester, 1440, page: 'meds');

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -92,7 +93,10 @@ void main() {
   });
 
   group('patientSearchResultsProvider', () {
+    late RecordingChartLog log;
+
     Future<ProviderContainer> containerOver(String query) async {
+      log = RecordingChartLog();
       final store = await memoryStore(
         seed: [
           buildPatient(id: 'p1', family: 'Smith', given: 'John'),
@@ -101,7 +105,10 @@ void main() {
         ],
       );
       final container = createContainer(
-        overrides: [fhirStoreProvider.overrideWithValue(store)],
+        overrides: [
+          fhirStoreProvider.overrideWithValue(store),
+          chartLogProvider.overrideWithValue(log),
+        ],
       );
       container.read(patientSearchQueryProvider.notifier).update(query);
       return container;
@@ -115,6 +122,8 @@ void main() {
 
       final result = await container.read(patientSearchResultsProvider.future);
       expect(result, isEmpty);
+      // Nothing was searched, so nothing is logged.
+      expect(log.calls, isEmpty);
     });
 
     test('matches the start of a name, any case', () async {
@@ -134,6 +143,8 @@ void main() {
 
       final result = await container.read(patientSearchResultsProvider.future);
       expect(ids(result), ['p3']);
+      // Logged by what was searched for (ACCESS-ROLES.md, "Searches too").
+      expect(log.calls, ['searched Patient?name=grace']);
     });
   });
 }

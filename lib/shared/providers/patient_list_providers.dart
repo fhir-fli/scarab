@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -91,20 +92,19 @@ class PatientSearchQueryNotifier extends Notifier<String> {
 }
 
 /// Search results based on the current query.
-/// Only searches when query has 2+ characters.
+/// Only searches when query has 2+ characters. Each search that runs is
+/// logged by what was searched for (ACCESS-ROLES.md, "Searches too").
 final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
   final query = ref.watch(patientSearchQueryProvider);
   if (query.length < 2) return [];
 
+  final parameters = {
+    'name': [query],
+  };
   final found = await ref
       .watch(fhirStoreProvider)
-      .search(
-        resourceType: 'Patient',
-        parameters: {
-          'name': [query],
-        },
-        count: 50,
-      );
+      .search(resourceType: 'Patient', parameters: parameters, count: 50);
+  ref.read(chartLogProvider).searched('Patient', parameters);
   return found.whereType<Patient>().toList();
 });
 

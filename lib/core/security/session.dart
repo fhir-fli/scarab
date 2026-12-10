@@ -7,6 +7,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/account_registry.dart';
+import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/pin_rules.dart';
@@ -46,7 +47,7 @@ abstract interface class StoreOpener {
 /// The AAL3 figures are the strictest NIST gives; Grey chose the strongest
 /// recommendation (2026-11-09). HIPAA 45 CFR 164.312(a)(2)(iii) asks for
 /// automatic logoff "after a predetermined time of inactivity".
-class SessionController extends Notifier<SessionState> {
+class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Wrong PINs in a row before the PIN stops working.
   static const maxFailures = 10;
 
@@ -70,6 +71,16 @@ class SessionController extends Notifier<SessionState> {
 
   Timer? _timer;
   DateTime? _lastActivity;
+
+  /// How the person signed in, for the log entries of what they looked at.
+  SignInMethod _method = SignInMethod.pin;
+
+  /// The chart page on screen, logged as opened and not yet as closed.
+  _OpenPage? _page;
+
+  /// Log writes, one after another, so an opening is stored before its
+  /// closing and lock waits for every one.
+  Future<void> _logWrites = Future.value();
 
   KeyVault get _vault => ref.read(keyVaultProvider);
   AccountRegistry get _registry => ref.read(accountRegistryProvider);
@@ -518,6 +529,8 @@ class SessionController extends Notifier<SessionState> {
     _lastActivity = null;
     final current = state;
     if (current is SessionUnlocked) {
+      _closePage(current);
+      await _logWrites;
       await store.create(
         SignInAudit.signOut(
           at: _now(),
@@ -884,6 +897,95 @@ class SessionController extends Notifier<SessionState> {
     );
   }
 
+  @override
+  void pageShown(ChartPatient patient, String page) {
+    final current = _unlocked();
+    final open = _page;
+    if (open != null && open.patient.id == patient.id && open.page == page) {
+      return;
+    }
+    _closePage(current);
+    final shown = _OpenPage(patient, page, _now());
+    _page = shown;
+    _log(current, (at, deviceId) => _pageEntry(current, shown, at, deviceId));
+  }
+
+  @override
+  void chartClosed() {
+    final current = state;
+    if (current is SessionUnlocked) _closePage(current);
+  }
+
+  @override
+  void searched(String resourceType, Map<String, List<String>> parameters) {
+    final current = _unlocked();
+    _log(
+      current,
+      (at, deviceId) => ChartAudit.searched(
+        at: at,
+        person: AuditPerson.of(current.account),
+        deviceId: deviceId,
+        resourceType: resourceType,
+        parameters: parameters,
+      ),
+    );
+  }
+
+  /// Completes when every log entry asked for so far is stored.
+  Future<void> get logged => _logWrites;
+
+  /// Logs the page on screen as closed, if there is one.
+  void _closePage(SessionUnlocked current) {
+    final open = _page;
+    if (open == null) return;
+    _page = null;
+    final end = _now();
+    _log(
+      current,
+      (at, deviceId) => _pageEntry(current, open, at, deviceId, end: end),
+    );
+  }
+
+  AuditEvent _pageEntry(
+    SessionUnlocked current,
+    _OpenPage page,
+    DateTime at,
+    String deviceId, {
+    DateTime? end,
+  }) => ChartAudit.pageShown(
+    at: at,
+    person: AuditPerson.of(current.account),
+    deviceId: deviceId,
+    method: _method,
+    patient: page.patient,
+    page: page.page,
+    start: page.start,
+    end: end,
+  );
+
+  /// Writes [entry] to the store after the writes before it. A failure is
+  /// reported as an uncaught error and does not stop the writes after it.
+  void _log(
+    SessionUnlocked current,
+    AuditEvent Function(DateTime at, String deviceId) entry,
+  ) {
+    final at = _now();
+    _logWrites = _logWrites.then((_) async {
+      try {
+        await current.store.create(entry(at, await _registry.deviceId()));
+      } on Object catch (e, s) {
+        Zone.current.handleUncaughtError(e, s);
+      }
+    });
+  }
+
+  /// The session, which must be open: no screen that shows records exists
+  /// otherwise, so anything else is a wiring fault.
+  SessionUnlocked _unlocked() => switch (state) {
+    final SessionUnlocked s => s,
+    _ => throw StateError('Nothing can be shown: nobody is signed in'),
+  };
+
   /// Records that the person is using the app.
   void touch() {
     if (state is! SessionUnlocked && state is! SessionRecovering) return;
@@ -942,6 +1044,8 @@ class SessionController extends Notifier<SessionState> {
       OpenSession(accountId: account.id, since: now),
     );
     _lastActivity = now;
+    _method = method;
+    _page = null;
     state = SessionUnlocked(
       account: account,
       store: store,
@@ -1392,6 +1496,21 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
+
+/// Where screens report what they showed: the session, which writes it to
+/// the log ([ChartAudit]). Tests of a screen alone stand in a recorder.
+final chartLogProvider = Provider<ChartLog>(
+  (ref) => ref.watch(sessionProvider.notifier),
+);
+
+/// A chart page on screen since [start].
+class _OpenPage {
+  _OpenPage(this.patient, this.page, this.start);
+
+  final ChartPatient patient;
+  final String page;
+  final DateTime start;
+}
 
 /// What the people screen can say about fingerprint or face sign-in.
 enum BiometricOffer {

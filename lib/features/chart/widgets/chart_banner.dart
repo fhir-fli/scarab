@@ -63,7 +63,7 @@ class ChartBanner extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          family.isEmpty ? l.patientName(patient) : '$family, $given',
+          bannerName(l, patient),
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
         Wrap(
@@ -297,4 +297,14 @@ class _AllergyRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The patient's name as the banner shows it: family, given; or the
+/// app's usual name when there is no family name. The log of who looked
+/// names the patient the same way.
+String bannerName(AppLocalizations l, Patient patient) {
+  final name = patient.name?.firstOrNull;
+  final family = name?.family?.valueString ?? '';
+  final given = (name?.given ?? []).map((g) => g.valueString).join(' ');
+  return family.isEmpty ? l.patientName(patient) : '$family, $given';
 }

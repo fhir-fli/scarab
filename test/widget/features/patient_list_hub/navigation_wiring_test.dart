@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -36,6 +37,7 @@ Widget _buildHub({
       patientListServiceProvider.overrideWithValue(mockListService),
       currentPractitionerIdProvider.overrideWithValue('pr1'),
       fhirStoreProvider.overrideWithValue(mockStore),
+      chartLogProvider.overrideWithValue(RecordingChartLog()),
       if (recentService != null)
         recentPatientsServiceProvider.overrideWithValue(recentService),
       if (navLog != null) navigationLogProvider.overrideWithValue(navLog),
