@@ -236,5 +236,11 @@
   "medLastGivenAt": "última dosis {date}",
   "medEvery": "{unit, select, s{{count, plural, =1{cada segundo} other{cada {count} segundos}}} min{{count, plural, =1{cada minuto} other{cada {count} minutos}}} h{{count, plural, =1{cada hora} other{cada {count} horas}}} d{{count, plural, =1{una vez al día} other{cada {count} días}}} wk{{count, plural, =1{una vez a la semana} other{cada {count} semanas}}} mo{{count, plural, =1{una vez al mes} other{cada {count} meses}}} a{{count, plural, =1{una vez al año} other{cada {count} años}}} other{cada {count} {unit}}}",
   "medTimesPer": "{unit, select, h{{count} veces por hora} d{{count} veces al día} wk{{count} veces por semana} mo{{count} veces al mes} other{{count} veces por {unit}}}",
-  "medRate": "a {rate}"
+  "medRate": "a {rate}",
+  "notesNone": "No hay notas en esta estancia.",
+  "notesAll": "Todas las notas",
+  "notesNoText": "Esta nota no tiene texto para mostrar aquí.",
+  "notesNoDate": "Fecha no registrada",
+  "notesPreliminary": "aún sin firmar",
+  "notesAmended": "modificada"
 }
