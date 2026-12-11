@@ -140,16 +140,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   }
 }
 
-/// The day a note belongs under, as words, with its year ([clinicalDay]):
-/// "Dec 8, 2026"; "Date not recorded" for none.
-String _day(AppLocalizations l, ({DateTime at, bool dayOnly})? t) {
-  if (t == null) return l.notesNoDate;
-  return clinicalDay(l).format(t.dayOnly ? t.at : t.at.toLocal());
-}
+/// The day a note belongs under, as precise as it was written and with
+/// its year ([writtenDay]): "Dec 8, 2026", "Dec 2026"; "Date not
+/// recorded" for none.
+String _day(AppLocalizations l, ({DateTime at, FhirDateTimeBase written})? t) =>
+    t == null ? l.notesNoDate : writtenDay(l, t.written);
 
 /// The time of day a note was written; none when only the day is known.
-String _time(AppLocalizations l, ({DateTime at, bool dayOnly})? t) =>
-    t == null || t.dayOnly
+String _time(
+  AppLocalizations l,
+  ({DateTime at, FhirDateTimeBase written})? t,
+) => t == null || (t.written.valueString?.length ?? 0) <= 10
     ? ''
     : DateFormat.Hm(l.formatLocale).format(t.at.toLocal());
 
@@ -185,15 +186,14 @@ class _List extends StatelessWidget {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final muted = chartMuted(context);
-    final rows = <Widget>[];
-    String? last;
+    // A band per day, pinned at the top while its notes scroll under it,
+    // so a note's time is never on screen without its day.
+    final days = <(String, List<Widget>)>[];
     for (final n in notes) {
       final t = noteTime(n);
       final d = _day(l, t);
-      if (d != last) {
-        rows.add(GroupBand(d));
-        last = d;
-      }
+      if (days.lastOrNull?.$1 != d) days.add((d, []));
+      final rows = days.last.$2;
       final words = noteText(n, language: l.localeName);
       final first =
           words?.text
@@ -271,7 +271,17 @@ class _List extends StatelessWidget {
         ),
       );
     }
-    return ListView(children: rows);
+    return CustomScrollView(
+      slivers: [
+        for (final (day, rows) in days)
+          SliverMainAxisGroup(
+            slivers: [
+              PinnedHeaderSliver(child: GroupBand(day)),
+              SliverList.list(children: rows),
+            ],
+          ),
+      ],
+    );
   }
 }
 

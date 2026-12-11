@@ -105,8 +105,16 @@ class _Vitals extends StatelessWidget {
     final line = BorderSide(color: scheme.outlineVariant);
 
     // Every column carries its day: the table scrolls sideways, so the
-    // column where the day changed may be out of sight.
+    // column where the day changed may be out of sight. A set recorded
+    // with a day and no time shows no time.
     String head(int i) {
+      final written = [
+        for (final MapEntry(:key, :value) in table.cells.entries)
+          if (key.$2 == times[i]) value.effectiveDateTime,
+      ].nonNulls.firstOrNull;
+      if ((written?.valueString?.length ?? 0) <= 10) {
+        return writtenTime(l, written);
+      }
       final t = times[i].toLocal();
       return '${day.format(t)}\n${hm.format(t)}';
     }

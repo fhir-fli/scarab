@@ -212,13 +212,14 @@ class _Table extends StatelessWidget {
   static String? _started(AppLocalizations l, MedicineRow m) {
     if (m.order?.status.valueString == 'on-hold') return null;
     final first = (m.order?.dosageInstruction ?? [])
-        .map((d) => d.timing?.repeat?.boundsPeriod?.start?.valueDateTime)
-        .nonNulls
+        .map((d) => d.timing?.repeat?.boundsPeriod?.start)
+        .where((s) => s?.valueDateTime != null)
         .firstOrNull;
-    return first == null ? null : clinicalDay(l).format(first.toLocal());
+    return first == null ? null : writtenDay(l, first);
   }
 
-  static String _when(AppLocalizations l, DateTime t) => dayAndTime(l, t);
+  static String _when(AppLocalizations l, FhirDateTimeBase t) =>
+      writtenTime(l, t);
 }
 
 /// The medicine cell: the name in bold; then each dosage on its own line,
