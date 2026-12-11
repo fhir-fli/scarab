@@ -208,6 +208,19 @@ void main() {
     }
   }
 
+  // Frames until [f] shows (or is gone), up to 30 s: a page opened from
+  // the menu took over a second on GitHub's runner (2026-12-10).
+  Future<void> until(WidgetTester tester, Finder f, {bool gone = false}) async {
+    for (var i = 0; i < 300; i++) {
+      if (f.evaluate().isEmpty == gone) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    fail('${gone ? 'Never went' : 'Never showed'}: $f');
+  }
+
   group('the phone banner and bar (the-tinkering visit-v48)', () {
     Rect rect(Finder f) => f.evaluate().isEmpty
         ? fail('not found: $f')
@@ -255,6 +268,7 @@ void main() {
       await open(tester, 390, height: 844);
       expect(find.byType(Drawer), findsNothing);
       await tester.tap(find.text(l.chartMenu));
+      await until(tester, find.byType(Drawer));
       await settle(tester);
       expect(find.byType(Drawer), findsOneWidget);
       await tester.tap(
@@ -263,7 +277,8 @@ void main() {
           matching: find.text(l.menuDemographics),
         ),
       );
-      await settle(tester);
+      await until(tester, find.byType(NotBuiltScreen));
+      await until(tester, find.byType(Drawer), gone: true);
       expect(find.byType(Drawer), findsNothing);
       expect(find.byType(NotBuiltScreen), findsOneWidget);
     });
@@ -273,18 +288,22 @@ void main() {
       await open(tester, 390, height: 844);
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
       await tester.tap(find.text(l.writeNote));
-      await settle(tester);
+      await until(tester, find.widgetWithText(Tab, l.tabIntervalHistory));
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsOne);
       expect(find.text(l.hideNote), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Slept better.');
 
       await tester.tap(find.text(l.hideNote));
-      await settle(tester);
+      await until(
+        tester,
+        find.widgetWithText(Tab, l.tabIntervalHistory),
+        gone: true,
+      );
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
       expect(find.text(l.hideNote), findsNothing);
 
       await tester.tap(find.text(l.writeNote));
-      await settle(tester);
+      await until(tester, find.text('Slept better.'));
       expect(find.text('Slept better.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
