@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -83,28 +84,41 @@ final patientSearchQueryProvider =
     );
 
 class PatientSearchQueryNotifier extends Notifier<String> {
+  /// Empty again whenever the person signed in changes or the app locks,
+  /// so one person's search is never shown to, or run as, the next.
   @override
-  String build() => '';
+  String build() {
+    ref.watch(
+      sessionProvider.select(
+        (s) => s is SessionUnlocked ? s.account.id : null,
+      ),
+    );
+    return '';
+  }
 
   // ignore: use_setters_to_change_properties
   void update(String query) => state = query;
 }
 
 /// Search results based on the current query.
-/// Only searches when query has 2+ characters.
+/// Only searches when query has 2+ characters. Each search that runs is
+/// logged by what was searched for (ACCESS-ROLES.md, "Searches too").
 final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
   final query = ref.watch(patientSearchQueryProvider);
   if (query.length < 2) return [];
 
-  final found = await ref
-      .watch(fhirStoreProvider)
-      .search(
-        resourceType: 'Patient',
-        parameters: {
-          'name': [query],
-        },
-        count: 50,
-      );
+  final parameters = {
+    'name': [query],
+  };
+  final store = ref.watch(fhirStoreProvider);
+  // Logged as it is sent: a newer keystroke can replace this search
+  // before it returns, and it was still searched for.
+  ref.read(chartLogProvider).searched('Patient', parameters);
+  final found = await store.search(
+    resourceType: 'Patient',
+    parameters: parameters,
+    count: 50,
+  );
   return found.whereType<Patient>().toList();
 });
 
