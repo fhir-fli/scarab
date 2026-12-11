@@ -281,7 +281,7 @@ class _AllergyRow extends StatelessWidget {
 /// app's usual name when there is no family name. The log of who looked
 /// names the patient the same way.
 String bannerName(AppLocalizations l, Patient patient) {
-  final name = patient.name?.firstOrNull;
+  final name = patient.mainName;
   final family = name?.family?.valueString ?? '';
   final given = (name?.given ?? []).map((g) => g.valueString).join(' ');
   return family.isEmpty ? l.patientName(patient) : '$family, $given';

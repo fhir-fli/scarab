@@ -1129,8 +1129,8 @@ void main() {
     ];
 
     test('the route table has the chart pages built so far', () {
-      expect(pages, hasLength(6));
-      expect(pages, contains('orders'));
+      expect(pages, hasLength(7));
+      expect(pages, contains('demographics'));
     });
 
     for (final page in [...pages, 'labs', 'no-such-page']) {
