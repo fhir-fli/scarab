@@ -57,6 +57,15 @@ final FutureProviderFamily<List<AllergyIntolerance>, String> allergiesProvider =
       ];
     });
 
+/// Whole years from [birth] to today.
+int yearsOld(DateTime birth) {
+  final now = DateTime.now();
+  final had =
+      now.month > birth.month ||
+      (now.month == birth.month && now.day >= birth.day);
+  return now.year - birth.year - (had ? 0 : 1);
+}
+
 /// Whether [a] says the patient has no known allergy.
 bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
   (c) => noKnownAllergy.contains(c.code?.valueString),
@@ -64,7 +73,11 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 
 /// The Overview's problems. Acute: this stay's diagnoses (category
 /// `encounter-diagnosis`). Chronic: every other active problem, and those
-/// in remission, which stay in Chronic (the-tinkering visit-v35). Newest
+/// in remission, which stay in Chronic (the-tinkering visit-v35). A
+/// current social need is on the Social needs card instead: visit-v44's
+/// Overview does not list the transportation need its Social needs card
+/// shows. One in remission or over is in
+/// History's Past. Newest
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
 
@@ -79,6 +92,7 @@ final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
           'subject': ['Patient/$id'],
         }))
           if (!_ruledOut(c.verificationStatus) &&
+              !isSocialNeed(c) &&
               (isActiveCondition(c) || clinicalStatusCode(c) == 'remission'))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
@@ -210,13 +224,15 @@ final FutureProviderFamily<History, String> historyProvider = FutureProvider
       final store = ref.watch(fhirStoreProvider);
       final subject = ['Patient/$id'];
       // Past: over (condition-clinical inactive or resolved). Remission
-      // stays in Chronic (visit-v35).
+      // stays in Chronic (visit-v35); a social need in remission, kept
+      // off the problem lists (BumblebeeSocialNeed), is here.
       final past = [
         for (final c in await _search<Condition>(store, 'Condition', {
           'subject': subject,
         }))
           if (!_ruledOut(c.verificationStatus) &&
-              const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)))
+              (const {'inactive', 'resolved'}.contains(clinicalStatusCode(c)) ||
+                  (isSocialNeed(c) && clinicalStatusCode(c) == 'remission')))
             c,
       ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
       final family = [
@@ -908,3 +924,129 @@ FhirDateTime? statusChanged(MedicationRequest o) => [
     if (e.url.valueString == statusChangedUrl && e.valueX is FhirDateTime)
       e.valueX! as FhirDateTime,
 ].firstOrNull;
+
+/// The areas of the Social needs card, in its order (visit-v44): the five
+/// core domains of the CMS Accountable Health Communities screening tool.
+enum NeedDomain { living, food, transport, utilities, safety }
+
+/// The clinician's call on one area.
+enum NeedVerdict { need, noNeed, declined }
+
+/// The SNOMED CT finding each area's assessment is about (all active on
+/// tx.fhir.org 2026-12-10). True means the finding is present: a need.
+const Map<NeedDomain, String> needFinding = {
+  NeedDomain.living: '1156191002', // Housing instability
+  NeedDomain.food: '733423003', // Food insecurity
+  NeedDomain.transport: '713458007', // Lack of access to transportation
+  NeedDomain.utilities: '1354853004', // Household energy poverty
+  NeedDomain.safety: '65108000', // At increased risk for violence
+};
+
+/// One area of the Social needs card: the clinician's newest assessment
+/// (an SDOHCC Observation Assessment, HL7 SDOH Clinical Care 2.3.0), what
+/// it says, and the current social needs recorded from it.
+typedef SocialNeed = ({
+  NeedVerdict verdict,
+  Observation assessment,
+  List<Condition> concerns,
+});
+
+/// The Social needs card: each area assessed (one not assessed is
+/// absent), and the current social needs drawn from no assessment.
+typedef SocialNeeds = ({
+  Map<NeedDomain, SocialNeed> domains,
+  List<Condition> other,
+});
+
+const _snomed = 'http://snomed.info/sct';
+
+final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
+    FutureProvider.autoDispose.family<SocialNeeds, String>((ref, id) async {
+      final store = ref.watch(fhirStoreProvider);
+      final subject = ['Patient/$id'];
+      final found = {
+        for (final o in await _search<Observation>(store, 'Observation', {
+          'subject': subject,
+          'code': [needFinding.values.map((c) => '$_snomed|$c').join(',')],
+        }))
+          // Only a call counts: Need, No need or Declined. One with none
+          // (another reason, another kind of value) is not one.
+          if (_stands(o) && _verdict(o) != null) o.id?.valueString: o,
+      }.values.toList()..sort(_newestFirst);
+      final concerns = [
+        for (final c in await _search<Condition>(store, 'Condition', {
+          'subject': subject,
+        }))
+          if (isSocialNeed(c) &&
+              !_ruledOut(c.verificationStatus) &&
+              isActiveCondition(c))
+            c,
+      ]..sort((a, b) => _onset(b).compareTo(_onset(a)));
+      final domains = <NeedDomain, SocialNeed>{};
+      final linked = <Condition>{};
+      for (final domain in NeedDomain.values) {
+        bool about(Observation o) => (o.code.coding ?? []).any(
+          (x) =>
+              x.system?.valueString == _snomed &&
+              x.code?.valueString == needFinding[domain],
+        );
+        final mine = found.where(about).toList();
+        if (mine.isEmpty) continue;
+        // A social need recorded from any assessment of this area belongs
+        // to it while the newest says Need; otherwise it has its own row,
+        // so a current one is never hidden.
+        final refs = {for (final o in mine) 'Observation/${o.id?.valueString}'};
+        final from = [
+          for (final c in concerns)
+            if ((c.evidence ?? []).any(
+              (e) => (e.detail ?? []).any(
+                (d) => refs.contains(d.reference?.valueString),
+              ),
+            ))
+              c,
+        ];
+        final newest = mine.first;
+        final verdict = _verdict(newest)!;
+        final own = verdict == NeedVerdict.need ? from : <Condition>[];
+        linked.addAll(own);
+        domains[domain] = (
+          verdict: verdict,
+          assessment: newest,
+          concerns: own,
+        );
+      }
+      return (
+        domains: domains,
+        other: [
+          for (final c in concerns)
+            if (!linked.contains(c)) c,
+        ],
+      );
+    });
+
+/// A social need: a Condition with US Core's sdoh category. The Social
+/// needs card shows the current ones; Overview does not.
+bool isSocialNeed(Condition c) => (c.category ?? []).any(
+  (k) => (k.coding ?? []).any(
+    (x) =>
+        x.code?.valueString == 'sdoh' &&
+        x.system?.valueString ==
+            'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
+  ),
+);
+
+/// True: Need. False: No need. No value, the person declined
+/// (data-absent-reason asked-declined): Declined. Anything else: none.
+NeedVerdict? _verdict(Observation o) => switch (o.valueX) {
+  FhirBoolean(valueBoolean: true) => NeedVerdict.need,
+  FhirBoolean(valueBoolean: false) => NeedVerdict.noNeed,
+  null
+      when (o.dataAbsentReason?.coding ?? []).any(
+        (c) =>
+            c.system?.valueString ==
+                'http://terminology.hl7.org/CodeSystem/data-absent-reason' &&
+            c.code?.valueString == 'asked-declined',
+      ) =>
+    NeedVerdict.declined,
+  _ => null,
+};

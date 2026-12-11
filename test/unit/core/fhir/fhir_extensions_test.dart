@@ -30,6 +30,73 @@ void main() {
         expect(patient.displayName, 'Johnny Quick');
       });
 
+      test('a former name is not their name', () {
+        HumanName n(String family, {NameUse? use, Period? period}) => HumanName(
+          use: use,
+          given: [FhirString('Mary')],
+          family: FhirString(family),
+          period: period,
+        );
+        final now = DateTime.now();
+        String ymd(DateTime d) => d.toIso8601String().substring(0, 10);
+        for (final (names, expected) in [
+          // Maiden is a kind of old (CodeSystem name-use).
+          ([n('Smith', use: NameUse.maiden), n('Jones')], 'Mary Jones'),
+          ([n('Smith', use: NameUse.old), n('Jones')], 'Mary Jones'),
+          // Not begun yet.
+          (
+            [
+              n(
+                'Future',
+                use: NameUse.official,
+                period: Period(start: FhirDateTime.fromString('2099-01-01')),
+              ),
+              n('Now', use: NameUse.official),
+            ],
+            'Mary Now',
+          ),
+          // Over before today.
+          (
+            [
+              n(
+                'Shaw',
+                period: Period(end: FhirDateTime.fromString('2020-07-22')),
+              ),
+              n('Baxter'),
+            ],
+            'Mary Baxter',
+          ),
+          // A day-only end includes the whole of that day: today stands.
+          (
+            [
+              n(
+                'Today',
+                period: Period(end: FhirDateTime.fromString(ymd(now))),
+              ),
+              n('Later'),
+            ],
+            'Mary Today',
+          ),
+          // Only a former name recorded: shown, rather than none.
+          ([n('Smith', use: NameUse.old)], 'Mary Smith'),
+        ]) {
+          expect(Patient(name: names).displayName, expected);
+        }
+      });
+
+      test('an end with no day includes its whole month or year', () {
+        Period ends(String end) => Period(end: FhirDateTime.fromString(end));
+        final at = DateTime(2020, 5, 31, 23);
+        expect(inPeriod(ends('2020-05'), at), isTrue);
+        expect(inPeriod(ends('2020-04'), at), isFalse);
+        expect(inPeriod(ends('2020'), DateTime(2020, 12, 31, 23)), isTrue);
+        expect(inPeriod(ends('2019'), DateTime(2020)), isFalse);
+        expect(
+          inPeriod(ends('2020-05-31T22:00:00Z'), DateTime.utc(2020, 5, 31, 23)),
+          isFalse,
+        );
+      });
+
       test('is null when no names, and the screen says unknown', () {
         final patient = Patient();
         expect(patient.displayName, isNull);

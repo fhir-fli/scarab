@@ -5,12 +5,14 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
 import 'package:scarab/features/chart/screens/not_built_screen.dart';
@@ -18,6 +20,7 @@ import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -31,6 +34,16 @@ void main() {
   // What the chart reported as shown, for the open below (the log of who
   // looked; the session's writing of it is tested in chart_audit_test).
   late RecordingChartLog log;
+
+  /// Lets the store's reads finish: they run outside the test's fake time.
+  Future<void> load(WidgetTester tester) async {
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+  }
 
   Future<void> open(
     WidgetTester tester,
@@ -67,12 +80,7 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 50; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await load(tester);
     expect(
       find.byType(
         const {
@@ -82,6 +90,7 @@ void main() {
               'notes': NotesScreen,
               'procedures': ProceduresScreen,
               'orders': OrdersScreen,
+              'demographics': DemographicsScreen,
             }[page.split('?').first] ??
             NotBuiltScreen,
       ),
@@ -179,12 +188,12 @@ void main() {
   ) async {
     await open(tester, 1440);
     await tester.enterText(find.byType(TextField), 'Slept better.');
-    await tester.tap(find.text(l.menuDemographics));
+    await tester.tap(find.text(l.menuStudies));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(NotBuiltScreen),
-        matching: find.text(l.menuDemographics),
+        matching: find.text(l.menuStudies),
       ),
       findsOneWidget,
     );
@@ -1023,11 +1032,11 @@ void main() {
     ];
     expect(ys, orderedEquals([...ys]..sort()));
     // Days: this year's without the year, last year's with it, none.
-    expect(find.text('Dec 3'), findsOneWidget);
+    expect(find.text(day('2026-12-03T10:00:00Z')), findsOneWidget);
     expect(find.text('Dec 3, 2025'), findsOneWidget);
     expect(find.text(l.notesNoDate), findsOneWidget);
     // A day with no time shows no time; its heading is that day.
-    expect(find.text('Dec 2'), findsOneWidget);
+    expect(find.text(day('2026-12-02')), findsOneWidget);
     // Not yet signed, said beside the type.
     expect(
       find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
@@ -1062,7 +1071,7 @@ void main() {
     expect(find.text(l.notesNoText), findsOneWidget);
     await back();
     await read('mid');
-    expect(find.text('Author · Dec 2'), findsOneWidget);
+    expect(find.text('Author · ${day('2026-12-02')}'), findsOneWidget);
     await back();
     await read('arabic');
     expect(
@@ -1120,8 +1129,8 @@ void main() {
     ];
 
     test('the route table has the chart pages built so far', () {
-      expect(pages, hasLength(6));
-      expect(pages, contains('orders'));
+      expect(pages, hasLength(7));
+      expect(pages, contains('demographics'));
     });
 
     for (final page in [...pages, 'labs', 'no-such-page']) {
@@ -1661,12 +1670,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  String at(String iso) {
-    final t = DateTime.parse(iso).toLocal();
-    return '${DateFormat.MMMd('en').format(t)} '
-        '${DateFormat.Hm('en').format(t)}';
-  }
-
   for (final width in [390.0, 820.0, 1440.0]) {
     testWidgets('the Orders of the fake patient at $width', (tester) async {
       await open(tester, width, page: 'orders', height: 3600);
@@ -1932,6 +1935,32 @@ void main() {
     );
   });
 
+  test('a date in another year says the year', () async {
+    await initializeDateFormatting();
+    final f = l.formatLocale;
+    final now = DateTime.now();
+    String day(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    final thisYear = DateTime(now.year, 1, 15);
+    final lastYear = DateTime(now.year - 1, 12, 7);
+    // A time in another year says the year too.
+    final at = DateTime.utc(now.year - 1, 12, 7, 15);
+    expect(
+      writtenTime(l, FhirDateTime.fromString(at.toIso8601String())),
+      '${DateFormat.yMMMd(f).format(at.toLocal())} '
+      '${DateFormat.Hm(f).format(at.toLocal())}',
+    );
+    expect(
+      writtenTime(l, FhirDateTime.fromString(day(thisYear))),
+      DateFormat.MMMd(f).format(thisYear),
+    );
+    expect(
+      writtenTime(l, FhirDateTime.fromString(day(lastYear))),
+      DateFormat.yMMMd(f).format(lastYear),
+    );
+  });
+
   test('held and stopped orders use the Medicines words in every language', () {
     for (final locale in AppLocalizations.supportedLocales) {
       final t = lookupAppLocalizations(locale);
@@ -2184,9 +2213,9 @@ void main() {
     expect(find.text(l.medStatus('onhold')), findsNWidgets(4));
     // In progress, and when, to the day.
     expect(find.text(l.ordStatus('inprogress')), findsOneWidget);
-    expect(find.text(l.ordWhen('taken', 'Dec 5')), findsOneWidget);
-    expect(find.text(l.ordWhen('from', 'Dec 5')), findsOneWidget);
-    expect(find.text('Dec 5'), findsOneWidget);
+    expect(find.text(l.ordWhen('taken', day('2026-12-05'))), findsOneWidget);
+    expect(find.text(l.ordWhen('from', day('2026-12-05'))), findsOneWidget);
+    expect(find.text(day('2026-12-05')), findsOneWidget);
     expect(find.text(l.ordWhen('from', 'Nov 2026')), findsOneWidget);
     expect(find.text(l.ordWhen('from', '2025')), findsOneWidget);
     expect(find.text('${l.ordStatus('onhold')} · Half done'), findsOneWidget);
@@ -2267,6 +2296,537 @@ void main() {
     expect(find.text('New order', findRichText: true), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [390.0, 820.0, 1440.0]) {
+    testWidgets('the Demographics & social needs of the fake patient at '
+        '$width', (tester) async {
+      await open(tester, width, page: 'demographics', height: 1600);
+      final born = DateTime(1982, 3, 11);
+      final rows = [
+        (l.demGiven, 'Jefferson'),
+        (l.demFamily, 'Ramírez'),
+        (l.demAka, l.demNotRecorded),
+        (
+          l.demDob,
+          l.demBorn(
+            DateFormat.yMMMMd(l.formatLocale).format(born),
+            yearsOld(born),
+          ),
+        ),
+        (l.demSex, l.gender('male')),
+        (l.demGender, 'Man'),
+        (l.demLanguage, l.demAlsoSpeaks('Spanish', 'English')),
+        (l.demWhere, 'Barrio La Ceiba, house 14'),
+        (l.demPhone, '+504 9812 4471'),
+        (l.demContact, 'Lucía Ramírez, wife, +504 9812 4470'),
+      ];
+      final page = find.byType(DemographicsScreen);
+      Finder on(Finder f) => find.descendant(of: page, matching: f);
+      for (final (label, value) in rows) {
+        final k = tester.getTopLeft(on(find.text(label)).first);
+        final v = tester.getTopLeft(on(find.text(value)));
+        // A phone puts the label on its own line (visit-v42, under 600).
+        if (width < 600) {
+          expect(v.dy, greaterThan(k.dy), reason: label);
+        } else {
+          expect(v.dy, k.dy, reason: label);
+          expect(v.dx, greaterThan(k.dx), reason: label);
+        }
+      }
+      // In the prototype's order.
+      final tops = [
+        for (final (label, _) in rows)
+          tester.getTopLeft(on(find.text(label)).first).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+
+      // Social needs: the five domains in the tool's order.
+      final domains = [
+        for (final d in NeedDomain.values)
+          tester.getTopLeft(on(find.text(l.snDomain(d.name)))).dy,
+      ];
+      expect(domains, orderedEquals([...domains]..sort()));
+      expect(domains.first, greaterThan(tops.last));
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      final living = on(find.text(l.snDomain('living')));
+      final transport = on(find.text(l.snDomain('transport')));
+      final noNeed = on(find.text(l.snVerdict('noNeed')));
+      final need = on(find.text(l.snVerdict('need')));
+      expect(noNeed, findsOneWidget);
+      expect(need, findsOneWidget);
+      final steady = on(
+        find.textContaining(
+          'Has a steady place to live',
+          findRichText: true,
+        ),
+      );
+      final way = on(
+        find.textContaining(
+          'No way home from the hospital; lives 2 hours away',
+          findRichText: true,
+        ),
+      );
+      final dec6 = on(find.text(l.snAsked(day('2026-12-06'))));
+      final dec7 = on(find.text(l.snAsked(day('2026-12-07'))));
+      if (width < 600) {
+        expect(y(noNeed), greaterThan(y(living)));
+        expect(y(need), greaterThan(y(transport)));
+      } else {
+        expect(y(noNeed), closeTo(y(living), 4));
+        expect(y(need), closeTo(y(transport), 4));
+      }
+      expect(y(steady), closeTo(y(noNeed), 4));
+      expect(y(way), closeTo(y(need), 4));
+      expect(y(dec6), closeTo(y(steady), 4));
+      expect(y(dec7), closeTo(y(way), 4));
+      // Food, utilities and safety were not asked.
+      expect(on(find.text(l.historyNotAsked)), findsNWidgets(3));
+      for (final d in ['food', 'utilities', 'safety']) {
+        final row = y(on(find.text(l.snDomain(d))));
+        expect(
+          find
+              .text(l.historyNotAsked)
+              .evaluate()
+              .map((e) => tester.getTopLeft(find.byWidget(e.widget)).dy)
+              .any((t) => width < 600 ? t > row && t < row + 40 : t == row),
+          isTrue,
+          reason: d,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the banner opens Demographics and the menu marks it', (
+    tester,
+  ) async {
+    await open(tester, 1440);
+    await tester.tap(find.text(l.bannerDemographics));
+    await load(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(OverviewScreen), findsNothing);
+    expect(find.byType(DemographicsScreen), findsOneWidget);
+    expect(marked(tester, l.menuDemographics), isTrue);
+    expect(marked(tester, l.menuOverview), isFalse);
+  });
+
+  testWidgets('a social need is not on the problem lists', (tester) async {
+    await open(tester, 1440, height: 1600);
+    expect(find.textContaining('No way home'), findsNothing);
+    await tester.tap(find.text(l.menuHistory));
+    await load(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await load(tester);
+    expect(find.byType(OverviewScreen), findsNothing);
+    expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(find.text('Hypertension'), findsWidgets);
+    expect(find.textContaining('No way home'), findsNothing);
+  });
+
+  const sdoh = 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category';
+  // The clinician's call on an area (an SDOHCC Observation Assessment).
+  Observation assessed(
+    String id,
+    String pid,
+    NeedDomain area,
+    String day, {
+    bool? need,
+    String? words,
+    String? absent,
+    String status = 'final',
+  }) => Observation(
+    id: FhirString(id),
+    status: ObservationStatus(status),
+    category: [_code(sdoh, 'sdoh')],
+    code: _code('http://snomed.info/sct', needFinding[area]!),
+    subject: Reference(reference: FhirString('Patient/$pid')),
+    effectiveX: FhirDateTime.fromString('2026-12-$day'),
+    valueX: need == null ? null : FhirBoolean(need),
+    note: words == null ? null : [Annotation(text: FhirMarkdown(words))],
+    dataAbsentReason: absent == null
+        ? null
+        : _code(
+            'http://terminology.hl7.org/CodeSystem/data-absent-reason',
+            absent,
+          ),
+  );
+  Condition need(
+    String id,
+    String pid,
+    String words, {
+    String status = 'active',
+    String? from,
+    String? verification,
+  }) =>
+      buildCondition(
+        id: id,
+        patientId: pid,
+        clinicalStatus: status,
+        displayText: words,
+      ).copyWith(
+        category: [
+          _code(
+            'http://hl7.org/fhir/us/core/CodeSystem/condition-category',
+            'health-concern',
+          ),
+          _code(sdoh, 'sdoh'),
+        ],
+        verificationStatus: verification == null
+            ? null
+            : _code(_conditionVerification, verification),
+        evidence: from == null
+            ? null
+            : [
+                ConditionEvidence(
+                  detail: [
+                    Reference(reference: FhirString('Observation/$from')),
+                  ],
+                ),
+              ],
+      );
+
+  testWidgets('what Demographics & social needs shows and what it does not', (
+    tester,
+  ) async {
+    const pid = 'p1';
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        Patient(
+          id: FhirString(pid),
+          // The official name, wherever it is in the list; an old name is
+          // not one they are known by now.
+          name: [
+            HumanName(
+              use: NameUse.usual,
+              given: [FhirString('Jeff')],
+              family: FhirString('Ramírez'),
+            ),
+            HumanName(
+              use: NameUse.official,
+              given: [FhirString('Jefferson'), FhirString('Andrés')],
+              family: FhirString('Ramírez López'),
+            ),
+            HumanName(use: NameUse.old, text: FhirString('Old Name')),
+            HumanName(text: FhirString('El Techero')),
+          ],
+          extension_: [
+            FhirExtension(
+              url: FhirString(
+                'http://fhir-fli.dev/bumblebee/StructureDefinition/'
+                'estimated-age',
+              ),
+              valueX: _age(40, 'a'),
+            ),
+          ],
+          // None marked preferred: every language as recorded.
+          communication: [
+            PatientCommunication(
+              language: CodeableConcept(text: FhirString('Garifuna')),
+            ),
+            PatientCommunication(
+              language: CodeableConcept(
+                coding: [
+                  Coding(
+                    system: FhirUri('urn:ietf:bcp:47'),
+                    code: FhirCode('es'),
+                    display: FhirString('Spanish'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          address: [
+            Address(
+              line: [FhirString('House 14')],
+              city: FhirString('La Ceiba'),
+              country: FhirString('HN'),
+            ),
+            Address(use: AddressUse.old, text: FhirString('Old house')),
+          ],
+          telecom: [
+            ContactPoint(
+              system: ContactPointSystem.email,
+              value: FhirString('j@example.org'),
+            ),
+            ContactPoint(
+              system: ContactPointSystem.phone,
+              value: FhirString('+504 1111 1111'),
+            ),
+            ContactPoint(
+              system: ContactPointSystem.phone,
+              use: ContactPointUse.old,
+              value: FhirString('+504 0000 0000'),
+            ),
+          ],
+          contact: [
+            PatientContact(
+              relationship: [CodeableConcept(text: FhirString('neighbour'))],
+              telecom: [
+                ContactPoint(
+                  system: ContactPointSystem.phone,
+                  value: FhirString('+504 2222 2222'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        // Living: the newest call stands (an entered-in-error one does
+        // not), and the need recorded from it says what it is.
+        assessed(
+          'l1',
+          pid,
+          NeedDomain.living,
+          '06',
+          need: false,
+          words: 'Steady',
+        ),
+        assessed('l2', pid, NeedDomain.living, '08', need: true),
+        assessed(
+          'l3',
+          pid,
+          NeedDomain.living,
+          '09',
+          need: false,
+          words: 'Wrong',
+          status: 'entered-in-error',
+        ),
+        need('n1', pid, 'Rent two months late', from: 'l2'),
+        // Food: no need, in the clinician's words.
+        assessed(
+          'f1',
+          pid,
+          NeedDomain.food,
+          '07',
+          need: false,
+          words: "Eats at her sister's",
+        ),
+        // Transportation: declined.
+        assessed(
+          't1',
+          pid,
+          NeedDomain.transport,
+          '07',
+          absent: 'asked-declined',
+        ),
+        // Utilities: a record with no call (not known) is not a call.
+        assessed(
+          'u1',
+          pid,
+          NeedDomain.utilities,
+          '07',
+          absent: 'asked-unknown',
+        ),
+        // Safety: a need, in the clinician's words.
+        assessed(
+          's1',
+          pid,
+          NeedDomain.safety,
+          '07',
+          need: true,
+          words: 'Partner threatens her',
+        ),
+        // A need from no assessment has its own row; one over, refuted or
+        // not social has none.
+        need('n2', pid, 'Unemployed since the storm'),
+        need('n3', pid, 'Was homeless', status: 'resolved'),
+        need('n4', pid, 'Not true', verification: 'refuted'),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    void row(String label, Finder value) {
+      expect(value, findsOneWidget, reason: label);
+      expect(
+        y(value),
+        closeTo(y(on(find.text(label)).first), 4),
+        reason: label,
+      );
+    }
+
+    row(l.demGiven, on(find.text('Jefferson Andrés')));
+    row(l.demFamily, on(find.text('Ramírez López')));
+    row(l.demAka, on(find.text('Jeff Ramírez; El Techero')));
+    row(l.demDob, on(find.text(l.demAgeEstimated('40'))));
+    row(l.demSex, on(find.text(l.demNotRecorded)).at(0));
+    row(l.demGender, on(find.text(l.demNotRecorded)).at(1));
+    expect(on(find.text(l.demNotRecorded)), findsNWidgets(2));
+    row(l.demLanguage, on(find.text('Garifuna, Spanish')));
+    row(l.demWhere, on(find.text('House 14, La Ceiba, HN')));
+    row(l.demPhone, on(find.text('+504 1111 1111')));
+    row(l.demContact, on(find.text('neighbour, +504 2222 2222')));
+    expect(find.textContaining('Old'), findsNothing);
+    expect(find.textContaining('example.org'), findsNothing);
+    expect(find.textContaining('0000'), findsNothing);
+
+    Finder said(String words) =>
+        on(find.textContaining(words, findRichText: true));
+    String? tag(Finder words) {
+      for (final v in ['need', 'noNeed', 'declined']) {
+        final t = on(find.text(l.snVerdict(v)));
+        if (t.evaluate().any(
+          (e) => (y(find.byWidget(e.widget)) - y(words)).abs() < 4,
+        )) {
+          return v;
+        }
+      }
+      return null;
+    }
+
+    final living = said('Rent two months late');
+    row(l.snDomain('living'), living);
+    expect(tag(living), 'need');
+    expect(find.textContaining('Steady'), findsNothing);
+    expect(find.textContaining('Wrong'), findsNothing);
+    expect(
+      y(on(find.text(l.snAsked(day('2026-12-08'))))),
+      closeTo(y(living), 4),
+    );
+    final food = said("Eats at her sister's");
+    row(l.snDomain('food'), food);
+    expect(tag(food), 'noNeed');
+    final transport = on(find.text(l.snVerdict('declined')));
+    row(l.snDomain('transport'), transport);
+    // Declined says so once, not again as the reason code.
+    expect(find.textContaining('asked-declined'), findsNothing);
+    row(l.snDomain('utilities'), on(find.text(l.historyNotAsked)));
+    expect(find.textContaining('asked-unknown'), findsNothing);
+    final safety = said('Partner threatens her');
+    row(l.snDomain('safety'), safety);
+    expect(tag(safety), 'need');
+    final other = on(find.text('Unemployed since the storm'));
+    row('Unemployed since the storm', other);
+    expect(y(other), greaterThan(y(safety)));
+    expect(find.textContaining('homeless'), findsNothing);
+    expect(find.textContaining('Not true'), findsNothing);
+
+    // A current social need is on neither problem list.
+    for (final menu in [l.menuOverview, l.menuHistory]) {
+      await tester.tap(
+        find
+            .descendant(of: find.byType(InkWell), matching: find.text(menu))
+            .first,
+      );
+      // The page change waits on the store, then animates.
+      await load(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await load(tester);
+      expect(find.byType(DemographicsScreen), findsNothing);
+      expect(find.text('Unemployed since the storm'), findsNothing);
+      expect(find.text('Rent two months late'), findsNothing);
+      // One that is over is past history.
+      expect(
+        find.text('Was homeless'),
+        menu == l.menuHistory ? findsOneWidget : findsNothing,
+      );
+    }
+    expect(find.byType(HistoryScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('more of what Demographics shows', (tester) async {
+    const pid = 'p2';
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        buildPatient(id: pid, birthDate: '1982-03').copyWith(
+          // A name written whole; US Core's gender identity extension.
+          // A former name first in the list is not their name.
+          name: [
+            HumanName(
+              given: [FhirString('Former')],
+              family: FhirString('Shaw'),
+              period: Period(end: FhirDateTime.fromString('2020-07-22')),
+            ),
+            HumanName(text: FhirString('Jefferson Ramírez')),
+          ],
+          extension_: [
+            FhirExtension(
+              url: FhirString(
+                'http://hl7.org/fhir/us/core/StructureDefinition/'
+                'us-core-genderIdentity',
+              ),
+              valueX: CodeableConcept(text: FhirString('Woman')),
+            ),
+          ],
+        ),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    expect(
+      on(find.text(DateFormat.yMMMM(l.formatLocale).format(DateTime(1982, 3)))),
+      findsOneWidget,
+    );
+    expect(
+      y(on(find.text('Jefferson Ramírez'))),
+      y(on(find.text(l.demName))),
+    );
+    expect(on(find.text(l.demGiven)), findsNothing);
+    expect(find.textContaining('Shaw'), findsNothing);
+    expect(
+      y(on(find.text('Woman'))),
+      y(on(find.text(l.demGender))),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Demographics shows only what is current', (tester) async {
+    const pid = 'p3';
+    final over = Period(end: FhirDateTime.fromString('2020-01-31'));
+    ContactPoint phone(String v, [Period? p]) => ContactPoint(
+      system: ContactPointSystem.phone,
+      value: FhirString(v),
+      period: p,
+    );
+    await open(
+      tester,
+      1440,
+      height: 2400,
+      patientId: pid,
+      page: 'demographics',
+      seed: [
+        buildPatient(id: pid, birthDate: '1982').copyWith(
+          address: [
+            Address(text: FhirString('Old house'), period: over),
+            Address(use: AddressUse.work, text: FhirString('The office')),
+            Address(use: AddressUse.home, text: FhirString('Barrio Sur')),
+          ],
+          telecom: [phone('+504 1111', over), phone('+504 2222')],
+          contact: [
+            PatientContact(
+              name: HumanName(text: FhirString('Ex Partner')),
+              period: over,
+            ),
+            PatientContact(name: HumanName(text: FhirString('Ana Ruiz'))),
+          ],
+        ),
+      ],
+    );
+    final page = find.byType(DemographicsScreen);
+    Finder on(Finder f) => find.descendant(of: page, matching: f);
+    for (final gone in ['Old house', 'The office', '+504 1111', 'Ex Partner']) {
+      expect(find.textContaining(gone), findsNothing, reason: gone);
+    }
+    for (final shown in ['Barrio Sur', '+504 2222', 'Ana Ruiz']) {
+      expect(on(find.textContaining(shown)), findsOneWidget, reason: shown);
+    }
+    // Born in 1982 only: 43 or 44, so no age on the banner.
+    for (final years in [43, 44, 45]) {
+      expect(find.text(l.bannerAge(years)), findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+  });
 }
 
 const _loinc = 'http://loinc.org';
@@ -2303,3 +2863,18 @@ Quantity _pct(int v) => Quantity(
   system: FhirUri('http://unitsofmeasure.org'),
   code: FhirCode('%'),
 );
+
+/// A day as the chart writes it: the year only outside this year, so
+/// these expectations hold in any year.
+String day(String iso) {
+  final t = DateTime.parse(iso);
+  final d = iso.length > 10 ? t.toLocal() : t;
+  return (d.year == DateTime.now().year
+          ? DateFormat.MMMd('en')
+          : DateFormat.yMMMd('en'))
+      .format(d);
+}
+
+/// A time as the Orders page writes it.
+String at(String iso) =>
+    '${day(iso)} ${DateFormat.Hm('en').format(DateTime.parse(iso).toLocal())}';
