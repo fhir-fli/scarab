@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
 
@@ -237,7 +238,9 @@ class _AllergyRow extends StatelessWidget {
         m.text?.valueString ?? m.coding?.firstOrNull?.display?.valueString,
     ].nonNulls.join(', ');
     final severity = reaction?.severity?.valueString;
-    final recorded = a.recordedDate?.valueString;
+    final recorded = a.recordedDate?.valueDateTime == null
+        ? null
+        : writtenTime(l, a.recordedDate);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
@@ -258,7 +261,7 @@ class _AllergyRow extends StatelessWidget {
           ),
           if (recorded != null)
             Text(
-              l.allergyRecorded(recorded.substring(0, 10)),
+              l.allergyRecorded(recorded),
               style: TextStyle(color: muted, fontSize: 12.5),
             ),
         ],

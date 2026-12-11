@@ -128,27 +128,21 @@ class ProblemGroup extends StatelessWidget {
 }
 
 /// When a problem began. One that is over (Past): its year only
-/// (visit-v35), or an age or words as recorded. Otherwise a date and time:
-/// its day and time ("today 08:35", or "Dec 6 07:30"), in this device's
-/// time zone; a day only: the day; a year, an age or words: "since 2018",
+/// (visit-v35), or an age or words as recorded. Otherwise as precise as it
+/// was written ([writtenTime]: "Dec 6, 2026 07:30", "Dec 6, 2026"); a year,
+/// a month, a year, an age or words: "since Mar 2018", "since 2018",
 /// "since age 30", "since about 2018".
 String problemWhen(AppLocalizations l, Condition c) {
   final over = !isActiveCondition(c) && clinicalStatusCode(c) != 'remission';
   final at = c.onsetDateTime ?? c.onsetPeriod?.start;
   final time = at?.valueDateTime;
   final written = at?.valueString ?? '';
-  if (over && time != null) return DateFormat.y(l.formatLocale).format(time);
-  if (time != null && written.length > 10) {
-    final local = time.toLocal();
-    final hm = DateFormat.Hm(l.formatLocale).format(local);
-    if (DateUtils.isSameDay(local, DateTime.now())) {
-      return l.problemToday(hm);
-    }
-    return '${DateFormat.MMMd(l.formatLocale).format(local)} $hm';
+  if (over && time != null) {
+    final local = written.length > 10 ? time.toLocal() : time;
+    return DateFormat.y(l.formatLocale).format(local);
   }
-  if (time != null && written.length == 10) {
-    return DateFormat.yMMMd(l.formatLocale).format(time);
-  }
+  if (time != null && written.length >= 10) return writtenTime(l, at);
+  if (time != null) return l.problemSince(writtenTime(l, at));
   if (written.isNotEmpty) return over ? written : l.problemSince(written);
   final age = c.onsetAge;
   if (age != null) {
@@ -165,20 +159,15 @@ String problemWhen(AppLocalizations l, Condition c) {
 }
 
 /// A time as precise as it was written: day and time, in this device's
-/// time zone; a day; a month; a year. No time is made up for a date. The
-/// year is left out only within this year.
+/// time zone; a day; a month; a year. No time is made up for a date.
 String writtenTime(AppLocalizations l, FhirDateTimeBase? t) {
   final time = t?.valueDateTime;
   final written = t?.valueString ?? '';
   if (time == null) return '';
   final f = l.formatLocale;
-  DateFormat day(DateTime d) =>
-      d.year == DateTime.now().year ? DateFormat.MMMd(f) : DateFormat.yMMMd(f);
   return switch (written.length) {
-    > 10 =>
-      '${day(time.toLocal()).format(time.toLocal())} '
-          '${DateFormat.Hm(f).format(time.toLocal())}',
-    10 => day(time).format(time),
+    > 10 => dayAndTime(l, time),
+    10 => clinicalDay(l).format(time),
     7 => DateFormat.yMMM(f).format(time),
     _ => DateFormat.y(f).format(time),
   };
@@ -199,4 +188,35 @@ String ageText(AppLocalizations l, Age a) {
     a.value?.valueString,
     a.unit?.valueString ?? a.code?.valueString,
   ].nonNulls.join(' ');
+}
+
+/// A day as the chart shows it: always with its four-digit year, this
+/// year's too. NHS CUI Date Display 5.0.0.0, D+Ta-0004 (Mandatory),
+/// verbatim, docs/guidance/patient-identification-and-information-entry-
+/// and-display/datedisplay.md in github.com/pacharanero/nhs-cui, read
+/// 2026-12-10: "Display the year value numerically using four digits".
+/// A day without its year can be read as another year's. Only that rule
+/// is taken: its DD-MMM-YYYY pattern is English (section 1.2.2 leaves
+/// other languages out), and this chart speaks seven, so each language's
+/// own medium date is used, the month always in words.
+DateFormat clinicalDay(AppLocalizations l) => DateFormat.yMMMd(l.formatLocale);
+
+/// The day of a time as precise as it was written: a time's day, in this
+/// device's time zone; a day; a month; a year. A month or a year never
+/// gains a day.
+String writtenDay(AppLocalizations l, FhirDateTimeBase? t) {
+  final time = t?.valueDateTime;
+  final written = t?.valueString ?? '';
+  if (time == null) return '';
+  return written.length > 10
+      ? clinicalDay(l).format(time.toLocal())
+      : writtenTime(l, t);
+}
+
+/// A moment as the chart shows it: its day ([clinicalDay]) and 24-hour
+/// time, in this device's time zone.
+String dayAndTime(AppLocalizations l, DateTime t) {
+  final local = t.toLocal();
+  return '${clinicalDay(l).format(local)} '
+      '${DateFormat.Hm(l.formatLocale).format(local)}';
 }

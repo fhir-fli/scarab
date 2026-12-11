@@ -213,7 +213,6 @@
   "problemsTitle": "Problemi",
   "problemsAcute": "Acuti",
   "problemsChronic": "Cronici",
-  "problemToday": "oggi {time}",
   "problemSince": "da {when}",
   "vitalsTitle": "Parametri vitali",
   "vitalBp": "PA",

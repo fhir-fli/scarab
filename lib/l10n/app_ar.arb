@@ -213,7 +213,6 @@
   "problemsTitle": "المشكلات",
   "problemsAcute": "حادة",
   "problemsChronic": "مزمنة",
-  "problemToday": "اليوم {time}",
   "problemSince": "منذ {when}",
   "vitalsTitle": "العلامات الحيوية",
   "vitalBp": "ضغط الدم",

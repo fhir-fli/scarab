@@ -326,7 +326,7 @@ typedef MedicineRow = ({
   /// The order is about a home medicine, whether or not that record is
   /// here to read.
   bool fromHome,
-  DateTime? lastGiven,
+  FhirDateTimeBase? lastGiven,
 });
 
 /// The rows split as the page shows them: Current, and Past (stopped,
@@ -359,23 +359,25 @@ final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
       };
       // Last given: the newest completed administration per order
       // (medication-admin-status).
-      final last = <String, DateTime>{};
+      final last = <String, FhirDateTimeBase>{};
       for (final a in await _search<MedicationAdministration>(
         store,
         'MedicationAdministration',
         subject,
       )) {
         final order = refKey(a.request?.reference?.valueString);
-        final at =
-            a.effectiveDateTime?.valueDateTime ??
-            a.effectivePeriod?.end?.valueDateTime ??
-            a.effectivePeriod?.start?.valueDateTime;
+        final at = [
+          a.effectiveDateTime,
+          a.effectivePeriod?.end,
+          a.effectivePeriod?.start,
+        ].where((t) => t?.valueDateTime != null).firstOrNull;
         if (a.status.valueString != 'completed' ||
             order == null ||
             at == null) {
           continue;
         }
-        if (last[order] == null || at.isAfter(last[order]!)) last[order] = at;
+        final was = last[order]?.valueDateTime;
+        if (was == null || at.valueDateTime!.isAfter(was)) last[order] = at;
       }
       // Medicines named by reference: the referenced record's code, else
       // the reference's own words.
@@ -566,17 +568,16 @@ final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
       });
     });
 
-/// When a note was written: its date, else the start of the time it
-/// covers; `dayOnly` when that is a day with no time. Null when neither is
-/// recorded.
-({DateTime at, bool dayOnly})? noteTime(DocumentReference d) {
-  if (d.date?.valueDateTime case final at?) return (at: at, dayOnly: false);
+/// When a note was written: its date (an instant), else the start of the
+/// time it covers, as written: a time, a day, a month or a year. Null when
+/// neither is recorded.
+({DateTime at, FhirDateTimeBase written})? noteTime(DocumentReference d) {
+  if (d.date case final date? when date.valueDateTime != null) {
+    return (at: date.valueDateTime!, written: date);
+  }
   final start = d.context?.period?.start;
   final at = start?.valueDateTime;
-  if (at == null) return null;
-  // A day, month or year with no time ("2026-12-02").
-  final dayOnly = !(start!.valueString ?? '').contains('T');
-  return (at: at, dayOnly: dayOnly);
+  return at == null ? null : (at: at, written: start!);
 }
 
 /// A note's words: the plain text of its attachment in [language] if it

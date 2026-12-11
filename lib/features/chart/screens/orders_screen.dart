@@ -1,7 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
@@ -183,7 +182,7 @@ class _Groups extends StatelessWidget {
               task == null &&
               dueAt != null &&
               (occurrence?.valueString?.length ?? 0) > 10
-          ? l.ordDueAt(DateFormat.Hm(l.formatLocale).format(dueAt.toLocal()))
+          ? l.ordDueAt(dayAndTime(l, dueAt))
           : null;
       final sep = test ? ' — ' : ' · ';
       // Where the work stands with no words for it: completed, under way,

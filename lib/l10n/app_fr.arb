@@ -213,7 +213,6 @@
   "problemsTitle": "Problèmes",
   "problemsAcute": "Aigus",
   "problemsChronic": "Chroniques",
-  "problemToday": "aujourd’hui {time}",
   "problemSince": "depuis {when}",
   "vitalsTitle": "Constantes",
   "vitalBp": "TA",

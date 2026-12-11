@@ -173,10 +173,10 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// When a procedure was done, as recorded: a time ("Dec 6, 10:15"), a day
-/// ("Dec 6"), a month ("Mar 2015") or a year ("2015"), with the year when
-/// it is not this year; the start of a period; an age ("at age 30"); or
-/// the words written. "Date unknown" for none.
+/// When a procedure was done, as recorded: a time ("Dec 6, 2026, 10:15"),
+/// a day ("Dec 6, 2026"), a month ("Mar 2015") or a year ("2015"); the
+/// start of a period; an age ("at age 30"); or the words written.
+/// "Date unknown" for none.
 String procedureWhen(AppLocalizations l, Procedure p) {
   final f = l.formatLocale;
   String date(FhirDateTime d) {
@@ -186,9 +186,7 @@ String procedureWhen(AppLocalizations l, Procedure p) {
     if (written.length == 4) return DateFormat.y(f).format(at);
     if (written.length == 7) return DateFormat.yMMM(f).format(at);
     final local = written.length > 10 ? at.toLocal() : at;
-    final day = local.year == DateTime.now().year
-        ? DateFormat.MMMd(f).format(local)
-        : DateFormat.yMMMd(f).format(local);
+    final day = clinicalDay(l).format(local);
     return written.length > 10
         ? '$day, ${DateFormat.Hm(f).format(local)}'
         : day;

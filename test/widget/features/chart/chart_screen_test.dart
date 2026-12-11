@@ -122,6 +122,9 @@ void main() {
       expect(find.text('Left rib fractures 7–9, fall from roof'), findsOne);
       expect(find.text('Hypertension'), findsOneWidget);
       expect(find.text(l.problemSince('about 2018')), findsOneWidget);
+      // A problem's start says its year, this year's too.
+      expect(find.text(at('2026-12-06T07:30:00-06:00')), findsOneWidget);
+      expect(find.text(at('2026-12-06T08:35:00-06:00')), findsOneWidget);
       expect(find.text('Left wrist fracture'), findsNothing);
       // Each problem under its own group.
       double y(String text) => tester.getTopLeft(find.text(text)).dy;
@@ -158,6 +161,22 @@ void main() {
         expect(find.text(cell), findsOneWidget, reason: cell);
       }
       expect(find.text('97 O₂'), findsOneWidget);
+      // Every column of the vitals says its day with its year: the table
+      // scrolls sideways, so the column where the day changed can be out
+      // of sight.
+      final heads = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .where((t) => RegExp(r'^(\S.*\n)?\d\d:\d\d$').hasMatch(t))
+          .toList();
+      expect(heads, isNotEmpty);
+      for (final h in heads) {
+        expect(
+          h,
+          matches(RegExp(r'^[A-Z][a-z]{2} \d{1,2}, 2026\n')),
+          reason: h,
+        );
+      }
 
       // The note pane is open where it fits beside the chart.
       expect(
@@ -176,7 +195,7 @@ void main() {
     expect(find.text('Penicillin'), findsOneWidget);
     expect(find.text('Hives, throat swelling · severe'), findsOneWidget);
     expect(find.text('Rash · mild'), findsOneWidget);
-    expect(find.text(l.allergyRecorded('2024-07-02')), findsOneWidget);
+    expect(find.text(l.allergyRecorded('Jul 2, 2024')), findsOneWidget);
 
     await tester.tap(find.text(l.allergiesViewAll));
     await tester.pumpAndSettle();
@@ -652,7 +671,7 @@ void main() {
       String at(String t) {
         final d = DateTime.parse(t).toLocal();
         return [
-          DateFormat.MMMd('en').format(d),
+          DateFormat.yMMMd('en').format(d),
           DateFormat.Hm('en').format(d),
         ].join(' ');
       }
@@ -697,7 +716,7 @@ void main() {
         '2026-12-07T09:00:00-06:00',
         '2026-12-08T22:00:00-06:00',
       ]) {
-        final d = DateFormat.MMMd('en').format(DateTime.parse(t).toLocal());
+        final d = DateFormat.yMMMd('en').format(DateTime.parse(t).toLocal());
         starts[d] = (starts[d] ?? 0) + 1;
       }
       for (final MapEntry(:key, :value) in starts.entries) {
@@ -874,6 +893,19 @@ void main() {
           'active',
           home: [Reference(reference: FhirString('MedicationStatement/x'))],
         ),
+        // Recorded as a month and a day, with no time.
+        order('vague', 'active').copyWith(
+          dosageInstruction: [
+            Dosage(
+              timing: Timing(
+                repeat: TimingRepeat(
+                  boundsX: Period(start: FhirDateTime.fromString('2026-11')),
+                ),
+              ),
+            ),
+          ],
+        ),
+        given('vague', '2026-11-20'),
         given(
           'byref',
           '2026-12-02T08:00:00Z',
@@ -889,7 +921,7 @@ void main() {
     String at(String t) {
       final d = DateTime.parse(t).toLocal();
       return [
-        DateFormat.MMMd('en').format(d),
+        DateFormat.yMMMd('en').format(d),
         DateFormat.Hm('en').format(d),
       ].join(' ');
     }
@@ -929,6 +961,11 @@ void main() {
     expect(find.text(at('2026-12-01T12:00:00Z')), findsNothing);
     // A home dose with no amount: its own words.
     expect(find.text('two puffs'), findsNWidgets(2));
+    // Started in a month: the month, no made-up day; given on a day: the
+    // day, no made-up time.
+    expect(find.text('Nov 2026'), findsOneWidget);
+    expect(find.text('Nov 20, 2026'), findsOneWidget);
+    expect(find.textContaining('00:00'), findsNothing);
 
     await tester.tap(find.text(l.medPast));
     await tester.pumpAndSettle();
@@ -977,7 +1014,7 @@ void main() {
         expect(rows[i], findsWidgets, reason: n.type);
         expect(find.text(n.author), findsWidgets);
         // Its day's band above it.
-        final day = find.text(DateFormat.MMMd('en').format(n.at));
+        final day = find.text(DateFormat.yMMMd('en').format(n.at));
         expect(day, findsOneWidget);
         expect(y(day), lessThan(y(rows[i])));
         if (i > 0 && demoNotes[i - 1].at.day == n.at.day) {
@@ -999,7 +1036,7 @@ void main() {
       final hm = DateFormat.Hm('en').format(oldest.at);
       expect(
         find.text(
-          '${oldest.author} · ${DateFormat.MMMd('en').format(oldest.at)}, $hm',
+          '${oldest.author} · ${DateFormat.yMMMd('en').format(oldest.at)}, $hm',
         ),
         findsOneWidget,
       );
@@ -1222,12 +1259,12 @@ void main() {
             .dy,
     ];
     expect(ys, orderedEquals([...ys]..sort()));
-    // Days: this year's without the year, last year's with it, none.
+    // Days: every one with its year, this year's too; none.
     expect(find.text(day('2026-12-03T10:00:00Z')), findsOneWidget);
     expect(find.text('Dec 3, 2025'), findsOneWidget);
     expect(find.text(l.notesNoDate), findsOneWidget);
     // A day with no time shows no time; its heading is that day.
-    expect(find.text(day('2026-12-02')), findsOneWidget);
+    expect(find.text('Dec 2, 2026'), findsOneWidget);
     // Not yet signed, said beside the type.
     expect(
       find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
@@ -1274,7 +1311,7 @@ void main() {
     final drafted = DateTime.parse('2026-12-04T11:00:00Z').toLocal();
     expect(
       find.text(
-        'Author · ${DateFormat.MMMd('en').format(drafted)}, '
+        'Author · ${DateFormat.yMMMd('en').format(drafted)}, '
         '${DateFormat.Hm('en').format(drafted)} · ${l.notesPreliminary}',
       ),
       findsOneWidget,
@@ -1371,9 +1408,7 @@ void main() {
       await open(tester, width, page: 'procedures', height: 1200);
       String time(String t) {
         final at = DateTime.parse(t).toLocal();
-        final day = at.year == DateTime.now().year
-            ? DateFormat.MMMd('en').format(at)
-            : DateFormat.yMMMd('en').format(at);
+        final day = DateFormat.yMMMd('en').format(at);
         return '$day, ${DateFormat.Hm('en').format(at)}';
       }
 
@@ -1673,7 +1708,7 @@ void main() {
     );
     String day(String t) {
       final at = DateTime.parse(t).toLocal();
-      return '${DateFormat.MMMd('en').format(at)}, '
+      return '${DateFormat.yMMMd('en').format(at)}, '
           '${DateFormat.Hm('en').format(at)}';
     }
 
@@ -1920,15 +1955,13 @@ void main() {
           '$osei, ${at('2026-12-06T11:00:00-06:00')}',
         ),
       ];
-      final cbcDue = DateTime.parse('2026-12-08T16:00:00-06:00').toLocal();
-      final xrayDue = DateTime.parse('2026-12-08T14:00:00-06:00').toLocal();
       final tests = [
         (
           'CBC',
           '',
           l.ordWhen('due', at('2026-12-08T16:00:00-06:00')),
           '${l.ordStatus('ordered')} — '
-              '${l.ordDueAt(DateFormat.Hm('en').format(cbcDue))}',
+              '${l.ordDueAt(at('2026-12-08T16:00:00-06:00'))}',
           '',
         ),
         (
@@ -1936,7 +1969,7 @@ void main() {
           '',
           l.ordWhen('due', at('2026-12-08T14:00:00-06:00')),
           '${l.ordStatus('ordered')} — '
-              '${l.ordDueAt(DateFormat.Hm('en').format(xrayDue))}',
+              '${l.ordDueAt(at('2026-12-08T14:00:00-06:00'))}',
           '$osei, ${at('2026-12-08T07:40:00-06:00')}',
         ),
         (
@@ -2126,7 +2159,7 @@ void main() {
     );
   });
 
-  test('a date in another year says the year', () async {
+  test("a date says its year, this year's too", () async {
     await initializeDateFormatting();
     final f = l.formatLocale;
     final now = DateTime.now();
@@ -2142,14 +2175,175 @@ void main() {
       '${DateFormat.yMMMd(f).format(at.toLocal())} '
       '${DateFormat.Hm(f).format(at.toLocal())}',
     );
+    // This year's day says its year too.
     expect(
       writtenTime(l, FhirDateTime.fromString(day(thisYear))),
-      DateFormat.MMMd(f).format(thisYear),
+      'Jan 15, ${now.year}',
     );
     expect(
       writtenTime(l, FhirDateTime.fromString(day(lastYear))),
       DateFormat.yMMMd(f).format(lastYear),
     );
+    // A problem begun today or last year says the day with its year; one
+    // begun in a month says the month and year, not the written digits.
+    Condition onset(String written) => Condition(
+      subject: Reference(reference: FhirString('Patient/p')),
+      onsetX: FhirDateTime.fromString(written),
+    );
+    final today = DateTime.now().toUtc().toIso8601String();
+    expect(
+      problemWhen(l, onset(today)),
+      '${DateFormat.yMMMd(f).format(DateTime.parse(today).toLocal())} '
+      '${DateFormat.Hm(f).format(DateTime.parse(today).toLocal())}',
+    );
+    expect(problemWhen(l, onset('2025-12-07')), 'Dec 7, 2025');
+    expect(problemWhen(l, onset('2018-03')), l.problemSince('Mar 2018'));
+    expect(problemWhen(l, onset('2018')), l.problemSince('2018'));
+    // A problem that is over: the year where this device is.
+    const late = '2026-12-31T20:00:00-06:00';
+    expect(
+      problemWhen(
+        l,
+        onset(late).copyWith(
+          clinicalStatus: CodeableConcept(
+            coding: [Coding(code: FhirCode('resolved'))],
+          ),
+        ),
+      ),
+      '${DateTime.parse(late).toLocal().year}',
+    );
+    // The day of a time as precise as it was written.
+    expect(writtenDay(l, FhirDateTime.fromString('2026')), '2026');
+    expect(writtenDay(l, FhirDateTime.fromString('2026-11')), 'Nov 2026');
+    expect(
+      writtenDay(l, FhirDateTime.fromString('2026-11-20')),
+      'Nov 20, 2026',
+    );
+    expect(
+      writtenDay(l, FhirDateTime.fromString('2026-11-20T12:00:00Z')),
+      DateFormat.yMMMd(f).format(DateTime.utc(2026, 11, 20, 12).toLocal()),
+    );
+  });
+
+  testWidgets('a vitals set or an allergy recorded without a time', (
+    tester,
+  ) async {
+    const pid = 'p1';
+    final patient = Reference(reference: FhirString('Patient/$pid'));
+    Observation pulse(String at, int bpm) => Observation(
+      status: ObservationStatus('final'),
+      category: [
+        CodeableConcept(
+          coding: [
+            Coding(
+              system: FhirUri(
+                'http://terminology.hl7.org/CodeSystem/observation-category',
+              ),
+              code: FhirCode('vital-signs'),
+            ),
+          ],
+        ),
+      ],
+      code: CodeableConcept(
+        coding: [
+          Coding(
+            system: FhirUri('http://loinc.org'),
+            code: FhirCode('8867-4'),
+          ),
+        ],
+      ),
+      subject: patient,
+      effectiveX: FhirDateTime.fromString(at),
+      valueX: Quantity(value: FhirDecimal(bpm)),
+    );
+    await open(
+      tester,
+      1440,
+      patientId: pid,
+      seed: [
+        buildPatient(id: pid),
+        pulse('2026-11-20', 80),
+        pulse('2026-11-21T14:00:00Z', 90),
+        AllergyIntolerance(
+          patient: patient,
+          code: CodeableConcept(text: FhirString('Latex')),
+          recordedDate: FhirDateTime.fromString('2024-07'),
+        ),
+      ],
+    );
+    expect(find.text('80'), findsOneWidget);
+    // The day alone over the set with no time; day and time over the other.
+    expect(find.text('Nov 20, 2026'), findsOneWidget);
+    final t = DateTime.utc(2026, 11, 21, 14).toLocal();
+    expect(
+      find.text(
+        '${DateFormat.yMMMd('en').format(t)}\n${DateFormat.Hm('en').format(t)}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('00:00'), findsNothing);
+    // An allergy recorded in a month: the month in words, no crash.
+    await tester.tap(find.text(l.allergiesKnown(1)));
+    await tester.pumpAndSettle();
+    expect(find.text(l.allergyRecorded('Jul 2024')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a note time is never on screen without its day', (
+    tester,
+  ) async {
+    const pid = 'p1';
+    DocumentReference note(String id, {String? date, String? start}) =>
+        DocumentReference(
+          id: FhirString(id),
+          status: DocumentReferenceStatus.current,
+          subject: Reference(reference: FhirString('Patient/$pid')),
+          type: CodeableConcept(text: FhirString('Type $id')),
+          date: date == null ? null : FhirInstant.fromString(date),
+          author: [Reference(display: FhirString('Author'))],
+          content: [
+            DocumentReferenceContent(
+              attachment: Attachment(
+                contentType: FhirCode('text/plain'),
+                data: FhirBase64Binary(base64.encode(utf8.encode('Words $id'))),
+              ),
+            ),
+          ],
+          context: start == null
+              ? null
+              : DocumentReferenceContext(
+                  period: Period(start: FhirDateTime.fromString(start)),
+                ),
+        );
+    await open(
+      tester,
+      390,
+      page: 'notes',
+      height: 700,
+      patientId: pid,
+      seed: [
+        buildPatient(id: pid),
+        for (var h = 0; h < 12; h++)
+          note('d$h', date: '2026-12-03T${10 + h}:00:00Z'),
+        // Covering a month: the month, no made-up day.
+        note('month', start: '2026-11'),
+      ],
+    );
+    final band = DateFormat.yMMMd(
+      'en',
+    ).format(DateTime.utc(2026, 12, 3, 10).toLocal());
+    final list = find.byType(CustomScrollView);
+    final top = tester.getTopLeft(list).dy;
+    await tester.drag(list, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    // Scrolled into the day's notes: its band still heads the list.
+    expect(find.text('Type d0'), findsNothing);
+    expect(find.text(band), findsOneWidget);
+    expect(tester.getTopLeft(find.text(band)).dy, greaterThanOrEqualTo(top));
+    await tester.drag(list, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Nov 2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('held and stopped orders use the Medicines words in every language', () {
@@ -3055,15 +3249,11 @@ Quantity _pct(int v) => Quantity(
   code: FhirCode('%'),
 );
 
-/// A day as the chart writes it: the year only outside this year, so
-/// these expectations hold in any year.
+/// A day as the chart writes it: always with its year (NHS CUI Date
+/// Display D+Ta-0004).
 String day(String iso) {
   final t = DateTime.parse(iso);
-  final d = iso.length > 10 ? t.toLocal() : t;
-  return (d.year == DateTime.now().year
-          ? DateFormat.MMMd('en')
-          : DateFormat.yMMMd('en'))
-      .format(d);
+  return DateFormat.yMMMd('en').format(iso.length > 10 ? t.toLocal() : t);
 }
 
 /// A time as the Orders page writes it.
