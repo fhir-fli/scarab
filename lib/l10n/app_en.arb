@@ -670,7 +670,7 @@
     }
   },
   "chartBack": "Back to patients",
-  "chartMenu": "Chart menu",
+  "chartMenu": "Menu",
   "bannerDob": "DOB",
   "bannerAge": "{years} y",
   "@bannerAge": {
@@ -763,6 +763,10 @@
   "noteProcedure": "Procedure note",
   "noteCriticalCare": "Critical care time",
   "closeNote": "Close note",
+  "hideNote": "Hide note",
+  "@hideNote": {
+    "description": "The phone bar's note button while the note is open; hides it, keeping what was typed."
+  },
   "tabIntervalHistory": "Interval history",
   "tabExam": "Physical exam",
   "tabAssessmentPlan": "Assessment & plan",

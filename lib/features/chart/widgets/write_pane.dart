@@ -3,12 +3,30 @@ import 'package:scarab/l10n/l10n.dart';
 
 enum _NoteType { progress, procedure, criticalCare }
 
+/// The note being written. Held by the chart, not the pane, so hiding the
+/// pane ("Hide note", the close button) keeps what was typed (visit-v48);
+/// saving a note is a later step.
+class NoteDraft {
+  _NoteType _type = _NoteType.progress;
+  final List<TextEditingController> _parts = List.generate(
+    3,
+    (_) => TextEditingController(),
+  );
+
+  void dispose() {
+    for (final c in _parts) {
+      c.dispose();
+    }
+  }
+}
+
 /// The note being written, docked beside or under the chart (never over
 /// it). A progress note has three parts, one tab each; the other note
 /// types only show where they will be written.
 class WritePane extends StatefulWidget {
-  const WritePane({required this.onClose, super.key});
+  const WritePane({required this.draft, required this.onClose, super.key});
 
+  final NoteDraft draft;
   final VoidCallback onClose;
 
   @override
@@ -16,21 +34,6 @@ class WritePane extends StatefulWidget {
 }
 
 class _WritePaneState extends State<WritePane> {
-  _NoteType _type = _NoteType.progress;
-  // Kept while the pane is open; saving a note is a later step.
-  final List<TextEditingController> _parts = List.generate(
-    3,
-    (_) => TextEditingController(),
-  );
-
-  @override
-  void dispose() {
-    for (final c in _parts) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
   String _name(AppLocalizations l, _NoteType t) => switch (t) {
     _NoteType.progress => l.noteProgress,
     _NoteType.procedure => l.noteProcedure,
@@ -59,9 +62,9 @@ class _WritePaneState extends State<WritePane> {
             child: Semantics(
               label: l.noteType,
               child: DropdownButton<_NoteType>(
-                value: _type,
+                value: widget.draft._type,
                 isExpanded: true,
-                onChanged: (t) => setState(() => _type = t!),
+                onChanged: (t) => setState(() => widget.draft._type = t!),
                 items: [
                   for (final t in _NoteType.values)
                     DropdownMenuItem(
@@ -89,7 +92,7 @@ class _WritePaneState extends State<WritePane> {
           top: BorderSide(color: scheme.outlineVariant),
         ),
       ),
-      child: _type != _NoteType.progress
+      child: widget.draft._type != _NoteType.progress
           ? ListView(
               children: [
                 head,
@@ -120,7 +123,7 @@ class _WritePaneState extends State<WritePane> {
                             child: Semantics(
                               label: t,
                               child: TextField(
-                                controller: _parts[i],
+                                controller: widget.draft._parts[i],
                                 expands: true,
                                 maxLines: null,
                                 textAlignVertical: TextAlignVertical.top,
