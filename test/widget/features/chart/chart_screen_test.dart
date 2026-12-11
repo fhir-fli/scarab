@@ -1886,6 +1886,13 @@ void main() {
         '${d.day.toString().padLeft(2, '0')}';
     final thisYear = DateTime(now.year, 1, 15);
     final lastYear = DateTime(now.year - 1, 12, 7);
+    // A time in another year says the year too.
+    final at = DateTime.utc(now.year - 1, 12, 7, 15);
+    expect(
+      writtenTime(l, FhirDateTime.fromString(at.toIso8601String())),
+      '${DateFormat.yMMMd(f).format(at.toLocal())} '
+      '${DateFormat.Hm(f).format(at.toLocal())}',
+    );
     expect(
       writtenTime(l, FhirDateTime.fromString(day(thisYear))),
       DateFormat.MMMd(f).format(thisYear),
@@ -2548,7 +2555,7 @@ void main() {
           '07',
           absent: 'asked-declined',
         ),
-        // Utilities: asked, and not known: the reason, and no verdict.
+        // Utilities: a record with no call (not known) is not a call.
         assessed(
           'u1',
           pid,
@@ -2629,9 +2636,8 @@ void main() {
     row(l.snDomain('transport'), transport);
     // Declined says so once, not again as the reason code.
     expect(find.textContaining('asked-declined'), findsNothing);
-    final utilities = said('asked-unknown');
-    row(l.snDomain('utilities'), utilities);
-    expect(tag(utilities), isNull);
+    row(l.snDomain('utilities'), on(find.text(l.historyNotAsked)));
+    expect(find.textContaining('asked-unknown'), findsNothing);
     final safety = said('Partner threatens her');
     row(l.snDomain('safety'), safety);
     expect(tag(safety), 'need');
@@ -2640,7 +2646,6 @@ void main() {
     expect(y(other), greaterThan(y(safety)));
     expect(find.textContaining('homeless'), findsNothing);
     expect(find.textContaining('Not true'), findsNothing);
-    expect(on(find.text(l.historyNotAsked)), findsNothing);
 
     // A current social need is on neither problem list.
     for (final menu in [l.menuOverview, l.menuHistory]) {

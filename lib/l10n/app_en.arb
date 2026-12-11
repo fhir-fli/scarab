@@ -1184,7 +1184,7 @@
   },
   "snVerdict": "{verdict, select, need{Need} noNeed{No need} declined{Declined to answer} other{{verdict}}}",
   "@snVerdict": {
-    "description": "What the screening answers for one domain say.",
+    "description": "The clinician's call on one area of social need.",
     "placeholders": {
       "verdict": {
         "type": "String"

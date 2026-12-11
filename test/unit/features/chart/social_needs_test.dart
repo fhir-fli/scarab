@@ -71,19 +71,27 @@ void main() {
     }
   });
 
-  test('declined is asked-declined; another reason decides nothing', () async {
+  test('declined is asked-declined; a record with no call is none', () async {
     const a = NeedDomain.food;
     expect(
       await verdict([assessed('a', a, reason: 'asked-declined')], a),
       NeedVerdict.declined,
     );
-    expect(await verdict([assessed('a', a, reason: 'unknown')], a), isNull);
-    expect(
-      await verdict([
-        assessed('a', a, reason: 'asked-declined', reasonSystem: 'urn:x'),
-      ], a),
-      isNull,
-    );
+    for (final none in [
+      assessed('n', a, reason: 'unknown'),
+      assessed('n', a, reason: 'asked-declined', reasonSystem: 'urn:x'),
+      assessed('n', a),
+    ]) {
+      expect((await read([none])).domains[a], isNull);
+      // The call before it stands.
+      expect(
+        await verdict([
+          assessed('old', a, need: true, when: '2026-12-01'),
+          none,
+        ], a),
+        NeedVerdict.need,
+      );
+    }
   });
 
   test('the newest call stands; for the same time, the last stored', () async {
@@ -150,6 +158,22 @@ void main() {
       expect(t.assessment.id?.valueString, 'new');
       expect(t.concerns.map((c) => c.code?.text?.valueString), ['No way home']);
       expect(needs.other.map((c) => c.code?.text?.valueString), ['Mould']);
+      // The newest says No need or Declined, the need recorded before
+      // still current: its own row, never hidden.
+      for (final now in [
+        assessed('new', NeedDomain.transport, need: false),
+        assessed('new', NeedDomain.transport, reason: 'asked-declined'),
+      ]) {
+        final later = await read([
+          assessed('old', NeedDomain.transport, need: true, when: '2026-12-01'),
+          now,
+          need('No way home', 'old'),
+        ]);
+        expect(later.domains[NeedDomain.transport]!.concerns, isEmpty);
+        expect(later.other.map((c) => c.code?.text?.valueString), [
+          'No way home',
+        ]);
+      }
     },
   );
 

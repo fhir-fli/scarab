@@ -13,13 +13,15 @@ bool inPeriod(Period? p, [DateTime? at]) {
   final end = p?.end;
   final e = end?.valueDateTime;
   if (e == null) return true;
-  final last = switch (end!.valueString?.length ?? 0) {
+  // The first moment after the end: the next year, month or day for a
+  // partial date; for a time, the end itself is still in.
+  final after = switch (end!.valueString?.length ?? 0) {
     4 => DateTime(e.year + 1),
     7 => DateTime(e.year, e.month + 1),
     10 => DateTime(e.year, e.month, e.day + 1),
-    _ => e,
+    _ => null,
   };
-  return now.isBefore(last) || now.isAtSameMomentAs(last);
+  return after == null ? !now.isAfter(e) : now.isBefore(after);
 }
 
 /// Convenience extensions on FHIR resources used throughout the app.

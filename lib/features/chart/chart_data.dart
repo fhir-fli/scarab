@@ -943,10 +943,10 @@ const Map<NeedDomain, String> needFinding = {
 };
 
 /// One area of the Social needs card: the clinician's newest assessment
-/// (an SDOHCC Observation Assessment, HL7 SDOH Clinical Care 2.2.0), what
+/// (an SDOHCC Observation Assessment, HL7 SDOH Clinical Care 2.3.0), what
 /// it says, and the current social needs recorded from it.
 typedef SocialNeed = ({
-  NeedVerdict? verdict,
+  NeedVerdict verdict,
   Observation assessment,
   List<Condition> concerns,
 });
@@ -969,7 +969,9 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
           'subject': subject,
           'code': [needFinding.values.map((c) => '$_snomed|$c').join(',')],
         }))
-          if (_stands(o)) o.id?.valueString: o,
+          // Only a call counts: Need, No need or Declined. One with none
+          // (another reason, another kind of value) is not one.
+          if (_stands(o) && _verdict(o) != null) o.id?.valueString: o,
       }.values.toList()..sort(_newestFirst);
       final concerns = [
         for (final c in await _search<Condition>(store, 'Condition', {
@@ -991,7 +993,8 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
         final mine = found.where(about).toList();
         if (mine.isEmpty) continue;
         // A social need recorded from any assessment of this area belongs
-        // to it; its words show while the newest says Need.
+        // to it while the newest says Need; otherwise it has its own row,
+        // so a current one is never hidden.
         final refs = {for (final o in mine) 'Observation/${o.id?.valueString}'};
         final from = [
           for (final c in concerns)
@@ -1002,12 +1005,14 @@ final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
             ))
               c,
         ];
-        linked.addAll(from);
         final newest = mine.first;
+        final verdict = _verdict(newest)!;
+        final own = verdict == NeedVerdict.need ? from : <Condition>[];
+        linked.addAll(own);
         domains[domain] = (
-          verdict: _verdict(newest),
+          verdict: verdict,
           assessment: newest,
-          concerns: from,
+          concerns: own,
         );
       }
       return (

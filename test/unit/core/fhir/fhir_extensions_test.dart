@@ -84,6 +84,19 @@ void main() {
         }
       });
 
+      test('an end with no day includes its whole month or year', () {
+        Period ends(String end) => Period(end: FhirDateTime.fromString(end));
+        final at = DateTime(2020, 5, 31, 23);
+        expect(inPeriod(ends('2020-05'), at), isTrue);
+        expect(inPeriod(ends('2020-04'), at), isFalse);
+        expect(inPeriod(ends('2020'), DateTime(2020, 12, 31, 23)), isTrue);
+        expect(inPeriod(ends('2019'), DateTime(2020)), isFalse);
+        expect(
+          inPeriod(ends('2020-05-31T22:00:00Z'), DateTime.utc(2020, 5, 31, 23)),
+          isFalse,
+        );
+      });
+
       test('is null when no names, and the screen says unknown', () {
         final patient = Patient();
         expect(patient.displayName, isNull);

@@ -311,18 +311,14 @@ class _Needs extends StatelessWidget {
   }
 
   /// What to read beside the verdict: the clinician's words; else, for a
-  /// need, the social need recorded from it; with no verdict, why not.
+  /// need, the social need recorded from it.
   static String _said(AppLocalizations l, SocialNeed n) {
     final a = n.assessment;
     final words = [
       for (final note in a.note ?? <Annotation>[]) note.text.valueString ?? '',
     ].where((s) => s.isNotEmpty);
     if (words.isNotEmpty) return words.join('; ');
-    if (n.verdict == NeedVerdict.need) {
-      return n.concerns.map((c) => c.code?.display ?? '').join('; ');
-    }
-    if (n.verdict == null) return a.dataAbsentReason?.display ?? '';
-    return '';
+    return n.concerns.map((c) => c.code?.display ?? '').join('; ');
   }
 }
 
