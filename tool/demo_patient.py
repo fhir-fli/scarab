@@ -74,6 +74,23 @@ patient = rec(
     name=[{'use': 'official', 'family': P('Ramírez'), 'given': [P('Jefferson')]}],
     gender=P('male', 'Sex <strong>male</strong>'),
     birthDate=P('1982-03-11', 'DOB <strong>1982-03-11</strong>'),
+    # Demographics (the prototype's DEM). "Spanish; speaks some English":
+    # Spanish preferred, English also spoken; R4 has no element for how
+    # well, so "some" is not recorded.
+    telecom=[{'system': 'phone', 'value': P('+504 9812 4471', "['phone','Phone','+504 9812 4471']")}],
+    address=[{'text': P('Barrio La Ceiba, house 14')}],
+    communication=[
+        {'language': {'coding': [{'system': 'urn:ietf:bcp:47', 'code': 'es', 'display': 'Spanish'}],
+                      'text': P('Spanish', "'Spanish; speaks some English'")},
+         'preferred': True},
+        {'language': {'coding': [{'system': 'urn:ietf:bcp:47', 'code': 'en', 'display': 'English'}],
+                      'text': 'English'}}],
+    contact=[{
+        'relationship': [{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/v3-RoleCode',
+                                      'code': 'WIFE', 'display': 'wife'}],
+                          'text': P('wife', 'Lucía Ramírez, wife,')}],
+        'name': {'family': 'Ramírez', 'given': ['Lucía']},
+        'telecom': [{'system': 'phone', 'value': P('+504 9812 4470', 'wife, +504 9812 4470')}]}],
 )
 
 # Arrival: the Dec 6 emergency note, "Arrived 08:05 by private car".
@@ -381,7 +398,57 @@ for m in MEDS:
             context=ENC, effectiveDateTime=when(m['last']), request=ref('MedicationRequest', key),
             dosage={'route': d['route'], 'dose': d['doseAndRate'][0]['doseQuantity']}))
 
-RECORDS = [patient, stay, *conditions, *allergies, *vitals, *family, *socials, *medicines]
+# Social needs (the prototype's SN): the clinician's call on each area,
+# one SDOHCC Observation Assessment each (HL7 SDOH Clinical Care 2.3.0,
+# as its TransportTooExpensive example): US Core category sdoh and the
+# area's SDOH category, a SNOMED CT finding, true for a need and false for
+# none, the clinician's words in a note. The prototype names no clinician,
+# so no performer. The transportation need in its own words as a health
+# concern pointing at the assessment. Food, utilities and safety were not
+# assessed: no record.
+SDOH = {'coding': [{'system': 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
+                    'code': 'sdoh', 'display': 'SDOH'}]}
+SDOHCC = 'http://hl7.org/fhir/us/sdoh-clinicalcare/'
+P('', "['food','Food',null,'','']")
+P('', "['utilities','Utilities',null,'','']")
+P('', "['safety','Safety',null,'','']")
+
+
+def assessed(key, area, finding, need, words, day, shown):
+    P(words, shown)
+    r = rec('Observation', key, 'bumblebee-need-assessment', status='final',
+            category=[SDOH,
+                {'coding': [{'system': SDOHCC + 'CodeSystem/SDOHCC-CodeSystemTemporaryCodes',
+                             'code': area[0], 'display': area[1]}]}],
+            code={'coding': [{'system': SCT, 'code': finding[0], 'display': finding[1]}]},
+            subject=PT, effectiveDateTime=f'2026-12-{day:02d}',
+            valueBoolean=need, note=[{'text': words}])
+    r['meta']['profile'].append(SDOHCC + 'StructureDefinition/SDOHCC-ObservationAssessment')
+    return r
+
+
+needs = [
+    assessed('sn-living', ('housing-instability', 'Housing Instability'),
+             ('1156191002', 'Housing instability'), False, 'Has a steady place to live', 6,
+             "['living','Living situation','no','Has a steady place to live','Dec 6']"),
+    assessed('sn-transport', ('transportation-insecurity', 'Transportation Insecurity'),
+             ('713458007', 'Lack of access to transportation'), True,
+             'No way home from the hospital; lives 2 hours away', 7,
+             "['transport','Transportation','need','No way home from the hospital; lives 2 hours away','Dec 7']"),
+    rec('Condition', 'sn-transport-need', 'bumblebee-social-need',
+        clinicalStatus=status('active'),
+        verificationStatus={'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/condition-ver-status',
+                                        'code': 'confirmed'}]},
+        category=[{'coding': [{'system': 'http://hl7.org/fhir/us/core/CodeSystem/condition-category',
+                               'code': 'health-concern', 'display': 'Health Concern'}]}, SDOH],
+        code={'coding': [{'system': SCT, 'code': '713458007',
+                          'display': 'Lack of access to transportation'}],
+              'text': 'No way home from the hospital; lives 2 hours away'},
+        subject=PT, recordedDate='2026-12-07',
+        evidence=[{'detail': [ref('Observation', 'sn-transport')]}]),
+]
+
+RECORDS = [patient, stay, *conditions, *allergies, *vitals, *family, *socials, *needs, *medicines]
 
 
 def vitals_table(html):

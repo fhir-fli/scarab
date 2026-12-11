@@ -166,6 +166,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
       NotesRoute.name => ChartSection.notes,
       ProceduresRoute.name => ChartSection.procedures,
       OrdersRoute.name => ChartSection.orders,
+      DemographicsRoute.name => ChartSection.demographics,
       _ => ChartSection.values.asNameMap()[current.params.optString('section')],
     };
     final patient = ref.read(chartPatientProvider(widget.patientId)).value;
@@ -193,6 +194,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           ChartSection.notes => NotesRoute(noteId: note),
           ChartSection.procedures => ProceduresRoute(),
           ChartSection.orders => OrdersRoute(),
+          ChartSection.demographics => DemographicsRoute(),
           _ => NotBuiltRoute(section: s.name),
         },
       ),

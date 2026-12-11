@@ -27,10 +27,12 @@ void main() {
     expect(patient.name!.single.family!.valueString, 'Ramírez');
     expect(patient.id!.valueString, patientId);
     expect(await count(store, 'Encounter'), 1);
-    expect(await count(store, 'Condition'), 5);
+    // 5 problems and the transportation need.
+    expect(await count(store, 'Condition'), 6);
     expect(await count(store, 'AllergyIntolerance'), 2);
-    // 28 vitals and pain scores, 4 social history answers.
-    expect(await count(store, 'Observation'), 32);
+    // 28 vitals and pain scores, 4 social history answers, 3 social needs
+    // screening answers.
+    expect(await count(store, 'Observation'), 34);
     expect(await count(store, 'FamilyMemberHistory'), 2);
     // The prototype's 7 medicines: 7 orders, 2 home records, 4 last doses.
     expect(await count(store, 'MedicationRequest'), 7);
@@ -91,7 +93,7 @@ void main() {
     await loadDemoPatient(store, json);
 
     expect(await count(store, 'Patient'), 1);
-    expect(await count(store, 'Observation'), 32);
+    expect(await count(store, 'Observation'), 34);
     final patient = await store.read(resourceType: 'Patient', id: patientId);
     expect(patient!.meta!.versionId!.valueString, '1');
   });

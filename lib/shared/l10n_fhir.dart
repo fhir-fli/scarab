@@ -14,6 +14,41 @@ extension L10nFhir on AppLocalizations {
   }
 }
 
+const _genderIdentity =
+    'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity';
+const _usCoreGenderIdentity =
+    'http://hl7.org/fhir/us/core/StructureDefinition/us-core-genderIdentity';
+
+/// The gender identity the patient gave, as written, or null when none is
+/// recorded: the core extension (its value in a `value` part) or US
+/// Core's (its value on the extension, as US Core 6.1.0's
+/// Patient-example.json writes it).
+String? genderIdentity(Patient p) {
+  String? words(DataType? v) => v is CodeableConcept
+      ? v.text?.valueString ?? v.coding?.firstOrNull?.display?.valueString
+      : null;
+  for (final e in p.extension_ ?? <FhirExtension>[]) {
+    if (e.url.valueString == _usCoreGenderIdentity) {
+      if (words(e.valueX) case final w?) return w;
+    }
+    if (e.url.valueString != _genderIdentity) continue;
+    final parts = e.extension_ ?? <FhirExtension>[];
+    // One whose period is over is not their gender identity now.
+    final when = parts
+        .where((x) => x.url.valueString == 'period')
+        .map((x) => x.valueX)
+        .whereType<Period>()
+        .firstOrNull;
+    if (!inPeriod(when)) continue;
+    for (final part in parts) {
+      if (part.url.valueString == 'value') {
+        if (words(part.valueX) case final w?) return w;
+      }
+    }
+  }
+  return null;
+}
+
 /// The Condition clinical-status code, or null when none is recorded.
 String? clinicalStatusCode(Condition c) =>
     c.clinicalStatus?.coding?.firstOrNull?.code?.valueString;

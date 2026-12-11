@@ -114,22 +114,7 @@ class _Groups extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final muted = chartMuted(context);
-    // A time as precise as it was written: day and time, in this device's
-    // time zone; a day; a month; a year. No time is made up for a date.
-    String at(FhirDateTime? t) {
-      final time = t?.valueDateTime;
-      final written = t?.valueString ?? '';
-      if (time == null) return '';
-      final f = l.formatLocale;
-      return switch (written.length) {
-        > 10 =>
-          '${DateFormat.MMMd(f).format(time.toLocal())} '
-              '${DateFormat.Hm(f).format(time.toLocal())}',
-        10 => DateFormat.MMMd(f).format(time),
-        7 => DateFormat.yMMM(f).format(time),
-        _ => DateFormat.y(f).format(time),
-      };
-    }
+    String at(FhirDateTime? t) => writtenTime(l, t);
 
     String words(List<String?> parts, String sep) =>
         parts.nonNulls.where((s) => s.isNotEmpty).join(sep);
