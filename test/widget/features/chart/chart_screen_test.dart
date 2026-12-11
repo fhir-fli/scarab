@@ -196,6 +196,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // A second of frames with real time between them, so the store's reads
+  // finish: pumpAndSettle can wait forever on a page still loading (it hung
+  // for 10 minutes on GitHub's runner, 2026-12-10).
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   group('the phone banner and bar (the-tinkering visit-v48)', () {
     Rect rect(Finder f) => f.evaluate().isEmpty
         ? fail('not found: $f')
@@ -243,7 +255,7 @@ void main() {
       await open(tester, 390, height: 844);
       expect(find.byType(Drawer), findsNothing);
       await tester.tap(find.text(l.chartMenu));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(Drawer), findsOneWidget);
       await tester.tap(
         find.descendant(
@@ -251,7 +263,7 @@ void main() {
           matching: find.text(l.menuDemographics),
         ),
       );
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(Drawer), findsNothing);
       expect(find.byType(NotBuiltScreen), findsOneWidget);
     });
@@ -261,18 +273,18 @@ void main() {
       await open(tester, 390, height: 844);
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
       await tester.tap(find.text(l.writeNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsOne);
       expect(find.text(l.hideNote), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Slept better.');
 
       await tester.tap(find.text(l.hideNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
       expect(find.text(l.hideNote), findsNothing);
 
       await tester.tap(find.text(l.writeNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.text('Slept better.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -280,14 +292,14 @@ void main() {
     testWidgets('the note reopens on the part it was left on', (tester) async {
       await open(tester, 390, height: 844);
       await tester.tap(find.text(l.writeNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       await tester.tap(find.widgetWithText(Tab, l.tabExam));
-      await tester.pumpAndSettle();
+      await settle(tester);
       await tester.enterText(find.byType(TextField), 'Chest clear.');
       await tester.tap(find.text(l.hideNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       await tester.tap(find.text(l.writeNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.text('Chest clear.'), findsOneWidget);
     });
 
@@ -310,7 +322,7 @@ void main() {
         isSemantics(isExpanded: false, hasExpandedState: true),
       );
       await tester.tap(find.text(l.writeNote));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(
         tester.getSemantics(find.text(l.hideNote)),
         isSemantics(isExpanded: true, hasExpandedState: true),
@@ -325,10 +337,10 @@ void main() {
     await open(tester, 1440);
     await tester.enterText(find.byType(TextField), 'Slept better.');
     await tester.tap(find.byTooltip(l.closeNote));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Slept better.'), findsOneWidget);
   });
 
