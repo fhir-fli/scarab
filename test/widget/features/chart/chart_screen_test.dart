@@ -300,10 +300,10 @@ void main() {
       await tester.ensureVisible(item);
       await tester.pump();
       await tester.tap(item);
-      await until(tester, find.byType(NotBuiltScreen));
+      await until(tester, find.byType(DemographicsScreen));
       await until(tester, find.byType(Drawer), gone: true);
       expect(find.byType(Drawer), findsNothing);
-      expect(find.byType(NotBuiltScreen), findsOneWidget);
+      expect(find.byType(DemographicsScreen), findsOneWidget);
     });
 
     testWidgets('Write note opens the note, Hide note hides it, and what '
