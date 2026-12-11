@@ -100,16 +100,15 @@ class _Vitals extends StatelessWidget {
       );
     }
     final hm = DateFormat.Hm(l.formatLocale);
-    final day = DateFormat.MMMd(l.formatLocale);
+    final day = clinicalDay(l);
     final last = times.length - 1;
     final line = BorderSide(color: scheme.outlineVariant);
 
-    // The date shows where the day changes: the times alone would read as
-    // one day.
+    // Every column carries its day: the table scrolls sideways, so the
+    // column where the day changed may be out of sight.
     String head(int i) {
       final t = times[i].toLocal();
-      final newDay = i == 0 || !DateUtils.isSameDay(t, times[i - 1].toLocal());
-      return newDay ? '${day.format(t)}\n${hm.format(t)}' : hm.format(t);
+      return '${day.format(t)}\n${hm.format(t)}';
     }
 
     Widget cell(

@@ -122,6 +122,9 @@ void main() {
       expect(find.text('Left rib fractures 7–9, fall from roof'), findsOne);
       expect(find.text('Hypertension'), findsOneWidget);
       expect(find.text(l.problemSince('about 2018')), findsOneWidget);
+      // A problem's start says its year, this year's too.
+      expect(find.text(at('2026-12-06T07:30:00-06:00')), findsOneWidget);
+      expect(find.text(at('2026-12-06T08:35:00-06:00')), findsOneWidget);
       expect(find.text('Left wrist fracture'), findsNothing);
       // Each problem under its own group.
       double y(String text) => tester.getTopLeft(find.text(text)).dy;
@@ -158,6 +161,22 @@ void main() {
         expect(find.text(cell), findsOneWidget, reason: cell);
       }
       expect(find.text('97 O₂'), findsOneWidget);
+      // Every column of the vitals says its day with its year: the table
+      // scrolls sideways, so the column where the day changed can be out
+      // of sight.
+      final heads = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .where((t) => RegExp(r'^(\S.*\n)?\d\d:\d\d$').hasMatch(t))
+          .toList();
+      expect(heads, isNotEmpty);
+      for (final h in heads) {
+        expect(
+          h,
+          matches(RegExp(r'^[A-Z][a-z]{2} \d{1,2}, 2026\n')),
+          reason: h,
+        );
+      }
 
       // The note pane is open where it fits beside the chart.
       expect(
@@ -461,7 +480,7 @@ void main() {
       String at(String t) {
         final d = DateTime.parse(t).toLocal();
         return [
-          DateFormat.MMMd('en').format(d),
+          DateFormat.yMMMd('en').format(d),
           DateFormat.Hm('en').format(d),
         ].join(' ');
       }
@@ -506,7 +525,7 @@ void main() {
         '2026-12-07T09:00:00-06:00',
         '2026-12-08T22:00:00-06:00',
       ]) {
-        final d = DateFormat.MMMd('en').format(DateTime.parse(t).toLocal());
+        final d = DateFormat.yMMMd('en').format(DateTime.parse(t).toLocal());
         starts[d] = (starts[d] ?? 0) + 1;
       }
       for (final MapEntry(:key, :value) in starts.entries) {
@@ -698,7 +717,7 @@ void main() {
     String at(String t) {
       final d = DateTime.parse(t).toLocal();
       return [
-        DateFormat.MMMd('en').format(d),
+        DateFormat.yMMMd('en').format(d),
         DateFormat.Hm('en').format(d),
       ].join(' ');
     }
@@ -786,7 +805,7 @@ void main() {
         expect(rows[i], findsWidgets, reason: n.type);
         expect(find.text(n.author), findsWidgets);
         // Its day's band above it.
-        final day = find.text(DateFormat.MMMd('en').format(n.at));
+        final day = find.text(DateFormat.yMMMd('en').format(n.at));
         expect(day, findsOneWidget);
         expect(y(day), lessThan(y(rows[i])));
         if (i > 0 && demoNotes[i - 1].at.day == n.at.day) {
@@ -808,7 +827,7 @@ void main() {
       final hm = DateFormat.Hm('en').format(oldest.at);
       expect(
         find.text(
-          '${oldest.author} · ${DateFormat.MMMd('en').format(oldest.at)}, $hm',
+          '${oldest.author} · ${DateFormat.yMMMd('en').format(oldest.at)}, $hm',
         ),
         findsOneWidget,
       );
@@ -1031,12 +1050,12 @@ void main() {
             .dy,
     ];
     expect(ys, orderedEquals([...ys]..sort()));
-    // Days: this year's without the year, last year's with it, none.
+    // Days: every one with its year, this year's too; none.
     expect(find.text(day('2026-12-03T10:00:00Z')), findsOneWidget);
     expect(find.text('Dec 3, 2025'), findsOneWidget);
     expect(find.text(l.notesNoDate), findsOneWidget);
     // A day with no time shows no time; its heading is that day.
-    expect(find.text(day('2026-12-02')), findsOneWidget);
+    expect(find.text('Dec 2, 2026'), findsOneWidget);
     // Not yet signed, said beside the type.
     expect(
       find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
@@ -1083,7 +1102,7 @@ void main() {
     final drafted = DateTime.parse('2026-12-04T11:00:00Z').toLocal();
     expect(
       find.text(
-        'Author · ${DateFormat.MMMd('en').format(drafted)}, '
+        'Author · ${DateFormat.yMMMd('en').format(drafted)}, '
         '${DateFormat.Hm('en').format(drafted)} · ${l.notesPreliminary}',
       ),
       findsOneWidget,
@@ -1180,9 +1199,7 @@ void main() {
       await open(tester, width, page: 'procedures', height: 1200);
       String time(String t) {
         final at = DateTime.parse(t).toLocal();
-        final day = at.year == DateTime.now().year
-            ? DateFormat.MMMd('en').format(at)
-            : DateFormat.yMMMd('en').format(at);
+        final day = DateFormat.yMMMd('en').format(at);
         return '$day, ${DateFormat.Hm('en').format(at)}';
       }
 
@@ -1482,7 +1499,7 @@ void main() {
     );
     String day(String t) {
       final at = DateTime.parse(t).toLocal();
-      return '${DateFormat.MMMd('en').format(at)}, '
+      return '${DateFormat.yMMMd('en').format(at)}, '
           '${DateFormat.Hm('en').format(at)}';
     }
 
@@ -1729,15 +1746,13 @@ void main() {
           '$osei, ${at('2026-12-06T11:00:00-06:00')}',
         ),
       ];
-      final cbcDue = DateTime.parse('2026-12-08T16:00:00-06:00').toLocal();
-      final xrayDue = DateTime.parse('2026-12-08T14:00:00-06:00').toLocal();
       final tests = [
         (
           'CBC',
           '',
           l.ordWhen('due', at('2026-12-08T16:00:00-06:00')),
           '${l.ordStatus('ordered')} — '
-              '${l.ordDueAt(DateFormat.Hm('en').format(cbcDue))}',
+              '${l.ordDueAt(at('2026-12-08T16:00:00-06:00'))}',
           '',
         ),
         (
@@ -1745,7 +1760,7 @@ void main() {
           '',
           l.ordWhen('due', at('2026-12-08T14:00:00-06:00')),
           '${l.ordStatus('ordered')} — '
-              '${l.ordDueAt(DateFormat.Hm('en').format(xrayDue))}',
+              '${l.ordDueAt(at('2026-12-08T14:00:00-06:00'))}',
           '$osei, ${at('2026-12-08T07:40:00-06:00')}',
         ),
         (
@@ -1935,7 +1950,7 @@ void main() {
     );
   });
 
-  test('a date in another year says the year', () async {
+  test("a date says its year, this year's too", () async {
     await initializeDateFormatting();
     final f = l.formatLocale;
     final now = DateTime.now();
@@ -1951,14 +1966,30 @@ void main() {
       '${DateFormat.yMMMd(f).format(at.toLocal())} '
       '${DateFormat.Hm(f).format(at.toLocal())}',
     );
+    // This year's day says its year too.
     expect(
       writtenTime(l, FhirDateTime.fromString(day(thisYear))),
-      DateFormat.MMMd(f).format(thisYear),
+      'Jan 15, ${now.year}',
     );
     expect(
       writtenTime(l, FhirDateTime.fromString(day(lastYear))),
       DateFormat.yMMMd(f).format(lastYear),
     );
+    // A problem begun today or last year says the day with its year; one
+    // begun in a month says the month and year, not the written digits.
+    Condition onset(String written) => Condition(
+      subject: Reference(reference: FhirString('Patient/p')),
+      onsetX: FhirDateTime.fromString(written),
+    );
+    final today = DateTime.now().toUtc().toIso8601String();
+    expect(
+      problemWhen(l, onset(today)),
+      '${DateFormat.yMMMd(f).format(DateTime.parse(today).toLocal())} '
+      '${DateFormat.Hm(f).format(DateTime.parse(today).toLocal())}',
+    );
+    expect(problemWhen(l, onset('2025-12-07')), 'Dec 7, 2025');
+    expect(problemWhen(l, onset('2018-03')), l.problemSince('Mar 2018'));
+    expect(problemWhen(l, onset('2018')), l.problemSince('2018'));
   });
 
   test('held and stopped orders use the Medicines words in every language', () {
@@ -2864,15 +2895,11 @@ Quantity _pct(int v) => Quantity(
   code: FhirCode('%'),
 );
 
-/// A day as the chart writes it: the year only outside this year, so
-/// these expectations hold in any year.
+/// A day as the chart writes it: always with its year (NHS CUI Date
+/// Display D+Ta-0004).
 String day(String iso) {
   final t = DateTime.parse(iso);
-  final d = iso.length > 10 ? t.toLocal() : t;
-  return (d.year == DateTime.now().year
-          ? DateFormat.MMMd('en')
-          : DateFormat.yMMMd('en'))
-      .format(d);
+  return DateFormat.yMMMd('en').format(iso.length > 10 ? t.toLocal() : t);
 }
 
 /// A time as the Orders page writes it.

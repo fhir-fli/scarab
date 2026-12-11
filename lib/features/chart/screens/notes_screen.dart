@@ -140,15 +140,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   }
 }
 
-/// The day a note belongs under, as words: "Dec 8" this year, "Dec 8,
-/// 2025" another; "Date not recorded" for none.
+/// The day a note belongs under, as words, with its year ([clinicalDay]):
+/// "Dec 8, 2026"; "Date not recorded" for none.
 String _day(AppLocalizations l, ({DateTime at, bool dayOnly})? t) {
   if (t == null) return l.notesNoDate;
-  final at = t.dayOnly ? t.at : t.at.toLocal();
-  return (at.year == DateTime.now().year
-          ? DateFormat.MMMd(l.formatLocale)
-          : DateFormat.yMMMd(l.formatLocale))
-      .format(at);
+  return clinicalDay(l).format(t.dayOnly ? t.at : t.at.toLocal());
 }
 
 /// The time of day a note was written; none when only the day is known.

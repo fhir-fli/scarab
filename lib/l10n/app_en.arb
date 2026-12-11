@@ -726,14 +726,6 @@
   "problemsTitle": "Problems",
   "problemsAcute": "Acute",
   "problemsChronic": "Chronic",
-  "problemToday": "today {time}",
-  "@problemToday": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "problemSince": "since {when}",
   "@problemSince": {
     "placeholders": {

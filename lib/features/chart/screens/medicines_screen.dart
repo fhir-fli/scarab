@@ -1,7 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
@@ -216,16 +215,10 @@ class _Table extends StatelessWidget {
         .map((d) => d.timing?.repeat?.boundsPeriod?.start?.valueDateTime)
         .nonNulls
         .firstOrNull;
-    return first == null
-        ? null
-        : DateFormat.MMMd(l.formatLocale).format(first.toLocal());
+    return first == null ? null : clinicalDay(l).format(first.toLocal());
   }
 
-  static String _when(AppLocalizations l, DateTime t) {
-    final local = t.toLocal();
-    return '${DateFormat.MMMd(l.formatLocale).format(local)} '
-        '${DateFormat.Hm(l.formatLocale).format(local)}';
-  }
+  static String _when(AppLocalizations l, DateTime t) => dayAndTime(l, t);
 }
 
 /// The medicine cell: the name in bold; then each dosage on its own line,

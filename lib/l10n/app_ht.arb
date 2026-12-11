@@ -213,7 +213,6 @@
   "problemsTitle": "Pwoblèm",
   "problemsAcute": "Egi",
   "problemsChronic": "Kwonik",
-  "problemToday": "jodi a {time}",
   "problemSince": "depi {when}",
   "vitalsTitle": "Siy vital",
   "vitalBp": "TA",
