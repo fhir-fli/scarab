@@ -276,6 +276,47 @@ void main() {
       expect(find.text('Slept better.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('the note reopens on the part it was left on', (tester) async {
+      await open(tester, 390, height: 844);
+      await tester.tap(find.text(l.writeNote));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Tab, l.tabExam));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Chest clear.');
+      await tester.tap(find.text(l.hideNote));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.writeNote));
+      await tester.pumpAndSettle();
+      expect(find.text('Chest clear.'), findsOneWidget);
+    });
+
+    testWidgets('the bar is 66 high with a line above, and says whether the '
+        'note is open', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, 390, height: 844);
+      final bar = find.ancestor(
+        of: find.byType(BottomAppBar),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(bar.first).height, 66);
+      final border =
+          (tester.widget<DecoratedBox>(bar.first).decoration as BoxDecoration)
+                  .border!
+              as Border;
+      expect(border.top.width, 2);
+      expect(
+        tester.getSemantics(find.text(l.writeNote)),
+        isSemantics(isExpanded: false, hasExpandedState: true),
+      );
+      await tester.tap(find.text(l.writeNote));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text(l.hideNote)),
+        isSemantics(isExpanded: true, hasExpandedState: true),
+      );
+      semantics.dispose();
+    });
   });
 
   testWidgets("a laptop's close button keeps what was typed too", (

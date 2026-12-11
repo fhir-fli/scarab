@@ -329,27 +329,50 @@ class _PhoneBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return BottomAppBar(
-      height: 72,
-      padding: const EdgeInsets.all(8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextButton.icon(
-              onPressed: onMenu,
-              icon: const Icon(Icons.menu),
-              label: Text(l.chartMenu),
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    // A line above, as under the banner: the bar is the chart's frame, not
+    // part of the page.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outline, width: 2)),
+      ),
+      // A border is drawn inside the box: room for it above the bar.
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: BottomAppBar(
+          height: 64,
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              Expanded(
+                // The menu is a drawer: closed whenever the bar can be seen.
+                child: MergeSemantics(
+                  child: Semantics(
+                    expanded: false,
+                    child: TextButton.icon(
+                      onPressed: onMenu,
+                      icon: const Icon(Icons.menu),
+                      label: Text(l.chartMenu),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    expanded: writing,
+                    child: FilledButton.tonalIcon(
+                      onPressed: onWrite,
+                      icon: const Icon(Icons.edit),
+                      label: Text(writing ? l.hideNote : l.writeNote),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FilledButton.tonalIcon(
-              onPressed: onWrite,
-              icon: const Icon(Icons.edit),
-              label: Text(writing ? l.hideNote : l.writeNote),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

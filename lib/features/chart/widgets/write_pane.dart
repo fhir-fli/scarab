@@ -8,6 +8,9 @@ enum _NoteType { progress, procedure, criticalCare }
 /// saving a note is a later step.
 class NoteDraft {
   _NoteType _type = _NoteType.progress;
+
+  /// The part last shown, so the note reopens where it was left.
+  int _tab = 0;
   final List<TextEditingController> _parts = List.generate(
     3,
     (_) => TextEditingController(),
@@ -33,7 +36,20 @@ class WritePane extends StatefulWidget {
   State<WritePane> createState() => _WritePaneState();
 }
 
-class _WritePaneState extends State<WritePane> {
+class _WritePaneState extends State<WritePane>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(
+    length: 3,
+    initialIndex: widget.draft._tab,
+    vsync: this,
+  )..addListener(() => widget.draft._tab = _tabs.index);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   String _name(AppLocalizations l, _NoteType t) => switch (t) {
     _NoteType.progress => l.noteProgress,
     _NoteType.procedure => l.noteProcedure,
@@ -102,39 +118,38 @@ class _WritePaneState extends State<WritePane> {
                 ),
               ],
             )
-          : DefaultTabController(
-              length: tabs.length,
-              child: Column(
-                children: [
-                  head,
-                  TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [for (final t in tabs) Tab(text: t)],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        for (final (i, t) in tabs.indexed)
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            // The tab names the box (visit-v44); a screen
-                            // reader is told it too.
-                            child: Semantics(
-                              label: t,
-                              child: TextField(
-                                controller: widget.draft._parts[i],
-                                expands: true,
-                                maxLines: null,
-                                textAlignVertical: TextAlignVertical.top,
-                              ),
+          : Column(
+              children: [
+                head,
+                TabBar(
+                  controller: _tabs,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [for (final t in tabs) Tab(text: t)],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [
+                      for (final (i, t) in tabs.indexed)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          // The tab names the box (visit-v44); a screen
+                          // reader is told it too.
+                          child: Semantics(
+                            label: t,
+                            child: TextField(
+                              controller: widget.draft._parts[i],
+                              expands: true,
+                              maxLines: null,
+                              textAlignVertical: TextAlignVertical.top,
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
