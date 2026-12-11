@@ -210,6 +210,13 @@ void main() {
 
   // Frames until [f] shows (or is gone), up to 30 s: a page opened from
   // the menu took over a second on GitHub's runner (2026-12-10).
+  List<Type> shown() => [
+    for (final e
+        in find
+            .byWidgetPredicate((w) => '${w.runtimeType}'.endsWith('Screen'))
+            .evaluate())
+      e.widget.runtimeType,
+  ];
   Future<void> until(WidgetTester tester, Finder f, {bool gone = false}) async {
     for (var i = 0; i < 300; i++) {
       if (f.evaluate().isEmpty == gone) return;
@@ -218,7 +225,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 80));
     }
-    fail('${gone ? 'Never went' : 'Never showed'}: $f');
+    fail(
+      '${gone ? 'Never went' : 'Never showed'}: $f. '
+      'Drawers: ${find.byType(Drawer).evaluate().length}; screens: '
+      '${shown()}',
+    );
   }
 
   group('the phone banner and bar (the-tinkering visit-v48)', () {
@@ -271,12 +282,15 @@ void main() {
       await until(tester, find.byType(Drawer));
       await settle(tester);
       expect(find.byType(Drawer), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(Drawer),
-          matching: find.text(l.menuDemographics),
-        ),
+      final item = find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text(l.menuDemographics),
       );
+      // As the every-screen test does: the item may be below the drawer's
+      // fold.
+      await tester.ensureVisible(item);
+      await tester.pump();
+      await tester.tap(item);
       await until(tester, find.byType(NotBuiltScreen));
       await until(tester, find.byType(Drawer), gone: true);
       expect(find.byType(Drawer), findsNothing);
