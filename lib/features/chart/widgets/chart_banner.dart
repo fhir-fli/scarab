@@ -9,12 +9,14 @@ import 'package:scarab/shared/l10n_fhir.dart';
 
 /// The patient banner (NHS CUI patient banner, visit-v44): who this is, in
 /// the facts that identify them and rarely change, and their allergies.
-/// On a phone it takes two rows: buttons and allergies, then the person.
+/// On a phone (the-tinkering visit-v48): back with the photo under it on
+/// the left; the person, then the allergy button, on the right. The menu is
+/// in the chart's bottom bar there.
 class ChartBanner extends StatelessWidget {
   const ChartBanner({
     required this.patient,
     required this.allergies,
-    required this.onMenu,
+    required this.phone,
     required this.onDemographics,
     required this.onAllAllergies,
     super.key,
@@ -23,8 +25,8 @@ class ChartBanner extends StatelessWidget {
   final Patient patient;
   final AsyncValue<List<AllergyIntolerance>> allergies;
 
-  /// Opens the menu; null where the menu is always shown.
-  final VoidCallback? onMenu;
+  /// The phone layout.
+  final bool phone;
   final VoidCallback onDemographics;
   final VoidCallback onAllAllergies;
 
@@ -98,7 +100,7 @@ class ChartBanner extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: onMenu == null
+        child: !phone
             ? Row(
                 children: [
                   back,
@@ -109,34 +111,22 @@ class ChartBanner extends StatelessWidget {
                   Flexible(child: allergy),
                 ],
               )
-            : Column(
+            : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      back,
-                      IconButton(
-                        tooltip: l.chartMenu,
-                        onPressed: onMenu,
-                        icon: const Icon(Icons.menu),
-                      ),
-                      // Never cut short: in a long language the warning
-                      // takes a second line.
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: allergy,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      photo,
-                      const SizedBox(width: 8),
-                      Expanded(child: who),
-                    ],
+                  Column(children: [back, const SizedBox(height: 6), photo]),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        who,
+                        const SizedBox(height: 6),
+                        // Never cut short: in a long language the warning
+                        // takes a second line.
+                        allergy,
+                      ],
+                    ),
                   ),
                 ],
               ),

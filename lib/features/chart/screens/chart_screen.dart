@@ -124,6 +124,9 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// beside the chart.
   bool? _writing;
 
+  /// What was typed in the note, kept while the pane is hidden.
+  final _draft = NoteDraft();
+
   @override
   void initState() {
     super.initState();
@@ -140,6 +143,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   void dispose() {
     _pages?.removeListener(_follow);
     _log.chartClosed(widget.patientId);
+    _draft.dispose();
     super.dispose();
   }
 
@@ -218,7 +222,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         final banner = ChartBanner(
           patient: p,
           allergies: ref.watch(allergiesProvider(widget.patientId)),
-          onMenu: phone ? () => _scaffold.currentState?.openDrawer() : null,
+          phone: phone,
           onDemographics: () => _go(ChartSection.demographics),
           onAllAllergies: () => _go(ChartSection.allergies),
         );
@@ -236,6 +240,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         }
         final pane = WritePane(
           key: _paneKey,
+          draft: _draft,
           onClose: () => setState(() => _writing = false),
         );
         final menu = _Menu(
@@ -286,7 +291,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
               ],
             ),
           ),
-          floatingActionButton: writing
+          // Phones (visit-v48): the menu and the note are in a bar along
+          // the bottom, in reach of the thumb; back stays at the top.
+          bottomNavigationBar: phone
+              ? _PhoneBar(
+                  writing: writing,
+                  onMenu: () => _scaffold.currentState?.openDrawer(),
+                  onWrite: () => setState(() => _writing = !writing),
+                )
+              : null,
+          floatingActionButton: writing || phone
               ? null
               : FloatingActionButton.extended(
                   onPressed: () => setState(() => _writing = true),
@@ -295,6 +309,73 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                 ),
         );
       },
+    );
+  }
+}
+
+/// The phone's bottom bar: "Menu" opens the chart menu; "Write note" opens
+/// the note and reads "Hide note" while it is open (what was typed is
+/// kept). Icon and word on both: an unlabelled menu icon is used less
+/// (the-tinkering EVIDENCE Q.7).
+class _PhoneBar extends StatelessWidget {
+  const _PhoneBar({
+    required this.writing,
+    required this.onMenu,
+    required this.onWrite,
+  });
+
+  final bool writing;
+  final VoidCallback onMenu;
+  final VoidCallback onWrite;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    // A line above, as under the banner: the bar is the chart's frame, not
+    // part of the page.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outline, width: 2)),
+      ),
+      // A border is drawn inside the box: room for it above the bar.
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: BottomAppBar(
+          height: 64,
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              Expanded(
+                // The menu is a drawer: closed whenever the bar can be seen.
+                child: MergeSemantics(
+                  child: Semantics(
+                    expanded: false,
+                    child: TextButton.icon(
+                      onPressed: onMenu,
+                      icon: const Icon(Icons.menu),
+                      label: Text(l.chartMenu),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    expanded: writing,
+                    child: FilledButton.tonalIcon(
+                      onPressed: onWrite,
+                      icon: const Icon(Icons.edit),
+                      label: Text(writing ? l.hideNote : l.writeNote),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

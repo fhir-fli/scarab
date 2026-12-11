@@ -367,11 +367,11 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(ChartScreen);
   await _tap(tester, find.text(l.allergiesViewAll));
   await t.at(NotBuiltScreen);
-  final phone = find.byTooltip(l.chartMenu).evaluate().isNotEmpty;
+  final phone = find.text(l.chartMenu).evaluate().isNotEmpty;
   for (final s in ChartSection.values) {
     if (s == ChartSection.allergies || s == ChartSection.editMenu) continue;
     if (phone) {
-      await _tap(tester, find.byTooltip(l.chartMenu));
+      await _tap(tester, find.text(l.chartMenu));
       await tester.pump(const Duration(seconds: 1));
     }
     if (ChartSection.studies.index < s.index &&

@@ -205,6 +205,197 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // A second of frames with real time between them, so the store's reads
+  // finish: pumpAndSettle can wait forever on a page still loading (it hung
+  // for 10 minutes on GitHub's runner, 2026-12-10).
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  // Frames until [f] shows (or is gone), up to 30 s: a page opened from
+  // the menu took over a second on GitHub's runner (2026-12-10).
+  List<Type> shown() => [
+    for (final e
+        in find
+            .byWidgetPredicate((w) => '${w.runtimeType}'.endsWith('Screen'))
+            .evaluate())
+      e.widget.runtimeType,
+  ];
+  Future<void> until(WidgetTester tester, Finder f, {bool gone = false}) async {
+    for (var i = 0; i < 300; i++) {
+      if (f.evaluate().isEmpty == gone) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    fail(
+      '${gone ? 'Never went' : 'Never showed'}: $f. '
+      'Drawers: ${find.byType(Drawer).evaluate().length}; screens: '
+      '${shown()}',
+    );
+  }
+
+  group('the phone banner and bar (the-tinkering visit-v48)', () {
+    Rect rect(Finder f) => f.evaluate().isEmpty
+        ? fail('not found: $f')
+        : (f.evaluate().first.findRenderObject()! as RenderBox).paintBounds
+              .shift(
+                (f.evaluate().first.findRenderObject()! as RenderBox)
+                    .localToGlobal(Offset.zero),
+              );
+    Finder button(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate(
+        (w) => w is ButtonStyleButton,
+      ),
+    );
+
+    testWidgets('back over the photo; the person, then allergies, beside '
+        'them; Menu and Write note along the bottom', (tester) async {
+      await open(tester, 390, height: 844);
+      final back = rect(find.byTooltip(l.chartBack));
+      final photo = rect(find.text('JR'));
+      final name = rect(find.text('Ramírez, Jefferson'));
+      final allergy = rect(button(l.allergiesKnown(2)));
+      final menu = rect(button(l.chartMenu));
+      final write = rect(button(l.writeNote));
+
+      expect(photo.top, greaterThan(back.bottom));
+      expect((photo.center.dx - back.center.dx).abs(), lessThan(14));
+      expect(name.left, greaterThan(photo.right));
+      expect(allergy.top, greaterThan(name.bottom));
+      expect(allergy.left, moreOrLessEquals(name.left, epsilon: 1));
+      // The bar is the last thing on the screen, Menu then Write note.
+      expect(menu.top, greaterThan(allergy.bottom));
+      expect(menu.bottom, greaterThan(844 - 80));
+      expect(write.top, moreOrLessEquals(menu.top, epsilon: 1));
+      expect(write.left, greaterThan(menu.right));
+      // No menu button in the banner, no floating button over the chart.
+      expect(find.byIcon(Icons.menu), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Menu opens the chart menu; a page from it closes it', (
+      tester,
+    ) async {
+      await open(tester, 390, height: 844);
+      expect(find.byType(Drawer), findsNothing);
+      await tester.tap(find.text(l.chartMenu));
+      await until(tester, find.byType(Drawer));
+      await settle(tester);
+      expect(find.byType(Drawer), findsOneWidget);
+      final item = find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text(l.menuDemographics),
+      );
+      // As the every-screen test does: the item may be below the drawer's
+      // fold.
+      await tester.ensureVisible(item);
+      await tester.pump();
+      await tester.tap(item);
+      await until(tester, find.byType(DemographicsScreen));
+      await until(tester, find.byType(Drawer), gone: true);
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(DemographicsScreen), findsOneWidget);
+    });
+
+    testWidgets('Write note opens the note, Hide note hides it, and what '
+        'was typed is still there when it opens again', (tester) async {
+      await open(tester, 390, height: 844);
+      expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
+      await tester.tap(find.text(l.writeNote));
+      await until(tester, find.widgetWithText(Tab, l.tabIntervalHistory));
+      expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsOne);
+      expect(find.text(l.hideNote), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Slept better.');
+
+      await tester.tap(find.text(l.hideNote));
+      await until(
+        tester,
+        find.widgetWithText(Tab, l.tabIntervalHistory),
+        gone: true,
+      );
+      expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsNothing);
+      expect(find.text(l.hideNote), findsNothing);
+
+      await tester.tap(find.text(l.writeNote));
+      await until(tester, find.text('Slept better.'));
+      expect(find.text('Slept better.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the note reopens on the part it was left on', (tester) async {
+      await open(tester, 390, height: 844);
+      await tester.tap(find.text(l.writeNote));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(Tab, l.tabExam));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Chest clear.');
+      await tester.tap(find.text(l.hideNote));
+      await settle(tester);
+      await tester.tap(find.text(l.writeNote));
+      await settle(tester);
+      expect(find.text('Chest clear.'), findsOneWidget);
+    });
+
+    testWidgets('the bar is 66 high with a line above, and says whether the '
+        'note is open', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, 390, height: 844);
+      final bar = find.ancestor(
+        of: find.byType(BottomAppBar),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getSize(bar.first).height, 66);
+      final border =
+          (tester.widget<DecoratedBox>(bar.first).decoration as BoxDecoration)
+                  .border!
+              as Border;
+      expect(border.top.width, 2);
+      expect(
+        tester.getSemantics(find.text(l.writeNote)),
+        isSemantics(isExpanded: false, hasExpandedState: true),
+      );
+      await tester.tap(find.text(l.writeNote));
+      await settle(tester);
+      expect(
+        tester.getSemantics(find.text(l.hideNote)),
+        isSemantics(isExpanded: true, hasExpandedState: true),
+      );
+      semantics.dispose();
+    });
+  });
+
+  testWidgets("a laptop's close button keeps what was typed too", (
+    tester,
+  ) async {
+    await open(tester, 1440);
+    await tester.enterText(find.byType(TextField), 'Slept better.');
+    await tester.tap(find.byTooltip(l.closeNote));
+    await settle(tester);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byType(FloatingActionButton));
+    await settle(tester);
+    expect(find.text('Slept better.'), findsOneWidget);
+  });
+
+  testWidgets('tablets keep the menu at the side and no bottom bar', (
+    tester,
+  ) async {
+    await open(tester, 820);
+    expect(find.text(l.chartMenu), findsNothing);
+    expect(find.byType(BottomAppBar), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.text(l.menuDemographics), findsOneWidget);
+  });
+
   for (final width in [390.0, 820.0, 1440.0]) {
     testWidgets('the History of the fake patient at $width', (tester) async {
       await open(tester, width, page: 'history');
