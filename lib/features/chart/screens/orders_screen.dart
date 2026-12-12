@@ -7,6 +7,7 @@ import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/chart_screen.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/features/chart/widgets/medicine_words.dart';
+import 'package:scarab/features/chart/widgets/order_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 
 /// The Orders page (the-tinkering visit-v43, visit-v44): a place to read
@@ -131,89 +132,7 @@ class _Groups extends StatelessWidget {
     _Line service(ServiceOrder o) {
       final r = o.request;
       final name = r.code?.display ?? '';
-      final test = o.group == OrderGroup.tests;
-      final status = r.status.valueString ?? '';
-      final occurrence = switch (r.occurrenceX) {
-        final FhirDateTime d => d,
-        final Period p => p.start,
-        _ => null,
-      };
-      final task = o.progress;
-      // A Task not yet acted on (requested … ready) keeps the order's
-      // word beside its own; one under way or done speaks for itself.
-      final acted =
-          task != null &&
-          !const {
-            'draft',
-            'requested',
-            'received',
-            'accepted',
-            'ready',
-          }.contains(task.status.valueString);
-      final taskWords = task?.businessStatus?.display ?? '';
-      // Only an order in force is described by where it has got to; a held,
-      // stopped, replaced or finished one by its own status first. R4
-      // request-status on-hold, verbatim (CodeSystem-request-status.json
-      // 4.0.1, read 2026-12-10): "The request (and any implicit
-      // authorization to act) has been temporarily withdrawn but is expected
-      // to resume in the future."
-      final live = status == 'active';
-      final word = switch (status) {
-        'active' => l.ordStatus(switch (o.group) {
-          OrderGroup.tests => 'ordered',
-          OrderGroup.referrals => 'requested',
-          OrderGroup.care => 'active',
-        }),
-        'on-hold' => l.ordStatus('onhold'),
-        'revoked' when o.replacedBy != null => l.ordReplacedAt(
-          at(o.replacedBy!.authoredOn),
-        ),
-        'revoked' => switch (r.occurrencePeriod?.end) {
-          final end? when end.valueDateTime != null => l.ordStoppedAt(at(end)),
-          _ => l.ordStatus('stopped'),
-        },
-        'completed' => l.ordStatus('completed'),
-        _ => l.ordStatus('unknown'),
-      };
-      final dueAt = occurrence?.valueDateTime;
-      final due =
-          test &&
-              status == 'active' &&
-              task == null &&
-              dueAt != null &&
-              (occurrence?.valueString?.length ?? 0) > 10
-          ? l.ordDueAt(dayAndTime(l, dueAt))
-          : null;
-      final sep = test ? ' — ' : ' · ';
-      // Where the work stands with no words for it: completed, under way,
-      // paused (R4 task-status on-hold, verbatim, CodeSystem-task-status.json
-      // 4.0.1, read 2026-12-10: "The task has been started but work has been
-      // paused."); else the order's own word.
-      final taskWord = switch (task?.status.valueString) {
-        'completed' => l.ordStatus('completed'),
-        'in-progress' => l.ordStatus('inprogress'),
-        'on-hold' => l.ordStatus('onhold'),
-        _ => word,
-      };
-      final statusText = switch ((live, acted)) {
-        (true, true) when taskWords.isNotEmpty => taskWords,
-        (true, true) => taskWord,
-        (true, false) => words([word, taskWords, due], sep),
-        _ when status == 'on-hold' => words([word, taskWords], sep),
-        _ => word,
-      };
-      // When: taken or done for a test under way; due for one waiting;
-      // else from when it starts, or was written.
-      final done = task?.executionPeriod?.start;
-      final start = occurrence ?? r.authoredOn;
-      final (label, shown) = switch (done) {
-        final t? when test && t.valueDateTime != null => (
-          task!.status.valueString == 'completed' ? 'done' : 'taken',
-          t,
-        ),
-        _ when test && occurrence != null => ('due', occurrence),
-        _ => ('from', start),
-      };
+      final said = serviceWords(l, o);
       final who = r.requester?.display?.valueString;
       final on = r.authoredOn;
       return _Line(
@@ -223,9 +142,9 @@ class _Groups extends StatelessWidget {
         detail: words([
           for (final d in r.orderDetail ?? <CodeableConcept>[]) d.display,
         ], '; '),
-        when: at(shown).isEmpty ? '' : l.ordWhen(label, at(shown)),
-        at: shown?.valueDateTime,
-        status: statusText,
+        when: said.when,
+        at: said.shown?.valueDateTime,
+        status: said.status,
         by: by(who, on),
       );
     }

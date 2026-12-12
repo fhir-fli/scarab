@@ -670,7 +670,7 @@
     }
   },
   "chartBack": "Back to patients",
-  "chartMenu": "Menu",
+  "chartMenu": "Chart menu",
   "bannerDob": "DOB",
   "bannerAge": "{years} y",
   "@bannerAge": {
@@ -1198,5 +1198,135 @@
   "demName": "Name",
   "@demName": {
     "description": "A name recorded only as written, not in parts."
+  },
+  "studiesNone": "No results recorded.",
+  "studiesOther": "Other reports",
+  "studiesPending": "Pending",
+  "labGroup": "{group, select, bmp{BMP} mgPhos{Mg / Phos} cbc{CBC} inflammatory{Inflammatory} venousGas{Blood gas, venous} other{Other tests}}",
+  "@labGroup": {
+    "description": "A group of the lab table, in the fixed order of the-tinkering PRINCIPLES P19.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "labTest": "Test",
+  "labRange": "Range",
+  "labIndices": "{shown, select, true{Hide red cell indices} other{Show red cell indices}}",
+  "@labIndices": {
+    "description": "The button behind which the red cell indices (MCV, MCH, MCHC, RDW) sit (P14).",
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      }
+    }
+  },
+  "labHiddenOut": "{count, plural, =1{1 out of range} other{{count} out of range}}",
+  "@labHiddenOut": {
+    "description": "How many hidden tests have a value outside the range (P20).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labKey": "{critical, select, true{Tinted: outside the reference range. Red: a critical value.} other{Tinted: outside the reference range. Red is kept for a critical value; none here.}}",
+  "@labKey": {
+    "placeholders": {
+      "critical": {
+        "type": "String"
+      }
+    }
+  },
+  "labCellFlag": "{flag, select, critical{{value}, critical, range {range}} other{{value}, outside range {range}}}",
+  "@labCellFlag": {
+    "description": "What a screen reader says for a marked lab value.",
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "labNoValue": "no value",
+  "@labNoValue": {
+    "description": "A lab result with no value and no reason given."
+  },
+  "studyStatus": "{status, select, final{Final} preliminary{Preliminary} amended{Amended} corrected{Corrected} appended{Appended} registered{Registered} partial{Partial} other{Status unknown}}",
+  "@studyStatus": {
+    "description": "A report's status (diagnostic-report-status).",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "studyIssued": "{status} {time}",
+  "@studyIssued": {
+    "description": "A report's status and when that version was released: Final 08:10.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "studyMachineRead": "{status} · machine read",
+  "@studyMachineRead": {
+    "description": "A report read only by a machine (an ECG's own reading).",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "studyAttached": "Report attached as {type}; not shown here.",
+  "@studyAttached": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "studyResultLine": "{name}: {value}",
+  "@studyResultLine": {
+    "description": "One result of a report that has no report text: the test and its value as written.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "labStatusNote": "{status, select, preliminary{preliminary} amended{amended} corrected{corrected} unknown{status unknown} other{{status}}}",
+  "@labStatusNote": {
+    "description": "Beside a lab value that is not final (observation-status).",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "labNoTime": "Time not recorded",
+  "@labNoTime": {
+    "description": "Head of the lab table column for results with no time taken recorded."
+  },
+  "studyUnreadable": "Report ({type}) could not be read here; it is in the record.",
+  "@studyUnreadable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
   }
 }

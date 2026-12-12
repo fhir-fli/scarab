@@ -20,6 +20,7 @@ import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
+import 'package:scarab/features/chart/screens/studies_screen.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -92,6 +93,7 @@ void main() {
               'orders': OrdersScreen,
               'demographics': DemographicsScreen,
             }[page.split('?').first] ??
+            (page.startsWith('studies/') ? StudiesScreen : null) ??
             NotBuiltScreen,
       ),
       findsOneWidget,
@@ -208,18 +210,23 @@ void main() {
     await open(tester, 1440);
     await tester.enterText(find.byType(TextField), 'Slept better.');
     await tester.tap(find.text(l.menuStudies));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(
       find.descendant(
-        of: find.byType(NotBuiltScreen),
+        of: find.byType(StudiesScreen),
         matching: find.text(l.menuStudies),
       ),
       findsOneWidget,
     );
 
     tester.view.physicalSize = const Size(820, 900) * 2;
-    await tester.pumpAndSettle();
-    expect(find.byType(NotBuiltScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(StudiesScreen), findsOneWidget);
     expect(find.text('Slept better.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1353,21 +1360,29 @@ void main() {
     );
     final pages = [
       for (final r in chart.children!)
-        if (!r.path.startsWith(':')) r.path,
+        if (!r.path.startsWith(':')) r.path.replaceAll(':section', 'studies'),
     ];
 
     test('the route table has the chart pages built so far', () {
-      expect(pages, hasLength(7));
+      expect(pages, hasLength(8));
       expect(pages, contains('demographics'));
+      expect(pages, contains('studies/studies'));
     });
 
-    for (final page in [...pages, 'labs', 'no-such-page']) {
+    // A Studies group is logged by its name (imaging), as the menu names
+    // it.
+    for (final page in [
+      ...pages,
+      'studies/imaging',
+      'labs',
+      'no-such-page',
+    ]) {
       testWidgets('opening $page logs it shown once, naming the patient', (
         tester,
       ) async {
         await open(tester, 1440, page: page);
         expect(log.calls, [
-          'shown $id $page',
+          'shown $id ${page.split('/').last}',
         ]);
         expect(log.patients.single.name, 'Ramírez, Jefferson');
       });
@@ -2147,12 +2162,18 @@ void main() {
   testWidgets('Results in Studies opens Studies', (tester) async {
     await open(tester, 1440, page: 'orders', height: 3600);
     await tester.tap(find.text(l.ordResultsInStudies));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    // Studies reads the store, which runs outside the fake clock; the
+    // page change runs on it.
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.byType(OrdersScreen), findsNothing);
     expect(
       find.descendant(
-        of: find.byType(NotBuiltScreen),
+        of: find.byType(StudiesScreen),
         matching: find.text(l.menuStudies),
       ),
       findsOneWidget,

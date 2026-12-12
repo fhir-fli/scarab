@@ -195,6 +195,12 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           ChartSection.procedures => ProceduresRoute(),
           ChartSection.orders => OrdersRoute(),
           ChartSection.demographics => DemographicsRoute(),
+          ChartSection.studies ||
+          ChartSection.labs ||
+          ChartSection.micro ||
+          ChartSection.path ||
+          ChartSection.imaging ||
+          ChartSection.tracings => StudiesRoute(section: s.name),
           _ => NotBuiltRoute(section: s.name),
         },
       ),
