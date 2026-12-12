@@ -10820,7 +10820,7 @@
     "id": "32fce911-2507-5b8f-bd3f-570beb093616",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -10903,7 +10903,7 @@
     "id": "05c321a6-b250-56bc-b1eb-94ae92e5cddd",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -10986,7 +10986,7 @@
     "id": "770b06f8-00cc-5e5e-9d22-d4450652e5a4",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11069,7 +11069,7 @@
     "id": "b5cf370c-87c9-5f48-a6a3-eb1b943eb8b0",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11131,7 +11131,7 @@
     "id": "f9a4f13a-80e4-5462-9f29-9523e2e51ba4",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11193,7 +11193,7 @@
     "id": "bf16e03c-e177-547e-b3b8-bb76a9750e3b",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11255,7 +11255,7 @@
     "id": "d217d3e4-2b19-5ad9-8daa-a480e66e1cf5",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11338,7 +11338,7 @@
     "id": "a70d4459-bf0c-5fbe-b0a1-145b51fd7b34",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11409,7 +11409,7 @@
     "id": "fc460487-20d5-5828-9c26-659d42274bf7",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11492,7 +11492,7 @@
     "id": "aa45186d-cc8b-508c-bcda-54a3c29ce7bb",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11575,7 +11575,7 @@
     "id": "e5df3425-49e7-5257-88f0-a1845695ebee",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11637,7 +11637,7 @@
     "id": "2c4655ab-e28e-549c-b362-1be7bcf40acd",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11699,7 +11699,7 @@
     "id": "68a0a7e4-69aa-5b67-ade3-2a7dfc96e309",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-panel"
      ],
      "security": [
       {
@@ -11767,7 +11767,7 @@
     "id": "bfcce5b7-6d6e-5e79-9637-69cca69294b1",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-read"
      ],
      "security": [
       {
@@ -11832,7 +11832,7 @@
     "id": "58ba70b8-2170-527b-9928-7916cc0743a0",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-read"
      ],
      "security": [
       {
@@ -11897,7 +11897,7 @@
     "id": "d15f0176-8235-5f16-bc10-4eb8aa0c5d02",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-read"
      ],
      "security": [
       {
@@ -11962,7 +11962,7 @@
     "id": "e347c5cd-f6a4-52eb-ade9-cb5bad3ba3af",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-read"
      ],
      "security": [
       {
@@ -12027,7 +12027,7 @@
     "id": "d01cac3d-dffc-50ae-bd50-211c1eea034b",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-report-finding"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-finding"
      ],
      "security": [
       {
@@ -12076,7 +12076,7 @@
     "id": "35a3abb3-eb08-5e33-ba5d-7231b78c8ddf",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-read"
      ],
      "security": [
       {

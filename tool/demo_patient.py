@@ -746,7 +746,7 @@ for panel, report_code, rows in PANELS:
                 f'labrep-{code}-{t}', (code, display))
             if rk not in lab_reports:
                 lab_reports[rk] = rec(
-                    'DiagnosticReport', rk, 'bumblebee-lab-report', status='final',
+                    'DiagnosticReport', rk, 'bumblebee-lab-panel', status='final',
                     category=LAB_REPORT_CAT,
                     code={'coding': [{'system': LOINC, 'code': rc[0], 'display': rc[1]}],
                           'text': panel if report_code else name},
@@ -792,7 +792,7 @@ for kind, items in OTHER.items():
             assert x['s'] == 'Machine read', x
             impression = f'{key}-impression'
             RECORDS.append(rec(
-                'Observation', impression, 'bumblebee-report-finding', status='preliminary',
+                'Observation', impression, 'bumblebee-study-finding', status='preliminary',
                 code={'coding': [{'system': LOINC, 'code': '18844-1', 'display': 'EKG impression Narrative'}]},
                 subject=PT, encounter=ENC, effectiveDateTime=stamp(x['t']),
                 device={'display': 'ECG machine'},
@@ -801,7 +801,7 @@ for kind, items in OTHER.items():
         if x['p'] == 'ECG, 12-lead':
             # The ECG ordered: its cardiology read is still pending.
             body['basedOn'] = [ref('ServiceRequest', f"order-test-{next(i2 for i2, y in enumerate(PENDING) if y['p'] == x['p'])}")]
-        RECORDS.append(rec('DiagnosticReport', key, 'bumblebee-study-report', **body))
+        RECORDS.append(rec('DiagnosticReport', key, 'bumblebee-study-read', **body))
 
 
 def studies_complete(html):
