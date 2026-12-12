@@ -31,8 +31,12 @@ void main() {
     expect(await count(store, 'Condition'), 6);
     expect(await count(store, 'AllergyIntolerance'), 2);
     // 28 vitals and pain scores, 4 social history answers, 3 social needs
-    // screening answers.
-    expect(await count(store, 'Observation'), 34);
+    // screening answers, the 60 lab values of the Studies table and the
+    // ECG machine's own reading.
+    expect(await count(store, 'Observation'), 95);
+    // 13 lab reports (one per panel drawn, or per test ordered alone), 4
+    // imaging reports and the ECG.
+    expect(await count(store, 'DiagnosticReport'), 18);
     expect(await count(store, 'FamilyMemberHistory'), 2);
     // The prototype's 7 medicines: 7 orders, 2 home records, 4 last doses.
     expect(await count(store, 'MedicationRequest'), 7);
@@ -93,7 +97,7 @@ void main() {
     await loadDemoPatient(store, json);
 
     expect(await count(store, 'Patient'), 1);
-    expect(await count(store, 'Observation'), 34);
+    expect(await count(store, 'Observation'), 95);
     final patient = await store.read(resourceType: 'Patient', id: patientId);
     expect(patient!.meta!.versionId!.valueString, '1');
   });
