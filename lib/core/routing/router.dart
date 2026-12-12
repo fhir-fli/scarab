@@ -25,6 +25,9 @@ class AppRouter extends RootStackRouter {
         AutoRoute(page: ProceduresRoute.page, path: 'procedures'),
         AutoRoute(page: OrdersRoute.page, path: 'orders'),
         AutoRoute(page: DemographicsRoute.page, path: 'demographics'),
+        // Studies, or one of its groups: studies, labs, micro, path,
+        // imaging, tracings.
+        AutoRoute(page: StudiesRoute.page, path: 'studies/:section'),
         AutoRoute(page: NotBuiltRoute.page, path: ':section'),
       ],
     ),

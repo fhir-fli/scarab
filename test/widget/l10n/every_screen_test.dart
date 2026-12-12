@@ -24,6 +24,7 @@ import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
+import 'package:scarab/features/chart/screens/studies_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
@@ -393,6 +394,17 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
         case final page?) {
       await _until(tester, find.byType(page));
       await t.at(page);
+    } else if (ChartSection.studies.index <= s.index &&
+        s.index <= ChartSection.tracings.index) {
+      // The group this item opens, not the one already showing.
+      await _until(
+        tester,
+        find.descendant(
+          of: find.byType(StudiesScreen),
+          matching: find.text(sectionLabel(l, s)),
+        ),
+      );
+      await t.at(StudiesScreen);
     } else {
       // The page this item opens, not the one already showing.
       await _until(

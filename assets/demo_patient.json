@@ -5417,6 +5417,6733 @@
    }
   },
   {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/19069b32-8c84-56d7-a99e-0a451890235d",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "19069b32-8c84-56d7-a99e-0a451890235d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2951-2",
+       "display": "Sodium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Na"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 139,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 135,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 145,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ecf003ee-ddc3-5ad3-a799-fe32a465e738",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ecf003ee-ddc3-5ad3-a799-fe32a465e738",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2951-2",
+       "display": "Sodium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Na"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 137,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 135,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 145,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/b6c906bf-a419-5e00-b66d-fa5ab954396a",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "b6c906bf-a419-5e00-b66d-fa5ab954396a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2951-2",
+       "display": "Sodium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Na"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 138,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 135,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 145,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e562aaa7-58b9-5848-b6a3-350aac9a9f21",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e562aaa7-58b9-5848-b6a3-350aac9a9f21",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2823-3",
+       "display": "Potassium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "K"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 3.4,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 3.5,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 5.1,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/47bd8bcb-6262-5bfb-92f7-481e92513208",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "47bd8bcb-6262-5bfb-92f7-481e92513208",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2823-3",
+       "display": "Potassium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "K"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 3.7,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 3.5,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 5.1,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/07299210-09f5-57f0-9d56-8c52c4e6517a",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "07299210-09f5-57f0-9d56-8c52c4e6517a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2823-3",
+       "display": "Potassium [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "K"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 4.0,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 3.5,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 5.1,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/78ecf55b-cb6c-5c4b-98ec-517d95a9bf1f",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "78ecf55b-cb6c-5c4b-98ec-517d95a9bf1f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2075-0",
+       "display": "Chloride [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cl"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 104,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 98,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 107,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/521c04c7-eaf2-5dda-82cf-975e015980b5",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "521c04c7-eaf2-5dda-82cf-975e015980b5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2075-0",
+       "display": "Chloride [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cl"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 103,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 98,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 107,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/500913df-efd9-5eb5-863f-115c452d8e8e",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "500913df-efd9-5eb5-863f-115c452d8e8e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2075-0",
+       "display": "Chloride [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cl"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 102,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 98,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 107,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/3803d683-6614-550a-b0de-744c18777cdf",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "3803d683-6614-550a-b0de-744c18777cdf",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2028-9",
+       "display": "Carbon dioxide, total [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "CO₂"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 21,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 22,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 29,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4d7c964a-3d3e-52e8-890a-0248f3b7256c",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4d7c964a-3d3e-52e8-890a-0248f3b7256c",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2028-9",
+       "display": "Carbon dioxide, total [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "CO₂"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 23,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 22,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 29,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7338974c-8290-53d3-bba5-c77cf9033e5b",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "7338974c-8290-53d3-bba5-c77cf9033e5b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2028-9",
+       "display": "Carbon dioxide, total [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "CO₂"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 25,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 22,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 29,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/15a60594-31dd-59d5-89ac-15c6350e13b1",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "15a60594-31dd-59d5-89ac-15c6350e13b1",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "3094-0",
+       "display": "Urea nitrogen [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "BUN"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 14,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 20,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/29e34c3b-6a27-5ce9-824e-ca0f134876a0",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "29e34c3b-6a27-5ce9-824e-ca0f134876a0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "3094-0",
+       "display": "Urea nitrogen [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "BUN"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 16,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 20,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/2c4e6344-e004-5ada-842f-020862080a60",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "2c4e6344-e004-5ada-842f-020862080a60",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "3094-0",
+       "display": "Urea nitrogen [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "BUN"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 15,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 20,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/f29d4cf5-31b4-54f5-95b3-1918f12852fd",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "f29d4cf5-31b4-54f5-95b3-1918f12852fd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cr"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 1.0,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 0.7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 1.3,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/fda3e474-eacf-53a9-bdc8-6df115078ec1",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "fda3e474-eacf-53a9-bdc8-6df115078ec1",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cr"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 1.1,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 0.7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 1.3,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/773447eb-bd80-5ce2-9ac1-fa0fe95cc147",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "773447eb-bd80-5ce2-9ac1-fa0fe95cc147",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Cr"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 1.0,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 0.7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 1.3,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/37ef6740-4f7a-59fe-a45b-cfc9c3e011a4",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "37ef6740-4f7a-59fe-a45b-cfc9c3e011a4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2345-7",
+       "display": "Glucose [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Glucose"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 148,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 70,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 140,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/8e671457-cc60-570d-af13-de05772ee285",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "8e671457-cc60-570d-af13-de05772ee285",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2345-7",
+       "display": "Glucose [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Glucose"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 122,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 70,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 140,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/48b2ff76-8181-5d51-9c01-8ffc257f2539",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "48b2ff76-8181-5d51-9c01-8ffc257f2539",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2345-7",
+       "display": "Glucose [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Glucose"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 104,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 70,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 140,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae49b861-e129-55be-9b01-1ca4ab2c20ec",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ae49b861-e129-55be-9b01-1ca4ab2c20ec",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "17861-6",
+       "display": "Calcium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Ca"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 8.9,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 8.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 10.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/c1fab739-46ab-519d-9b1d-cc10c43d5735",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "c1fab739-46ab-519d-9b1d-cc10c43d5735",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "17861-6",
+       "display": "Calcium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Ca"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 8.6,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 8.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 10.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/eec19089-ddd3-5cd6-a518-b6947ee44a0d",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "eec19089-ddd3-5cd6-a518-b6947ee44a0d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "17861-6",
+       "display": "Calcium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Ca"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 8.8,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 8.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 10.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7b997da9-1e54-5cf7-9138-63af3bde33b2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "7b997da9-1e54-5cf7-9138-63af3bde33b2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "19123-9",
+       "display": "Magnesium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Mg"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 1.6,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 1.7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 2.2,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae7db48a-d7ed-5c94-84c8-f0b2518ba990",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ae7db48a-d7ed-5c94-84c8-f0b2518ba990",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "19123-9",
+       "display": "Magnesium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Mg"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 2.0,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 1.7,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 2.2,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e8b9d12b-7dec-5808-85c5-0196560a0bee",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e8b9d12b-7dec-5808-85c5-0196560a0bee",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2777-1",
+       "display": "Phosphate [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Phos"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 3.1,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 2.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      },
+      "high": {
+       "value": 4.5,
+       "unit": "mg/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "mg/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/ae0ba954-d4da-5664-8fa7-ee63cb631012",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "ae0ba954-d4da-5664-8fa7-ee63cb631012",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "6690-2",
+       "display": "Leukocytes [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "WBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 13.8,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 4.5,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 11.0,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/aa18e345-be42-5e60-9c42-403406975267",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "aa18e345-be42-5e60-9c42-403406975267",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "6690-2",
+       "display": "Leukocytes [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "WBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 11.2,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 4.5,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 11.0,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/b43c0847-50da-5b6e-95c8-26973ada5255",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "b43c0847-50da-5b6e-95c8-26973ada5255",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "6690-2",
+       "display": "Leukocytes [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "WBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 9.6,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 4.5,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 11.0,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/5bd37c75-9750-55dd-ab40-e402e882d5a7",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "5bd37c75-9750-55dd-ab40-e402e882d5a7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "6690-2",
+       "display": "Leukocytes [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "WBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 8.1,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 4.5,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 11.0,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/398eea97-af24-5200-af67-1a8cb0139730",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "398eea97-af24-5200-af67-1a8cb0139730",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "718-7",
+       "display": "Hemoglobin [Mass/volume] in Blood"
+      }
+     ],
+     "text": "Hgb"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 13.1,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 13.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 17.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/b4748809-0871-5f66-b83e-0cc412512a98",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "b4748809-0871-5f66-b83e-0cc412512a98",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "718-7",
+       "display": "Hemoglobin [Mass/volume] in Blood"
+      }
+     ],
+     "text": "Hgb"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 12.2,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 13.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 17.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/b729f1e1-a0d4-5bf1-9bcb-25202355464e",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "b729f1e1-a0d4-5bf1-9bcb-25202355464e",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "718-7",
+       "display": "Hemoglobin [Mass/volume] in Blood"
+      }
+     ],
+     "text": "Hgb"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 11.6,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 13.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 17.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/45e65215-d76e-5d9c-b3b9-181300ece085",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "45e65215-d76e-5d9c-b3b9-181300ece085",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "718-7",
+       "display": "Hemoglobin [Mass/volume] in Blood"
+      }
+     ],
+     "text": "Hgb"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 11.8,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 13.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 17.5,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/890d2cc9-3f42-54ec-bc26-dbe8d6e09842",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "890d2cc9-3f42-54ec-bc26-dbe8d6e09842",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "4544-3",
+       "display": "Hematocrit [Volume Fraction] of Blood by Automated count"
+      }
+     ],
+     "text": "Hct"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 39,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 41,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 53,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/7187ff80-ef33-5eed-bbe7-27914187a0bc",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "7187ff80-ef33-5eed-bbe7-27914187a0bc",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "4544-3",
+       "display": "Hematocrit [Volume Fraction] of Blood by Automated count"
+      }
+     ],
+     "text": "Hct"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 36.5,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 41,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 53,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/12586a01-2144-5450-85a7-900a8ae75ea4",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "12586a01-2144-5450-85a7-900a8ae75ea4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "4544-3",
+       "display": "Hematocrit [Volume Fraction] of Blood by Automated count"
+      }
+     ],
+     "text": "Hct"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 35,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 41,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 53,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/309648fe-a64a-59e1-9f21-91fc5aaf35de",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "309648fe-a64a-59e1-9f21-91fc5aaf35de",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "4544-3",
+       "display": "Hematocrit [Volume Fraction] of Blood by Automated count"
+      }
+     ],
+     "text": "Hct"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 35.4,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 41,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 53,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/f9cc94f6-524b-550d-8b72-6a7b2cbae24a",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "f9cc94f6-524b-550d-8b72-6a7b2cbae24a",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "777-3",
+       "display": "Platelets [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "Plt"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 248,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 150,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 400,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/1beea101-f854-5597-9178-8c061fc55e2b",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "1beea101-f854-5597-9178-8c061fc55e2b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "777-3",
+       "display": "Platelets [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "Plt"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "valueQuantity": {
+     "value": 221,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 150,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 400,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/18e51ec2-1f3e-5b64-88e1-0510b11aed5d",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "18e51ec2-1f3e-5b64-88e1-0510b11aed5d",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "777-3",
+       "display": "Platelets [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "Plt"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 205,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 150,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 400,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/4a3b7daf-5ab2-5488-b659-180641902f38",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "4a3b7daf-5ab2-5488-b659-180641902f38",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "777-3",
+       "display": "Platelets [#/volume] in Blood by Automated count"
+      }
+     ],
+     "text": "Plt"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 232,
+     "unit": "10³/µL",
+     "system": "http://unitsofmeasure.org",
+     "code": "10*3/uL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 150,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      },
+      "high": {
+       "value": 400,
+       "unit": "10³/µL",
+       "system": "http://unitsofmeasure.org",
+       "code": "10*3/uL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/829ba119-f6c3-516e-bd70-6219e4fe35c2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "829ba119-f6c3-516e-bd70-6219e4fe35c2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "787-2",
+       "display": "MCV [Entitic mean volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCV"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 88,
+     "unit": "fL",
+     "system": "http://unitsofmeasure.org",
+     "code": "fL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 80,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      },
+      "high": {
+       "value": 100,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/228b370e-13ac-56ab-9141-ef2dcdf1d793",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "228b370e-13ac-56ab-9141-ef2dcdf1d793",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "787-2",
+       "display": "MCV [Entitic mean volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCV"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 89,
+     "unit": "fL",
+     "system": "http://unitsofmeasure.org",
+     "code": "fL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 80,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      },
+      "high": {
+       "value": 100,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/dee1f16f-312a-5918-9f9b-16dd67089a35",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "dee1f16f-312a-5918-9f9b-16dd67089a35",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "787-2",
+       "display": "MCV [Entitic mean volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCV"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 88,
+     "unit": "fL",
+     "system": "http://unitsofmeasure.org",
+     "code": "fL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 80,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      },
+      "high": {
+       "value": 100,
+       "unit": "fL",
+       "system": "http://unitsofmeasure.org",
+       "code": "fL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/8120b86f-3d69-56f3-8e3e-2c82c6df3127",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "8120b86f-3d69-56f3-8e3e-2c82c6df3127",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "785-6",
+       "display": "MCH [Entitic mass] by Automated count"
+      }
+     ],
+     "text": "MCH"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 30,
+     "unit": "pg",
+     "system": "http://unitsofmeasure.org",
+     "code": "pg"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 27,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      },
+      "high": {
+       "value": 33,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/70561b00-87d2-530b-902a-a06e093ee238",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "70561b00-87d2-530b-902a-a06e093ee238",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "785-6",
+       "display": "MCH [Entitic mass] by Automated count"
+      }
+     ],
+     "text": "MCH"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 30,
+     "unit": "pg",
+     "system": "http://unitsofmeasure.org",
+     "code": "pg"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 27,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      },
+      "high": {
+       "value": 33,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/57e7c862-a2b2-57c5-b423-a8626968f9cd",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "57e7c862-a2b2-57c5-b423-a8626968f9cd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "785-6",
+       "display": "MCH [Entitic mass] by Automated count"
+      }
+     ],
+     "text": "MCH"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 30,
+     "unit": "pg",
+     "system": "http://unitsofmeasure.org",
+     "code": "pg"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 27,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      },
+      "high": {
+       "value": 33,
+       "unit": "pg",
+       "system": "http://unitsofmeasure.org",
+       "code": "pg"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/1b0bad2a-cbd5-538b-bcaf-cfdd818662c2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "1b0bad2a-cbd5-538b-bcaf-cfdd818662c2",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "786-4",
+       "display": "MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCHC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 34,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 32,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 36,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e00cd295-f8dc-5789-8b23-42b5c5c355fb",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e00cd295-f8dc-5789-8b23-42b5c5c355fb",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "786-4",
+       "display": "MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCHC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 33.6,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 32,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 36,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/250953ad-62c6-5891-840f-0ef845ccb601",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "250953ad-62c6-5891-840f-0ef845ccb601",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "786-4",
+       "display": "MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count"
+      }
+     ],
+     "text": "MCHC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 33.9,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 32,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      },
+      "high": {
+       "value": 36,
+       "unit": "g/dL",
+       "system": "http://unitsofmeasure.org",
+       "code": "g/dL"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d5da3489-c230-5adf-9c61-1c8e000dc01f",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "d5da3489-c230-5adf-9c61-1c8e000dc01f",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "788-0",
+       "display": "Erythrocyte [DistWidth] in Blood by Automated count"
+      }
+     ],
+     "text": "RDW"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 13.1,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 11.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 14.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/2d6b9c18-61d2-5391-9017-3e9e0acf2afa",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "2d6b9c18-61d2-5391-9017-3e9e0acf2afa",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "788-0",
+       "display": "Erythrocyte [DistWidth] in Blood by Automated count"
+      }
+     ],
+     "text": "RDW"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "valueQuantity": {
+     "value": 14.8,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 11.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 14.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/dd6a05b8-e068-529f-9862-2653ecd183e4",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "dd6a05b8-e068-529f-9862-2653ecd183e4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "788-0",
+       "display": "Erythrocyte [DistWidth] in Blood by Automated count"
+      }
+     ],
+     "text": "RDW"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "valueQuantity": {
+     "value": 14.6,
+     "unit": "%",
+     "system": "http://unitsofmeasure.org",
+     "code": "%"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 11.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      },
+      "high": {
+       "value": 14.5,
+       "unit": "%",
+       "system": "http://unitsofmeasure.org",
+       "code": "%"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/3c875224-cadd-582e-ab2a-f5a9ffabf493",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "3c875224-cadd-582e-ab2a-f5a9ffabf493",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2524-7",
+       "display": "Lactate [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Lactate"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "valueQuantity": {
+     "value": 3.1,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 0.5,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 2.0,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/a97e8c69-9507-59ea-aa81-35e58f7db039",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "a97e8c69-9507-59ea-aa81-35e58f7db039",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2524-7",
+       "display": "Lactate [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Lactate"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:30:00-06:00",
+    "valueQuantity": {
+     "value": 1.6,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 0.5,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 2.0,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/50985e9f-fe09-5c53-a2c3-dbc79e7f8695",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "50985e9f-fe09-5c53-a2c3-dbc79e7f8695",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2746-6",
+       "display": "pH of Venous blood"
+      }
+     ],
+     "text": "pH"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:38:00-06:00",
+    "valueQuantity": {
+     "value": 7.28,
+     "system": "http://unitsofmeasure.org",
+     "code": "[pH]"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L",
+        "display": "Low"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 7.31,
+       "system": "http://unitsofmeasure.org",
+       "code": "[pH]"
+      },
+      "high": {
+       "value": 7.41,
+       "system": "http://unitsofmeasure.org",
+       "code": "[pH]"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/65046cdf-d85b-573e-9749-34e1f6eaac11",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "65046cdf-d85b-573e-9749-34e1f6eaac11",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2021-4",
+       "display": "Carbon dioxide [Partial pressure] in Venous blood"
+      }
+     ],
+     "text": "pCO₂"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:38:00-06:00",
+    "valueQuantity": {
+     "value": 58,
+     "unit": "mmHg",
+     "system": "http://unitsofmeasure.org",
+     "code": "mm[Hg]"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "H",
+        "display": "High"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 41,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      },
+      "high": {
+       "value": 51,
+       "unit": "mmHg",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/e8131cf8-85a8-5723-a19e-1aa8a88c1b36",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "e8131cf8-85a8-5723-a19e-1aa8a88c1b36",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-result"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "laboratory",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "14627-4",
+       "display": "Bicarbonate [Moles/volume] in Venous blood"
+      }
+     ],
+     "text": "HCO₃"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:38:00-06:00",
+    "valueQuantity": {
+     "value": 25,
+     "unit": "mmol/L",
+     "system": "http://unitsofmeasure.org",
+     "code": "mmol/L"
+    },
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "N",
+        "display": "Normal"
+       }
+      ]
+     }
+    ],
+    "referenceRange": [
+     {
+      "low": {
+       "value": 22,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      },
+      "high": {
+       "value": 29,
+       "unit": "mmol/L",
+       "system": "http://unitsofmeasure.org",
+       "code": "mmol/L"
+      }
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/32fce911-2507-5b8f-bd3f-570beb093616",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "32fce911-2507-5b8f-bd3f-570beb093616",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "51990-0",
+       "display": "Basic metabolic panel - Blood"
+      }
+     ],
+     "text": "BMP"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/19069b32-8c84-56d7-a99e-0a451890235d"
+     },
+     {
+      "reference": "Observation/e562aaa7-58b9-5848-b6a3-350aac9a9f21"
+     },
+     {
+      "reference": "Observation/78ecf55b-cb6c-5c4b-98ec-517d95a9bf1f"
+     },
+     {
+      "reference": "Observation/3803d683-6614-550a-b0de-744c18777cdf"
+     },
+     {
+      "reference": "Observation/15a60594-31dd-59d5-89ac-15c6350e13b1"
+     },
+     {
+      "reference": "Observation/f29d4cf5-31b4-54f5-95b3-1918f12852fd"
+     },
+     {
+      "reference": "Observation/37ef6740-4f7a-59fe-a45b-cfc9c3e011a4"
+     },
+     {
+      "reference": "Observation/ae49b861-e129-55be-9b01-1ca4ab2c20ec"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/05c321a6-b250-56bc-b1eb-94ae92e5cddd",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "05c321a6-b250-56bc-b1eb-94ae92e5cddd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "51990-0",
+       "display": "Basic metabolic panel - Blood"
+      }
+     ],
+     "text": "BMP"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/ecf003ee-ddc3-5ad3-a799-fe32a465e738"
+     },
+     {
+      "reference": "Observation/47bd8bcb-6262-5bfb-92f7-481e92513208"
+     },
+     {
+      "reference": "Observation/521c04c7-eaf2-5dda-82cf-975e015980b5"
+     },
+     {
+      "reference": "Observation/4d7c964a-3d3e-52e8-890a-0248f3b7256c"
+     },
+     {
+      "reference": "Observation/29e34c3b-6a27-5ce9-824e-ca0f134876a0"
+     },
+     {
+      "reference": "Observation/fda3e474-eacf-53a9-bdc8-6df115078ec1"
+     },
+     {
+      "reference": "Observation/8e671457-cc60-570d-af13-de05772ee285"
+     },
+     {
+      "reference": "Observation/c1fab739-46ab-519d-9b1d-cc10c43d5735"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/770b06f8-00cc-5e5e-9d22-d4450652e5a4",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "770b06f8-00cc-5e5e-9d22-d4450652e5a4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "51990-0",
+       "display": "Basic metabolic panel - Blood"
+      }
+     ],
+     "text": "BMP"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/b6c906bf-a419-5e00-b66d-fa5ab954396a"
+     },
+     {
+      "reference": "Observation/07299210-09f5-57f0-9d56-8c52c4e6517a"
+     },
+     {
+      "reference": "Observation/500913df-efd9-5eb5-863f-115c452d8e8e"
+     },
+     {
+      "reference": "Observation/7338974c-8290-53d3-bba5-c77cf9033e5b"
+     },
+     {
+      "reference": "Observation/2c4e6344-e004-5ada-842f-020862080a60"
+     },
+     {
+      "reference": "Observation/773447eb-bd80-5ce2-9ac1-fa0fe95cc147"
+     },
+     {
+      "reference": "Observation/48b2ff76-8181-5d51-9c01-8ffc257f2539"
+     },
+     {
+      "reference": "Observation/eec19089-ddd3-5cd6-a518-b6947ee44a0d"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/b5cf370c-87c9-5f48-a6a3-eb1b943eb8b0",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "b5cf370c-87c9-5f48-a6a3-eb1b943eb8b0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "19123-9",
+       "display": "Magnesium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Mg"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/7b997da9-1e54-5cf7-9138-63af3bde33b2"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/f9a4f13a-80e4-5462-9f29-9523e2e51ba4",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "f9a4f13a-80e4-5462-9f29-9523e2e51ba4",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "19123-9",
+       "display": "Magnesium [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Mg"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/ae7db48a-d7ed-5c94-84c8-f0b2518ba990"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/bf16e03c-e177-547e-b3b8-bb76a9750e3b",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "bf16e03c-e177-547e-b3b8-bb76a9750e3b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2777-1",
+       "display": "Phosphate [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Phos"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/e8b9d12b-7dec-5808-85c5-0196560a0bee"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/d217d3e4-2b19-5ad9-8daa-a480e66e1cf5",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "d217d3e4-2b19-5ad9-8daa-a480e66e1cf5",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "58410-2",
+       "display": "CBC panel - Blood by Automated count"
+      }
+     ],
+     "text": "CBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/ae0ba954-d4da-5664-8fa7-ee63cb631012"
+     },
+     {
+      "reference": "Observation/398eea97-af24-5200-af67-1a8cb0139730"
+     },
+     {
+      "reference": "Observation/890d2cc9-3f42-54ec-bc26-dbe8d6e09842"
+     },
+     {
+      "reference": "Observation/f9cc94f6-524b-550d-8b72-6a7b2cbae24a"
+     },
+     {
+      "reference": "Observation/829ba119-f6c3-516e-bd70-6219e4fe35c2"
+     },
+     {
+      "reference": "Observation/8120b86f-3d69-56f3-8e3e-2c82c6df3127"
+     },
+     {
+      "reference": "Observation/1b0bad2a-cbd5-538b-bcaf-cfdd818662c2"
+     },
+     {
+      "reference": "Observation/d5da3489-c230-5adf-9c61-1c8e000dc01f"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/a70d4459-bf0c-5fbe-b0a1-145b51fd7b34",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "a70d4459-bf0c-5fbe-b0a1-145b51fd7b34",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "58410-2",
+       "display": "CBC panel - Blood by Automated count"
+      }
+     ],
+     "text": "CBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T12:00:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/aa18e345-be42-5e60-9c42-403406975267"
+     },
+     {
+      "reference": "Observation/b4748809-0871-5f66-b83e-0cc412512a98"
+     },
+     {
+      "reference": "Observation/7187ff80-ef33-5eed-bbe7-27914187a0bc"
+     },
+     {
+      "reference": "Observation/1beea101-f854-5597-9178-8c061fc55e2b"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/fc460487-20d5-5828-9c26-659d42274bf7",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "fc460487-20d5-5828-9c26-659d42274bf7",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "58410-2",
+       "display": "CBC panel - Blood by Automated count"
+      }
+     ],
+     "text": "CBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T05:10:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/b43c0847-50da-5b6e-95c8-26973ada5255"
+     },
+     {
+      "reference": "Observation/b729f1e1-a0d4-5bf1-9bcb-25202355464e"
+     },
+     {
+      "reference": "Observation/12586a01-2144-5450-85a7-900a8ae75ea4"
+     },
+     {
+      "reference": "Observation/18e51ec2-1f3e-5b64-88e1-0510b11aed5d"
+     },
+     {
+      "reference": "Observation/228b370e-13ac-56ab-9141-ef2dcdf1d793"
+     },
+     {
+      "reference": "Observation/70561b00-87d2-530b-902a-a06e093ee238"
+     },
+     {
+      "reference": "Observation/e00cd295-f8dc-5789-8b23-42b5c5c355fb"
+     },
+     {
+      "reference": "Observation/2d6b9c18-61d2-5391-9017-3e9e0acf2afa"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/aa45186d-cc8b-508c-bcda-54a3c29ce7bb",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "aa45186d-cc8b-508c-bcda-54a3c29ce7bb",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "58410-2",
+       "display": "CBC panel - Blood by Automated count"
+      }
+     ],
+     "text": "CBC"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-08T05:05:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/5bd37c75-9750-55dd-ab40-e402e882d5a7"
+     },
+     {
+      "reference": "Observation/45e65215-d76e-5d9c-b3b9-181300ece085"
+     },
+     {
+      "reference": "Observation/309648fe-a64a-59e1-9f21-91fc5aaf35de"
+     },
+     {
+      "reference": "Observation/4a3b7daf-5ab2-5488-b659-180641902f38"
+     },
+     {
+      "reference": "Observation/dee1f16f-312a-5918-9f9b-16dd67089a35"
+     },
+     {
+      "reference": "Observation/57e7c862-a2b2-57c5-b423-a8626968f9cd"
+     },
+     {
+      "reference": "Observation/250953ad-62c6-5891-840f-0ef845ccb601"
+     },
+     {
+      "reference": "Observation/dd6a05b8-e068-529f-9862-2653ecd183e4"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/e5df3425-49e7-5257-88f0-a1845695ebee",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "e5df3425-49e7-5257-88f0-a1845695ebee",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2524-7",
+       "display": "Lactate [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Lactate"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:20:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/3c875224-cadd-582e-ab2a-f5a9ffabf493"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/2c4655ab-e28e-549c-b362-1be7bcf40acd",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "2c4655ab-e28e-549c-b362-1be7bcf40acd",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2524-7",
+       "display": "Lactate [Moles/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Lactate"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:30:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/a97e8c69-9507-59ea-aa81-35e58f7db039"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/68a0a7e4-69aa-5b67-ade3-2a7dfc96e309",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "68a0a7e4-69aa-5b67-ade3-2a7dfc96e309",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-lab-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB",
+        "display": "Laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "24339-4",
+       "display": "Gas panel - Venous blood"
+      }
+     ],
+     "text": "Blood gas, venous"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:38:00-06:00",
+    "result": [
+     {
+      "reference": "Observation/50985e9f-fe09-5c53-a2c3-dbc79e7f8695"
+     },
+     {
+      "reference": "Observation/65046cdf-d85b-573e-9749-34e1f6eaac11"
+     },
+     {
+      "reference": "Observation/e8131cf8-85a8-5723-a19e-1aa8a88c1b36"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/bfcce5b7-6d6e-5e79-9637-69cca69294b1",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "bfcce5b7-6d6e-5e79-9637-69cca69294b1",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "LP29684-5",
+        "display": "Radiology"
+       }
+      ],
+      "text": "Radiology"
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "30746-2",
+       "display": "Portable XR Chest Views"
+      }
+     ],
+     "text": "Chest X-ray, portable"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-07T07:30:00-06:00",
+    "presentedForm": [
+     {
+      "contentType": "text/html",
+      "data": "TGVmdCBwbmV1bW90aG9yYXggcmVzb2x2ZWQuIExlZnQgcmliIGZyYWN0dXJlcyA34oCTOSB1bmNoYW5nZWQu"
+     }
+    ],
+    "issued": "2026-12-07T08:10:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/58ba70b8-2170-527b-9928-7916cc0743a0",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "58ba70b8-2170-527b-9928-7916cc0743a0",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "LP29684-5",
+        "display": "Radiology"
+       }
+      ],
+      "text": "Radiology"
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "30746-2",
+       "display": "Portable XR Chest Views"
+      }
+     ],
+     "text": "Chest X-ray, portable"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T10:40:00-06:00",
+    "presentedForm": [
+     {
+      "contentType": "text/html",
+      "data": "TGVmdCBjaGVzdCB0dWJlIGluIHBsYWNlLCB0aXAgYXQgdGhlIGFwZXguIEx1bmcgcmUtZXhwYW5kZWQu"
+     }
+    ],
+    "issued": "2026-12-06T11:00:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/d15f0176-8235-5f16-bc10-4eb8aa0c5d02",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "d15f0176-8235-5f16-bc10-4eb8aa0c5d02",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "LP29684-5",
+        "display": "Radiology"
+       }
+      ],
+      "text": "Radiology"
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "87869-4",
+       "display": "CT Chest and Abdomen and Pelvis"
+      }
+     ],
+     "text": "CT chest, abdomen and pelvis"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T09:20:00-06:00",
+    "presentedForm": [
+     {
+      "contentType": "text/html",
+      "data": "PGI+RnJhY3R1cmVzIG9mIGxlZnQgcmlicyA34oCTOTwvYj4sIHRoZSA4dGggZGlzcGxhY2VkLiA8Yj5TbWFsbCBsZWZ0IHBuZXVtb3Rob3JheC48L2I+IE5vIHNvbGlkLW9yZ2FuIGluanVyeS4="
+     }
+    ],
+    "issued": "2026-12-06T10:05:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/e347c5cd-f6a4-52eb-ade9-cb5bad3ba3af",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "e347c5cd-f6a4-52eb-ade9-cb5bad3ba3af",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "LP29684-5",
+        "display": "Radiology"
+       }
+      ],
+      "text": "Radiology"
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "30746-2",
+       "display": "Portable XR Chest Views"
+      }
+     ],
+     "text": "Chest X-ray, portable"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:44:00-06:00",
+    "presentedForm": [
+     {
+      "contentType": "text/html",
+      "data": "PGI+U21hbGwgbGVmdCBhcGljYWwgcG5ldW1vdGhvcmF4PC9iPiwgYWJvdXQgMSBjbSwgYWZ0ZXIgbmVlZGxlIGRlY29tcHJlc3Npb24uIDxiPkxlZnQgcmliIGZyYWN0dXJlcyA34oCTOS48L2I+"
+     }
+    ],
+    "issued": "2026-12-06T09:02:00-06:00",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/Observation/d01cac3d-dffc-50ae-bd50-211c1eea034b",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "d01cac3d-dffc-50ae-bd50-211c1eea034b",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-report-finding"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "preliminary",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "18844-1",
+       "display": "EKG impression Narrative"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "device": {
+     "display": "ECG machine"
+    },
+    "valueString": "Sinus tachycardia 126. No ST changes.",
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://fhir-fli.dev/scarab/demo/DiagnosticReport/35a3abb3-eb08-5e33-ba5d-7231b78c8ddf",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "35a3abb3-eb08-5e33-ba5d-7231b78c8ddf",
+    "meta": {
+     "profile": [
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-study-report"
+     ],
+     "security": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+       "code": "HTEST",
+       "display": "test health data"
+      }
+     ]
+    },
+    "status": "preliminary",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "LP29708-2",
+        "display": "Cardiology"
+       }
+      ],
+      "text": "Cardiology"
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "11524-6",
+       "display": "EKG study"
+      }
+     ],
+     "text": "ECG, 12-lead"
+    },
+    "subject": {
+     "reference": "Patient/a8f59b39-fd98-51c1-98cc-09c3315fbad8"
+    },
+    "encounter": {
+     "reference": "Encounter/8dc1a836-54e8-57b8-8727-2306722e2608"
+    },
+    "effectiveDateTime": "2026-12-06T08:25:00-06:00",
+    "presentedForm": [
+     {
+      "contentType": "text/html",
+      "data": "PGI+U2ludXMgdGFjaHljYXJkaWEgMTI2LjwvYj4gTm8gU1QgY2hhbmdlcy4="
+     }
+    ],
+    "result": [
+     {
+      "reference": "Observation/d01cac3d-dffc-50ae-bd50-211c1eea034b"
+     }
+    ],
+    "basedOn": [
+     {
+      "reference": "ServiceRequest/1312ebe0-4ed5-5e9d-b8ce-240a5a83ab8f"
+     }
+    ],
+    "extension": [
+     {
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
+      "valueIdentifier": {
+       "system": "http://fhir-fli.dev/bumblebee/deployment",
+       "value": "DEMO"
+      }
+     }
+    ]
+   }
+  },
+  {
    "fullUrl": "https://fhir-fli.dev/scarab/demo/DocumentReference/8d61b846-090d-5f3e-a413-9681eaf5a4f7",
    "resource": {
     "resourceType": "DocumentReference",

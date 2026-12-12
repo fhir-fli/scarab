@@ -634,6 +634,186 @@ for i, x in enumerate(PENDING):
     RECORDS.append(progress(key + '-progress', key, done, x['s'].replace(' · ', ' — '), t))
 
 
+# Studies (visit-v33, visit-v44): the prototype's PANELS and OTHER, each
+# row checked whole against its script. Stored as bumblebee results.fsh
+# (after US Core 8.0.0, IPS 1.1.0, Epic and Oracle Health): a lab report
+# (DiagnosticReport, v2-0074 LAB) per panel drawn, pointing at a lab
+# result (Observation, laboratory) per test with its unit, reference range
+# and the lab's flag; Mg and Phos, and the lactate, are tests ordered on
+# their own, each its own report. Imaging and the ECG are study reports
+# with the report as written (its bold kept) in presentedForm. Units are
+# conventional (mg/dL), as the prototype's ranges are. LOINC codes looked
+# up on tx.fhir.org 2026-12-12.
+# Checked against US Core 8.0.0 (us-core-observation-lab,
+# us-core-diagnosticreport-lab and -note claimed on a copy, 2026-12-12):
+# two differences, neither shown by the prototype, so not made up here:
+# US Core requires Encounter.type on the stay, and issued on a final lab
+# report (its us-core-9). Neither is claimed for that reason.
+V2_0074 = 'http://terminology.hl7.org/CodeSystem/v2-0074'
+OBS_CAT = 'http://terminology.hl7.org/CodeSystem/observation-category'
+INTERP = 'http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation'
+MMOL, MGDL = ('mmol/L', 'mmol/L'), ('mg/dL', 'mg/dL')
+K_UL = ('10³/µL', '10*3/uL')
+# name, LOINC, its display, (unit, UCUM code) or None, range, values as the
+# prototype's script writes them (a quoted value keeps its trailing zero),
+# behind the red cell indices button.
+PANELS = [
+    ('BMP', ('51990-0', 'Basic metabolic panel - Blood'), [
+        ('Na', '2951-2', 'Sodium [Moles/volume] in Serum or Plasma', MMOL, '135–145', {'12-06 08:20': '139', '12-07 05:10': '137', '12-08 05:05': '138'}),
+        ('K', '2823-3', 'Potassium [Moles/volume] in Serum or Plasma', MMOL, '3.5–5.1', {'12-06 08:20': '3.4', '12-07 05:10': '3.7', '12-08 05:05': "'4.0'"}),
+        ('Cl', '2075-0', 'Chloride [Moles/volume] in Serum or Plasma', MMOL, '98–107', {'12-06 08:20': '104', '12-07 05:10': '103', '12-08 05:05': '102'}),
+        ('CO₂', '2028-9', 'Carbon dioxide, total [Moles/volume] in Serum or Plasma', MMOL, '22–29', {'12-06 08:20': '21', '12-07 05:10': '23', '12-08 05:05': '25'}),
+        ('BUN', '3094-0', 'Urea nitrogen [Mass/volume] in Serum or Plasma', MGDL, '7–20', {'12-06 08:20': '14', '12-07 05:10': '16', '12-08 05:05': '15'}),
+        ('Cr', '2160-0', 'Creatinine [Mass/volume] in Serum or Plasma', MGDL, '0.7–1.3', {'12-06 08:20': "'1.0'", '12-07 05:10': "'1.1'", '12-08 05:05': "'1.0'"}),
+        ('Glucose', '2345-7', 'Glucose [Mass/volume] in Serum or Plasma', MGDL, '70–140', {'12-06 08:20': '148', '12-07 05:10': '122', '12-08 05:05': '104'}),
+        ('Ca', '17861-6', 'Calcium [Mass/volume] in Serum or Plasma', MGDL, '8.5–10.5', {'12-06 08:20': '8.9', '12-07 05:10': '8.6', '12-08 05:05': '8.8'}),
+    ]),
+    ('Mg / Phos', None, [
+        ('Mg', '19123-9', 'Magnesium [Mass/volume] in Serum or Plasma', MGDL, '1.7–2.2', {'12-07 05:10': '1.6', '12-08 05:05': "'2.0'"}),
+        ('Phos', '2777-1', 'Phosphate [Mass/volume] in Serum or Plasma', MGDL, '2.5–4.5', {'12-07 05:10': '3.1'}),
+    ]),
+    ('CBC', ('58410-2', 'CBC panel - Blood by Automated count'), [
+        ('WBC', '6690-2', 'Leukocytes [#/volume] in Blood by Automated count', K_UL, '4.5–11.0', {'12-06 08:20': '13.8', '12-06 12:00': '11.2', '12-07 05:10': '9.6', '12-08 05:05': '8.1'}),
+        ('Hgb', '718-7', 'Hemoglobin [Mass/volume] in Blood', ('g/dL', 'g/dL'), '13.5–17.5', {'12-06 08:20': '13.1', '12-06 12:00': '12.2', '12-07 05:10': '11.6', '12-08 05:05': '11.8'}),
+        ('Hct', '4544-3', 'Hematocrit [Volume Fraction] of Blood by Automated count', ('%', '%'), '41–53', {'12-06 08:20': '39', '12-06 12:00': '36.5', '12-07 05:10': '35', '12-08 05:05': '35.4'}),
+        ('Plt', '777-3', 'Platelets [#/volume] in Blood by Automated count', K_UL, '150–400', {'12-06 08:20': '248', '12-06 12:00': '221', '12-07 05:10': '205', '12-08 05:05': '232'}),
+        ('MCV', '787-2', 'MCV [Entitic mean volume] in Red Blood Cells by Automated count', ('fL', 'fL'), '80–100', {'12-06 08:20': '88', '12-07 05:10': '89', '12-08 05:05': '88'}, 1),
+        ('MCH', '785-6', 'MCH [Entitic mass] by Automated count', ('pg', 'pg'), '27–33', {'12-06 08:20': '30', '12-07 05:10': '30', '12-08 05:05': '30'}, 1),
+        ('MCHC', '786-4', 'MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count', ('g/dL', 'g/dL'), '32–36', {'12-06 08:20': '34', '12-07 05:10': '33.6', '12-08 05:05': '33.9'}, 1),
+        ('RDW', '788-0', 'Erythrocyte [DistWidth] in Blood by Automated count', ('%', '%'), '11.5–14.5', {'12-06 08:20': '13.1', '12-07 05:10': '14.8', '12-08 05:05': '14.6'}, 1),
+    ]),
+    ('Inflammatory', None, [
+        ('Lactate', '2524-7', 'Lactate [Moles/volume] in Serum or Plasma', MMOL, '0.5–2.0', {'12-06 08:20': '3.1', '12-06 10:30': '1.6'}),
+    ]),
+    ('Blood gas, venous', ('24339-4', 'Gas panel - Venous blood'), [
+        # pH has no unit; UCUM writes it [pH].
+        ('pH', '2746-6', 'pH of Venous blood', None, '7.31–7.41', {'12-06 08:38': '7.28'}),
+        ('pCO₂', '2021-4', 'Carbon dioxide [Partial pressure] in Venous blood', ('mmHg', 'mm[Hg]'), '41–51', {'12-06 08:38': '58'}),
+        ('HCO₃', '14627-4', 'Bicarbonate [Moles/volume] in Venous blood', MMOL, '22–29', {'12-06 08:38': '25'}),
+    ]),
+]
+
+
+def js_row(name, rr, values, hidden):
+    cells = ','.join(f"'{t}':{v}" for t, v in values.items())
+    return f"['{name}','{rr}',{{{cells}}}" + (',1]' if hidden else ']')
+
+
+def stamp(t):
+    """'12-06 08:20' as a dateTime."""
+    month, rest = t.split('-')
+    day, hm = rest.split()
+    assert month == '12', t
+    return at(int(day), hm)
+
+
+def amount(text, unit):
+    q = {'value': float(text) if '.' in text else int(text)}
+    if unit:
+        q.update(unit=unit[0], system=UCUM, code=unit[1])
+    else:
+        q.update(system=UCUM, code='[pH]')
+    return q
+
+
+LAB_CAT = [{'coding': [{'system': OBS_CAT, 'code': 'laboratory', 'display': 'Laboratory'}]}]
+LAB_REPORT_CAT = [{'coding': [{'system': V2_0074, 'code': 'LAB', 'display': 'Laboratory'}]}]
+lab_reports = {}  # (report key) -> report
+for panel, report_code, rows in PANELS:
+    P(f"['{panel}',[" + js_row(*rows[0][:1], rows[0][4], rows[0][5], len(rows[0]) > 6))
+    for row in rows:
+        name, code, display, unit, rr, values = row[:6]
+        hidden = len(row) > 6
+        P(name, js_row(name, rr, values, hidden))
+        low, high = rr.split('–')
+        for t, v in values.items():
+            value = v.strip("'")
+            x = float(value)
+            flag = 'L' if x < float(low) else 'H' if x > float(high) else 'N'
+            words = {'L': 'Low', 'H': 'High', 'N': 'Normal'}[flag]
+            key = f'lab-{code}-{t}'
+            obs = rec('Observation', key, 'bumblebee-lab-result', status='final',
+                      category=LAB_CAT,
+                      code={'coding': [{'system': LOINC, 'code': code, 'display': display}], 'text': name},
+                      subject=PT, encounter=ENC, effectiveDateTime=stamp(t),
+                      valueQuantity=amount(value, unit),
+                      interpretation=[{'coding': [{'system': INTERP, 'code': flag, 'display': words}]}],
+                      referenceRange=[{'low': amount(low, unit), 'high': amount(high, unit)}])
+            RECORDS.append(obs)
+            # One report per panel drawn; a test ordered on its own is its
+            # own report.
+            rk, rc = (f'labrep-{report_code[0]}-{t}', report_code) if report_code else (
+                f'labrep-{code}-{t}', (code, display))
+            if rk not in lab_reports:
+                lab_reports[rk] = rec(
+                    'DiagnosticReport', rk, 'bumblebee-lab-report', status='final',
+                    category=LAB_REPORT_CAT,
+                    code={'coding': [{'system': LOINC, 'code': rc[0], 'display': rc[1]}],
+                          'text': panel if report_code else name},
+                    subject=PT, encounter=ENC, effectiveDateTime=stamp(t), result=[])
+            lab_reports[rk]['result'].append(ref('Observation', key))
+RECORDS.extend(lab_reports.values())
+
+RAD = [{'coding': [{'system': LOINC, 'code': 'LP29684-5', 'display': 'Radiology'}], 'text': 'Radiology'}]
+CARD = [{'coding': [{'system': LOINC, 'code': 'LP29708-2', 'display': 'Cardiology'}], 'text': 'Cardiology'}]
+STUDY_CODE = {
+    'Chest X-ray, portable': ('30746-2', 'Portable XR Chest Views'),
+    'CT chest, abdomen and pelvis': ('87869-4', 'CT Chest and Abdomen and Pelvis'),
+    'ECG, 12-lead': ('11524-6', 'EKG study'),
+}
+OTHER = {
+    'imaging': [
+        {'t': '12-07 07:30', 'p': 'Chest X-ray, portable', 's': 'Final 08:10', 'r': 'Left pneumothorax resolved. Left rib fractures 7–9 unchanged.'},
+        {'t': '12-06 10:40', 'p': 'Chest X-ray, portable', 's': 'Final 11:00', 'r': 'Left chest tube in place, tip at the apex. Lung re-expanded.'},
+        {'t': '12-06 09:20', 'p': 'CT chest, abdomen and pelvis', 's': 'Final 10:05', 'r': '<b>Fractures of left ribs 7–9</b>, the 8th displaced. <b>Small left pneumothorax.</b> No solid-organ injury.'},
+        {'t': '12-06 08:44', 'p': 'Chest X-ray, portable', 's': 'Final 09:02', 'r': '<b>Small left apical pneumothorax</b>, about 1 cm, after needle decompression. <b>Left rib fractures 7–9.</b>'},
+    ],
+    'tracings': [
+        {'t': '12-06 08:25', 'p': 'ECG, 12-lead', 's': 'Machine read', 'r': '<b>Sinus tachycardia 126.</b> No ST changes.'},
+    ],
+}
+for kind, items in OTHER.items():
+    for i, x in enumerate(items):
+        P(x['p'], '{' + ','.join(f'{k}:{js(v)}' for k, v in x.items()) + '}')
+        code, display = STUDY_CODE[x['p']]
+        key = f'study-{kind}-{i}'
+        body = dict(category=RAD if kind == 'imaging' else CARD,
+                    code={'coding': [{'system': LOINC, 'code': code, 'display': display}], 'text': x['p']},
+                    subject=PT, encounter=ENC, effectiveDateTime=stamp(x['t']),
+                    presentedForm=[{'contentType': 'text/html',
+                                    'data': base64.b64encode(x['r'].encode('utf-8')).decode('ascii')}])
+        if x['s'].startswith('Final '):
+            body = dict(status='final', **body,
+                        issued=stamp(x['t'][:6] + x['s'].removeprefix('Final ')))
+        else:
+            # Read by the machine only: preliminary, its impression a result
+            # whose device is the machine (US Core's cardiology report
+            # example carries its EKG impression as a result).
+            assert x['s'] == 'Machine read', x
+            impression = f'{key}-impression'
+            RECORDS.append(rec(
+                'Observation', impression, 'bumblebee-report-finding', status='preliminary',
+                code={'coding': [{'system': LOINC, 'code': '18844-1', 'display': 'EKG impression Narrative'}]},
+                subject=PT, encounter=ENC, effectiveDateTime=stamp(x['t']),
+                device={'display': 'ECG machine'},
+                valueString=re.sub(r'<[^>]+>', '', x['r'])))
+            body = dict(status='preliminary', **body, result=[ref('Observation', impression)])
+        if x['p'] == 'ECG, 12-lead':
+            # The ECG ordered: its cardiology read is still pending.
+            body['basedOn'] = [ref('ServiceRequest', f"order-test-{next(i2 for i2, y in enumerate(PENDING) if y['p'] == x['p'])}")]
+        RECORDS.append(rec('DiagnosticReport', key, 'bumblebee-study-report', **body))
+
+
+def studies_complete(html):
+    """Every lab row and every imaging and tracing row of the prototype is
+    one of ours: the counts, so a row added there is not missed here."""
+    panels = re.search(r'^const PANELS=\[(.*?)^\];', html, re.M | re.S).group(1)
+    names = re.findall(r"\['([^']+)','[0-9.]+–[0-9.]+',\{", panels)
+    other = re.search(r'^const OTHER=\{(.*?)^\};', html, re.M | re.S).group(1)
+    return (names == [r[0] for _, _, rows in PANELS for r in rows]
+            and other.count("{t:'") == sum(len(v) for v in OTHER.values()))
+
+
 # Notes: taken whole from the prototype's NOTES (type, author, day, time,
 # text), so they are its words exactly. Type codes: LOINC document
 # ontology, displays as tx.fhir.org $lookup gives them (LOINC 2.83,
@@ -680,6 +860,8 @@ def main(prototype):
             ['BP'] + [v[1] for v in VITALS], ['HR'] + [v[2] for v in VITALS],
             ['RR'] + [v[3] for v in VITALS], ['SpO₂'] + [' '.join(v[4]) for v in VITALS],
             ['Temp'] + [v[5] or '' for v in VITALS], ['Pain'] + [v[6] for v in VITALS]]
+    if not studies_complete(html):
+        sys.exit(f'studies differ from {prototype}')
     if vitals_table(html) != ours:
         sys.exit(f'vitals differ from {prototype}: {vitals_table(html)}')
     bundle = {'resourceType': 'Bundle', 'type': 'collection',
