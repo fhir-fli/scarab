@@ -42,7 +42,7 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
     switch (state) {
       // A timer does not fire while the phone sleeps: check on return.
       case AppLifecycleState.resumed:
-        unawaited(ref.read(sessionProvider.notifier).checkLimits());
+        unawaited(ref.read(sessionProvider.notifier).cameToForeground());
       // Out of sight: another app, the home screen, or the screen turned
       // off. Flutter enters hidden before paused (synthesized on Android
       // and iOS; AppLifecycleState docs, sky_engine platform_dispatcher

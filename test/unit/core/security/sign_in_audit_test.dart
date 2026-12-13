@@ -31,9 +31,8 @@ Future<ProviderContainer> _withFirstAccount(SessionRig rig) async {
   final c = rig.container();
   await _ctl(c).start();
   await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
-  // As on screen: setup goes no further until the code is typed back. One
-  // never typed back is replaced at a lead's next sign-in, and everyone is
-  // told (recovery_test).
+  // As on screen: setup goes no further until the code is typed back, and
+  // a code on screen is not locked away (recovery_test).
   await _ctl(c).recoveryCodeRecorded();
   return c;
 }
@@ -146,9 +145,11 @@ void main() {
       expect(_state(c), isA<SessionLocked>());
       expect((_state(c) as SessionLocked).message, isNull);
       // Past the idle limit while the phone slept, the idle limit is why.
+      await _ctl(c).cameToForeground();
       await _ctl(c).unlock(accountId: id, pin: goodPin);
       rig.clock.advance(SessionController.idleLimit);
       await _ctl(c).lockInBackground();
+      await _ctl(c).cameToForeground();
       await _ctl(c).unlock(accountId: id, pin: goodPin);
       final ends = [
         for (final e in await _events(c))
@@ -173,6 +174,7 @@ void main() {
         store.read(resourceType: 'Patient', id: 'p1'),
         throwsA(anything),
       );
+      await _ctl(c).cameToForeground();
       await _ctl(c).unlock(accountId: id, pin: goodPin);
       expect(
         [
@@ -180,6 +182,30 @@ void main() {
             if (_isLogout(e)) _endCode(e),
         ],
         ['idle-timeout'],
+      );
+    });
+
+    test('a sign-in that finishes out of sight is locked again', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final id = (_state(c) as SessionUnlocked).account.id;
+      await _ctl(c).lock();
+      final signingIn = _ctl(c).unlock(accountId: id, pin: goodPin);
+      await _ctl(c).lockInBackground();
+      await signingIn;
+      expect(_state(c), isA<SessionLocked>());
+      // Back on screen before it finished: it stays open.
+      final again = _ctl(c).unlock(accountId: id, pin: goodPin);
+      await _ctl(c).lockInBackground();
+      await _ctl(c).cameToForeground();
+      await again;
+      expect(_state(c), isA<SessionUnlocked>());
+      expect(
+        [
+          for (final e in await _events(c))
+            if (_isLogout(e)) _endCode(e),
+        ],
+        ['signed-out', 'background'],
       );
     });
 
