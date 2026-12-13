@@ -298,22 +298,10 @@
       }
     }
   },
-  "noticeMadeLeadBy": "{by} made {name} a lead.",
-  "@noticeMadeLeadBy": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "peopleLead": "Lead",
   "@peopleLead": {
     "description": "A person who may add people and set PINs on this device."
   },
-  "peopleMakeLead": "Make lead",
   "peopleOnlyLeads": "Only a lead can add people or set PINs and passwords.",
   "peopleChangeMyPin": "Change my PIN or password",
   "changePinTitle": "Choose a new PIN or password",
@@ -1357,5 +1345,57 @@
     }
   },
   "noteNotSaved": "Not saved: the phone could not store the note. What you typed is still here.",
-  "noteSigning": "Signing…"
+  "noteSigning": "Signing…",
+  "workTitleSelf": "Your work",
+  "workTitleOther": "Their work",
+  "workRolesSelf": "What do you do here? Choose all that apply",
+  "workRolesOther": "What do they do here? Choose all that apply",
+  "roleClinician": "Clinician",
+  "roleClinicianHint": "Sees every chart and records care",
+  "roleRegistration": "Registration",
+  "roleRegistrationHint": "Registers patients and puts them on lists. Does not see their care",
+  "roleProtection": "Protection",
+  "roleProtectionHint": "Restricted records. Scarab does not hold any yet",
+  "roleLeadHint": "Adds people, gives roles and sets PINs. Does not open charts by itself",
+  "workYouAreLead": "You set up this phone, so you are its lead: you add people, give roles and set PINs.",
+  "occupationLabel": "Occupation",
+  "occupationChoose": "Choose",
+  "occupationOther": "Another occupation",
+  "occupationOtherLabel": "Their occupation",
+  "occupationOtherSelf": "Your occupation",
+  "occupationHintSelf": "Kept in the log with everything you do",
+  "occupationHintOther": "Kept in the log with everything they do",
+  "workNeedRole": "Choose at least one",
+  "workNeedOccupationSelf": "Choose your occupation",
+  "workNeedOccupationOther": "Choose their occupation",
+  "workNeedOtherWords": "Enter the occupation",
+  "peopleNoRole": "No role",
+  "peopleRolesSection": "Roles",
+  "peopleOnlyLeadsRoles": "Only a lead can change roles.",
+  "peopleLastLead": "The only lead on this phone. Make someone else a lead first",
+  "peopleChoosePerson": "Choose a person",
+  "peopleChangeLogged": "Changed. Logged; everyone else on this phone is told.",
+  "peopleYou": "{name} (you)",
+  "@peopleYou": {
+    "description": "The signed-in person in the list of people.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeWorkChangedBy": "{by} changed what {name} does on this phone.",
+  "@noticeWorkChangedBy": {
+    "description": "A lead changed a person's roles or occupation.",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workTheyAreLead": "They will be this phone's lead: they add people, give roles and set PINs.",
+  "peopleChangeFailed": "Not changed. Open the person again to see what is saved."
 }

@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/person_id.dart';
+import 'package:scarab/core/security/roles.dart';
 
 /// The AuditEvents written for signing in and out, and for changes to who
 /// may sign in.
@@ -29,9 +30,21 @@ import 'package:scarab/core/security/person_id.dart';
 ///   (`audit-event-example-logout.json`);
 /// - outcome (`audit-event-outcome`): 0 success, 4 "Minor failure" for a
 ///   wrong PIN, 8 "Serious failure" for the wrong PIN that stopped it;
-/// - a person added, a PIN set, a lead made: type 110113 "Security Alert",
-///   subtype 110137 "User security Attributes Changed", as the recovery
-///   events are (`RecoveryAudit`), so each person on the device is told.
+/// - a person added, a PIN set, an occupation changed: type 110113
+///   "Security Alert", subtype 110137 "User security Attributes Changed",
+///   as the recovery events are (`RecoveryAudit`), so each person on the
+///   device is told;
+/// - roles given or taken, Lead among them: the same type, subtype 110136
+///   "Security Roles Changed" ("Security roles have been changed",
+///   `CodeSystem-dicom-dcim.json`, read 2026-12-13). Giving or taking a
+///   role is an access-control change and is logged (ACCESS-ROLES "Roles",
+///   PASS AC ACG-3).
+///
+/// The person who acted carries their roles and occupation in
+/// `agent.role`, "The security role that the user was acting under" (R4B
+/// AuditEvent.agent.role, `profiles-resources.json`), as IHE BALP's example
+/// `AuditEvent-ex-auditPoke-SAML-QDI-Comp` puts the user's role there
+/// (`ihe.iti.balp#1.1.4`, read 2026-12-13).
 ///
 /// How a session ended has no code in the R4B audit sub-type value set
 /// (DICOM 110120–110142 and restful-interaction, read) nor in IHE Basic
@@ -112,7 +125,12 @@ abstract final class SignInAudit {
     required AccountChange change,
   }) => AuditEvent(
     type: _dcm('110113', 'Security Alert'),
-    subtype: [_dcm('110137', 'User security Attributes Changed')],
+    subtype: [
+      if (change == AccountChange.rolesChanged)
+        _dcm('110136', 'Security Roles Changed')
+      else
+        _dcm('110137', 'User security Attributes Changed'),
+    ],
     action: AuditEventAction.e,
     recorded: FhirInstant.fromDateTime(at.toUtc()),
     outcome: AuditEventOutcome.value0,
@@ -135,6 +153,26 @@ abstract final class SignInAudit {
             type: FhirString(changeDetailType),
             valueX: FhirString(change.name),
           ),
+          // What they hold now, so the log says what was given or taken.
+          if (change == AccountChange.rolesChanged ||
+              change == AccountChange.added)
+            AuditEventDetail(
+              type: FhirString(rolesDetailType),
+              // A FHIR string may not be empty (R4B string regex
+              // `[ \r\n\t\S]+`): no role at all is written `none`.
+              valueX: FhirString(
+                target.roleCodes.isEmpty ? 'none' : target.roleCodes.join(' '),
+              ),
+            ),
+          if (change == AccountChange.occupationChanged ||
+              change == AccountChange.added)
+            if (target.occupation case final o?)
+              AuditEventDetail(
+                type: FhirString(occupationDetailType),
+                valueX: FhirString(
+                  o.code == null ? o.title : '${o.code} ${o.title}',
+                ),
+              ),
         ],
       ),
     ],
@@ -142,6 +180,13 @@ abstract final class SignInAudit {
 
   /// `entity.detail.type` naming what changed: [AccountChange.name].
   static const changeDetailType = 'scarab-account-change';
+
+  /// `entity.detail.type` for the roles the person holds after the change,
+  /// space-separated: `lead` and [ScarabRole.code]s, or `none`.
+  static const rolesDetailType = 'scarab-roles';
+
+  /// `entity.detail.type` for the person's occupation after the change.
+  static const occupationDetailType = 'scarab-occupation';
 
   static const lifecycleSystem =
       'http://terminology.hl7.org/CodeSystem/dicom-audit-lifecycle';
@@ -178,7 +223,8 @@ abstract final class SignInAudit {
     ],
   );
 
-  /// [person] as the one who acted: a human user who asked for it.
+  /// [person] as the one who acted: a human user who asked for it, with
+  /// their roles and occupation when known (see the class comment).
   static AuditEventAgent user(AuditPerson person) => AuditEventAgent(
     type: CodeableConcept(
       coding: [
@@ -191,6 +237,7 @@ abstract final class SignInAudit {
         ),
       ],
     ),
+    role: person.roleConcepts,
     who: person.reference,
     name: FhirString(person.name),
     requestor: FhirBoolean(true),
@@ -267,8 +314,11 @@ enum AccountChange {
   /// A person chose a new PIN for themselves.
   ownPin,
 
-  /// A person was made a lead.
-  madeLead,
+  /// Roles were given or taken, Lead among them.
+  rolesChanged,
+
+  /// Their occupation was changed.
+  occupationChanged,
 
   /// Fingerprint or face sign-in was turned on.
   biometricOn,
@@ -285,6 +335,9 @@ class AuditPerson {
     required this.practitionerId,
     required this.personId,
     required this.name,
+    this.roles = const {},
+    this.lead = false,
+    this.occupation,
   });
 
   AuditPerson.of(DeviceAccount account)
@@ -292,11 +345,64 @@ class AuditPerson {
         practitionerId: account.practitionerId,
         personId: account.personId,
         name: account.name,
+        roles: account.roles,
+        lead: account.lead,
+        occupation: account.occupation,
       );
 
   final String practitionerId;
   final String personId;
   final String name;
+
+  /// Their roles on this phone; empty when not known.
+  final Set<ScarabRole> roles;
+  final bool lead;
+
+  /// Their occupation, or null when not known.
+  final Occupation? occupation;
+
+  /// `lead` and the role codes, in a fixed order.
+  List<String> get roleCodes => [
+    if (lead) 'lead',
+    for (final r in ScarabRole.values)
+      if (roles.contains(r)) r.code,
+  ];
+
+  /// `agent.role`: each Scarab role (Lead among them) under
+  /// [ScarabRole.system], then the occupation under [Occupation.system]
+  /// (its own words as text when it has no code). Null when nothing is
+  /// known.
+  List<CodeableConcept>? get roleConcepts {
+    final concepts = [
+      for (final code in roleCodes)
+        CodeableConcept(
+          coding: [
+            Coding(
+              system: FhirUri(ScarabRole.system),
+              code: FhirCode(code),
+              display: FhirString(
+                code == 'lead'
+                    ? 'Lead'
+                    : ScarabRole.values.byName(code).display,
+              ),
+            ),
+          ],
+        ),
+      if (occupation case Occupation(:final code?, :final title))
+        CodeableConcept(
+          coding: [
+            Coding(
+              system: FhirUri(Occupation.system),
+              code: FhirCode(code),
+              display: FhirString(title),
+            ),
+          ],
+        )
+      else if (occupation case Occupation(:final title))
+        CodeableConcept(text: FhirString(title)),
+    ];
+    return concepts.isEmpty ? null : concepts;
+  }
 
   /// Both the record on this phone and the person id. R4B
   /// Reference.identifier, comment (`hl7.fhir.r4b.core#4.3.0`, read

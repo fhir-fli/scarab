@@ -54,7 +54,8 @@ SessionState _state(ProviderContainer c) => c.read(sessionProvider);
 Future<ProviderContainer> _withFirstAccount(SessionRig rig) async {
   final c = rig.container();
   await _ctl(c).start();
-  await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+  await _ctl(c)
+      .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
   return c;
 }
 
@@ -76,7 +77,11 @@ void main() {
       await _ctl(c).start();
       expect(_state(c), isA<SessionUnavailable>());
       expect(
-        () => _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin),
+        () => _ctl(c).createFirstAccount(
+          work: clinicianWork,
+          name: 'Achieng',
+          pin: goodPin,
+        ),
         throwsStateError,
       );
       expect(rig.storeFile.existsSync(), isFalse);
@@ -110,7 +115,11 @@ void main() {
       final c = rig.container();
       await _ctl(c).start();
       await expectLater(
-        _ctl(c).createFirstAccount(name: 'Achieng', pin: '123456'),
+        _ctl(c).createFirstAccount(
+          work: clinicianWork,
+          name: 'Achieng',
+          pin: '123456',
+        ),
         throwsArgumentError,
       );
       expect(rig.storeFile.existsSync(), isFalse);
@@ -153,7 +162,11 @@ void main() {
       await _ctl(c).start();
       rig.vault.nextFailure = const VaultCancelled();
       await expectLater(
-        _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin),
+        _ctl(c).createFirstAccount(
+          work: clinicianWork,
+          name: 'Achieng',
+          pin: goodPin,
+        ),
         throwsA(isA<VaultCancelled>()),
       );
       expect(rig.storeFile.existsSync(), isFalse);
@@ -224,7 +237,9 @@ void main() {
       final wrap = _CountCheckingWrap(rig);
       final c = rig.container(pinWrap: wrap);
       await _ctl(c).start();
-      await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+      await _ctl(
+        c,
+      ).createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
       await _ctl(c).lock();
       final id = _onlyAccountId(c);
 
@@ -343,7 +358,8 @@ void main() {
     test('a colleague added by someone signed in can sign in', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       final s = _state(c) as SessionUnlocked;
@@ -354,7 +370,8 @@ void main() {
     test("one person's PIN does not open another's account", () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: goodPin);
       expect(_state(c), isA<SessionLocked>());
@@ -365,7 +382,9 @@ void main() {
       final c = await _withFirstAccount(rig);
       await _ctl(c).lock();
       expect(
-        () => _ctl(c).addAccount(name: 'Okello', pin: otherPin),
+        () =>
+            _ctl(c)
+                .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
         throwsStateError,
       );
     });
@@ -374,9 +393,10 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       // Only a lead resets a PIN (Grey, 2026-11-25).
-      await _ctl(c).makeLead(okello.id);
+      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
       await _ctl(c).lock();
       for (var i = 0; i < 10; i++) {
         await _ctl(c).unlock(accountId: achieng.id, pin: '111111');

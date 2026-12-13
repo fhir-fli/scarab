@@ -107,14 +107,15 @@ abstract final class RecoveryAudit {
         ?.where((d) => d.type.valueString == SignInAudit.changeDetailType)
         .map((d) => (d.valueX as FhirString?)?.valueString)
         .firstOrNull;
-    if (subtype == '110137' && change != null) {
+    if ((subtype == '110137' || subtype == '110136') && change != null) {
       return RecoveryNotice(
         kind: switch (change) {
           'added' => RecoveryNoticeKind.addedBy,
           'pinReset' => RecoveryNoticeKind.pinResetBy,
           'ownPin' => RecoveryNoticeKind.ownPin,
           'biometricOn' || 'biometricOff' => RecoveryNoticeKind.ownSetting,
-          'madeLead' => RecoveryNoticeKind.madeLeadBy,
+          'rolesChanged' ||
+          'occupationChanged' => RecoveryNoticeKind.workChangedBy,
           _ => RecoveryNoticeKind.other,
         },
         at: event.recorded.valueDateTime?.toLocal(),
@@ -203,7 +204,9 @@ enum RecoveryNoticeKind {
   replaced,
   addedBy,
   pinResetBy,
-  madeLeadBy,
+
+  /// A lead changed a person's roles or occupation.
+  workChangedBy,
 
   /// A person chose their own new PIN. Nobody else is told.
   ownPin,

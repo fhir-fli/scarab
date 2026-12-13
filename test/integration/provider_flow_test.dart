@@ -36,7 +36,11 @@ void main() {
       final container = rig.container();
       final session = container.read(sessionProvider.notifier);
       await session.start();
-      await session.createFirstAccount(name: 'Achieng', pin: goodPin);
+      await session.createFirstAccount(
+        work: clinicianWork,
+        name: 'Achieng',
+        pin: goodPin,
+      );
       final me = (container.read(sessionProvider) as SessionUnlocked).account;
       final signedIn = container.read(fhirStoreProvider);
 

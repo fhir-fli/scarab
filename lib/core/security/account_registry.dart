@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
+import 'package:scarab/core/security/roles.dart';
 
 /// The people who can sign in on this device.
 ///
@@ -181,6 +182,8 @@ class DeviceAccount {
     required this.personId,
     required this.salt,
     required this.kdf,
+    required this.roles,
+    required this.occupation,
     this.failures = 0,
     this.disabled = false,
     this.acknowledged = const [],
@@ -198,6 +201,13 @@ class DeviceAccount {
     personId: json['personId'] as String,
     salt: base64Decode(json['salt'] as String),
     kdf: KdfParams.fromJson(json['kdf'] as Map<String, dynamic>),
+    roles: {
+      for (final r in json['roles'] as List<dynamic>)
+        ScarabRole.values.byName(r as String),
+    },
+    occupation: Occupation.fromJson(
+      json['occupation'] as Map<String, dynamic>,
+    ),
     failures: json['failures'] as int,
     disabled: json['disabled'] as bool,
     acknowledged: [
@@ -229,6 +239,13 @@ class DeviceAccount {
   final List<int> salt;
   final KdfParams kdf;
 
+  /// What they do here (ACCESS-ROLES "Roles"); the sum of these is what
+  /// they may see and do. [lead] is separate.
+  final Set<ScarabRole> roles;
+
+  /// Their occupation, named in every log entry about what they did.
+  final Occupation occupation;
+
   /// Wrong PINs since the last right one.
   final int failures;
 
@@ -239,11 +256,13 @@ class DeviceAccount {
   /// Ids of the recovery AuditEvents this person has been shown.
   final List<String> acknowledged;
 
-  /// May add people, reset PINs and make others leads (HL7 EHR-S FM
+  /// May add people, give and take roles, and reset PINs (HL7 EHR-S FM
   /// TI.1.1-08: "manage password reset as an administrative function";
   /// TI.1.2-03: roles, "clinician versus administrator"). Grey,
   /// 2026-11-25: whoever sets up the device is its lead; a lead can make
-  /// others leads; only leads add people or reset PINs.
+  /// others leads; only leads add people or reset PINs. A lead can also
+  /// stop being one, except the last (people-v1, accepted 2026-12-13).
+  /// Being a lead opens no chart.
   final bool lead;
 
   /// Someone else set this PIN, so it is known to them: the person must
@@ -275,6 +294,8 @@ class DeviceAccount {
     List<int>? salt,
     KdfParams? kdf,
     List<String>? acknowledged,
+    Set<ScarabRole>? roles,
+    Occupation? occupation,
     bool? lead,
     bool? mustChangePin,
     SecretKind? secretKind,
@@ -287,6 +308,8 @@ class DeviceAccount {
     personId: personId,
     salt: salt ?? this.salt,
     kdf: kdf ?? this.kdf,
+    roles: roles ?? this.roles,
+    occupation: occupation ?? this.occupation,
     failures: failures ?? this.failures,
     disabled: disabled ?? this.disabled,
     acknowledged: acknowledged ?? this.acknowledged,
@@ -304,6 +327,11 @@ class DeviceAccount {
     'personId': personId,
     'salt': base64Encode(salt),
     'kdf': kdf.toJson(),
+    'roles': [
+      for (final r in ScarabRole.values)
+        if (roles.contains(r)) r.name,
+    ],
+    'occupation': occupation.toJson(),
     'failures': failures,
     'disabled': disabled,
     'acknowledged': acknowledged,

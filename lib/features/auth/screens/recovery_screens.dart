@@ -152,7 +152,7 @@ String noticeText(AppLocalizations l10n, RecoveryNotice n) {
       n.by ?? l10n.someone,
       name,
     ),
-    RecoveryNoticeKind.madeLeadBy => l10n.noticeMadeLeadBy(
+    RecoveryNoticeKind.workChangedBy => l10n.noticeWorkChangedBy(
       n.by ?? l10n.someone,
       name,
     ),
@@ -283,12 +283,15 @@ class RecoveryScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => AddPersonScreen(
-                  onAdd: (name, pin, kind, personId) => ctl.recoveryAddAccount(
-                    name: name,
-                    pin: pin,
-                    kind: kind,
-                    personId: personId,
-                  ),
+                  addsALead: true,
+                  onAdd: (name, work, pin, kind, personId) =>
+                      ctl.recoveryAddAccount(
+                        name: name,
+                        work: work,
+                        pin: pin,
+                        kind: kind,
+                        personId: personId,
+                      ),
                 ),
               ),
             ),

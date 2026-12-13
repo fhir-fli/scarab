@@ -27,7 +27,12 @@ Future<ProviderContainer> _phone(
   await _ctl(c).start();
   await _ctl(
     c,
-  ).createFirstAccount(name: name, pin: goodPin, personId: personId);
+  ).createFirstAccount(
+    work: clinicianWork,
+    name: name,
+    pin: goodPin,
+    personId: personId,
+  );
   return c;
 }
 
@@ -128,9 +133,15 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await _phone(rig);
-        final added = await _ctl(
-          c,
-        ).addAccount(name: 'Okello', pin: otherPin, personId: _known);
+        final added =
+            await _ctl(
+              c,
+            ).addAccount(
+              work: clinicianWork,
+              name: 'Okello',
+              pin: otherPin,
+              personId: _known,
+            );
         expect(added.personId, _known);
         final p = await _practitioner(c, added.practitionerId);
         expect(PersonId.find(p.identifier), _known);
@@ -142,9 +153,15 @@ void main() {
       final c = await _phone(rig);
       final mine = _in(c).account.personId;
       await expectLater(
-        () => _ctl(
-          c,
-        ).addAccount(name: 'Achieng again', pin: otherPin, personId: mine),
+        () =>
+            _ctl(
+              c,
+            ).addAccount(
+              work: clinicianWork,
+              name: 'Achieng again',
+              pin: otherPin,
+              personId: mine,
+            ),
         throwsA(
           isA<PersonAlreadyHere>().having((e) => e.name, 'name', 'Achieng'),
         ),
@@ -156,9 +173,15 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _phone(rig);
       await expectLater(
-        () => _ctl(
-          c,
-        ).addAccount(name: 'Okello', pin: otherPin, personId: 'not a code'),
+        () =>
+            _ctl(
+              c,
+            ).addAccount(
+              work: clinicianWork,
+              name: 'Okello',
+              pin: otherPin,
+              personId: 'not a code',
+            ),
         throwsArgumentError,
       );
       expect(await rig.registry.read(), hasLength(1));
@@ -175,9 +198,15 @@ void main() {
           name: [HumanName(text: FhirString('Okello'))],
         ),
       );
-      final added = await _ctl(
-        c,
-      ).addAccount(name: 'Okello', pin: otherPin, personId: _known);
+      final added =
+          await _ctl(
+            c,
+          ).addAccount(
+            work: clinicianWork,
+            name: 'Okello',
+            pin: otherPin,
+            personId: _known,
+          );
       expect(added.practitionerId, existing.id!.valueString);
       final all = await _store(c).search(
         resourceType: 'Practitioner',
@@ -226,7 +255,8 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _phone(rig);
       final me = _in(c).account;
-      await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       final device = await rig.registry.deviceId();
       expect(PersonId.parse(device), device);
 

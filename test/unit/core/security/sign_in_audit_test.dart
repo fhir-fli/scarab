@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 
@@ -30,7 +31,8 @@ FhirStore _store(ProviderContainer c) => (_state(c) as SessionUnlocked).store;
 Future<ProviderContainer> _withFirstAccount(SessionRig rig) async {
   final c = rig.container();
   await _ctl(c).start();
-  await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+  await _ctl(c)
+      .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
   // As on screen: setup goes no further until the code is typed back, and
   // a code on screen is not locked away (recovery_test).
   await _ctl(c).recoveryCodeRecorded();
@@ -100,7 +102,8 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
       for (var i = 0; i < 10; i++) {
         await _ctl(c).unlock(accountId: achieng.id, pin: '111111');
@@ -232,7 +235,8 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).resetPin(accountId: okello.id, newPin: '402913');
       await _ctl(c).changeOwnPin('630174');
       await _ctl(c).lock();
@@ -267,7 +271,8 @@ void main() {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
         expect((_state(c) as SessionUnlocked).account.lead, isTrue);
-        final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+        final okello = await _ctl(c)
+            .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
         expect(okello.lead, isFalse);
       },
     );
@@ -277,18 +282,23 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       expect(
-        () => _ctl(c).addAccount(name: 'Wanjiru', pin: '402913'),
+        () => _ctl(c)
+            .addAccount(work: clinicianWork, name: 'Wanjiru', pin: '402913'),
         throwsStateError,
       );
       expect(
         () => _ctl(c).resetPin(accountId: achieng.id, newPin: '402913'),
         throwsStateError,
       );
-      expect(() => _ctl(c).makeLead(okello.id), throwsStateError);
+      expect(
+        () => _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true),
+        throwsStateError,
+      );
       // The recovery code can set anyone's PIN, and its paper is kept by
       // the lead who wrote it down; replacing it would leave the lead's
       // paper useless and the new code with someone else.
@@ -301,8 +311,9 @@ void main() {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
         final achieng = (_state(c) as SessionUnlocked).account;
-        final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
-        await _ctl(c).makeLead(okello.id);
+        final okello = await _ctl(c)
+            .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+        await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
         await _ctl(c).lock();
         await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
         await _ctl(c).resetPin(accountId: achieng.id, newPin: '402913');
@@ -317,7 +328,8 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
-        await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+        await _ctl(c)
+            .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
         await _ctl(c).lock();
         final json = jsonDecode(
           rig.accountsFile.readAsStringSync(),
@@ -332,12 +344,277 @@ void main() {
     );
   });
 
+  group('roles and occupation (ACCESS-ROLES "Roles"; people-v1)', () {
+    const nurse = Work(
+      roles: {ScarabRole.clinician},
+      occupation: Occupation.isco('2221', 'Nursing Professionals'),
+    );
+    const clerk = Work(
+      roles: {ScarabRole.registration},
+      occupation: Occupation.isco('4132', 'Data Entry Clerks'),
+    );
+
+    String? detail(AuditEvent e, String type) => e.entity?.single.detail
+        ?.where((d) => d.type.valueString == type)
+        .map((d) => (d.valueX as FhirString).valueString)
+        .singleOrNull;
+
+    List<String> subtypes(AuditEvent e) => [
+      for (final s in e.subtype ?? const <Coding>[]) s.code!.valueString!,
+    ];
+
+    test('the one who sets up the phone keeps their roles and is the lead '
+        'even with none', () async {
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(c).createFirstAccount(
+        work: const Work(
+          roles: {},
+          occupation: Occupation.isco('1342', 'Health Services Managers'),
+        ),
+        name: 'Achieng',
+        pin: goodPin,
+      );
+      final me = (_state(c) as SessionUnlocked).account;
+      expect(me.lead, isTrue);
+      expect(me.roles, isEmpty);
+      expect(me.occupation.code, '1342');
+    });
+
+    test('a person added with no role is refused; Lead alone counts', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      const none = Work(
+        roles: {},
+        occupation: Occupation.isco('3344', 'Medical Secretaries'),
+      );
+      expect(
+        () => _ctl(c).addAccount(work: none, name: 'Okello', pin: otherPin),
+        throwsArgumentError,
+      );
+      final okello = await _ctl(c).addAccount(
+        work: const Work(
+          roles: {},
+          occupation: Occupation.isco('1342', 'Health Services Managers'),
+          lead: true,
+        ),
+        name: 'Okello',
+        pin: otherPin,
+      );
+      expect(okello.lead, isTrue);
+    });
+
+    test('adding a person logs what they hold and their occupation', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      await _ctl(c).addAccount(work: clerk, name: 'Okello', pin: otherPin);
+      final added = (await _events(c)).last;
+      expect(subtypes(added), ['110137']);
+      expect(detail(added, SignInAudit.rolesDetailType), 'registration');
+      expect(
+        detail(added, SignInAudit.occupationDetailType),
+        '4132 Data Entry Clerks',
+      );
+    });
+
+    test('a lead gives and takes roles: logged as Security Roles Changed '
+        'with what they hold after, and the others are told', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final achieng = (_state(c) as SessionUnlocked).account;
+      final okello = await _ctl(c)
+          .addAccount(work: clerk, name: 'Okello', pin: otherPin);
+      await _ctl(c).setRoles(
+        okello.id,
+        roles: {ScarabRole.clinician, ScarabRole.registration},
+        lead: true,
+      );
+      final stored = (await rig.registry.read()).firstWhere(
+        (a) => a.id == okello.id,
+      );
+      expect(stored.roles, {ScarabRole.clinician, ScarabRole.registration});
+      expect(stored.lead, isTrue);
+
+      final e = (await _events(c)).last;
+      expect(e.type.code?.valueString, '110113');
+      expect(subtypes(e), ['110136']);
+      expect(e.subtype!.single.display?.valueString, 'Security Roles Changed');
+      expect(detail(e, SignInAudit.changeDetailType), 'rolesChanged');
+      expect(
+        detail(e, SignInAudit.rolesDetailType),
+        'lead clinician registration',
+      );
+      expect(e.entity!.single.what?.display?.valueString, 'Okello');
+      expect(e.agent.single.name?.valueString, 'Achieng');
+
+      // Taking a role away is logged the same way.
+      await _ctl(c).setRoles(
+        okello.id,
+        roles: {ScarabRole.clinician},
+        lead: true,
+      );
+      expect(
+        detail((await _events(c)).last, SignInAudit.rolesDetailType),
+        'lead clinician',
+      );
+
+      // Okello, made a lead, can now take Achieng's lead away.
+      await _ctl(c).lock();
+      await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+      await _ctl(c).setRoles(
+        achieng.id,
+        roles: achieng.roles,
+        lead: false,
+      );
+      await _ctl(c).lock();
+      await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+      final s = _state(c) as SessionUnlocked;
+      expect(s.account.lead, isFalse);
+      expect(
+        [for (final n in s.notices) RecoveryAudit.notice(n)]
+            .map((n) => (n.kind, n.by, n.name)),
+        contains((RecoveryNoticeKind.workChangedBy, 'Okello', 'Achieng')),
+      );
+    });
+
+    test('the last lead cannot stop being one; with two, either can', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final achieng = (_state(c) as SessionUnlocked).account;
+      expect(
+        () => _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false),
+        throwsA(isA<LastLead>()),
+      );
+      expect((await rig.registry.read()).single.lead, isTrue);
+      final okello = await _ctl(c)
+          .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+      await _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false);
+      final leads = [
+        for (final a in await rig.registry.read())
+          if (a.lead) a.name,
+      ];
+      expect(leads, ['Okello']);
+    });
+
+    test(
+      "taking someone's only role is logged, and the log reads back",
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        final okello = await _ctl(c)
+            .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+        await _ctl(c).setRoles(okello.id, roles: {}, lead: false);
+        final e = (await _events(c)).last;
+        expect(detail(e, SignInAudit.changeDetailType), 'rolesChanged');
+        expect(detail(e, SignInAudit.rolesDetailType), 'none');
+        expect(AuditEvent.fromJson(e.toJson()).toJson(), e.toJson());
+      },
+    );
+
+    test(
+      'a lead locked out of their PIN does not count as the other lead',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        final achieng = (_state(c) as SessionUnlocked).account;
+        final okello = await _ctl(c)
+            .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+        await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+        await rig.registry.update(okello.id, (a) => a.copyWith(disabled: true));
+        expect(
+          () => _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false),
+          throwsA(isA<LastLead>()),
+        );
+      },
+    );
+
+    test('nothing changed is nothing logged', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final okello = await _ctl(c)
+          .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+      final before = (await _events(c)).length;
+      await _ctl(c)
+          .setRoles(okello.id, roles: {ScarabRole.clinician}, lead: false);
+      await _ctl(c).setOccupation(okello.id, nurse.occupation);
+      expect((await _events(c)).length, before);
+    });
+
+    test(
+      'someone who is not a lead cannot change roles or occupations',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        final achieng = (_state(c) as SessionUnlocked).account;
+        final okello = await _ctl(c)
+            .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+        await _ctl(c).lock();
+        await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+        expect(
+          () => _ctl(c).setRoles(okello.id, roles: {}, lead: true),
+          throwsStateError,
+        );
+        expect(
+          () => _ctl(c).setOccupation(achieng.id, clerk.occupation),
+          throwsStateError,
+        );
+        expect((await rig.registry.read()).where((a) => a.lead).length, 1);
+      },
+    );
+
+    test('an occupation changed is logged as a security attribute; one in '
+        'their own words has no code', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final okello = await _ctl(c)
+          .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+      await _ctl(c).setOccupation(
+        okello.id,
+        const Occupation.other('Interpreter'),
+      );
+      final e = (await _events(c)).last;
+      expect(subtypes(e), ['110137']);
+      expect(detail(e, SignInAudit.changeDetailType), 'occupationChanged');
+      expect(detail(e, SignInAudit.occupationDetailType), 'Interpreter');
+      final stored = (await rig.registry.read()).firstWhere(
+        (a) => a.id == okello.id,
+      );
+      expect(stored.occupation.code, isNull);
+      expect(stored.occupation.title, 'Interpreter');
+    });
+
+    test('the person acting carries their roles and occupation in '
+        "agent.role: Scarab's roles, then ISCO-08", () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      await _ctl(c).addAccount(work: nurse, name: 'Okello', pin: otherPin);
+      final role = (await _events(c)).last.agent.single.role!;
+      expect(
+        [
+          for (final r in role)
+            (
+              r.coding!.single.system!.valueString,
+              r.coding!.single.code!.valueString,
+            ),
+        ],
+        [
+          (ScarabRole.system, 'lead'),
+          (ScarabRole.system, 'clinician'),
+          ('urn:oid:2.16.840.1.113883.2.9.6.2.7', '2211'),
+        ],
+      );
+    });
+  });
+
   group('a PIN set by a lead', () {
     test('its owner must choose a new one at their next sign-in, and is told '
         'who set it', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).resetPin(accountId: okello.id, newPin: '402913');
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: '402913');
@@ -373,12 +650,14 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
-      await _ctl(c).makeLead(okello.id);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       await _ctl(c).changeOwnPin('630174');
-      await _ctl(c).addAccount(name: 'Wanjiru', pin: '402913');
+      await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Wanjiru', pin: '402913');
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
       final kinds = [
@@ -396,7 +675,8 @@ void main() {
       final c = await _withFirstAccount(rig);
       await _ctl(c).replaceRecoveryCode();
       await _ctl(c).recoveryCodeRecorded();
-      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       expect((_state(c) as SessionUnlocked).notices, isEmpty);

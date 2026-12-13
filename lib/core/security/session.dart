@@ -14,6 +14,7 @@ import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/recovery_code.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session_message.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 
@@ -127,10 +128,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Makes the first account on a new device, and the store with it.
   /// [pin] is the PIN or password, as [kind] says. [personId] is the
   /// person's id from another phone they already sign in on, or null for
-  /// someone new to the team ([PersonId]).
+  /// someone new to the team ([PersonId]). [work] is what they do; they
+  /// are the lead whatever it says.
   Future<void> createFirstAccount({
     required String name,
     required String pin,
+    required Work work,
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
@@ -143,14 +146,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final store = await _open(storeKey);
     try {
       // Grey, 2026-11-25: whoever sets up the device is its lead.
-      final account = (await _newAccount(
+      final account = await _newAccount(
         store,
         storeKey,
         name,
         pin,
         kind,
         id,
-      )).copyWith(lead: true);
+        Work(roles: work.roles, occupation: work.occupation, lead: true),
+      );
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
       await _signIn(
@@ -823,6 +827,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void> recoveryAddAccount({
     required String name,
     required String pin,
+    required Work work,
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
@@ -831,14 +836,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final id = _personIdOrNew(personId, await _registry.read());
     // The holder of the recovery code holds the device (personal devices,
     // Grey 2026-11-25), so whoever they add may run it.
-    final account = (await _newAccount(
+    final account = await _newAccount(
       current.store,
       current.storeKey,
       name,
       pin,
       kind,
       id,
-    )).copyWith(lead: true);
+      Work(roles: work.roles, occupation: work.occupation, lead: true),
+    );
     await _endBiometricsForSharing(null);
     await _registry.write([...await _registry.read(), account]);
     await current.store.create(
@@ -862,10 +868,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<DeviceAccount> addAccount({
     required String name,
     required String pin,
+    required Work work,
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
     final current = _requireLead();
+    if (!work.hasARole) throw ArgumentError.value(work, 'work', 'no role');
     _requireGoodPin(pin, kind, name);
     final id = _personIdOrNew(personId, await _registry.read());
     final account = await _newAccount(
@@ -875,6 +883,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       pin,
       kind,
       id,
+      work,
     );
     await _endBiometricsForSharing(current);
     await _registry.write([...await _registry.read(), account]);
@@ -931,14 +940,47 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     await _recordChange(current, account, AccountChange.ownPin);
   }
 
-  /// Makes [accountId] a lead. Only a lead can.
-  Future<void> makeLead(String accountId) async {
+  /// Gives [accountId] exactly [roles], and makes them a lead or not as
+  /// [lead] says. Only a lead can (ACCESS-ROLES "Roles": the lead gives and
+  /// takes roles). The last lead cannot stop being one (people-v1,
+  /// accepted 2026-12-13): nobody could add people or set PINs after. A
+  /// lead whose PIN has stopped does not count: they cannot sign in.
+  /// Nothing is logged when nothing changes.
+  Future<void> setRoles(
+    String accountId, {
+    required Set<ScarabRole> roles,
+    required bool lead,
+  }) async {
     final current = _requireLead();
+    final accounts = await _registry.read();
+    final before = accounts.firstWhere((a) => a.id == accountId);
+    if (!lead && before.lead && !hasAnotherLead(accounts, accountId)) {
+      throw const LastLead();
+    }
+    if (lead == before.lead &&
+        roles.length == before.roles.length &&
+        roles.containsAll(before.roles)) {
+      return;
+    }
     final account = await _registry.update(
       accountId,
-      (a) => a.copyWith(lead: true),
+      (a) => a.copyWith(roles: Set.unmodifiable(roles), lead: lead),
     );
-    await _recordChange(current, account, AccountChange.madeLead);
+    await _recordChange(current, account, AccountChange.rolesChanged);
+  }
+
+  /// Changes [accountId]'s occupation. Only a lead can.
+  Future<void> setOccupation(String accountId, Occupation occupation) async {
+    final current = _requireLead();
+    final before = (await _registry.read()).firstWhere(
+      (a) => a.id == accountId,
+    );
+    if (before.occupation.sameAs(occupation)) return;
+    final account = await _registry.update(
+      accountId,
+      (a) => a.copyWith(occupation: occupation),
+    );
+    await _recordChange(current, account, AccountChange.occupationChanged);
   }
 
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
@@ -1296,6 +1338,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     String pin,
     SecretKind kind,
     String personId,
+    Work work,
   ) async {
     final practitioner = await _practitionerFor(store, personId, name);
     final account = DeviceAccount(
@@ -1305,6 +1348,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       personId: personId,
       salt: _randomBytes(16),
       kdf: _kdf,
+      roles: Set.unmodifiable(work.roles),
+      occupation: work.occupation,
+      lead: work.lead,
       secretKind: kind,
     );
     final wrapped = await _pinWrap.wrap(
@@ -1451,6 +1497,18 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
         '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
+}
+
+/// Whether someone other than [accountId] is a lead who can sign in.
+bool hasAnotherLead(List<DeviceAccount> accounts, String accountId) =>
+    accounts.any((a) => a.id != accountId && a.lead && !a.disabled);
+
+/// Taking Lead from the only lead on the phone who can sign in.
+class LastLead implements Exception {
+  const LastLead();
+
+  @override
+  String toString() => 'LastLead';
 }
 
 /// The person being added already has an account on this phone, under
