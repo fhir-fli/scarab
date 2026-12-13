@@ -19,9 +19,9 @@ corrects those entries:
 - git packages (fhirant's, cicada): the repository and pinned commit from
   pubspec.lock, as a pkg:github purl; every git entry must be found;
 - Flutter SDK packages: the Flutter version in use;
-- Rust: only crates fhirant_crypto uses on Android (`cargo metadata
-  --filter-platform` for the three Android targets, normal dependencies),
-  with their graph;
+- Rust: only crates linked into fhirant_crypto on Android (`cargo metadata
+  --filter-platform` for the three Android targets; normal dependencies,
+  not build-dependencies or proc-macro crates), with their graph;
 - Android libraries: the graph Gradle prints for releaseRuntimeClasspath
   (tool/android_release_lock.sh's gradle.log); a Flutter plugin's
   libraries hang from that plugin's Dart package;
@@ -79,8 +79,12 @@ while todo:
     if i in crates:
         continue
     crates.add(i)
+    # Normal dependencies only (build-dependencies are "not available to
+    # the package itself", Cargo book), and not proc-macro crates: they run
+    # in the compiler and are not linked into libfhirant_crypto.so.
     on = [d['pkg'] for d in nodes[i]['deps']
-          if any(k['kind'] is None for k in d['dep_kinds'])]
+          if any(k['kind'] is None for k in d['dep_kinds'])
+          and not any('proc-macro' in t['kind'] for t in cpkg[d['pkg']]['targets'])]
     crate_edges[i] = on
     todo.extend(on)
 
@@ -142,7 +146,11 @@ for line in log[start + 1:]:
     if not m:
         continue
     depth = len(m.group(1)) // 5
-    text = re.sub(r' \((?:\*|c|n)\)$', '', m.group(2))
+    # Gradle's legend: "(c) - A dependency constraint, not a dependency";
+    # "(n) - Not resolved". Neither is an edge, and neither has children.
+    if re.search(r' \((?:c|n)\)$', m.group(2)):
+        continue
+    text = re.sub(r' \(\*\)$', '', m.group(2))
     if text.startswith('project :'):
         name = text[len('project :'):].split()[0]
         ref = by_pub.get(name, f'gradle-project:{name}')

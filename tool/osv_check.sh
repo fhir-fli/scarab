@@ -33,7 +33,9 @@
 # Every lock file must also yield at least one package; a lock the scanner
 # reads as empty would otherwise pass.
 #
-# Usage: tool/osv_check.sh [extra lock file ...]
+# Usage: tool/osv_check.sh <android gradle.lockfile> [extra lock file ...]
+#   The Android lock is required: the bill of materials reads the
+#   gradle.log tool/android_release_lock.sh writes beside it.
 # Output: .dart_tool/osv (OSV_OUT overrides); the bill of materials is
 # $OUT/sbom.cdx.json.
 set -u
