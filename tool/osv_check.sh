@@ -8,7 +8,8 @@
 # tool/osv_check.sh (fhirant #172).
 #
 # What it reads:
-# - pubspec.lock: every Dart package in the app.
+# - pubspec.lock: every Dart package, dev-only ones included (the bill of
+#   materials keeps only those that ship).
 # - the Rust crypto library's Cargo.lock: fhirant_crypto, built into the
 #   APK as libfhirant_crypto.so, at the fhirant commit pubspec.lock pins.
 #   Found through .dart_tool/package_config.json, so `flutter pub get` must
@@ -17,8 +18,14 @@
 #   release libraries written by tool/android_release_lock.sh.
 #
 # Not covered:
-# - the SQLite3 Multiple Ciphers source the sqlite3 package's build hook
-#   compiles; OSV has no record type for it.
+# - the SQLite3 Multiple Ciphers library (libsqlite3mc.so), a prebuilt
+#   binary the sqlite3 package's build hook downloads; OSV has no record
+#   for it. Its versions go in the bill of materials, with a CPE for
+#   SQLite, so a CVE search can match it.
+# - the Flutter engine (libflutter.so, with the Dart VM): the Android lock
+#   lists it as io.flutter:*_release, for which OSV has no records (it
+#   answers {} for every version, where okio returns its advisory). Its
+#   revision goes in the bill of materials.
 # - iOS: Scarab is not built for iOS here, and no Podfile is committed.
 #
 # Before the real check it proves the scanner finds a known advisory in each
@@ -124,19 +131,22 @@ for f in "${LOCKS[@]}"; do
 done
 [ "$empty" -eq 0 ] || exit 2
 
-# The bill of materials: every package in the same lock files, written
-# whether or not an advisory was found.
-"$BIN" scan source --all-packages --format cyclonedx-1-6 "${args[@]}" > "$OUT/sbom.cdx.json" 2> "$OUT/sbom.log"
-if ! python3 - "$OUT/sbom.cdx.json" <<'EOF'
-import json
-import sys
-d = json.load(open(sys.argv[1]))
-assert d.get('bomFormat') == 'CycloneDX', d.get('bomFormat')
-n = len(d.get('components', []))
-assert n > 0, 'no components'
-print(f'bill of materials: {n} components -> {sys.argv[1]}')
-EOF
-then
+# The bill of materials: every package that ships, from the same lock
+# files, finished by tool/sbom_finish.py (metadata, graph, native libraries;
+# its docstring lists what it corrects). Written whether or not an advisory
+# was found.
+"$BIN" scan source --all-packages --format cyclonedx-1-6 "${args[@]}" > "$OUT/sbom.raw.json" 2> "$OUT/sbom.log"
+flutter pub deps --json > "$OUT/pub_deps.json" 2>> "$OUT/sbom.log" &&
+  flutter --version --machine > "$OUT/flutter.json" 2>> "$OUT/sbom.log" || {
+  echo "FAIL: flutter pub deps or flutter --version; see $OUT/sbom.log"
+  exit 2
+}
+# The SQLite library the sqlite3 package downloads at build time: fetched
+# from the release its hook names, checked against the hash it pins.
+SQLITE_SO=$(python3 "$ROOT/tool/sqlite_binary.py" "$OUT") ||
+  { echo "FAIL: could not fetch and check libsqlite3mc"; exit 2; }
+if ! python3 "$ROOT/tool/sbom_finish.py" "$OUT/sbom.raw.json" "$OUT/sbom.cdx.json" \
+    "$OUT/pub_deps.json" "$OUT/flutter.json" "$SQLITE_SO"; then
   echo "FAIL: no bill of materials; see $OUT/sbom.log"
   exit 2
 fi

@@ -12,13 +12,18 @@ on:
   pull_request:
   workflow_dispatch:
   # Sunday 04:00 UTC: `osv` needs a run with no push to see an advisory
-  # published since the last one.
+  # published since the last one. GitHub turns scheduled workflows off in a
+  # public repository with no activity for 60 days (same page); after a
+  # quiet spell, check the Actions tab that it still runs.
   schedule:
     - cron: '0 4 * * 0'
 
 # A newer commit on the same branch or pull request cancels the older run.
+# The event is in the group: a scheduled run's ref is main too (GitHub,
+# "Events that trigger workflows", schedule), and must not cancel a push
+# run on main or be cancelled by one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -110,4 +115,6 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: .dart_tool/osv/sbom.cdx.json
+          # Kept as long as Actions keeps artifacts at most; a release keeps
+          # its own copy with the release.
           if-no-files-found: error
