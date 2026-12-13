@@ -145,6 +145,37 @@ void main() {
       expect((await rig.registry.readRecovery())!.recorded, isFalse);
     });
 
+    test(
+      'a new code on screen is not locked away; once typed back it is',
+      () async {
+        final rig = await SessionRig.create();
+        final c = rig.container();
+        await _ctl(c).start();
+        await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+        // The phone's screen times out while the code is copied out.
+        await _ctl(c).lockInBackground();
+        expect((_state(c) as SessionUnlocked).recoveryCode, isNotNull);
+        await _ctl(c).cameToForeground();
+        await _ctl(c).recoveryCodeRecorded();
+        await _ctl(c).lockInBackground();
+        expect(_state(c), isA<SessionLocked>());
+      },
+    );
+
+    test('a replacement code is not locked away while it is made', () async {
+      final rig = await SessionRig.create();
+      final (c, _) = await _setUp(rig);
+      final id = (_state(c) as SessionLocked).accounts.single.id;
+      await _ctl(c).unlock(accountId: id, pin: goodPin);
+      final replacing = _ctl(c).replaceRecoveryCode();
+      await _ctl(c).lockInBackground();
+      await replacing;
+      expect((_state(c) as SessionUnlocked).recoveryCode, isNotNull);
+      await _ctl(c).recoveryCodeRecorded();
+      await _ctl(c).lockInBackground();
+      expect(_state(c), isA<SessionLocked>());
+    });
+
     test('the code is never stored, and its copy is not the key', () async {
       final rig = await SessionRig.create();
       final c = rig.container();
@@ -171,6 +202,22 @@ void main() {
       await _lockOut(c);
       await _ctl(c).recover(RecoveryCode.format(code).toLowerCase());
       expect(_state(c), isA<SessionRecovering>());
+    });
+
+    test('put in the background before the new code is written down, it '
+        'stays on screen', () async {
+      final rig = await SessionRig.create();
+      final (c, code) = await _setUp(rig);
+      await _lockOut(c);
+      final opening = _ctl(c).recover(code);
+      await _ctl(c).lockInBackground();
+      await opening;
+      expect((_state(c) as SessionRecovering).recoveryCode, isNotNull);
+      await _ctl(c).lockInBackground();
+      expect((_state(c) as SessionRecovering).recoveryCode, isNotNull);
+      await _ctl(c).recoveryCodeRecorded();
+      await _ctl(c).lockInBackground();
+      expect(_state(c), isA<SessionLocked>());
     });
 
     test('is single use: a new code replaces it at once', () async {

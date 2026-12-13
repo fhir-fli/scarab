@@ -192,6 +192,43 @@ void main() {
     },
   );
 
+  testWidgets('put in the background returns to the PIN screen; the '
+      'notification shade does not', (tester) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
+    await _until(tester, _hub);
+
+    // Shade pulled down and pushed back: still on screen, still signed in.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(_hub, findsOneWidget);
+
+    // The home button: out of sight, then back.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await _until(tester, find.text('Achieng'));
+    expect(_hub, findsNothing);
+  });
+
   testWidgets('15 minutes untouched returns to the PIN screen', (
     tester,
   ) async {

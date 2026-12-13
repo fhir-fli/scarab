@@ -512,9 +512,79 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
   }
 
+  /// Locks because the app went out of sight. A phone put down or handed
+  /// over in the middle of a chart is otherwise open to whoever picks it
+  /// up until the idle limit (HIPAA risk analysis R12). A limit already
+  /// passed is the reason given, as it would have been had the timer fired
+  /// while the phone slept.
+  ///
+  /// Not while a new recovery code is on screen or being made: it is shown
+  /// once, and the old code is already cancelled, so locking would leave
+  /// nobody holding a code; after a recovery, nobody holding anything that
+  /// opens the store. The phone screen timing out while the code is copied
+  /// onto paper is enough to send the app to the background. The code
+  /// screen shows the code and nothing else, and the phone's own screen
+  /// lock still covers it.
+  Future<void> lockInBackground() async {
+    _hidden = true;
+    await checkLimits();
+    if (_codePending) return;
+    await lock(ended: SessionEnd.background);
+  }
+
+  /// Back on screen: limits that passed while the phone slept apply now.
+  Future<void> cameToForeground() async {
+    _hidden = false;
+    await checkLimits();
+  }
+
+  /// Out of sight since the last [lockInBackground], not yet back.
+  var _hidden = false;
+
+  /// A recovery code is being made, so is about to be on screen.
+  var _issuingCode = false;
+
+  bool get _codePending =>
+      _issuingCode ||
+      switch (state) {
+        SessionUnlocked(:final recoveryCode) => recoveryCode != null,
+        SessionRecovering(:final recoveryCode) => recoveryCode != null,
+        _ => false,
+      };
+
+  /// A sign-in or recovery that finished while the app was out of sight
+  /// (the key derivation and the store's opening take a moment) is locked
+  /// again at once, unless it put a recovery code on screen.
+  Future<void> _lockIfHidden() async {
+    if (_hidden && !_codePending) await lock(ended: SessionEnd.background);
+  }
+
+  /// [current] is still the open session: not locked, and not another
+  /// session opened since. A step that waited on a file or the vault sets
+  /// the state only then, so a lock in between is not undone.
+  bool _stillOpen(SessionState current) => switch ((state, current)) {
+    (SessionUnlocked(store: final a), SessionUnlocked(store: final b)) =>
+      identical(a, b),
+    (SessionRecovering(store: final a), SessionRecovering(store: final b)) =>
+      identical(a, b),
+    _ => false,
+  };
+
   /// Ends the session, or a recovery session: closes the store and forgets
-  /// its key.
-  Future<void> lock({SessionMessage? message}) async {
+  /// its key. [ended] says why, when [message] does not.
+  Future<void> lock({SessionMessage? message, SessionEnd? ended}) {
+    // Hidden and paused arrive back to back, and the timer may fire
+    // between: a lock already under way is the one lock, so the session
+    // ends once and its store is closed once.
+    return _lockUnderWay ??= _lock(
+      message: message,
+      ended: ended,
+    ).whenComplete(() => _lockUnderWay = null);
+  }
+
+  Future<void>? _lockUnderWay;
+
+  Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final FhirStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -542,7 +612,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           ended: switch (message) {
             LockedIdle() => SessionEnd.idle,
             SignedOutAfter() => SessionEnd.overall,
-            _ => SessionEnd.signedOut,
+            _ => ended ?? SessionEnd.signedOut,
           },
         ),
       );
@@ -586,7 +656,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         ],
       ),
     );
-    state = current.copyWith(account: account, notices: const []);
+    if (!_stillOpen(current)) return;
+    state = (state as SessionUnlocked).copyWith(
+      account: account,
+      notices: const [],
+    );
     touch();
   }
 
@@ -599,6 +673,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// reset).
   Future<void> replaceRecoveryCode() async {
     final current = _requireLead();
+    _issuingCode = true;
+    try {
+      await _replaceRecoveryCode(current);
+    } finally {
+      _issuingCode = false;
+    }
+  }
+
+  Future<void> _replaceRecoveryCode(SessionUnlocked current) async {
     final (code, recovery) = await _lockUnderNewCode(current.storeKey);
     await _registry.writeRecovery(recovery);
     final event = await current.store.create(
@@ -615,7 +698,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         acknowledged: [...a.acknowledged, event.id!.valueString!],
       ),
     );
-    state = current.copyWith(account: account, recoveryCode: code);
+    // Nothing can have locked it: a lock waits while a code is being made.
+    state = (state as SessionUnlocked).copyWith(
+      account: account,
+      recoveryCode: code,
+    );
     touch();
   }
 
@@ -677,6 +764,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
 
     final store = await _open(storeKey);
+    _issuingCode = true;
+    try {
+      await _openRecovery(store, storeKey);
+    } finally {
+      _issuingCode = false;
+    }
+  }
+
+  Future<void> _openRecovery(FhirStore store, Uint8List storeKey) async {
     await _writePending(store);
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
     await _registry.writeRecovery(newRecord);
@@ -717,7 +813,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         added: false,
       ),
     );
-    state = current.copyWith(accounts: await _registry.read());
+    final accounts = await _registry.read();
+    if (!_stillOpen(current)) return;
+    state = (state as SessionRecovering).copyWith(accounts: accounts);
     touch();
   }
 
@@ -752,7 +850,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       ),
     );
     await _seenAll(current.store, account);
-    state = current.copyWith(accounts: await _registry.read());
+    final accounts = await _registry.read();
+    if (!_stillOpen(current)) return;
+    state = (state as SessionRecovering).copyWith(accounts: accounts);
     touch();
   }
 
@@ -1069,6 +1169,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       notices: await _unseenNotices(store, account),
     );
     _schedule();
+    await _lockIfHidden();
   }
 
   /// Writes the sign-in events that waited in the account list, and the end
