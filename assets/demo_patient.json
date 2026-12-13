@@ -558,7 +558,7 @@
     "id": "a2cd7f18-8979-5667-a260-da5c1fc43bfb",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-blood-pressure"
      ],
      "security": [
       {
@@ -649,7 +649,7 @@
     "id": "89f0fbaf-ff70-5834-8da8-9f7d06eed4ed",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-heart-rate"
      ],
      "security": [
       {
@@ -710,7 +710,7 @@
     "id": "48386147-a886-5543-a196-c392f182def0",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-respiratory-rate"
      ],
      "security": [
       {
@@ -771,7 +771,7 @@
     "id": "218af47e-9ff0-5cc8-9642-2cd7bcaba239",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-oxygen-saturation"
      ],
      "security": [
       {
@@ -907,7 +907,7 @@
     "id": "4d1cd43e-c137-5393-95c5-54b08b3f89ca",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-body-temperature"
      ],
      "security": [
       {
@@ -968,7 +968,7 @@
     "id": "0087751a-1840-5fd5-b962-20c1524830cd",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-blood-pressure"
      ],
      "security": [
       {
@@ -1059,7 +1059,7 @@
     "id": "0facc4e9-6c6c-5814-91f6-d0819b8f0f05",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-heart-rate"
      ],
      "security": [
       {
@@ -1120,7 +1120,7 @@
     "id": "394f538f-eb2a-5ebd-8dd2-50f7baefa211",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-respiratory-rate"
      ],
      "security": [
       {
@@ -1181,7 +1181,7 @@
     "id": "2423c2b4-b387-592a-b59d-92c91ecf7bae",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-oxygen-saturation"
      ],
      "security": [
       {
@@ -1317,7 +1317,7 @@
     "id": "97e9c86d-5005-50d5-b80e-ca5addc4c52f",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-blood-pressure"
      ],
      "security": [
       {
@@ -1408,7 +1408,7 @@
     "id": "e5508688-81b7-5621-830b-39b58d6f044d",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-heart-rate"
      ],
      "security": [
       {
@@ -1469,7 +1469,7 @@
     "id": "d3202700-c842-5685-bc4e-56cedaba8dd5",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-respiratory-rate"
      ],
      "security": [
       {
@@ -1530,7 +1530,7 @@
     "id": "81d77812-470d-5cb4-9742-3d4a63f8901f",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-oxygen-saturation"
      ],
      "security": [
       {
@@ -1666,7 +1666,7 @@
     "id": "f9b9db56-1a6d-59e5-be56-e93f6ff050c5",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-blood-pressure"
      ],
      "security": [
       {
@@ -1757,7 +1757,7 @@
     "id": "b555d6e8-47ed-5b80-8246-3c05554b2df5",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-heart-rate"
      ],
      "security": [
       {
@@ -1818,7 +1818,7 @@
     "id": "991ab555-4d48-5411-9266-c62bb3e0acfc",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-respiratory-rate"
      ],
      "security": [
       {
@@ -1879,7 +1879,7 @@
     "id": "107dfa1e-b298-5605-b578-beed226411f2",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-oxygen-saturation"
      ],
      "security": [
       {
@@ -2017,7 +2017,7 @@
     "id": "e906a212-6c39-51e0-8919-57b5a1010789",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-body-temperature"
      ],
      "security": [
       {
@@ -2078,7 +2078,7 @@
     "id": "7c0f7e58-f83f-5d65-b8ec-b67b2275ef73",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-blood-pressure"
      ],
      "security": [
       {
@@ -2169,7 +2169,7 @@
     "id": "8e13071c-4686-5984-831b-5cbc76e395e5",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-heart-rate"
      ],
      "security": [
       {
@@ -2230,7 +2230,7 @@
     "id": "4917de74-1196-5435-801a-b54429204a71",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-respiratory-rate"
      ],
      "security": [
       {
@@ -2291,7 +2291,7 @@
     "id": "ae6fb827-e543-5b0d-a026-abcc22cadb87",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-oxygen-saturation"
      ],
      "security": [
       {
@@ -2427,7 +2427,7 @@
     "id": "0bc4b27e-29d0-5c3c-a01b-8d36a7fb3a47",
     "meta": {
      "profile": [
-      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-vital-signs"
+      "http://fhir-fli.dev/bumblebee/StructureDefinition/bumblebee-body-temperature"
      ],
      "security": [
       {

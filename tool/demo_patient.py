@@ -213,8 +213,13 @@ def qty(value, unit, code):
 
 
 
-def vital(key, hm, code, profile='bumblebee-vital-signs', **value):
-    if profile == 'bumblebee-vital-signs':
+# Each sign names the Bumblebee profile built on the base specification's
+# profile for that sign (bumblebee-heart-rate on heartrate, and so on): R4
+# observation-vitalsigns.html section 10.1.19, read 2026-12-12, says a system
+# supporting these vital signs "must represent them using these codes". The
+# pain score is not a vital sign.
+def vital(key, hm, code, profile, **value):
+    if profile != 'bumblebee-pain-score':
         value['category'] = VITAL_CAT
     return rec('Observation', key, profile, status='final', code=code, subject=PT,
                encounter=ENC, effectiveDateTime=at(8 if hm == '12:00' else 6, hm), **value)
@@ -227,25 +232,25 @@ for hm, bp, hr, rr, (spo2, air), temp, pain in VITALS:
     sys_, dia = bp.split('/')
     vitals += [
         vital(f'bp-{hm}', hm, loinc(('85354-9', 'Blood pressure panel with all children optional')),
-              component=[
+              'bumblebee-blood-pressure', component=[
                   {'code': loinc(('8480-6', 'Systolic blood pressure')),
                    'valueQuantity': qty(sys_, 'mmHg', 'mm[Hg]')},
                   {'code': loinc(('8462-4', 'Diastolic blood pressure')),
                    'valueQuantity': qty(dia, 'mmHg', 'mm[Hg]')}]),
-        vital(f'hr-{hm}', hm, loinc(('8867-4', 'Heart rate')),
+        vital(f'hr-{hm}', hm, loinc(('8867-4', 'Heart rate')), 'bumblebee-heart-rate',
               valueQuantity=qty(hr, 'beats/minute', '/min')),
-        vital(f'rr-{hm}', hm, loinc(('9279-1', 'Respiratory rate')),
+        vital(f'rr-{hm}', hm, loinc(('9279-1', 'Respiratory rate')), 'bumblebee-respiratory-rate',
               valueQuantity=qty(rr, 'breaths/minute', '/min')),
         vital(f'spo2-{hm}', hm, loinc(
             ('2708-6', 'Oxygen saturation in Arterial blood'),
             ('59408-5', 'Oxygen saturation in Arterial blood by Pulse oximetry')),
-            valueQuantity=qty(spo2, '%', '%'), component=[OXYGEN[hm]]),
+            'bumblebee-oxygen-saturation', valueQuantity=qty(spo2, '%', '%'), component=[OXYGEN[hm]]),
         vital(f'pain-{hm}', hm, loinc(('72514-3', 'Pain severity - 0-10 verbal numeric rating [Score] - Reported')),
-              profile='bumblebee-pain-score', valueQuantity=qty(pain, 'score', '{score}')),
+              'bumblebee-pain-score', valueQuantity=qty(pain, 'score', '{score}')),
     ]
     if temp:
         vitals.append(vital(f'temp-{hm}', hm, loinc(('8310-5', 'Body temperature')),
-                            valueQuantity=qty(temp, 'C', 'Cel')))
+                            'bumblebee-body-temperature', valueQuantity=qty(temp, 'C', 'Cel')))
 
 # History: family and social, as the History page shows them. Neither the
 # prototype nor the notes date the family history, so it has no date.
