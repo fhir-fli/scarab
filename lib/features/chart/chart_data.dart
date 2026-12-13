@@ -510,6 +510,11 @@ Future<({String key, DateTime? start})?> _currentStay(
       : (key: 'Encounter/${stay.id?.valueString}', start: begun(stay));
 }
 
+/// The stay under way, as "Encounter/id", for a record written now; null
+/// when none is.
+Future<String?> stayEncounter(FhirStore store, String patientId) async =>
+    (await _currentStay(store, patientId))?.key;
+
 extension on ({String key, DateTime? start}) {
   /// A record is of this stay when it names the stay's encounter, or,
   /// naming none, when it happened since the stay began.

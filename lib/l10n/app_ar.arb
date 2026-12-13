@@ -288,7 +288,7 @@
   "notesAll": "كل الملاحظات",
   "notesNoText": "لا يوجد نص لهذه الملاحظة لعرضه هنا.",
   "notesNoDate": "التاريخ غير مسجل",
-  "notesPreliminary": "لم يُوقَّع بعد",
+  "notesPreliminary": "مسودة، غير موقّعة",
   "notesAmended": "معدَّلة",
   "procStay": "هذه الإقامة",
   "procEarlier": "سابقًا",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name}: {value}",
   "labStatusNote": "{status, select, preliminary{أولي} amended{معدّل} corrected{مصحّح} unknown{الحالة غير معروفة} other{{status}}}",
   "labNoTime": "الوقت غير مسجّل",
-  "studyUnreadable": "تعذّرت قراءة التقرير ({type}) هنا؛ إنه موجود في السجل."
+  "studyUnreadable": "تعذّرت قراءة التقرير ({type}) هنا؛ إنه موجود في السجل.",
+  "noteNothingWritten": "لم يُكتب شيء بعد",
+  "noteDraftSaved": "حُفظت المسودة {time}",
+  "noteSign": "توقيع الملاحظة",
+  "noteSignAsk": "التوقيع باسم {name}؟ الملاحظة الموقّعة لا تُغيَّر، يُضاف إليها فقط.",
+  "noteSignConfirm": "توقيع",
+  "noteSigned": "وُقّعت {time}. إنها الأولى في الملاحظات.",
+  "noteNotSaved": "لم تُحفظ: تعذّر على الهاتف تخزين الملاحظة. ما كتبته ما زال هنا.",
+  "noteSigning": "جارٍ التوقيع…"
 }

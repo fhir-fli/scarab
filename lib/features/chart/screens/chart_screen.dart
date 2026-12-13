@@ -8,10 +8,12 @@ import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 /// The pages of the chart, in menu order. Allergies is reached from the
 /// banner only.
@@ -125,7 +127,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   bool? _writing;
 
   /// What was typed in the note, kept while the pane is hidden.
-  final _draft = NoteDraft();
+  NoteDraft? _made;
+  NoteDraft get _draft => _made ??= NoteDraft(
+    patientId: widget.patientId,
+    store: ref.read(fhirStoreProvider),
+    writer: () => ref.read(noteAuthorProvider),
+    // Notes shows a draft as it is saved, and the note once signed.
+    onSaved: () {
+      if (mounted) ref.invalidate(notesProvider(widget.patientId));
+    },
+  );
 
   @override
   void initState() {
@@ -143,7 +154,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   void dispose() {
     _pages?.removeListener(_follow);
     _log.chartClosed(widget.patientId);
-    _draft.dispose();
+    _made?.dispose();
     super.dispose();
   }
 

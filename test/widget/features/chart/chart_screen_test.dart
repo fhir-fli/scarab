@@ -1272,11 +1272,12 @@ void main() {
     expect(find.text(l.notesNoDate), findsOneWidget);
     // A day with no time shows no time; its heading is that day.
     expect(find.text('Dec 2, 2026'), findsOneWidget);
-    // Not yet signed, said beside the type.
+    // Not yet signed: marked beside the type (visit-v50).
     expect(
-      find.text('Type draft · ${l.notesPreliminary}', findRichText: true),
+      find.textContaining('Type draft', findRichText: true),
       findsOneWidget,
     );
+    expect(find.text(l.notesPreliminary), findsOneWidget);
     // The first line with words, trimmed.
     expect(find.text('New first'), findsOneWidget);
     expect(find.text('Wrapped words here'), findsOneWidget);
@@ -1319,10 +1320,13 @@ void main() {
     expect(
       find.text(
         'Author · ${DateFormat.yMMMd('en').format(drafted)}, '
-        '${DateFormat.Hm('en').format(drafted)} · ${l.notesPreliminary}',
+        '${DateFormat.Hm('en').format(drafted)}',
       ),
       findsOneWidget,
     );
+    // The reader marks it too, not only the list (visit-v50); the list
+    // is out of sight while a note is read here.
+    expect(find.text(l.notesPreliminary), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
