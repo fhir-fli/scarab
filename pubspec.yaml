@@ -25,6 +25,10 @@ dependencies:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
       ref: bd947cf8a95e17a7e98544aff7be3b3b3fb7d0f9
+  # unimported: imported by Scarab's half of sync, being
+  # built next (SYNC-PLAN, approved 2026-12-06); until then it is pinned
+  # here with fhirant_db so the two stay one commit. Remove this line when
+  # lib/ imports it.
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
