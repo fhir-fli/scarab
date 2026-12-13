@@ -242,6 +242,10 @@ enum SessionEnd {
   /// The overall limit since sign-in passed.
   overall('overall-timeout', 'Overall timeout'),
 
+  /// The app went out of sight: another app, the home screen, or the
+  /// phone's own lock (HIPAA risk analysis R12).
+  background('background', 'Put in the background'),
+
   /// The app was closed, or failed, with the person signed in; found at
   /// the next start, so the time is when it was found, not when it ended.
   notRecorded('not-recorded', 'Ended without being recorded');

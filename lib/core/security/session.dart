@@ -512,9 +512,31 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
   }
 
+  /// Locks because the app went out of sight. A phone put down or handed
+  /// over in the middle of a chart is otherwise open to whoever picks it
+  /// up until the idle limit (HIPAA risk analysis R12). A limit already
+  /// passed is the reason given, as it would have been had the timer fired
+  /// while the phone slept.
+  Future<void> lockInBackground() async {
+    await checkLimits();
+    await lock(ended: SessionEnd.background);
+  }
+
   /// Ends the session, or a recovery session: closes the store and forgets
-  /// its key.
-  Future<void> lock({SessionMessage? message}) async {
+  /// its key. [ended] says why, when [message] does not.
+  Future<void> lock({SessionMessage? message, SessionEnd? ended}) {
+    // Hidden and paused arrive back to back, and the timer may fire
+    // between: a lock already under way is the one lock, so the session
+    // ends once and its store is closed once.
+    return _lockUnderWay ??= _lock(
+      message: message,
+      ended: ended,
+    ).whenComplete(() => _lockUnderWay = null);
+  }
+
+  Future<void>? _lockUnderWay;
+
+  Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final FhirStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -542,7 +564,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           ended: switch (message) {
             LockedIdle() => SessionEnd.idle,
             SignedOutAfter() => SessionEnd.overall,
-            _ => SessionEnd.signedOut,
+            _ => ended ?? SessionEnd.signedOut,
           },
         ),
       );
@@ -1069,6 +1091,19 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       notices: await _unseenNotices(store, account),
     );
     _schedule();
+    // A code whose screen closed before anyone typed it back may be held
+    // by nobody (RecoveryRecord.recorded): the app locks when put away, so
+    // a code on screen can be lost that way. A lead replaces it at their
+    // next sign-in, as they could by hand; the others are told, as for any
+    // replaced code. Someone who is not a lead cannot replace it.
+    final recovery = await _registry.readRecovery();
+    if (recoveryCode == null &&
+        account.lead &&
+        recovery != null &&
+        !recovery.recorded &&
+        !recovery.disabled) {
+      await replaceRecoveryCode();
+    }
   }
 
   /// Writes the sign-in events that waited in the account list, and the end

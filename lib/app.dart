@@ -39,9 +39,24 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // A timer does not fire while the phone sleeps: check on return.
-    if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(sessionProvider.notifier).checkLimits());
+    switch (state) {
+      // A timer does not fire while the phone sleeps: check on return.
+      case AppLifecycleState.resumed:
+        unawaited(ref.read(sessionProvider.notifier).checkLimits());
+      // Out of sight: another app, the home screen, or the screen turned
+      // off. Flutter enters hidden before paused (synthesized on Android
+      // and iOS; AppLifecycleState docs, sky_engine platform_dispatcher
+      // .dart); both lock in case one is skipped, and a second lock does
+      // nothing. Handing off to the phone's own camera app would lock too:
+      // a photo screen must take the picture inside Scarab.
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        unawaited(ref.read(sessionProvider.notifier).lockInBackground());
+      // Inactive is still on screen: the notification shade, a call coming
+      // in, the app switcher, a system dialog such as the phone's own
+      // fingerprint or face prompt (same docs). No lock.
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
     }
   }
 

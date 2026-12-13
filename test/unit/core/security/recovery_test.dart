@@ -145,6 +145,49 @@ void main() {
       expect((await rig.registry.readRecovery())!.recorded, isFalse);
     });
 
+    test(
+      'a code lost when the app was put away is replaced for the lead',
+      () async {
+        final rig = await SessionRig.create();
+        final c = rig.container();
+        await _ctl(c).start();
+        await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+        final lost = (_state(c) as SessionUnlocked).recoveryCode!;
+        final achieng = (_state(c) as SessionUnlocked).account.id;
+        // Put away with the code on screen, before it was typed back.
+        await _ctl(c).lockInBackground();
+        await _ctl(c).unlock(accountId: achieng, pin: goodPin);
+        final fresh = (_state(c) as SessionUnlocked).recoveryCode;
+        expect(fresh, isNotNull);
+        expect(fresh, isNot(lost));
+        await _ctl(c).recoveryCodeRecorded();
+        await _ctl(c).lock();
+        // Typed back this time: nothing more at the next sign-in.
+        await _ctl(c).unlock(accountId: achieng, pin: goodPin);
+        expect((_state(c) as SessionUnlocked).recoveryCode, isNull);
+        await _ctl(c).lock();
+        await _ctl(c).recover(lost);
+        expect(
+          englishText((_state(c) as SessionLocked).message),
+          startsWith('Wrong'),
+        );
+        await _ctl(c).recover(fresh!);
+        expect(_state(c), isA<SessionRecovering>());
+      },
+    );
+
+    test('someone who is not a lead is not given a code', () async {
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+      final okello = await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      await _ctl(c).lockInBackground();
+      await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+      expect((_state(c) as SessionUnlocked).recoveryCode, isNull);
+      expect((await rig.registry.readRecovery())!.recorded, isFalse);
+    });
+
     test('the code is never stored, and its copy is not the key', () async {
       final rig = await SessionRig.create();
       final c = rig.container();
