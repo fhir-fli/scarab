@@ -61,3 +61,36 @@ jobs:
             exit 1
           fi
           echo "All packages passed"
+
+  # A release or profile build with no release key must stop, never fall
+  # back to the debug key (HIPAA risk R6, android/app/build.gradle.kts).
+  # CI has no key, so both builds must fail, and with that message: a
+  # failure for another reason would hide a guard that stopped working.
+  release-key-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Release and profile builds stop without the key
+        run: |
+          test ! -e android/key.properties || exit 1
+          for mode in release profile; do
+            if flutter build apk --$mode > "build-$mode.log" 2>&1; then
+              echo "::error::$mode build succeeded with no release key"
+              exit 1
+            fi
+            if ! grep -q "No release key" "build-$mode.log"; then
+              echo "::error::$mode build failed for another reason"
+              tail -40 "build-$mode.log"
+              exit 1
+            fi
+            echo "$mode build stopped: no release key"
+          done
