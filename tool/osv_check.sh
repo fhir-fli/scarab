@@ -143,10 +143,24 @@ flutter pub deps --json > "$OUT/pub_deps.json" 2>> "$OUT/sbom.log" &&
 }
 # The SQLite library the sqlite3 package downloads at build time: fetched
 # from the release its hook names, checked against the hash it pins.
-SQLITE_SO=$(python3 "$ROOT/tool/sqlite_binary.py" "$OUT") ||
+SQLITE=$(python3 "$ROOT/tool/sqlite_binary.py" "$OUT") ||
   { echo "FAIL: could not fetch and check libsqlite3mc"; exit 2; }
+SQLITE_SO=$(echo "$SQLITE" | sed -n 1p)
+SQLITE_URL=$(echo "$SQLITE" | sed -n 2p)
+# The Rust crates fhirant_crypto builds for Android, and their graph.
+cargo metadata --format-version 1 --locked --manifest-path "$(dirname "$CARGO")/Cargo.toml" \
+  --filter-platform aarch64-linux-android --filter-platform armv7-linux-androideabi \
+  --filter-platform x86_64-linux-android > "$OUT/cargo_metadata.json" 2>> "$OUT/sbom.log" ||
+  { echo "FAIL: cargo metadata; see $OUT/sbom.log"; exit 2; }
+# The Android graph: Gradle's tree, printed next to the Android lock.
+GRADLE_LOG=
+for f in "${EXTRA[@]}"; do
+  case $f in */gradle.lockfile) GRADLE_LOG=$(dirname "$f")/gradle.log ;; esac
+done
+[ -f "$GRADLE_LOG" ] || { echo "FAIL: no gradle.log beside the Android lock (run tool/android_release_lock.sh)"; exit 2; }
 if ! python3 "$ROOT/tool/sbom_finish.py" "$OUT/sbom.raw.json" "$OUT/sbom.cdx.json" \
-    "$OUT/pub_deps.json" "$OUT/flutter.json" "$SQLITE_SO"; then
+    "$OUT/pub_deps.json" "$OUT/flutter.json" "$SQLITE_SO" "$SQLITE_URL" \
+    "$OUT/cargo_metadata.json" "$GRADLE_LOG"; then
   echo "FAIL: no bill of materials; see $OUT/sbom.log"
   exit 2
 fi

@@ -4,7 +4,8 @@
 The sqlite3 package's build hook downloads a prebuilt libsqlite3mc.so from
 its own GitHub release and checks it against a SHA-256 it pins
 (lib/src/hook/asset_hashes.dart). This fetches the arm64 Android copy the
-same way, so tool/sbom_finish.py can read its versions. Prints the path.
+same way, so tool/sbom_finish.py can read its versions. Prints the path,
+then the URL.
 
 Usage: sqlite_binary.py <output dir>   (after `flutter pub get`)
 """
@@ -31,3 +32,4 @@ if got != want:
     sys.exit(f'{name} from {url}: SHA-256 {got} is not the pinned {want}')
 (out / name).write_bytes(data)
 print(out / name, flush=True)
+print(url, flush=True)
