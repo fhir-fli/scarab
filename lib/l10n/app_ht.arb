@@ -288,7 +288,7 @@
   "notesAll": "Tout nòt yo",
   "notesNoText": "Nòt sa a pa gen tèks pou montre la a.",
   "notesNoDate": "Dat pa anrejistre",
-  "notesPreliminary": "poko siyen",
+  "notesPreliminary": "Bouyon, pa siyen",
   "notesAmended": "modifye",
   "procStay": "Sejou sa a",
   "procEarlier": "Anvan",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name}: {value}",
   "labStatusNote": "{status, select, preliminary{pwovizwa} amended{modifye} corrected{korije} unknown{estati pa konnen} other{{status}}}",
   "labNoTime": "Lè a pa anrejistre",
-  "studyUnreadable": "Nou pa t ka li rapò a ({type}) la a; li nan dosye a."
+  "studyUnreadable": "Nou pa t ka li rapò a ({type}) la a; li nan dosye a.",
+  "noteNothingWritten": "Poko gen anyen ekri",
+  "noteDraftSaved": "Bouyon anrejistre {time}",
+  "noteSign": "Siyen nòt la",
+  "noteSignAsk": "Siyen kòm {name}? Yon nòt ki siyen pa chanje, se ajoute sèlman.",
+  "noteSignConfirm": "Siyen",
+  "noteSigned": "Siyen {time}. Li premye nan Nòt.",
+  "noteNotSaved": "Pa anrejistre: telefòn nan pa t ka kenbe nòt la. Sa ou te ekri a toujou la.",
+  "noteSigning": "Ap siyen…"
 }

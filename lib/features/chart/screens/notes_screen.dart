@@ -163,6 +163,50 @@ String? _docStatus(AppLocalizations l, DocumentReference n) =>
       _ => null,
     };
 
+/// A note's status beside its type. A draft is marked so it is not read
+/// as signed (the-tinkering visit-v50: amber "Draft, not signed").
+InlineSpan _badge(
+  BuildContext context,
+  DocumentReference n,
+  String status,
+  TextStyle muted,
+) => n.docStatus?.valueString == 'preliminary'
+    ? WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            color: _draftFill,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            status,
+            style: const TextStyle(
+              color: _draftInk,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      )
+    : TextSpan(text: '· $status', style: muted);
+
+/// visit-v50's draft mark: #fbe9c6 under #7a4b00.
+const _draftFill = Color(0xFFFBE9C6);
+const _draftInk = Color(0xFF7A4B00);
+
+/// The part names a note written in the note pane starts each part with,
+/// in the note's language (else the app's): the list's preview skips them.
+Set<String> _partNames(({String text, String? language}) words) {
+  final code = (words.language ?? '').split('-').first;
+  final l = AppLocalizations.supportedLocales.any((x) => x.languageCode == code)
+      ? lookupAppLocalizations(Locale(code))
+      : null;
+  return {
+    if (l != null) ...[l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan],
+  };
+}
+
 /// A note's words in the direction they are written: by the attachment's
 /// language, else by the words themselves, not by the app's language.
 TextDirection _direction(({String text, String? language}) t) =>
@@ -199,7 +243,7 @@ class _List extends StatelessWidget {
           words?.text
               .split('\n')
               .map((s) => s.trim())
-              .where((s) => s.isNotEmpty)
+              .where((s) => s.isNotEmpty && !_partNames(words).contains(s))
               .firstOrNull ??
           '';
       final status = _docStatus(l, n);
@@ -246,8 +290,10 @@ class _List extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (status != null)
-                                TextSpan(text: ' · $status', style: muted),
+                              if (status != null) ...[
+                                const TextSpan(text: ' '),
+                                _badge(context, n, status, muted),
+                              ],
                             ],
                           ),
                         ),
@@ -336,10 +382,13 @@ class _Reader extends StatelessWidget {
             [
               ?_author(note),
               when.join(', '),
-              ?status,
             ].where((s) => s.isNotEmpty).join(' · '),
             style: muted,
           ),
+          if (status != null && note.docStatus?.valueString == 'preliminary')
+            Text.rich(_badge(context, note, status, muted))
+          else if (status != null)
+            Text(status, style: muted),
         ],
       ),
     );

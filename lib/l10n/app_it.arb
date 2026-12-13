@@ -288,7 +288,7 @@
   "notesAll": "Tutte le note",
   "notesNoText": "Questa nota non ha testo da mostrare qui.",
   "notesNoDate": "Data non registrata",
-  "notesPreliminary": "non ancora firmata",
+  "notesPreliminary": "Bozza, non firmata",
   "notesAmended": "modificata",
   "procStay": "Questo ricovero",
   "procEarlier": "Prima",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name}: {value}",
   "labStatusNote": "{status, select, preliminary{preliminare} amended{modificato} corrected{corretto} unknown{stato sconosciuto} other{{status}}}",
   "labNoTime": "Ora non registrata",
-  "studyUnreadable": "Il referto ({type}) non può essere letto qui; è nella cartella."
+  "studyUnreadable": "Il referto ({type}) non può essere letto qui; è nella cartella.",
+  "noteNothingWritten": "Ancora niente di scritto",
+  "noteDraftSaved": "Bozza salvata {time}",
+  "noteSign": "Firma la nota",
+  "noteSignAsk": "Firmare come {name}? Una nota firmata non si modifica, si può solo aggiungere.",
+  "noteSignConfirm": "Firma",
+  "noteSigned": "Firmata {time}. È la prima nelle Note.",
+  "noteNotSaved": "Non salvata: il telefono non ha potuto memorizzare la nota. Quello che hai scritto è ancora qui.",
+  "noteSigning": "Firma in corso…"
 }
