@@ -1,3 +1,26 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// The release key's details, kept OUT of the repository (HIPAA risk
+// analysis R6: a release signed with the debug key, whose key is public in
+// every Android SDK, can be replaced on a phone by anyone's build).
+// android/key.properties is gitignored and holds storeFile, storePassword,
+// keyAlias and keyPassword; the keystore itself lives outside the checkout.
+// Scarab is installed from the APK, not only from a store that would refuse
+// a debug-signed upload, so a release or profile build with no key FAILS
+// rather than falling back to the debug key (profile, because Flutter makes
+// it from the debug build type, debug key included: FlutterPlugin.kt,
+// initWith(debugBuildType)). Debug builds and tests need no key. The same
+// rule, by the same method, as fhirant #174.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+}
+val keyNames = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val hasReleaseKey = keyNames.all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -33,14 +56,52 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (hasReleaseKey) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
 }
+
+// Flutter adds the profile build type itself; this runs once it exists.
+android.buildTypes.matching { it.name == "profile" }.configureEach {
+    signingConfig = if (hasReleaseKey) android.signingConfigs.getByName("release") else null
+}
+
+// Stops a release or profile build that would be signed without the key,
+// when it is packaged: configuring the project (tool/android_release_lock.sh,
+// tests) still works without it.
+val requireReleaseKey = tasks.register("requireReleaseKey") {
+    val keyFile = keystorePropertiesFile
+    val ready = hasReleaseKey
+    doLast {
+        if (!ready) {
+            throw GradleException(
+                "No release key: ${keyFile.path} is missing or lacks one of " +
+                    "${keyNames.joinToString()}. A release or profile build is " +
+                    "never signed with the debug key (HIPAA risk R6).",
+            )
+        }
+    }
+}
+// packageX writes the APK and signXBundle signs the app bundle; either would
+// ship the build.
+tasks.matching {
+    it.name in setOf(
+        "packageRelease", "signReleaseBundle", "packageProfile", "signProfileBundle",
+    )
+}.configureEach { dependsOn(requireReleaseKey) }
 
 flutter {
     source = "../.."

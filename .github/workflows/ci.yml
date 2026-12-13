@@ -118,3 +118,74 @@ jobs:
           # Kept as long as Actions keeps artifacts at most; a release keeps
           # its own copy with the release.
           if-no-files-found: error
+
+  # A release or profile build with no release key must stop, never fall
+  # back to the debug key (HIPAA risk R6, android/app/build.gradle.kts).
+  # CI has no key, so both builds must fail, and with that message: a
+  # failure for another reason would hide a guard that stopped working.
+  release-key-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Every packaging path (APK and app bundle, release and profile)
+      # must stop when there is no key, never fall back to the debug key.
+      - name: Release and profile builds stop without the key
+        run: |
+          test ! -e android/key.properties || exit 1
+          for mode in release profile; do
+            for kind in apk appbundle; do
+              log="build-$kind-$mode.log"
+              if flutter build $kind --$mode > "$log" 2>&1; then
+                echo "::error::$kind $mode build succeeded with no release key"
+                exit 1
+              fi
+              if ! grep -q "No release key" "$log"; then
+                echo "::error::$kind $mode build failed for another reason"
+                tail -40 "$log"
+                exit 1
+              fi
+              echo "$kind $mode build stopped: no release key"
+            done
+          done
+      # With a key, every packaging path must sign with that key: a
+      # throwaway key made here, never the real one.
+      - name: Release and profile builds sign with the key given
+        run: |
+          dir="$RUNNER_TEMP/key"
+          rm -rf "$dir" && mkdir -p "$dir"
+          pass=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore "$dir/ci.jks" -storetype PKCS12 \
+            -alias ci -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Scarab CI throwaway" -storepass "$pass" -keypass "$pass" \
+            > /dev/null 2>&1
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$dir/ci.jks" "$pass" "$pass" > android/key.properties
+          want=$(keytool -exportcert -keystore "$dir/ci.jks" -alias ci -storepass "$pass" \
+            | sha256sum | cut -d' ' -f1)
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          fail=0
+          for mode in release profile; do
+            flutter build apk --$mode > "sign-apk-$mode.log" 2>&1 ||
+              { tail -40 "sign-apk-$mode.log"; exit 1; }
+            got=$("$apksigner" verify --print-certs "build/app/outputs/flutter-apk/app-$mode.apk" \
+              | sed -n 's/^.*[Ss]igner.* certificate SHA-256 digest: //p' | sort -u)
+            [ "$got" = "$want" ] && echo "apk $mode: signed with the key given" ||
+              { echo "::error::apk $mode signed with $got, not $want"; fail=1; }
+            flutter build appbundle --$mode > "sign-aab-$mode.log" 2>&1 ||
+              { tail -40 "sign-aab-$mode.log"; exit 1; }
+            got=$(keytool -printcert -jarfile "build/app/outputs/bundle/$mode/app-$mode.aab" \
+              | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+            [ "$got" = "$want" ] && echo "appbundle $mode: signed with the key given" ||
+              { echo "::error::appbundle $mode signed with $got, not $want"; fail=1; }
+          done
+          rm -f android/key.properties
+          exit $fail

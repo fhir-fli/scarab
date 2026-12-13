@@ -977,9 +977,9 @@
   "@notesNoDate": {
     "description": "Notes list heading for notes with no date."
   },
-  "notesPreliminary": "not yet signed",
+  "notesPreliminary": "Draft, not signed",
   "@notesPreliminary": {
-    "description": "Beside a note type: the note is a draft (docStatus preliminary)."
+    "description": "Beside a note type: the note is a draft (docStatus preliminary), the-tinkering visit-v50."
   },
   "notesAmended": "amended",
   "@notesAmended": {
@@ -1328,5 +1328,34 @@
         "type": "String"
       }
     }
-  }
+  },
+  "noteNothingWritten": "Nothing written yet",
+  "noteDraftSaved": "Draft saved {time}",
+  "@noteDraftSaved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noteSign": "Sign note",
+  "noteSignAsk": "Sign as {name}? A signed note is not changed, only added to.",
+  "@noteSignAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteSignConfirm": "Sign",
+  "noteSigned": "Signed {time}. It is first in Notes.",
+  "@noteSigned": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noteNotSaved": "Not saved: the phone could not store the note. What you typed is still here.",
+  "noteSigning": "Signing…"
 }

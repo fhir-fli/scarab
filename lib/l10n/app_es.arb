@@ -288,7 +288,7 @@
   "notesAll": "Todas las notas",
   "notesNoText": "Esta nota no tiene texto para mostrar aquí.",
   "notesNoDate": "Fecha no registrada",
-  "notesPreliminary": "aún sin firmar",
+  "notesPreliminary": "Borrador, sin firmar",
   "notesAmended": "modificada",
   "procStay": "Esta estancia",
   "procEarlier": "Antes",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name}: {value}",
   "labStatusNote": "{status, select, preliminary{preliminar} amended{modificado} corrected{corregido} unknown{estado desconocido} other{{status}}}",
   "labNoTime": "Hora no registrada",
-  "studyUnreadable": "No se pudo leer el informe ({type}) aquí; está en el registro."
+  "studyUnreadable": "No se pudo leer el informe ({type}) aquí; está en el registro.",
+  "noteNothingWritten": "Aún no hay nada escrito",
+  "noteDraftSaved": "Borrador guardado {time}",
+  "noteSign": "Firmar nota",
+  "noteSignAsk": "¿Firmar como {name}? Una nota firmada no se cambia, solo se le añade.",
+  "noteSignConfirm": "Firmar",
+  "noteSigned": "Firmada {time}. Es la primera en Notas.",
+  "noteNotSaved": "No se guardó: el teléfono no pudo almacenar la nota. Lo que escribió sigue aquí.",
+  "noteSigning": "Firmando…"
 }

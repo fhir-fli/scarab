@@ -288,7 +288,7 @@
   "notesAll": "Todas as notas",
   "notesNoText": "Esta nota não tem texto para mostrar aqui.",
   "notesNoDate": "Data não registrada",
-  "notesPreliminary": "ainda não assinada",
+  "notesPreliminary": "Rascunho, não assinada",
   "notesAmended": "alterada",
   "procStay": "Esta internação",
   "procEarlier": "Antes",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name}: {value}",
   "labStatusNote": "{status, select, preliminary{preliminar} amended{alterado} corrected{corrigido} unknown{situação desconhecida} other{{status}}}",
   "labNoTime": "Horário não registrado",
-  "studyUnreadable": "Não foi possível ler o laudo ({type}) aqui; ele está no prontuário."
+  "studyUnreadable": "Não foi possível ler o laudo ({type}) aqui; ele está no prontuário.",
+  "noteNothingWritten": "Nada escrito ainda",
+  "noteDraftSaved": "Rascunho salvo {time}",
+  "noteSign": "Assinar nota",
+  "noteSignAsk": "Assinar como {name}? Uma nota assinada não é alterada, só acrescentada.",
+  "noteSignConfirm": "Assinar",
+  "noteSigned": "Assinada {time}. É a primeira em Notas.",
+  "noteNotSaved": "Não salva: o telefone não conseguiu guardar a nota. O que você digitou continua aqui.",
+  "noteSigning": "Assinando…"
 }

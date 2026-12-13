@@ -288,7 +288,7 @@
   "notesAll": "Toutes les notes",
   "notesNoText": "Cette note n’a pas de texte à afficher ici.",
   "notesNoDate": "Date non enregistrée",
-  "notesPreliminary": "pas encore signée",
+  "notesPreliminary": "Brouillon, non signée",
   "notesAmended": "modifiée",
   "procStay": "Ce séjour",
   "procEarlier": "Avant",
@@ -353,5 +353,13 @@
   "studyResultLine": "{name} : {value}",
   "labStatusNote": "{status, select, preliminary{provisoire} amended{modifié} corrected{corrigé} unknown{statut inconnu} other{{status}}}",
   "labNoTime": "Heure non renseignée",
-  "studyUnreadable": "Le compte rendu ({type}) n’a pas pu être lu ici ; il est dans le dossier."
+  "studyUnreadable": "Le compte rendu ({type}) n’a pas pu être lu ici ; il est dans le dossier.",
+  "noteNothingWritten": "Rien d’écrit pour l’instant",
+  "noteDraftSaved": "Brouillon enregistré {time}",
+  "noteSign": "Signer la note",
+  "noteSignAsk": "Signer en tant que {name} ? Une note signée ne se modifie pas, on ne peut qu’y ajouter.",
+  "noteSignConfirm": "Signer",
+  "noteSigned": "Signée {time}. Elle est la première dans Notes.",
+  "noteNotSaved": "Non enregistrée : le téléphone n’a pas pu stocker la note. Ce que vous avez écrit est toujours là.",
+  "noteSigning": "Signature…"
 }
