@@ -889,6 +889,16 @@
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
     },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "survey"
+       }
+      ]
+     }
+    ],
     "extension": [
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -1299,6 +1309,16 @@
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
     },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "survey"
+       }
+      ]
+     }
+    ],
     "extension": [
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -1648,6 +1668,16 @@
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
     },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "survey"
+       }
+      ]
+     }
+    ],
     "extension": [
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -1999,6 +2029,16 @@
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
     },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "survey"
+       }
+      ]
+     }
+    ],
     "extension": [
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -2409,6 +2449,16 @@
      "system": "http://unitsofmeasure.org",
      "code": "{score}"
     },
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "survey"
+       }
+      ]
+     }
+    ],
     "extension": [
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -12038,6 +12088,16 @@
      ]
     },
     "status": "preliminary",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "procedure"
+       }
+      ]
+     }
+    ],
     "code": {
      "coding": [
       {

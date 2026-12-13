@@ -218,9 +218,14 @@ def qty(value, unit, code):
 # observation-vitalsigns.html section 10.1.19, read 2026-12-12, says a system
 # supporting these vital signs "must represent them using these codes". The
 # pain score is not a vital sign.
+# Bumblebee's pain profile fixes the base category survey (alignment
+# proposals applied 2026-12-13); the vital signs fix vital-signs.
+PAIN_CAT = [{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
+                         'code': 'survey'}]}]
+
+
 def vital(key, hm, code, profile, **value):
-    if profile != 'bumblebee-pain-score':
-        value['category'] = VITAL_CAT
+    value['category'] = PAIN_CAT if profile == 'bumblebee-pain-score' else VITAL_CAT
     return rec('Observation', key, profile, status='final', code=code, subject=PT,
                encounter=ENC, effectiveDateTime=at(8 if hm == '12:00' else 6, hm), **value)
 
@@ -798,6 +803,10 @@ for kind, items in OTHER.items():
             impression = f'{key}-impression'
             RECORDS.append(rec(
                 'Observation', impression, 'bumblebee-study-finding', status='preliminary',
+                # A tracing: base category procedure (Bumblebee's study
+                # finding category, 2026-12-13).
+                category=[{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
+                                       'code': 'procedure'}]}],
                 code={'coding': [{'system': LOINC, 'code': '18844-1', 'display': 'EKG impression Narrative'}]},
                 subject=PT, encounter=ENC, effectiveDateTime=stamp(x['t']),
                 device={'display': 'ECG machine'},
