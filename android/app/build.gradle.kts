@@ -1,3 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// The release key's details, kept OUT of the repository (HIPAA risk
+// analysis R6: a release signed with the debug key, whose key is public in
+// every Android SDK, can be replaced on a phone by anyone's build).
+// android/key.properties is gitignored and holds storeFile, storePassword,
+// keyAlias and keyPassword; the keystore itself lives outside the checkout.
+// Scarab is installed from the APK, not only from a store that would refuse
+// a debug-signed upload, so a release build with no key FAILS rather than
+// falling back to the debug key. Debug builds and tests need no key.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+}
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -33,12 +51,38 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+// Refuse before anything is built: a release task with no key.
+gradle.taskGraph.whenReady {
+    val release = allTasks.any {
+        it.project == project && it.name.contains("Release") &&
+            (it.name.startsWith("assemble") || it.name.startsWith("bundle") ||
+                it.name.startsWith("package") || it.name.startsWith("install"))
+    }
+    if (release && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "No release key: android/key.properties is missing. A release " +
+                "build is never signed with the debug key (HIPAA risk R6). " +
+                "Build debug, or put key.properties in place (storeFile, " +
+                "storePassword, keyAlias, keyPassword)."
+        )
     }
 }
 
