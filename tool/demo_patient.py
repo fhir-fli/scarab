@@ -219,7 +219,7 @@ def qty(value, unit, code):
 # supporting these vital signs "must represent them using these codes". The
 # pain score is not a vital sign.
 # Bumblebee's pain profile fixes the base category survey (alignment
-# proposals applied 2026-12-13); the vital signs fix vital-signs.
+# proposals applied 2026-12-12); the vital signs fix vital-signs.
 PAIN_CAT = [{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
                          'code': 'survey'}]}]
 
@@ -804,7 +804,7 @@ for kind, items in OTHER.items():
             RECORDS.append(rec(
                 'Observation', impression, 'bumblebee-study-finding', status='preliminary',
                 # A tracing: base category procedure (Bumblebee's study
-                # finding category, 2026-12-13).
+                # finding category, 2026-12-12).
                 category=[{'coding': [{'system': 'http://terminology.hl7.org/CodeSystem/observation-category',
                                        'code': 'procedure'}]}],
                 code={'coding': [{'system': LOINC, 'code': '18844-1', 'display': 'EKG impression Narrative'}]},
