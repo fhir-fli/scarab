@@ -23,7 +23,8 @@ SessionUnlocked _unlocked(ProviderContainer c) =>
 Future<ProviderContainer> _signedIn(SessionRig rig) async {
   final c = rig.container();
   await _ctl(c).start();
-  await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+  await _ctl(c)
+      .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
   return c;
 }
 

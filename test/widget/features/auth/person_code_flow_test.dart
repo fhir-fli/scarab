@@ -152,6 +152,8 @@ void main() {
       'text', (tester) async {
     final rig = await _atPeople(tester);
     final me = (await tester.runAsync(rig.registry.read))!.single;
+    await _until(tester, find.byKey(ValueKey('person-${me.id}')));
+    await _tap(tester, find.byKey(ValueKey('person-${me.id}')));
     await _until(tester, find.byKey(ValueKey('show-code-${me.id}')));
     await _tap(tester, find.byKey(ValueKey('show-code-${me.id}')));
     await _until(tester, find.byType(PersonCodeScreen));

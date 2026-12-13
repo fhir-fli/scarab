@@ -9,6 +9,7 @@ import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 
@@ -21,6 +22,12 @@ PinRules realPinRules() => PinRules.fromAsset(
 /// Argon2id settings small enough that ten wrong PINs take well under a
 /// second. The real settings are tested on their own in pin_wrap_test.
 const fastKdf = KdfParams(memoryKib: 64, iterations: 1, parallelism: 1);
+
+/// A clinician who is a generalist doctor: the work most tests give.
+const clinicianWork = Work(
+  roles: {ScarabRole.clinician},
+  occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
+);
 
 /// A good PIN: six digits, not on the blocklist.
 const goodPin = '739182';

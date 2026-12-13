@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/pin_rules.dart';
+import 'package:scarab/core/security/roles.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -23,6 +24,8 @@ void main() {
     personId: 'urn:uuid:00000000-0000-4000-8000-000000000001',
     salt: [1, 2, 3],
     kdf: fastKdf,
+    roles: {ScarabRole.clinician},
+    occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
   );
 
   test('no file is no accounts', () async {
@@ -38,11 +41,27 @@ void main() {
       secretKind: SecretKind.password,
       biometric: true,
       biometricFailures: 2,
+      roles: {ScarabRole.registration, ScarabRole.protection},
+      occupation: const Occupation.other('Interpreter'),
     );
     await registry.write([changed]);
     final back = (await registry.read()).single;
     expect(back.toJson(), changed.toJson());
+    expect(back.roles, {ScarabRole.registration, ScarabRole.protection});
+    expect(back.occupation.code, isNull);
+    expect(back.occupation.title, 'Interpreter');
   });
+
+  test(
+    'a coded occupation reads back with its ISCO-08 code and title',
+    () async {
+      await registry.write([a]);
+      final back = (await registry.read()).single;
+      expect(back.roles, {ScarabRole.clinician});
+      expect(back.occupation.code, '2211');
+      expect(back.occupation.title, 'Generalist Medical Practitioners');
+    },
+  );
 
   test('an account written before passwords and biometrics is a PIN, '
       'fingerprint off', () async {
@@ -68,6 +87,8 @@ void main() {
       personId: 'urn:uuid:00000000-0000-4000-8000-000000000002',
       salt: [4],
       kdf: fastKdf,
+      roles: {ScarabRole.clinician},
+      occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
     );
     await registry.write([a, b]);
     await registry.update('a2', (x) => x.copyWith(failures: 1));

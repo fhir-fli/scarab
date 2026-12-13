@@ -22,6 +22,7 @@ void main() {
     final c = rig.container();
     await ctl(c).start();
     await ctl(c).createFirstAccount(
+      work: clinicianWork,
       name: 'Achieng',
       pin: password,
       kind: SecretKind.password,
@@ -35,7 +36,8 @@ void main() {
   }) async {
     final c = rig.container(biometricsAllowed: biometricsAllowed);
     await ctl(c).start();
-    await ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+    await ctl(c)
+        .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
     return c;
   }
 
@@ -98,6 +100,7 @@ void main() {
       final c = rig.container();
       await ctl(c).start();
       await ctl(c).createFirstAccount(
+        work: clinicianWork,
         name: 'Achieng',
         pin: 'café-noir',
         kind: SecretKind.password,
@@ -125,6 +128,7 @@ void main() {
       await ctl(c).start();
       await expectLater(
         ctl(c).createFirstAccount(
+          work: clinicianWork,
           name: 'Achieng',
           pin: 'password1',
           kind: SecretKind.password,
@@ -324,7 +328,8 @@ void main() {
       final c = await withPin(rig);
       await ctl(c).enableBiometric();
       final me = (state(c) as SessionUnlocked).account.id;
-      await ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      await ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       final accounts = await rig.registry.read();
       expect(accounts.every((a) => !a.biometric), isTrue);
       expect(rig.vault.secrets.containsKey('biometric-$me'), isFalse);
@@ -460,14 +465,22 @@ void main() {
         final rig = await SessionRig.create();
         final c = rig.container();
         await ctl(c).start();
-        await ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+        await ctl(c).createFirstAccount(
+          work: clinicianWork,
+          name: 'Achieng',
+          pin: goodPin,
+        );
         final code = (state(c) as SessionUnlocked).recoveryCode!;
         await ctl(c).recoveryCodeRecorded();
         await ctl(c).enableBiometric();
         final me = (state(c) as SessionUnlocked).account;
         await ctl(c).lock();
         await ctl(c).recover(code);
-        await ctl(c).recoveryAddAccount(name: 'Okello', pin: otherPin);
+        await ctl(c).recoveryAddAccount(
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
         expect(rig.vault.secrets.containsKey('biometric-${me.id}'), isFalse);
         await ctl(c).lock();
         await ctl(c).unlock(accountId: me.id, pin: goodPin);

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/app.dart';
 import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
@@ -72,6 +73,21 @@ Future<SessionRig> _setUp(
 
 Finder get _hub => find.byType(PatientListHubScreen);
 
+/// The back button of the page on top. This file's flows pump without
+/// moving the test clock, so a page just opened is still drawn over the
+/// one below with both back buttons on screen; the last is the top one.
+Future<void> _pageBack(WidgetTester tester) async {
+  await tester.tap(find.byType(BackButton).last);
+  await tester.pump();
+}
+
+/// On People, opens the signed-in person's own page.
+Future<void> _openMe(WidgetTester tester) async {
+  await _until(tester, find.textContaining('(you)'));
+  await tester.tap(find.textContaining('(you)'));
+  await _until(tester, find.byType(PersonDetail));
+}
+
 String? get _message =>
     (find
                 .byKey(const ValueKey('session-message'))
@@ -103,7 +119,8 @@ void main() {
   // Grey on the device, 2026-11-28: the PIN pad came first, the PIN he
   // chose was thrown away for want of a name, and Enter on the name did
   // nothing.
-  testWidgets('setup asks for the name before the PIN; Enter moves on', (
+  testWidgets('setup asks for the name, then the work, before the PIN; '
+      'Enter moves on', (
     tester,
   ) async {
     final rig = (await tester.runAsync(SessionRig.create))!;
@@ -122,14 +139,35 @@ void main() {
     );
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await tester.pump();
+    expect(find.text('Your work'), findsOneWidget);
+    expect(find.byType(PinPad), findsNothing);
+
+    // The one who sets up is the lead and needs no other role, but must
+    // give an occupation (people-v1).
+    expect(find.byKey(const ValueKey('work-always-lead')), findsOneWidget);
+    expect(find.byKey(const ValueKey('work-role-lead')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('work-next')));
+    await tester.tap(find.byKey(const ValueKey('work-next')));
+    await tester.pump();
+    expect(find.text('Choose your occupation'), findsOneWidget);
+    expect(find.byType(PinPad), findsNothing);
+
+    await chooseWork(tester);
     expect(find.byType(PinPad), findsOneWidget);
     expect(find.text('Achieng'), findsOneWidget);
 
-    // The name can still be changed, and what was typed is kept.
+    // The name can still be changed, and what was typed is kept; then the
+    // work step again, with what was chosen kept.
     await tester.tap(find.byKey(const ValueKey('person-name-change')));
     await tester.pump();
     expect(find.byType(PinPad), findsNothing);
     expect(find.widgetWithText(TextField, 'Achieng'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('person-name-next')));
+    await tester.pump();
+    final clinician = tester.widget<CheckboxListTile>(
+      find.byKey(const ValueKey('work-role-clinician')),
+    );
+    expect(clinician.value, isTrue);
   });
 
   testWidgets('adding a person asks for their name before the PIN', (
@@ -149,7 +187,20 @@ void main() {
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
     expect(find.byType(PinPad), findsNothing);
-    await enterName(tester, 'Okello');
+    await tester.enterText(find.byKey(const ValueKey('person-name')), 'Okello');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('person-name-next')));
+    await tester.pump();
+    // Adding someone needs a role; Lead is offered (people-v1).
+    expect(find.text('Their work'), findsOneWidget);
+    expect(find.byKey(const ValueKey('work-role-lead')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('work-next')));
+    await tester.tap(find.byKey(const ValueKey('work-next')));
+    await tester.pump();
+    expect(find.text('Choose at least one'), findsOneWidget);
+    expect(find.text('Choose their occupation'), findsOneWidget);
+    expect(find.byType(PinPad), findsNothing);
+    await chooseWork(tester);
     expect(find.byType(PinPad), findsOneWidget);
   });
 
@@ -278,9 +329,16 @@ void main() {
     // Back on the People screen, with both listed.
     await _until(tester, find.widgetWithText(ListTile, 'Okello'));
     expect(find.text('Their name'), findsNothing);
-    expect(find.widgetWithText(ListTile, 'Achieng'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Achieng (you)'), findsOneWidget);
+    expect(
+      find.widgetWithText(
+        ListTile,
+        'Clinician · Generalist Medical Practitioners',
+      ),
+      findsOneWidget,
+    );
 
-    await tester.pageBack();
+    await _pageBack(tester);
     await _until(tester, _hub);
     await tester.tap(find.byTooltip('Lock'));
     await _until(tester, find.text('Who are you?'));
@@ -292,15 +350,32 @@ void main() {
     // Okello is not a lead: he may change his own PIN, nothing else.
     await tester.tap(find.byTooltip('People on this device'));
     // The list of people is read from disk; wait for it.
-    await _until(tester, find.text('Change my PIN or password'));
-    expect(
+    await _until(
+      tester,
       find.text('Only a lead can add people or set PINs and passwords.'),
-      findsOneWidget,
     );
     expect(find.text('Add a person'), findsNothing);
     expect(find.byKey(const ValueKey('make-recovery-code')), findsNothing);
-    expect(find.text('Make lead'), findsNothing);
+    await _openMe(tester);
+    await _until(tester, find.text('Change my PIN or password'));
+    expect(find.text('Only a lead can change roles.'), findsOneWidget);
+    // Every role switch is there, and none can be moved.
+    final switches = tester.widgetList<SwitchListTile>(
+      find.byType(SwitchListTile),
+    );
+    expect(switches.length, greaterThanOrEqualTo(4));
+    expect(
+      switches.where((s) => s.key != const ValueKey('biometric-switch')),
+      everyElement(
+        isA<SwitchListTile>().having((s) => s.onChanged, 'onChanged', isNull),
+      ),
+    );
+    await _pageBack(tester);
+    await _until(tester, find.text('Achieng'));
+    await tester.tap(find.text('Achieng'));
+    await _until(tester, find.byType(PersonDetail));
     expect(find.text('Set new PIN or password'), findsNothing);
+    expect(find.text('Show code for another phone'), findsNothing);
   });
 
   // Grey, 2026-11-29: "We should allow letters, but we shouldn't call it a
@@ -368,14 +443,18 @@ void main() {
       'shared-phone note, not the fingerprint switch', (tester) async {
     await _setUp(tester);
     await tester.tap(find.byTooltip('People on this device'));
+    await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
+    await _pageBack(tester);
 
+    await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
     await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
     await _until(tester, find.widgetWithText(ListTile, 'Okello'));
+    await _openMe(tester);
 
     // Seen on the OnePlus CPH2749, 2026-12-08: the switch stayed.
     await _until(tester, find.byKey(const ValueKey('biometric-note')));
@@ -387,13 +466,21 @@ void main() {
   ) async {
     final rig = await _setUp(tester);
     await tester.tap(find.byTooltip('People on this device'));
+    await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
     await _until(
       tester,
-      find.byWidgetPredicate((w) => w is SwitchListTile && w.value),
+      find.byWidgetPredicate(
+        (w) =>
+            w is SwitchListTile &&
+            w.key == const ValueKey('biometric-switch') &&
+            w.value,
+      ),
     );
-    await tester.pageBack();
+    await _pageBack(tester);
+    await _until(tester, find.byType(PeopleScreen));
+    await _pageBack(tester);
     await _until(tester, _hub);
 
     final before = rig.vault.reads.length;
@@ -410,13 +497,21 @@ void main() {
   ) async {
     final rig = await _setUp(tester);
     await tester.tap(find.byTooltip('People on this device'));
+    await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
     await _until(
       tester,
-      find.byWidgetPredicate((w) => w is SwitchListTile && w.value),
+      find.byWidgetPredicate(
+        (w) =>
+            w is SwitchListTile &&
+            w.key == const ValueKey('biometric-switch') &&
+            w.value,
+      ),
     );
-    await tester.pageBack();
+    await _pageBack(tester);
+    await _until(tester, find.byType(PeopleScreen));
+    await _pageBack(tester);
     await _until(tester, _hub);
 
     rig.vault.nextFailure = const VaultCancelled();
@@ -460,6 +555,7 @@ void main() {
   ) async {
     await _setUp(tester, biometricsAllowed: false);
     await tester.tap(find.byTooltip('People on this device'));
+    await _openMe(tester);
     await _until(tester, find.text('Change my PIN or password'));
     await tester.pump();
     expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
@@ -482,6 +578,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
     await tester.tap(find.byTooltip('People on this device'));
+    await _openMe(tester);
     await _until(
       tester,
       find.text("Add a fingerprint or face in the phone's settings first."),

@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/pin_rules.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
+import 'package:scarab/features/auth/widgets/work_form.dart';
 import 'package:scarab/l10n/l10n.dart';
 
-/// Asks for a person's name, then their new PIN or password. Someone who
-/// already signs in on another phone is added as the same person by the
-/// code from that phone (ScanPersonCodeScreen).
+/// Asks for a person's name, then what they do here (WorkForm), then their
+/// new PIN or password (the-tinkering people-v1, accepted 2026-12-13: "Your
+/// work" between the name and the PIN). Someone who already signs in on
+/// another phone is added as the same person by the code from that phone
+/// (ScanPersonCodeScreen).
 ///
 /// The PIN pad shows only once there is a name, so a chosen PIN is never
 /// thrown away for want of one (Grey on the device, 2026-11-28: "you should
@@ -15,16 +19,30 @@ class NameThenPin extends StatefulWidget {
   const NameThenPin({
     required this.nameLabel,
     required this.onChosen,
+    required this.forSelf,
+    required this.offerLead,
+    required this.alwaysLead,
     this.busy = false,
     super.key,
   });
 
   final String nameLabel;
 
-  /// Called with the trimmed name, the PIN or password, entered twice, and
-  /// the person's id from their other phone, if one was given.
+  /// The person is setting up the phone for themselves (WorkForm.forSelf).
+  final bool forSelf;
+
+  /// Lead is offered as a role (WorkForm.offerLead).
+  final bool offerLead;
+
+  /// They will be a lead whatever is chosen (WorkForm.alwaysLead).
+  final bool alwaysLead;
+
+  /// Called with the trimmed name, what they do, the PIN or password,
+  /// entered twice, and the person's id from their other phone, if one was
+  /// given.
   final void Function(
     String name,
+    Work work,
     String pin,
     SecretKind kind,
     String? personId,
@@ -39,6 +57,12 @@ class NameThenPin extends StatefulWidget {
 class _NameThenPinState extends State<NameThenPin> {
   final _name = TextEditingController();
   String? _named;
+
+  /// What they do, once the work step is done.
+  Work? _work;
+
+  /// Going through the work step again, keeping what was chosen.
+  bool _changingWork = false;
 
   /// The person's id from the phone they already use.
   String? _personId;
@@ -138,16 +162,44 @@ class _NameThenPinState extends State<NameThenPin> {
         ),
         TextButton(
           key: const ValueKey('person-name-change'),
-          onPressed: widget.busy ? null : () => setState(() => _named = null),
+          // Back to the name, then through the work step again with what
+          // was chosen kept: one button, so the PIN pad stays on screen.
+          onPressed: widget.busy
+              ? null
+              : () => setState(() {
+                  _named = null;
+                  _changingWork = _work != null;
+                }),
           child: Text(l10n.nameChange),
         ),
         const SizedBox(height: 8),
         if (_personId != null) _linked(context),
-        NewPinForm(
-          onChosen: (pin, kind) => widget.onChosen(named, pin, kind, _personId),
-          busy: widget.busy,
-          name: named,
-        ),
+        if (_work == null || _changingWork) ...[
+          Text(
+            widget.forSelf ? l10n.workTitleSelf : l10n.workTitleOther,
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          WorkForm(
+            forSelf: widget.forSelf,
+            offerLead: widget.offerLead,
+            alwaysLead: widget.alwaysLead,
+            initial: _work,
+            busy: widget.busy,
+            onDone: (work) => setState(() {
+              _work = work;
+              _changingWork = false;
+            }),
+          ),
+        ] else ...[
+          NewPinForm(
+            onChosen: (pin, kind) =>
+                widget.onChosen(named, _work!, pin, kind, _personId),
+            busy: widget.busy,
+            name: named,
+          ),
+        ],
       ],
     );
   }

@@ -123,6 +123,23 @@ Future<void> _back(WidgetTester tester, Type screen) async {
   await _until(tester, find.byType(screen), gone: true);
 }
 
+/// The name, then the work step: checked as it first shows and with its
+/// errors, then filled in ([chooseWork]), bringing up the PIN.
+Future<void> _workStep(
+  WidgetTester tester,
+  _Tour t,
+  Type screen,
+  String name,
+) async {
+  await tester.enterText(find.byKey(const ValueKey('person-name')), name);
+  await tester.pump();
+  await _tap(tester, find.byKey(const ValueKey('person-name-next')));
+  await t.at(screen);
+  await _tap(tester, find.byKey(const ValueKey('work-next')));
+  await t.at(screen);
+  await chooseWork(tester);
+}
+
 Future<void> _tap(WidgetTester tester, Finder f) async {
   // A long list builds only what is near the screen: scroll to it first.
   if (f.evaluate().isEmpty) {
@@ -300,7 +317,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
 
   // Setup, and the paper code.
   await t.at(FirstAccountScreen);
-  await enterName(tester, 'Achieng');
+  await _workStep(tester, t, FirstAccountScreen, 'Achieng');
   await _typePin(tester, goodPin);
   await _typePin(tester, goodPin);
   await t.at(RecoveryCodeScreen);
@@ -487,14 +504,24 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     ],
   );
 
-  // People: add one, set a PIN.
+  // People: your own page, add one, change their work, set a PIN.
   await _tap(tester, find.byTooltip(l.hubPeople));
   await t.at(PeopleScreen);
   final meId = (container.read(sessionProvider) as SessionUnlocked).account.id;
-  await _until(tester, find.byKey(ValueKey('show-code-$meId')));
+  await _until(tester, find.byKey(ValueKey('person-$meId')));
+  await _tap(tester, find.byKey(ValueKey('person-$meId')));
+  await t.at(PersonDetail);
   await _tap(tester, find.byKey(ValueKey('show-code-$meId')));
   await t.at(PersonCodeScreen);
   await _back(tester, PersonCodeScreen);
+  await t.at(PersonDetail);
+  await _tap(tester, find.byKey(const ValueKey('change-my-pin')));
+  await t.at(ChangePinScreen);
+  await _typePin(tester, goodPin);
+  await _typePin(tester, goodPin);
+  await _until(tester, find.byType(ChangePinScreen), gone: true);
+  await t.at(PersonDetail);
+  await _back(tester, PersonDetail);
   await t.at(PeopleScreen);
   await _tap(tester, find.text(l.peopleAddPerson));
   await t.at(AddPersonScreen);
@@ -502,22 +529,44 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(ScanPersonCodeScreen);
   await _back(tester, ScanPersonCodeScreen);
   await t.at(AddPersonScreen);
-  await enterName(tester, 'Okello');
+  await _workStep(tester, t, AddPersonScreen, 'Okello');
   await _typePin(tester, otherPin);
   await _typePin(tester, otherPin);
   await _until(tester, find.byType(AddPersonScreen), gone: true);
   await t.at(PeopleScreen);
+  await _tap(tester, find.text('Okello'));
+  await t.at(PersonDetail);
+  await _tap(
+    tester,
+    find.byWidgetPredicate(
+      (w) => w is SwitchListTile && '${w.key}'.contains('role-registration-'),
+    ),
+  );
+  await _until(tester, find.text(l.peopleChangeLogged));
+  await t.at(PersonDetail);
+  await _tap(tester, find.byWidgetPredicate((w) => w is DropdownMenu<String>));
+  await tester.tap(find.text(l.occupationOther).last);
+  await tester.pump();
+  await _until(tester, find.byKey(const ValueKey('occupation-words')));
+  await t.at(PersonDetail);
+  await tester.enterText(
+    find.byKey(const ValueKey('occupation-words')),
+    'Interpreter',
+  );
+  await _tap(tester, find.byKey(const ValueKey('occupation-words-save')));
+  await _until(tester, find.text('Interpreter'));
+  await t.at(PersonDetail);
+  // The "Changed. Logged" message sits over the bottom of the page for
+  // its 4 seconds, as a snack bar does; a longer language puts the button
+  // under it.
+  await _until(tester, find.byType(SnackBar), gone: true);
   await _tap(tester, find.text(l.peopleSetNewPin));
   await t.at(ResetPinScreen);
   await _typePin(tester, goodPin);
   await _typePin(tester, goodPin);
   await _until(tester, find.byType(ResetPinScreen), gone: true);
-  await t.at(PeopleScreen);
-  await _tap(tester, find.byKey(const ValueKey('change-my-pin')));
-  await t.at(ChangePinScreen);
-  await _typePin(tester, goodPin);
-  await _typePin(tester, goodPin);
-  await _until(tester, find.byType(ChangePinScreen), gone: true);
+  await t.at(PersonDetail);
+  await _back(tester, PersonDetail);
   await t.at(PeopleScreen);
   await _back(tester, PeopleScreen);
   await t.at(PatientListHubScreen);

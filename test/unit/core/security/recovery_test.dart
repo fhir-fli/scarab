@@ -55,7 +55,8 @@ Future<(ProviderContainer, String)> _setUp(
 }) async {
   final c = rig.container(pinWrap: pinWrap);
   await _ctl(c).start();
-  await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+  await _ctl(c)
+      .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
   final code = (_state(c) as SessionUnlocked).recoveryCode!;
   await _ctl(c).recoveryCodeRecorded();
   await _ctl(c).lock();
@@ -122,7 +123,9 @@ void main() {
       final rig = await SessionRig.create();
       final c = rig.container();
       await _ctl(c).start();
-      await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+      await _ctl(
+        c,
+      ).createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
       final s = _state(c) as SessionUnlocked;
       expect(RecoveryCode.normalize(s.recoveryCode!), s.recoveryCode);
       expect(rig.vault.secrets.keys, contains(RecoveryRecord.vaultName));
@@ -151,7 +154,11 @@ void main() {
         final rig = await SessionRig.create();
         final c = rig.container();
         await _ctl(c).start();
-        await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+        await _ctl(c).createFirstAccount(
+          work: clinicianWork,
+          name: 'Achieng',
+          pin: goodPin,
+        );
         // The phone's screen times out while the code is copied out.
         await _ctl(c).lockInBackground();
         expect((_state(c) as SessionUnlocked).recoveryCode, isNotNull);
@@ -180,7 +187,9 @@ void main() {
       final rig = await SessionRig.create();
       final c = rig.container();
       await _ctl(c).start();
-      await _ctl(c).createFirstAccount(name: 'Achieng', pin: goodPin);
+      await _ctl(
+        c,
+      ).createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
       final s = _state(c) as SessionUnlocked;
       final held = rig.vault.secrets[RecoveryRecord.vaultName]!;
       expect(held, isNot(equals(s.storeKey)));
@@ -313,16 +322,23 @@ void main() {
       expect(_state(c), isA<SessionUnlocked>());
     });
 
-    test('adds a person, who can sign in', () async {
+    test('adds a person, who is a lead whatever their work says, and can '
+        'sign in', () async {
       final rig = await SessionRig.create();
       final (c, code) = await _setUp(rig);
       await _recover(c, code);
-      await _ctl(c).recoveryAddAccount(name: 'Okello', pin: otherPin);
+      await _ctl(
+        c,
+      ).recoveryAddAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).lock();
 
       final okello = (_state(c) as SessionLocked).accounts.firstWhere(
         (a) => a.name == 'Okello',
       );
+      // Only a lead may use the recovery session, so whoever it adds is
+      // one (Grey 2026-11-25); their roles are kept.
+      expect(okello.lead, isTrue);
+      expect(okello.roles, clinicianWork.roles);
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       expect(_state(c), isA<SessionUnlocked>());
     });
@@ -337,7 +353,9 @@ void main() {
         throwsStateError,
       );
       expect(
-        () => _ctl(c).addAccount(name: 'Okello', pin: otherPin),
+        () =>
+            _ctl(c)
+                .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
         throwsStateError,
       );
       expect(_ctl(c).replaceRecoveryCode, throwsStateError);
@@ -409,7 +427,8 @@ void main() {
       final (c, oldCode) = await _setUp(rig);
       final achieng = (_state(c) as SessionLocked).accounts.single.id;
       await _ctl(c).unlock(accountId: achieng, pin: goodPin);
-      await _ctl(c).addAccount(name: 'Okello', pin: otherPin);
+      await _ctl(c)
+          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
       await _ctl(c).replaceRecoveryCode();
       final newCode = (_state(c) as SessionUnlocked).recoveryCode!;
       expect(newCode, isNot(oldCode));

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
@@ -13,6 +14,7 @@ import 'package:scarab/features/auth/widgets/name_then_pin.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
+import 'package:scarab/features/auth/widgets/work_form.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 
@@ -109,6 +111,7 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
 
   Future<void> _create(
     String name,
+    Work work,
     String pin,
     SecretKind kind,
     String? personId,
@@ -123,6 +126,7 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
           .read(sessionProvider.notifier)
           .createFirstAccount(
             name: name,
+            work: work,
             pin: pin,
             kind: kind,
             personId: personId,
@@ -152,6 +156,9 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
         _message(context, _error),
         NameThenPin(
           nameLabel: l10n.setupYourName,
+          forSelf: true,
+          offerLead: false,
+          alwaysLead: true,
           onChosen: _create,
           busy: _busy,
         ),
@@ -413,9 +420,45 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
   );
 
   Future<void> _push(Widget screen) async {
+    // A "Changed. Logged" message belongs to this page: on the next it
+    // would sit over the PIN pad's bottom row (every_screen_test, OK key
+    // covered after a role and an occupation change, 2026-12-13).
+    ScaffoldMessenger.of(context).clearSnackBars();
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    _reload();
+  }
+
+  /// The person open beside the list (840 px and wider).
+  String? _open;
+
+  /// List and open person side by side from this width (Material 3
+  /// window size classes: expanded starts at 840 dp; patients-v12).
+  static const _sideBySide = 840.0;
+
+  Widget _detail(DeviceAccount a, List<DeviceAccount> all) => PersonDetail(
+    key: ValueKey('person-detail-${a.id}'),
+    account: a,
+    everyone: all,
+    onChanged: _reload,
+    push: _push,
+  );
+
+  Future<void> _openPerson(
+    DeviceAccount a,
+    List<DeviceAccount> all, {
+    required bool wide,
+  }) async {
+    if (wide) {
+      setState(() => _open = a.id);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _PersonPage(accountId: a.id, push: _push),
+      ),
+    );
     _reload();
   }
 
@@ -439,8 +482,9 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
               label: Text(l10n.peopleAddPerson),
               onPressed: () => _push(
                 AddPersonScreen(
-                  onAdd: (name, pin, kind, personId) => ctl.addAccount(
+                  onAdd: (name, work, pin, kind, personId) => ctl.addAccount(
                     name: name,
+                    work: work,
                     pin: pin,
                     kind: kind,
                     personId: personId,
@@ -453,84 +497,388 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
         future: _accounts,
         builder: (context, snap) {
           final accounts = snap.data ?? const <DeviceAccount>[];
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _recoveryCard(lead: lead),
-              const SizedBox(height: 8),
-              if (!lead)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    l10n.peopleOnlyLeads,
-                    textAlign: TextAlign.center,
+          return LayoutBuilder(
+            builder: (context, box) {
+              final wide = box.maxWidth >= _sideBySide;
+              final list = ListView(
+                padding: const EdgeInsets.only(bottom: 88),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _recoveryCard(lead: lead),
                   ),
-                ),
-              for (final a in accounts)
-                ActionCard(
-                  key: ValueKey('person-${a.id}'),
-                  leading: a.lead
-                      ? Tooltip(
-                          message: l10n.peopleLead,
-                          child: const Icon(Icons.verified_user_outlined),
-                        )
-                      : null,
-                  title: a.name,
-                  subtitle: [
-                    if (a.lead) l10n.peopleLead,
-                    accountStatus(l10n, a),
-                  ].join(' · '),
-                  below: a.id == me?.id
-                      ? _BiometricSetting(me: a, people: accounts.length)
-                      : null,
-                  action: Wrap(
-                    alignment: WrapAlignment.end,
-                    children: [
-                      // A person's code, to add them to another phone as
-                      // the same person: their own, or anyone's for a lead.
-                      if (a.id == me?.id || lead)
-                        TextButton(
-                          key: ValueKey('show-code-${a.id}'),
-                          onPressed: () => _push(PersonCodeScreen(account: a)),
-                          child: Text(l10n.peopleShowCode),
-                        ),
-                      if (a.id == me?.id)
-                        TextButton(
-                          key: const ValueKey('change-my-pin'),
-                          onPressed: () => _push(const ChangePinScreen()),
-                          child: Text(l10n.peopleChangeMyPin),
-                        )
-                      else if (lead)
-                        TextButton(
-                          key: ValueKey('set-pin-${a.id}'),
-                          onPressed: () => _push(
-                            ResetPinScreen(
-                              account: a,
-                              onReset: (pin, kind) => ctl.resetPin(
-                                accountId: a.id,
-                                newPin: pin,
-                                kind: kind,
-                              ),
-                            ),
-                          ),
-                          child: Text(l10n.peopleSetNewPin),
-                        ),
-                      if (lead && !a.lead)
-                        TextButton(
-                          key: ValueKey('make-lead-${a.id}'),
-                          onPressed: () async {
-                            await ctl.makeLead(a.id);
-                            _reload();
-                          },
-                          child: Text(l10n.peopleMakeLead),
-                        ),
-                    ],
+                  if (!lead)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Text(
+                        l10n.peopleOnlyLeads,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  for (final a in accounts)
+                    ListTile(
+                      key: ValueKey('person-${a.id}'),
+                      leading: CircleAvatar(child: Text(initialsOf(a.name))),
+                      title: Text(
+                        a.id == me?.id ? l10n.peopleYou(a.name) : a.name,
+                      ),
+                      subtitle: Text(
+                        '${roleLine(l10n, a)} · ${a.occupation.title}',
+                      ),
+                      selected: wide && a.id == _open,
+                      onTap: () => _openPerson(a, accounts, wide: wide),
+                    ),
+                ],
+              );
+              if (!wide) return list;
+              final open = accounts.where((a) => a.id == _open).firstOrNull;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: _sideBySide / 2, child: list),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: open == null
+                        ? Center(child: Text(l10n.peopleChoosePerson))
+                        : _detail(open, accounts),
                   ),
-                ),
-            ],
+                ],
+              );
+            },
           );
         },
       ),
+    );
+  }
+}
+
+/// Up to two initials: the first letters of the first and last words.
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (words.isEmpty) return '?';
+  final first = words.first.characters.first;
+  if (words.length == 1) return first.toUpperCase();
+  return (first + words.last.characters.first).toUpperCase();
+}
+
+/// "Lead, Clinician": what a person holds, Lead first, or "No role".
+String roleLine(AppLocalizations l10n, DeviceAccount a) {
+  final names = [
+    if (a.lead) l10n.peopleLead,
+    for (final r in ScarabRole.values)
+      if (a.roles.contains(r)) roleName(l10n, r),
+  ];
+  return names.isEmpty ? l10n.peopleNoRole : names.join(', ');
+}
+
+/// One person, full screen on a phone: reads the people again after each
+/// change so the switches show what is stored.
+class _PersonPage extends ConsumerStatefulWidget {
+  const _PersonPage({required this.accountId, required this.push});
+
+  final String accountId;
+  final Future<void> Function(Widget screen) push;
+
+  @override
+  ConsumerState<_PersonPage> createState() => _PersonPageState();
+}
+
+class _PersonPageState extends ConsumerState<_PersonPage> {
+  late Future<List<DeviceAccount>> _accounts = _read();
+
+  Future<List<DeviceAccount>> _read() =>
+      ref.read(accountRegistryProvider).read();
+
+  void _reload() => setState(() {
+    _accounts = _read();
+  });
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _accounts,
+    builder: (context, snap) {
+      final all = snap.data ?? const <DeviceAccount>[];
+      final a = all.where((x) => x.id == widget.accountId).firstOrNull;
+      return Scaffold(
+        appBar: AppBar(title: Text(a?.name ?? '')),
+        body: a == null
+            ? const SizedBox.shrink()
+            : PersonDetail(
+                account: a,
+                everyone: all,
+                onChanged: _reload,
+                push: (screen) async {
+                  await widget.push(screen);
+                  _reload();
+                },
+              ),
+      );
+    },
+  );
+}
+
+/// A person on this phone: their roles as switches and their occupation,
+/// which only a lead changes (the-tinkering people-v1, accepted
+/// 2026-12-13), then their sign-in and the buttons People had before.
+class PersonDetail extends ConsumerStatefulWidget {
+  const PersonDetail({
+    required this.account,
+    required this.everyone,
+    required this.onChanged,
+    required this.push,
+    super.key,
+  });
+
+  final DeviceAccount account;
+  final List<DeviceAccount> everyone;
+  final VoidCallback onChanged;
+  final Future<void> Function(Widget screen) push;
+
+  @override
+  ConsumerState<PersonDetail> createState() => _PersonDetailState();
+}
+
+class _PersonDetailState extends ConsumerState<PersonDetail> {
+  bool _busy = false;
+
+  /// Counts tries at a change, so the occupation drop-down is built anew
+  /// after each and shows what is stored.
+  int _attempt = 0;
+
+  /// Runs [change], tells the person it is logged, and reads again.
+  Future<void> _change(Future<void> Function() change) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await change();
+      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleChangeLogged)));
+    } on LastLead {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleLastLead)));
+    } on Object {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleChangeFailed)));
+    }
+    // The drop-down shows what was picked even when nothing was saved:
+    // built again, it shows what is stored.
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _attempt++;
+      });
+    }
+    widget.onChanged();
+  }
+
+  Future<void> _setRole(ScarabRole? role, bool on) {
+    final a = widget.account;
+    final roles = {...a.roles};
+    var lead = a.lead;
+    if (role == null) {
+      lead = on;
+    } else {
+      on ? roles.add(role) : roles.remove(role);
+    }
+    return _change(
+      () => ref
+          .read(sessionProvider.notifier)
+          .setRoles(a.id, roles: roles, lead: lead),
+    );
+  }
+
+  Future<void> _setOccupation(String? choice) async {
+    if (choice == null) return;
+    Occupation? occupation;
+    if (choice == _otherOccupation) {
+      final words = await showDialog<String>(
+        context: context,
+        builder: (_) => const _OccupationWords(),
+      );
+      if (words == null || words.trim().isEmpty) {
+        // Cancelled: the drop-down still reads "Another occupation".
+        if (mounted) setState(() => _attempt++);
+        return;
+      }
+      occupation = Occupation.other(words.trim());
+    } else {
+      occupation = Occupation.usual.firstWhere((o) => o.code == choice);
+    }
+    final chosen = occupation;
+    await _change(
+      () => ref
+          .read(sessionProvider.notifier)
+          .setOccupation(widget.account.id, chosen),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final session = ref.watch(sessionProvider);
+    final me = session is SessionUnlocked ? session.account : null;
+    final lead = me?.lead ?? false;
+    final ctl = ref.read(sessionProvider.notifier);
+    final a = widget.account;
+    final self = a.id == me?.id;
+    final lastLead = a.lead && !hasAnotherLead(widget.everyone, a.id);
+    final canChange = lead && !_busy;
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        ListTile(
+          leading: CircleAvatar(radius: 28, child: Text(initialsOf(a.name))),
+          title: Text(a.name, style: theme.textTheme.titleLarge),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(a.occupation.title),
+              Text(accountStatus(l10n, a)),
+            ],
+          ),
+          isThreeLine: true,
+        ),
+        if (!lead)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              l10n.peopleOnlyLeadsRoles,
+              key: const ValueKey('only-leads-roles'),
+            ),
+          ),
+        section(l10n.peopleRolesSection),
+        for (final r in ScarabRole.values)
+          SwitchListTile(
+            key: ValueKey('role-${r.name}-${a.id}'),
+            title: Text(roleName(l10n, r)),
+            subtitle: Text(roleHint(l10n, r)),
+            value: a.roles.contains(r),
+            onChanged: canChange ? (on) => _setRole(r, on) : null,
+          ),
+        SwitchListTile(
+          key: ValueKey('role-lead-${a.id}'),
+          title: Text(l10n.peopleLead),
+          subtitle: Text(lastLead ? l10n.peopleLastLead : l10n.roleLeadHint),
+          value: a.lead,
+          onChanged: canChange && !lastLead ? (on) => _setRole(null, on) : null,
+        ),
+        section(l10n.occupationLabel),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: DropdownMenu<String>(
+            key: ValueKey('occupation-${a.id}-$_attempt'),
+            expandedInsets: EdgeInsets.zero,
+            enabled: canChange,
+            initialSelection: a.occupation.code ?? _otherOccupation,
+            label: Text(l10n.occupationLabel),
+            helperText: a.occupation.code == null ? a.occupation.title : null,
+            onSelected: _setOccupation,
+            dropdownMenuEntries: [
+              for (final o in Occupation.usual)
+                DropdownMenuEntry(value: o.code!, label: o.title),
+              DropdownMenuEntry(
+                value: _otherOccupation,
+                label: l10n.occupationOther,
+              ),
+            ],
+          ),
+        ),
+        if (self) _BiometricSetting(me: a, people: widget.everyone.length),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (self)
+                OutlinedButton(
+                  key: const ValueKey('change-my-pin'),
+                  onPressed: () => widget.push(const ChangePinScreen()),
+                  child: Text(l10n.peopleChangeMyPin),
+                )
+              else if (lead)
+                OutlinedButton(
+                  key: ValueKey('set-pin-${a.id}'),
+                  onPressed: () => widget.push(
+                    ResetPinScreen(
+                      account: a,
+                      onReset: (pin, kind) => ctl.resetPin(
+                        accountId: a.id,
+                        newPin: pin,
+                        kind: kind,
+                      ),
+                    ),
+                  ),
+                  child: Text(l10n.peopleSetNewPin),
+                ),
+              // A person's code, to add them to another phone as the same
+              // person: their own, or anyone's for a lead.
+              if (self || lead)
+                OutlinedButton(
+                  key: ValueKey('show-code-${a.id}'),
+                  onPressed: () => widget.push(PersonCodeScreen(account: a)),
+                  child: Text(l10n.peopleShowCode),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The drop-down's value for "Another occupation".
+const _otherOccupation = 'other';
+
+/// Asks for an occupation that is not on the list, in words.
+class _OccupationWords extends StatefulWidget {
+  const _OccupationWords();
+
+  @override
+  State<_OccupationWords> createState() => _OccupationWordsState();
+}
+
+class _OccupationWordsState extends State<_OccupationWords> {
+  final _words = TextEditingController();
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.occupationOther),
+      content: TextField(
+        key: const ValueKey('occupation-words'),
+        controller: _words,
+        autofocus: true,
+        decoration: InputDecoration(labelText: l10n.occupationOtherLabel),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        TextButton(
+          key: const ValueKey('occupation-words-save'),
+          onPressed: () => Navigator.of(context).pop(_words.text),
+          child: Text(MaterialLocalizations.of(context).saveButtonLabel),
+        ),
+      ],
     );
   }
 }
@@ -597,10 +945,19 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
 
 /// Adds a person; [onAdd] does the work (signed in, or in recovery).
 class AddPersonScreen extends ConsumerStatefulWidget {
-  const AddPersonScreen({required this.onAdd, super.key});
+  const AddPersonScreen({
+    required this.onAdd,
+    this.addsALead = false,
+    super.key,
+  });
+
+  /// The person added is a lead whatever is chosen: added in a recovery
+  /// session, which only a lead may use (Grey 2026-11-25).
+  final bool addsALead;
 
   final Future<void> Function(
     String name,
+    Work work,
     String pin,
     SecretKind kind,
     String? personId,
@@ -617,6 +974,7 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
 
   Future<void> _add(
     String name,
+    Work work,
     String pin,
     SecretKind kind,
     String? personId,
@@ -624,7 +982,7 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onAdd(name, pin, kind, personId);
+      await widget.onAdd(name, work, pin, kind, personId);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -661,6 +1019,9 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
           _message(context, _error),
           NameThenPin(
             nameLabel: context.l10n.addPersonTheirName,
+            forSelf: false,
+            offerLead: !widget.addsALead,
+            alwaysLead: widget.addsALead,
             onChosen: _add,
             busy: _busy,
           ),
