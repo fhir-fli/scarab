@@ -254,8 +254,9 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   ) {
     final similar = similarAmong([for (final h in hits) h.patient]);
     final wide = MediaQuery.sizeOf(context).width >= tableWidth;
-    Widget opened(PatientFacts p) => _Opened(
+    Widget opened(PatientFacts p, RowLayout layout) => _Opened(
       patient: p,
+      layout: layout,
       all: all,
       onChart: () => _openChart(p.id),
       onAddToList: () => unawaited(_pickLists(p)),
@@ -746,12 +747,16 @@ class _AccountButton extends ConsumerWidget {
 class _Opened extends ConsumerWidget {
   const _Opened({
     required this.patient,
+    required this.layout,
     required this.all,
     required this.onChart,
     required this.onAddToList,
   });
 
   final PatientFacts patient;
+
+  /// How its row is drawn: the opened row adds what that row leaves out.
+  final RowLayout layout;
   final List<PatientFacts> all;
   final VoidCallback onChart;
   final VoidCallback onAddToList;
@@ -760,9 +765,8 @@ class _Opened extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final p = patient;
-    final width = MediaQuery.sizeOf(context).width;
-    final phone = width < tableWidth;
-    final roomy = width >= roomyWidth;
+    final phone = layout == RowLayout.rows;
+    final roomy = layout == RowLayout.roomyTable;
     final scheme = Theme.of(context).colorScheme;
     final lists = ref.watch(patientListsProvider).value ?? const [];
     final on = [
@@ -793,37 +797,39 @@ class _Opened extends ConsumerWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 16,
-          children: [
-            for (final (k, v) in facts)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: phone ? (width - 48) / 2 : 172,
-                  maxWidth: phone ? (width - 48) / 2 : 260,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: scheme.outlineVariant),
+        LayoutBuilder(
+          builder: (context, box) => Wrap(
+            spacing: 16,
+            children: [
+              for (final (k, v) in facts)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: phone ? (box.maxWidth - 16) / 2 : 172,
+                    maxWidth: phone ? (box.maxWidth - 16) / 2 : 260,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: scheme.outlineVariant),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          k,
+                          style: text.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(v, style: text.bodyLarge),
+                      ],
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        k,
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(v, style: text.bodyLarge),
-                    ],
-                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         Wrap(

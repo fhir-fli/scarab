@@ -391,7 +391,7 @@
   "ptTemporary": "(nome provisório)",
   "ptAka": "Também conhecido como {names}",
   "ptSimilar": "Nome parecido",
-  "ptAge": "{unit, select, months{{count, plural, =1{1 mês} other{{count} meses}}} other{{count, plural, =1{1 ano} other{{count} anos}}}}",
+  "ptAge": "{unit, select, weeks{{count, plural, =1{1 semana} other{{count} semanas}}} days{{count, plural, =1{1 dia} other{{count} dias}}} months{{count, plural, =1{1 mês} other{{count} meses}}} other{{count, plural, =1{1 ano} other{{count} anos}}}}",
   "ptAbout": "cerca de {age}",
   "ptAgeUnknown": "Idade desconhecida",
   "ptBorn": "{date} ({age})",

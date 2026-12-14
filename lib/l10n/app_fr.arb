@@ -391,7 +391,7 @@
   "ptTemporary": "(nom provisoire)",
   "ptAka": "Dit aussi {names}",
   "ptSimilar": "Nom semblable",
-  "ptAge": "{unit, select, months{{count, plural, =1{1 mois} other{{count} mois}}} other{{count, plural, =1{1 an} other{{count} ans}}}}",
+  "ptAge": "{unit, select, weeks{{count, plural, =1{1 semaine} other{{count} semaines}}} days{{count, plural, =1{1 jour} other{{count} jours}}} months{{count, plural, =1{1 mois} other{{count} mois}}} other{{count, plural, =1{1 an} other{{count} ans}}}}",
   "ptAbout": "environ {age}",
   "ptAgeUnknown": "Âge inconnu",
   "ptBorn": "{date} ({age})",

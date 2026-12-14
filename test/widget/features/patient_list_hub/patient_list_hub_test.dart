@@ -331,6 +331,24 @@ void main() {
     expect(find.byType(PatientTiles), findsOneWidget);
     expect(find.text(_en.ptColNumber), findsNothing);
     expect(find.text('Mar 12, 1984 (42 years) · Female'), findsOneWidget);
+    // These rows show no phone and no also known as: opened, the row does.
+    await tester.tap(_rowOf('Marie Jean-Baptiste').first);
+    await _settle(tester);
+    expect(find.text(_en.ptFactPhone), findsOneWidget);
+    expect(find.text('3712 4410'), findsOneWidget);
+    expect(find.text(_en.ptFactAka), findsOneWidget);
+  });
+
+  testWidgets('1150 wide, a table without the caregiver column: the '
+      'opened row has the caregiver', (tester) async {
+    await _pump(tester, size: const Size(1150, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTable), findsOneWidget);
+    expect(find.text(_en.ptColCaregiver), findsNothing);
+    await tester.tap(_rowOf('Samuel Joseph').first);
+    await _settle(tester);
+    expect(find.text(_en.ptFactCaregiver), findsOneWidget);
+    expect(find.text('Rose-Marie Joseph'), findsOneWidget);
   });
 
   testWidgets('phone: a line between rows, and born then sex first', (

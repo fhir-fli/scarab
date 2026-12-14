@@ -110,7 +110,7 @@ def patient(p):
         body['telecom'] = [{'system': 'phone', 'value': p['phone']}]
     if p['where']:
         body['address'] = [{'text': p['where']}]
-    if p.get('twin'):
+    if p.get('twin') or p['id'] in TWIN_TOO:
         body['multipleBirthBoolean'] = True
     out = [rec('Patient', key, 'bumblebee-patient', extension=ext, **body)]
     if p['caregiver']:
@@ -119,6 +119,12 @@ def patient(p):
                        patient={'reference': f'Patient/{rid(key)}'},
                        name=[{'family': family, 'given': [given]}]))
     return out
+
+
+# patients-v15 marks only Wisline Pierre as a twin; her sister Jeanne has
+# the same date of birth, caregiver, phone and address, and a twin is a
+# twin both ways. Marked here, not in the accepted prototype.
+TWIN_TOO = {'M3-A1-0021'}
 
 
 def main(prototype):

@@ -47,7 +47,8 @@ void main() {
 
       expect(who('Jeanne Pierre').caregivers, ['Jean Pierre']);
       expect(who('Wisline Pierre').twin, isTrue);
-      expect(who('Jeanne Pierre').twin, isFalse);
+      expect(who('Jeanne Pierre').twin, isTrue);
+      expect(who('Esther Louis').twin, isFalse);
       expect(who('Heron').temporary, isTrue);
       expect(who('Heron').lives, isNull);
       expect(who('Heron').phone, isNull);
@@ -70,6 +71,62 @@ void main() {
         who('Esther Louis').ageOn(DateTime(2027, 1, 30)).toString(),
         '70 years',
       );
+    });
+
+    test('an estimate keeps the unit it was recorded in', () {
+      PatientFacts est(Map<String, dynamic> age) => PatientFacts.of(
+        Patient.fromJson({
+          'resourceType': 'Patient',
+          'id': 'x',
+          'extension': [
+            {'url': estimatedAgeUrl, 'valueAge': age},
+          ],
+        }),
+      );
+      expect(
+        est({'value': 3, 'code': 'wk', 'system': 'http://unitsofmeasure.org'})
+            .ageOn(today)
+            .toString(),
+        'about 3 weeks',
+      );
+      expect(
+        est({'value': 10, 'code': 'd'}).ageOn(today).toString(),
+        'about 10 days',
+      );
+      expect(
+        est({'value': 5, 'unit': 'months'}).ageOn(today).toString(),
+        'about 5 months',
+      );
+      // A unit not known here is said as recorded, never as years.
+      expect(
+        est({'value': 6, 'unit': 'moons'}).ageOn(today).toString(),
+        'about 6 moons',
+      );
+      // Three weeks old: born this year, give or take five, never 2020
+      // (which three years, with the slack, would reach).
+      final baby = est({'value': 3, 'code': 'wk'});
+      expect(baby.match('2026', today), isNotNull);
+      expect(baby.match('2020', today), isNull);
+    });
+
+    test('a nickname listed first is not taken for the name', () {
+      final p = PatientFacts.of(
+        Patient.fromJson({
+          'resourceType': 'Patient',
+          'id': 'x',
+          'name': [
+            {'use': 'nickname', 'text': 'Ti Boy'},
+            {
+              'use': 'temp',
+              'family': 'Unknown',
+              'given': ['Boy A'],
+            },
+          ],
+        }),
+      );
+      expect(p.name, 'Boy A Unknown');
+      expect(p.temporary, isTrue);
+      expect(p.aka, ['Ti Boy']);
     });
 
     test('no date and no estimate: no age', () {
@@ -153,5 +210,42 @@ void main() {
   test('fold: case, accents, punctuation, doubled letters', () {
     expect(fold('  Nadège  JEAN-Baptiste '), 'nadege jean baptiste');
     expect(fold('Jeanne'), 'jeane');
+    // Letters beyond Latin-1, and marks typed separately.
+    expect(fold('Ştefan Ayşe Dvořák Nguyễn'), 'stefan ayse dvorak nguyen');
+    expect(fold('Rene\u0301'), 'rene');
+    // Digits are never merged: 11 is not 1.
+    expect(fold('Ward 11'), 'ward 11');
+    // Every script is kept, and Arabic-keyboard digits read as digits.
+    expect(fold('محمد'), 'محمد');
+    expect(fold('٣٧١٢'), '3712');
+  });
+
+  test('Arabic: a name in Arabic is found, not everyone', () {
+    final ali = PatientFacts.of(
+      Patient.fromJson({
+        'resourceType': 'Patient',
+        'id': 'ali',
+        'name': [
+          {
+            'use': 'official',
+            'family': 'حسن',
+            'given': ['علي'],
+          },
+        ],
+      }),
+    );
+    final pool = [...all, ali];
+    expect(
+      [for (final h in searchPatients(pool, 'علي', today)) h.patient.id],
+      [
+        'ali',
+      ],
+    );
+    expect(searchPatients(pool, 'محمد', today), isEmpty);
+    // A phone typed on an Arabic keyboard.
+    expect(
+      [for (final h in searchPatients(pool, '٤٤١٠', today)) h.patient.name],
+      contains('Marie Jean-Baptiste'),
+    );
   });
 }

@@ -30,9 +30,13 @@ const _tightSpacing = 16.0;
 /// The least width the name column is squeezed to; below it, no table.
 const _leastName = 120.0;
 
-/// A patient's age in words: "42 years", "21 months", "about 30 years".
+/// A patient's age in words: "42 years", "21 months", "about 30 years",
+/// "about 3 weeks"; a unit not known here as it was recorded.
 String ageWords(AppLocalizations l, AgeShown a) {
-  final w = l.ptAge(a.count, a.months ? 'months' : 'years');
+  final unit = a.unit;
+  final w = unit == null
+      ? [a.count, a.unitWords].nonNulls.join(' ')
+      : l.ptAge(a.count, unit.name);
   return a.estimated ? l.ptAbout(w) : w;
 }
 
@@ -108,6 +112,19 @@ class PatientPhoto extends StatelessWidget {
   }
 }
 
+/// How the patients are drawn, which decides what an opened row adds:
+/// what its row already shows is not said again.
+enum RowLayout {
+  /// The phone's rows: no phone, no also known as.
+  rows,
+
+  /// The table under 1,100: no caregiver.
+  table,
+
+  /// One column per fact.
+  roomyTable,
+}
+
 /// How a row of patients behaves: what a tap does, and what sits at its
 /// end.
 class RowActions {
@@ -141,7 +158,7 @@ class PatientTiles extends StatelessWidget {
   final DateTime today;
   final RowActions actions;
   final String? openId;
-  final Widget Function(PatientFacts)? opened;
+  final Widget Function(PatientFacts, RowLayout)? opened;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +173,7 @@ class PatientTiles extends StatelessWidget {
           if (i > 0) const Divider(height: 1),
           _tile(context, l, h.patient, dim),
           if (actions.expands && h.patient.id == openId && opened != null)
-            opened!(h.patient),
+            opened!(h.patient, RowLayout.rows),
         ],
       ],
     );
@@ -272,7 +289,7 @@ class PatientTable extends StatelessWidget {
   final DateTime today;
   final RowActions actions;
   final String? openId;
-  final Widget Function(PatientFacts)? opened;
+  final Widget Function(PatientFacts, RowLayout)? opened;
 
   @override
   Widget build(BuildContext context) {
@@ -472,7 +489,10 @@ class PatientTable extends StatelessWidget {
             for (final h in hits) ...[
               row(h.patient),
               if (actions.expands && h.patient.id == openId && opened != null)
-                opened!(h.patient),
+                opened!(
+                  h.patient,
+                  roomy ? RowLayout.roomyTable : RowLayout.table,
+                ),
               const Divider(height: 1),
             ],
           ],

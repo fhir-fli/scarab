@@ -391,7 +391,7 @@
   "ptTemporary": "(non pwovizwa)",
   "ptAka": "Yo rele l tou {names}",
   "ptSimilar": "Non ki sanble",
-  "ptAge": "{unit, select, months{{count, plural, =1{1 mwa} other{{count} mwa}}} other{{count, plural, =1{1 an} other{{count} an}}}}",
+  "ptAge": "{unit, select, weeks{{count, plural, =1{1 semèn} other{{count} semèn}}} days{{count, plural, =1{1 jou} other{{count} jou}}} months{{count, plural, =1{1 mwa} other{{count} mwa}}} other{{count, plural, =1{1 an} other{{count} an}}}}",
   "ptAbout": "anviwon {age}",
   "ptAgeUnknown": "Laj pa konnen",
   "ptBorn": "{date} ({age})",

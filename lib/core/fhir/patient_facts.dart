@@ -13,22 +13,56 @@ const mrnSystem = 'http://fhir-fli.dev/bumblebee/mrn';
 /// (the-tinkering patients-v15, EST_SLACK).
 const estimateSlackYears = 5;
 
+/// The units an age is shown in.
+enum AgeUnit {
+  years(365.25),
+  months(30.4375),
+  weeks(7),
+  days(1);
+
+  const AgeUnit(this.inDays);
+
+  /// Days in one of this unit, for matching a birth year.
+  final double inDays;
+
+  /// The unit of an Age: its UCUM code (a, mo, wk, d), else its words;
+  /// null when it is neither.
+  static AgeUnit? of(Age a) {
+    final code = a.code?.valueString;
+    final word = a.unit?.valueString?.toLowerCase().trim();
+    return switch (code ?? word) {
+      'a' || 'yr' || 'year' || 'years' => AgeUnit.years,
+      'mo' || 'month' || 'months' => AgeUnit.months,
+      'wk' || 'week' || 'weeks' => AgeUnit.weeks,
+      'd' || 'day' || 'days' => AgeUnit.days,
+      _ => null,
+    };
+  }
+}
+
 /// An age as the Patients screen shows it: whole years from two years
-/// old, whole months below that (patients-v15 ageOf).
+/// old, whole months below that (patients-v15 ageOf); an estimate in the
+/// unit it was recorded in.
 class AgeShown {
-  const AgeShown(this.count, {required this.months, this.estimated = false});
+  const AgeShown(
+    this.count,
+    this.unit, {
+    this.estimated = false,
+    this.unitWords,
+  });
 
   final int count;
 
-  /// In months rather than years.
-  final bool months;
+  /// Null for a unit not known here: [unitWords] says it as recorded.
+  final AgeUnit? unit;
+  final String? unitWords;
 
   /// Recorded as an estimate: shown as "about".
   final bool estimated;
 
   @override
   String toString() =>
-      '${estimated ? 'about ' : ''}$count ${months ? 'months' : 'years'}';
+      '${estimated ? 'about ' : ''}$count ${unit?.name ?? unitWords}';
 }
 
 /// What the Patients screen shows of one patient, and what its search box
@@ -55,7 +89,13 @@ class PatientFacts {
     Patient p, {
     Iterable<RelatedPerson> caregivers = const [],
   }) {
-    final main = p.mainName;
+    // The name they go by: the official one, else the first in use that
+    // is not a nickname (a nickname is shown as also known as).
+    final current = p.currentNames;
+    final main =
+        current.where((n) => n.use == NameUse.official).firstOrNull ??
+        current.where((n) => n.use != NameUse.nickname).firstOrNull ??
+        p.mainName;
     Age? estimate;
     for (final e in p.extension_ ?? <FhirExtension>[]) {
       if (e.url.valueString == estimatedAgeUrl && e.valueX is Age) {
@@ -71,7 +111,7 @@ class PatientFacts {
         p.mrn;
     return PatientFacts(
       id: p.id?.valueString ?? '',
-      name: p.displayName,
+      name: main == null ? null : _fullName(main),
       temporary: main?.use == NameUse.temp,
       aka: [
         for (final n in p.currentNames)
@@ -142,31 +182,33 @@ class PatientFacts {
           today.month > b.month ||
           (today.month == b.month && today.day >= b.day);
       final years = today.year - b.year - (had ? 0 : 1);
-      if (years >= 2) return AgeShown(years, months: false);
+      if (years >= 2) return AgeShown(years, AgeUnit.years);
       final months =
           (today.year - b.year) * 12 +
           today.month -
           b.month -
           (today.day < b.day ? 1 : 0);
-      return AgeShown(months, months: true);
+      return AgeShown(months, AgeUnit.months);
     }
     final e = estimatedAge;
     final n = e?.value?.valueNum;
     if (e == null || n == null) return null;
+    // A unit not known here is shown as recorded, never as years.
     return AgeShown(
       n.round(),
-      months: e.code?.valueString == 'mo',
+      AgeUnit.of(e),
       estimated: true,
+      unitWords: e.unit?.valueString ?? e.code?.valueString,
     );
   }
 
   /// Age in years, as a fraction, for matching a birth year.
+  /// Only for a patient with no date of birth: the estimate.
   double? _yearsOn(DateTime today) {
-    final b = wholeBirthDate ?? birthDate?.valueDateTime;
-    if (b != null) return today.difference(b).inDays / 365.25;
     final a = ageOn(today);
-    if (a == null) return null;
-    return a.months ? a.count / 12 : a.count.toDouble();
+    final unit = a?.unit;
+    if (a == null || unit == null) return null;
+    return a.count * unit.inDays / AgeUnit.years.inDays;
   }
 
   /// Whether every word of [query] matches something about this patient
@@ -244,12 +286,13 @@ class SearchHit {
 
 /// The words of a search, with digit runs typed with spaces or dashes kept
 /// together ("3712 4410" is one phone number).
-List<String> queryWords(String query) => query
-    .trim()
-    .replaceAllMapped(RegExp(r'(\d)[\s-]+(?=\d)'), (m) => m[1]!)
-    .split(RegExp(r'\s+'))
-    .where((w) => w.isNotEmpty)
-    .toList();
+List<String> queryWords(String query) =>
+    asciiDigits(query)
+        .trim()
+        .replaceAllMapped(RegExp(r'(\d)[\s-]+(?=\d)'), (m) => m[1]!)
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
 
 /// Everyone in [pool] matching [query], in name order.
 List<SearchHit> searchPatients(
@@ -297,30 +340,70 @@ String _skel(String w) =>
 
 String _digits(String s) => s.replaceAll(RegExp(r'\D'), '');
 
+/// Letters with marks, and the letter without them: Latin-1 and Latin
+/// Extended-A, and the Romanian and Vietnamese letters. Dart has no
+/// Unicode decomposition (the prototype's NFD); marks typed as separate
+/// characters are dropped in [fold] instead.
 const _plain = {
-  'a': 'àáâãäåā',
-  'c': 'çć',
-  'e': 'èéêëē',
-  'i': 'ìíîïī',
-  'n': 'ñ',
-  'o': 'òóôõöøō',
-  'u': 'ùúûüū',
-  'y': 'ýÿ',
+  'a': 'àáâãäåāăąạảấầẩẫậắằẳẵặ',
+  'c': 'çćĉċč',
+  'd': 'ďđ',
+  'e': 'èéêëēĕėęěẹẻẽếềểễệ',
+  'g': 'ĝğġģ',
+  'h': 'ĥħ',
+  'i': 'ìíîïĩīĭįıỉị',
+  'j': 'ĵ',
+  'k': 'ķ',
+  'l': 'ĺļľŀł',
+  'n': 'ñńņňŉ',
+  'o': 'òóôõöøōŏőơọỏốồổỗộớờởỡợ',
+  'r': 'ŕŗř',
+  's': 'śŝşšș',
+  't': 'ţťŧț',
+  'u': 'ùúûüũūŭůűųưụủứừửữự',
+  'w': 'ŵ',
+  'y': 'ýÿŷỳỵỷỹ',
+  'z': 'źżž',
 };
 final Map<String, String> _unaccent = {
   for (final MapEntry(:key, :value) in _plain.entries)
     for (final c in value.split('')) c: key,
 };
 
-/// Lower case, accents off, punctuation as spaces, doubled letters single
-/// (patients-v15 fold).
+/// Arabic-Indic and Eastern Arabic-Indic digits as 0 to 9, so a number
+/// typed on an Arabic keyboard finds a phone or record number.
+String asciiDigits(String s) => s.replaceAllMapped(
+  RegExp('[\u0660-\u0669\u06F0-\u06F9]'),
+  (m) => '${m[0]!.codeUnitAt(0) & 0xF}',
+);
+
+/// Lower case, marks off, anything not a letter or digit as a space,
+/// doubled letters single (patients-v15 fold). Letters of every script
+/// are kept: a name in Arabic is searched as one.
 String fold(String s) {
-  final lower = s.toLowerCase().split('').map((c) => _unaccent[c] ?? c).join();
+  final lower = asciiDigits(
+    s.toLowerCase(),
+  ).split('').map((c) => _unaccent[c] ?? c).join();
   return lower
-      .replaceAll(RegExp('[^a-z0-9 ]'), ' ')
-      .replaceAllMapped(RegExp(r'(.)\1+'), (m) => m[1]!)
+      .replaceAll(RegExp(r'\p{M}', unicode: true), '')
+      .replaceAll(RegExp(r'[^\p{L}\p{N} ]', unicode: true), ' ')
+      .replaceAllMapped(RegExp(r'(\p{L})\1+', unicode: true), (m) => m[1]!)
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
+}
+
+/// A name in full: prefixes, given names, family name, suffixes; its text
+/// when it has no parts.
+String? _fullName(HumanName n) {
+  final parts = [
+    ...?n.prefix?.map((x) => x.valueString),
+    ...?n.given?.map((x) => x.valueString),
+    n.family?.valueString,
+    ...?n.suffix?.map((x) => x.valueString),
+  ].nonNulls.where((x) => x.isNotEmpty);
+  if (parts.isNotEmpty) return parts.join(' ');
+  final t = n.text?.valueString;
+  return t == null || t.isEmpty ? null : t;
 }
 
 String? _nameText(HumanName n) {

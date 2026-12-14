@@ -1403,9 +1403,9 @@
   "@ptSimilar": {
     "description": "Marks a patient whose name sounds like another on the screen."
   },
-  "ptAge": "{unit, select, months{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}",
+  "ptAge": "{unit, select, weeks{{count, plural, =1{1 week} other{{count} weeks}}} days{{count, plural, =1{1 day} other{{count} days}}} months{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}",
   "@ptAge": {
-    "description": "An age: unit is months (under two years) or years.",
+    "description": "An age: unit is years, months (under two years), or, for an estimate recorded so, weeks or days.",
     "placeholders": {
       "count": {
         "type": "int"

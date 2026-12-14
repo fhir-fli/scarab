@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:scarab/core/fhir/patient_facts.dart' show fold;
 import 'package:scarab/l10n/l10n.dart';
 
 /// New list (patients-v15): a name, with an example; no name, or the name
@@ -62,7 +61,7 @@ class _CreateListDialogState extends State<CreateListDialog> {
     final name = _controller.text.trim();
     final error = name.isEmpty
         ? l.ptListNameNeeded
-        : widget.taken.any((t) => fold(t) == fold(name))
+        : widget.taken.any((t) => _sameName(t, name))
         ? l.ptListExists(name)
         : null;
     if (error != null) {
@@ -71,4 +70,12 @@ class _CreateListDialogState extends State<CreateListDialog> {
     }
     Navigator.pop(context, name);
   }
+}
+
+/// Two list names are the same list when they differ only in letter case
+/// or spacing. Not the search's fold: that merges "Ward 1" and "Ward 11".
+bool _sameName(String a, String b) {
+  String key(String s) =>
+      s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+  return key(a) == key(b);
 }

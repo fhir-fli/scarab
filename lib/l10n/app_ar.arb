@@ -391,7 +391,7 @@
   "ptTemporary": "(اسم مؤقت)",
   "ptAka": "يُعرف أيضًا باسم {names}",
   "ptSimilar": "اسم مشابه",
-  "ptAge": "{unit, select, months{{count, plural, =1{شهر واحد} =2{شهران} few{{count} أشهر} other{{count} شهرًا}}} other{{count, plural, =1{سنة واحدة} =2{سنتان} few{{count} سنوات} other{{count} سنة}}}}",
+  "ptAge": "{unit, select, weeks{{count, plural, =1{أسبوع واحد} =2{أسبوعان} few{{count} أسابيع} other{{count} أسبوعًا}}} days{{count, plural, =1{يوم واحد} =2{يومان} few{{count} أيام} other{{count} يومًا}}} months{{count, plural, =1{شهر واحد} =2{شهران} few{{count} أشهر} other{{count} شهرًا}}} other{{count, plural, =1{سنة واحدة} =2{سنتان} few{{count} سنوات} other{{count} سنة}}}}",
   "ptAbout": "حوالي {age}",
   "ptAgeUnknown": "العمر غير معروف",
   "ptBorn": "{date} ({age})",
