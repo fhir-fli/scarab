@@ -1,4 +1,5 @@
-"""Mutation check for sign-in audit and leads (SCREEN-SIGN-IN.md).
+"""Mutation check for sign-in audit and who can add people (SCREEN-SIGN-IN.md;
+no "lead" title since Grey 2026-12-14).
 
 Each mutation removes one rule. The sign-in tests must fail for every one.
 Run from the repo root:
@@ -25,7 +26,11 @@ TESTS = [
     'test/unit/core/security/session_test.dart',
     'test/unit/core/security/account_registry_test.dart',
     'test/widget/features/auth/sign_in_flow_test.dart',
+    'test/widget/features/auth/people_screen_test.dart',
+    'test/unit/features/auth/no_lead_title_test.dart',
+    'test/widget/features/auth/recovery_flow_test.dart',
 ]
+TEXT = pathlib.Path('lib/features/auth/session_message_text.dart')
 
 MUTATIONS = [
     ('sign-in not audited', SESSION,
@@ -52,11 +57,13 @@ MUTATIONS = [
      """    await _registry.clearPending();""",
      """    // cleared"""),
     ('sign-out not audited', SESSION,
-     """    if (current is SessionUnlocked) {
+     """      _locking = true;
+      await _logWrites;
       await store.create(
         SignInAudit.signOut(""",
-     """    if (current is SessionUnlocked && current.storeKey.isEmpty) {
-      await store.create(
+     """      _locking = true;
+      await _logWrites;
+      if (DateTime(0).year > 0) await store.create(
         SignInAudit.signOut("""),
     ('idle lock recorded as a sign-out', SESSION,
      """            LockedIdle() => SessionEnd.idle,""",
@@ -66,13 +73,15 @@ MUTATIONS = [
       OpenSession(accountId: account.id, since: now),
     );""",
      """    // not written"""),
-    ('first account not a lead', SESSION,
-     """      )).copyWith(lead: true);
+    ('first account cannot add people', SESSION,
+     """        Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+      );
       final (code, recovery) = await _lockUnderNewCode(storeKey);""",
-     """      ));
+     """        Work(roles: work.roles, occupation: work.occupation),
+      );
       final (code, recovery) = await _lockUnderNewCode(storeKey);"""),
-    ('anyone may act as a lead', SESSION,
-     """    if (!current.account.lead) {""",
+    ('anyone may add people', SESSION,
+     """    if (!current.account.addsPeople) {""",
      """    if (current.account.id.isEmpty) {"""),
     ('reset PIN need not be changed', SESSION,
      """      mustChange: !own,""",
@@ -81,34 +90,61 @@ MUTATIONS = [
      """        mustChangePin: mustChange,""",
      """        mustChangePin: mustChange || a.mustChangePin,"""),
     ('own PIN change told to others', SESSION,
-     """            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin)""",
-     """            true)"""),
+     """            RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin &&""",
+     """            true &&"""),
     ('new person shown old notices', SESSION,
-     """    if (change == AccountChange.added) await _seenAll(current.store, target);""",
+     """    if (change == AccountChange.added) await _seenAll(current._device, target);""",
      """    // not marked"""),
     ('anyone may replace the recovery code', SESSION,
      """  Future<void> replaceRecoveryCode() async {
-    final current = _requireLead();""",
+    final current = _requireAddsPeople();""",
      """  Future<void> replaceRecoveryCode() async {
     final current = _requireUnlocked();"""),
-    ('non-lead shown the new-code button', SCREENS,
-     """        action: lead
+    ('someone who cannot add people shown the new-code button', SCREENS,
+     """        action: addsPeople
             ? TextButton(""",
      """        action: true
             ? TextButton("""),
-    ('no lead on an old device', REGISTRY,
-     """      accounts.isEmpty || accounts.any((a) => a.lead)""",
-     """      true"""),
+    ('nobody can add people on an old device', REGISTRY,
+     """  ) => accounts.isEmpty || accounts.any((a) => a.addsPeople)""",
+     """  ) => true"""),
+    # Grey 2026-12-14 (people-v2): a phone with one person shows nothing
+    # about adding people.
+    ('the switch shown on a one-person phone', SCREENS,
+     """        if (widget.everyone.length > 1)""",
+     """        if (widget.everyone.isNotEmpty)"""),
+    ('"Adds people" on a one-person phone', SCREENS,
+     """    if (a.addsPeople && people > 1) l10n.peopleAddsPeople,""",
+     """    if (a.addsPeople) l10n.peopleAddsPeople,"""),
+    ('"No role" for the one person who can add people', SCREENS,
+     """  return a.addsPeople ? '' : l10n.peopleNoRole;""",
+     """  return l10n.peopleNoRole;"""),
+    ('a stray dot when the roles part is empty', SCREENS,
+     """].where((s) => s.isNotEmpty).join(' · ');""",
+     """].join(' · ');"""),
+    ('"give it away" told to someone who cannot', SCREENS,
+     """}) => lastWhoAdds && viewerCan""",
+     """}) => lastWhoAdds"""),
+    ('a stopped PIN on a one-person phone names the ability', TEXT,
+     """    alone
+        ? l10n.msgPinStoppedAlone(name, tries)""",
+     """    false
+        ? l10n.msgPinStoppedAlone(name, tries)"""),
+    ('the sign-in screen never knows nobody else can reset', SCREENS,
+     """      !hasAnotherWhoAddsPeople(widget.locked.accounts, id ?? '');""",
+     """      false;"""),
     ('audit events can be deleted', STORE,
      """    _refuseAudit(resourceType);
-    return db.deleteResource""",
-     """    return db.deleteResource"""),
+    return _db.deleteResource""",
+     """    return _db.deleteResource"""),
     ('audit events can be changed', STORE,
      """    _refuseAudit(resource.resourceType.toString());""",
      """    // allowed"""),
     ('wrong PIN recorded as success', AUDIT,
-     """      SignInOutcome.wrongPin => AuditEventOutcome.value4,""",
-     """      SignInOutcome.wrongPin => AuditEventOutcome.value0,"""),
+     """      SignInOutcome.success => AuditEventOutcome.value0,
+      SignInOutcome.wrongPin ||""",
+     """      SignInOutcome.success || SignInOutcome.wrongPin => AuditEventOutcome.value0,
+      SignInOutcome.wrongBiometric ||"""),
 ]
 
 

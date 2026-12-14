@@ -9,8 +9,8 @@ import 'package:scarab/l10n/l10n.dart';
 class WorkForm extends StatefulWidget {
   const WorkForm({
     required this.forSelf,
-    required this.offerLead,
-    required this.alwaysLead,
+    required this.offerAddsPeople,
+    required this.alwaysAddsPeople,
     required this.onDone,
     this.initial,
     this.busy = false,
@@ -20,13 +20,13 @@ class WorkForm extends StatefulWidget {
   /// The person is choosing for themselves ("your" not "their").
   final bool forSelf;
 
-  /// The person will be a lead whatever is chosen (setting up the phone,
+  /// The person can add people whatever is chosen (setting up the phone,
   /// or added in a recovery session), so needs no other role.
-  final bool alwaysLead;
+  final bool alwaysAddsPeople;
 
-  /// Lead is one of the boxes (adding someone signed in, not setup or
-  /// recovery, where the person is always the lead).
-  final bool offerLead;
+  /// The ability to add people is one of the boxes (adding someone signed in,
+  /// not setup or recovery, where the person always has it).
+  final bool offerAddsPeople;
 
   final Work? initial;
   final bool busy;
@@ -41,7 +41,7 @@ const _other = 'other';
 
 class _WorkFormState extends State<WorkForm> {
   late final Set<ScarabRole> _roles = {...?widget.initial?.roles};
-  late bool _lead = widget.initial?.lead ?? false;
+  late bool _addsPeople = widget.initial?.addsPeople ?? false;
   late String? _choice = switch (widget.initial?.occupation) {
     null => null,
     final o => o.code ?? _other,
@@ -59,7 +59,8 @@ class _WorkFormState extends State<WorkForm> {
     super.dispose();
   }
 
-  bool get _needRole => !widget.alwaysLead && _roles.isEmpty && !_lead;
+  bool get _needRole =>
+      !widget.alwaysAddsPeople && _roles.isEmpty && !_addsPeople;
   bool get _needChoice => _choice == null;
   bool get _needWords => _choice == _other && _words.text.trim().isEmpty;
 
@@ -73,7 +74,7 @@ class _WorkFormState extends State<WorkForm> {
       Work(
         roles: {..._roles},
         occupation: occupation,
-        lead: _lead || widget.alwaysLead,
+        addsPeople: _addsPeople || widget.alwaysAddsPeople,
       ),
     );
   }
@@ -114,13 +115,13 @@ class _WorkFormState extends State<WorkForm> {
             (v) => v ? _roles.add(r) : _roles.remove(r),
             ValueKey('work-role-${r.name}'),
           ),
-        if (widget.offerLead)
+        if (widget.offerAddsPeople)
           _box(
-            l10n.peopleLead,
-            l10n.roleLeadHint,
-            _lead,
-            (v) => _lead = v,
-            const ValueKey('work-role-lead'),
+            l10n.peopleCanAddPeople,
+            l10n.peopleCanAddPeopleHint,
+            _addsPeople,
+            (v) => _addsPeople = v,
+            const ValueKey('work-role-adds-people'),
           ),
         if (_tried && _needRole)
           Text(
@@ -128,14 +129,16 @@ class _WorkFormState extends State<WorkForm> {
             key: const ValueKey('work-need-role'),
             style: TextStyle(color: error),
           ),
-        if (widget.alwaysLead) ...[
+        if (widget.alwaysAddsPeople) ...[
           const SizedBox(height: 8),
           Card.filled(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                widget.forSelf ? l10n.workYouAreLead : l10n.workTheyAreLead,
-                key: const ValueKey('work-always-lead'),
+                widget.forSelf
+                    ? l10n.workYouCanAddPeople
+                    : l10n.workTheyCanAddPeople,
+                key: const ValueKey('work-always-adds-people'),
               ),
             ),
           ),

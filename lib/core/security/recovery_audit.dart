@@ -196,7 +196,7 @@ abstract final class RecoveryAudit {
 }
 
 /// What a security AuditEvent says happened. The first four come from a
-/// recovery session; the `By` kinds from a lead who was signed in.
+/// recovery session; the `By` kinds from someone signed in who can add people.
 enum RecoveryNoticeKind {
   used,
   pinSet,
@@ -205,7 +205,7 @@ enum RecoveryNoticeKind {
   addedBy,
   pinResetBy,
 
-  /// A lead changed a person's roles or occupation.
+  /// Someone who can add people changed a person's roles or occupation.
   workChangedBy,
 
   /// A person chose their own new PIN. Nobody else is told.
@@ -218,7 +218,8 @@ enum RecoveryNoticeKind {
 }
 
 /// A security AuditEvent, read for showing: [name] is the person a PIN was
-/// set for, who was added or made a lead, or who replaced the code; [by]
+/// set for, who was added or given the ability to add people, or who
+/// replaced the code; [by]
 /// is who did it, when they were signed in.
 class RecoveryNotice {
   const RecoveryNotice({required this.kind, this.at, this.name, this.by});

@@ -3,8 +3,9 @@
 /// accepted 2026-12-13).
 ///
 /// Roles add up: a person may hold any of them, and gets the sum (as DHIS2
-/// does, ACCESS-ROLES "Roles"). Lead is not one of these: it is kept on the
-/// account as it was before roles existed, and does not open charts.
+/// does, ACCESS-ROLES "Roles"). Being able to add people is not one of these:
+/// it is kept on the account as it was before roles existed, and does not
+/// open charts.
 enum ScarabRole {
   /// Doctor, nurse, clinical officer, paramedic: every standard chart, and
   /// recording care.
@@ -92,18 +93,18 @@ class Occupation {
 }
 
 /// What a person does, as given when they are added or changed: their
-/// roles, whether they are a lead, and their occupation.
+/// roles, whether they can add people, and their occupation.
 class Work {
   const Work({
     required this.roles,
     required this.occupation,
-    this.lead = false,
+    this.addsPeople = false,
   });
 
   final Set<ScarabRole> roles;
   final Occupation occupation;
-  final bool lead;
+  final bool addsPeople;
 
-  /// Adding someone needs a role; Lead counts (people-v1).
-  bool get hasARole => lead || roles.isNotEmpty;
+  /// Adding someone needs a role; being able to add people counts (people-v1).
+  bool get hasARole => addsPeople || roles.isNotEmpty;
 }

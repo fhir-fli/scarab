@@ -373,7 +373,7 @@ void main() {
       );
       expect(
         [for (final r in person.role!) r.coding!.single.code!.valueString],
-        ['lead', 'registration', '3344'],
+        ['addsPeople', 'registration', '3344'],
       );
       final subject = e.entity!.single;
       expect(subject.what?.reference?.valueString, 'Observation/o1');
@@ -381,7 +381,7 @@ void main() {
       expect(subject.type?.code?.valueString, '2');
       expect(
         alertDetail(e, ChartAudit.alertDescription),
-        'Roles: lead registration; may not read Observation',
+        'Roles: addsPeople registration; may not read Observation',
       );
       expect(alertDetail(e, ChartAudit.interactionDetailType), 'read');
     });
@@ -491,7 +491,7 @@ void main() {
       await _ctl(c).setRoles(
         me.id,
         roles: {ScarabRole.registration, ScarabRole.clinician},
-        lead: true,
+        addsPeople: true,
       );
 
       expect(

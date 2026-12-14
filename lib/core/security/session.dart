@@ -131,7 +131,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// [pin] is the PIN or password, as [kind] says. [personId] is the
   /// person's id from another phone they already sign in on, or null for
   /// someone new to the team ([PersonId]). [work] is what they do; they
-  /// are the lead whatever it says.
+  /// can add people whatever it says.
   Future<void> createFirstAccount({
     required String name,
     required String pin,
@@ -147,7 +147,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final storeKey = _randomBytes(32);
     final store = await _open(storeKey);
     try {
-      // Grey, 2026-11-25: whoever sets up the device is its lead.
+      // Grey, 2026-11-25: whoever sets up the device can add people.
       final account = await _newAccount(
         store,
         storeKey,
@@ -155,7 +155,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         pin,
         kind,
         id,
-        Work(roles: work.roles, occupation: work.occupation, lead: true),
+        Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
       );
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
@@ -677,11 +677,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// working. Only someone signed in can. Every other account is told at
   /// its next sign-in (NIST SP 800-63B-4 §4.2.1.1: a replacement code
   /// results in a recovery notification).
-  /// Only a lead: the code can set anyone's PIN, and its paper is kept by
-  /// the lead who wrote it down (Grey, 2026-11-25: leads hold the power to
-  /// reset).
+  /// Only someone who can add people: the code can set anyone's PIN, and
+  /// its paper is kept by whoever wrote it down (Grey, 2026-11-25: those
+  /// who add people hold the power to reset).
   Future<void> replaceRecoveryCode() async {
-    final current = _requireLead();
+    final current = _requireAddsPeople();
     _issuingCode = true;
     try {
       await _replaceRecoveryCode(current);
@@ -848,7 +848,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       pin,
       kind,
       id,
-      Work(roles: work.roles, occupation: work.occupation, lead: true),
+      Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
     );
     await _endBiometricsForSharing(null);
     await _registry.write([...await _registry.read(), account]);
@@ -867,7 +867,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     touch();
   }
 
-  /// Adds a colleague to this device. Only a lead can (Grey, 2026-11-25).
+  /// Adds a colleague to this device. Only someone who can add people can
+  /// (Grey, 2026-11-25).
   /// [personId] is their id from another phone they already sign in on,
   /// or null for someone new to the team ([PersonId]).
   Future<DeviceAccount> addAccount({
@@ -877,7 +878,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
-    final current = _requireLead();
+    final current = _requireAddsPeople();
     if (!work.hasARole) throw ArgumentError.value(work, 'work', 'no role');
     _requireGoodPin(pin, kind, name);
     final id = _personIdOrNew(personId, await _registry.read());
@@ -900,10 +901,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return account;
   }
 
-  /// Gives [accountId] a new PIN and lets it sign in again. Only a lead can
+  /// Gives [accountId] a new PIN and lets it sign in again. Only someone who
+  /// can add people can
   /// (HL7 TI.1.1-08), and only while signed in, because only then is the
   /// store key held to lock under it. Someone else's PIN set this way is
-  /// known to the lead, so its owner must choose a new one at their next
+  /// known to whoever set it, so its owner must choose a new one at their next
   /// sign-in (HL7 TI.1.1-09), and is told (as for recovery, NIST SP
   /// 800-63B-4 §4.2.3).
   Future<void> resetPin({
@@ -911,7 +913,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required String newPin,
     SecretKind kind = SecretKind.pin,
   }) async {
-    final current = _requireLead();
+    final current = _requireAddsPeople();
     _requireGoodPin(newPin, kind, _nameOf(await _registry.read(), accountId));
     final own = accountId == current.account.id;
     final account = await _setPin(
@@ -945,38 +947,40 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     await _recordChange(current, account, AccountChange.ownPin);
   }
 
-  /// Gives [accountId] exactly [roles], and makes them a lead or not as
-  /// [lead] says. Only a lead can (ACCESS-ROLES "Roles": the lead gives and
-  /// takes roles). The last lead cannot stop being one (people-v1,
-  /// accepted 2026-12-13): nobody could add people or set PINs after. A
-  /// lead whose PIN has stopped does not count: they cannot sign in.
+  /// Gives [accountId] exactly [roles], and the ability to add people or not
+  /// as [addsPeople] says. Only someone who can add people can (ACCESS-ROLES
+  /// "Roles"). The last who can cannot lose it (people-v1, accepted
+  /// 2026-12-13): nobody could add people or set PINs after. Someone whose
+  /// PIN has stopped does not count: they cannot sign in.
   /// Nothing is logged when nothing changes.
   Future<void> setRoles(
     String accountId, {
     required Set<ScarabRole> roles,
-    required bool lead,
+    required bool addsPeople,
   }) async {
-    final current = _requireLead();
+    final current = _requireAddsPeople();
     final accounts = await _registry.read();
     final before = accounts.firstWhere((a) => a.id == accountId);
-    if (!lead && before.lead && !hasAnotherLead(accounts, accountId)) {
-      throw const LastLead();
+    if (!addsPeople &&
+        before.addsPeople &&
+        !hasAnotherWhoAddsPeople(accounts, accountId)) {
+      throw const LastWhoAddsPeople();
     }
-    if (lead == before.lead &&
+    if (addsPeople == before.addsPeople &&
         roles.length == before.roles.length &&
         roles.containsAll(before.roles)) {
       return;
     }
     final account = await _registry.update(
       accountId,
-      (a) => a.copyWith(roles: Set.unmodifiable(roles), lead: lead),
+      (a) => a.copyWith(roles: Set.unmodifiable(roles), addsPeople: addsPeople),
     );
     await _recordChange(current, account, AccountChange.rolesChanged);
   }
 
-  /// Changes [accountId]'s occupation. Only a lead can.
+  /// Changes [accountId]'s occupation. Only someone who can add people can.
   Future<void> setOccupation(String accountId, Occupation occupation) async {
-    final current = _requireLead();
+    final current = _requireAddsPeople();
     final before = (await _registry.read()).firstWhere(
       (a) => a.id == accountId,
     );
@@ -1376,7 +1380,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       kdf: _kdf,
       roles: Set.unmodifiable(work.roles),
       occupation: work.occupation,
-      lead: work.lead,
+      addsPeople: work.addsPeople,
       secretKind: kind,
     );
     final wrapped = await _pinWrap.wrap(
@@ -1482,10 +1486,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return current;
   }
 
-  SessionUnlocked _requireLead() {
+  SessionUnlocked _requireAddsPeople() {
     final current = _requireUnlocked();
-    if (!current.account.lead) {
-      throw StateError('Only a lead on this device can do this');
+    if (!current.account.addsPeople) {
+      throw StateError(
+        'Only someone who can add people on this device can do this',
+      );
     }
     return current;
   }
@@ -1525,16 +1531,17 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 }
 
-/// Whether someone other than [accountId] is a lead who can sign in.
-bool hasAnotherLead(List<DeviceAccount> accounts, String accountId) =>
-    accounts.any((a) => a.id != accountId && a.lead && !a.disabled);
+/// Whether someone other than [accountId] can add people and can sign in.
+bool hasAnotherWhoAddsPeople(List<DeviceAccount> accounts, String accountId) =>
+    accounts.any((a) => a.id != accountId && a.addsPeople && !a.disabled);
 
-/// Taking Lead from the only lead on the phone who can sign in.
-class LastLead implements Exception {
-  const LastLead();
+/// Taking the ability to add people from the only one on the phone who has
+/// it and can sign in.
+class LastWhoAddsPeople implements Exception {
+  const LastWhoAddsPeople();
 
   @override
-  String toString() => 'LastLead';
+  String toString() => 'LastWhoAddsPeople';
 }
 
 /// The person being added already has an account on this phone, under
