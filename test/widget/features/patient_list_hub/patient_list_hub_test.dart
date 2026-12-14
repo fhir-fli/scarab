@@ -297,6 +297,42 @@ void main() {
     }
   });
 
+  double lineOf(WidgetTester tester, String text) => tester
+      .getSize(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText() == text,
+        ),
+      )
+      .height;
+
+  testWidgets('squeezed (720 wide): the name wraps, the number and the '
+      'dates keep their lines', (tester) async {
+    await _pump(tester, size: const Size(720, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTable), findsOneWidget);
+    final one = lineOf(tester, 'M3-A1-0004-2');
+    expect(lineOf(tester, 'M3-A1-0007-X'), one);
+    expect(
+      lineOf(tester, 'Mar 12, 1984\nFemale · 42 years'),
+      lessThan(2.5 * one),
+    );
+    // The name and what is said under it take the rest, wrapping.
+    expect(
+      lineOf(tester, 'Marie Jean-Baptiste\nAlso known as Manou · Similar name'),
+      greaterThan(lineOf(tester, 'Esther Louis')),
+    );
+  });
+
+  testWidgets("too narrow for the table (640 wide): the phone's rows", (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(640, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTiles), findsOneWidget);
+    expect(find.text(_en.ptColNumber), findsNothing);
+    expect(find.text('Mar 12, 1984 (42 years) · Female'), findsOneWidget);
+  });
+
   testWidgets('phone: a line between rows, and born then sex first', (
     tester,
   ) async {

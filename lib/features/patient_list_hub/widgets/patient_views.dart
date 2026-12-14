@@ -27,7 +27,7 @@ const lineBreak = '\n';
 /// The least space between columns when the table is squeezed.
 const _tightSpacing = 16.0;
 
-/// The least width the name column is squeezed to before every column is.
+/// The least width the name column is squeezed to; below it, no table.
 const _leastName = 120.0;
 
 /// A patient's age in words: "42 years", "21 months", "about 30 years".
@@ -369,9 +369,9 @@ class PatientTable extends StatelessWidget {
             ].fold<double>(0, (a, b) => a > b ? a : b).ceilToDouble(),
         ];
         // Space between columns shrinks first, to [_tightSpacing]; then
-        // the name column, which wraps, down to [_leastName]; then every
-        // column in proportion, each wrapping. Nothing is cut off, and
-        // the table is never wider than the window.
+        // the name column, which wraps, down to [_leastName]. Narrower
+        // still, the patients are drawn as the phone's rows. Nothing is
+        // cut off, and the table is never wider than the window.
         final nameAt = columns.indexWhere((c) => c.name);
         final gaps = columns.length + (trailingW > 0 ? 1 : 0);
         final room = box.maxWidth - tableMargin * 2 - photoW - trailingW;
@@ -383,13 +383,20 @@ class PatientTable extends StatelessWidget {
         final left = room - spacing * gaps;
         if (natural > left) {
           final others = natural - widths[nameAt];
-          if (left - others >= _leastName) {
-            widths[nameAt] = left - others;
-          } else {
-            for (var i = 0; i < widths.length; i++) {
-              widths[i] = (widths[i] * left / natural).floorToDouble();
-            }
+          if (left - others < _leastName) {
+            // Too narrow for a table whose cells keep their lines (a
+            // number broken over two lines is misread): the phone's rows,
+            // which wrap whole facts.
+            return PatientTiles(
+              hits: hits,
+              similar: similar,
+              today: today,
+              actions: actions,
+              openId: openId,
+              opened: opened,
+            );
           }
+          widths[nameAt] = left - others;
         }
 
         Widget cells(List<Widget> children) => Padding(
