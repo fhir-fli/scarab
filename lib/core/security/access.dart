@@ -79,7 +79,7 @@ class Scope {
 /// whose records can be about a patient. CompartmentDefinition/patient,
 /// version 4.3.0 (`compartmentdefinition-patient.json` in the R4B
 /// examples), the 66 types it gives a parameter, less AuditEvent: the log
-/// of who looked is read by a lead (ACCESS-ROLES "Roles"), not by a
+/// of who looked is reviewed on the main server (Grey 2026-12-13), not by a
 /// clinician, and is written only by the app itself.
 const patientCompartmentTypes = [
   'Account',
@@ -191,8 +191,8 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
   ScarabRole.protection => [],
 };
 
-/// What one person may do: the union of their roles' scopes. Being a lead
-/// adds nothing on charts (ACCESS-ROLES: "Being a lead does not open
+/// What one person may do: the union of their roles' scopes. Being able to
+/// add people adds nothing on charts (ACCESS-ROLES: it "does not open
 /// charts").
 class Access {
   Access(Iterable<String> scopes)

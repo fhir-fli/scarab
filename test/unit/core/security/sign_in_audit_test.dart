@@ -12,13 +12,14 @@ import 'package:scarab/core/security/sign_in_audit.dart';
 
 import '../../../helpers/helpers.dart';
 
-// Sign-in audit and leads. Requirements:
+// Sign-in audit and who can add people. Requirements:
 // - HL7 EHR-S FM 2.1.1 TI.2.1.2.2 (logon), TI.2.1.2.5 (logout, how it
 //   ended), TI.2.1.2.7 (denied), TI.1.2-02 (authorization changes),
 //   TI.2.2.1 (indelible), TI.1.1-08 (reset is administrative), TI.1.1-09
 //   (new password at next logon);
-// - Grey, 2026-11-25: whoever sets up the device is its lead; a lead can
-//   make others leads; only leads add people or reset PINs; every reset is
+// - Grey, 2026-11-25: whoever sets up the device can add people and can
+//   give that to others; only they add people or reset PINs (no "lead"
+//   title, Grey 2026-12-14); every reset is
 //   audited, the person is told, and they choose a new PIN at their next
 //   sign-in.
 
@@ -265,20 +266,20 @@ void main() {
     });
   });
 
-  group('leads', () {
+  group('who can add people', () {
     test(
-      'whoever sets up the device is its lead; people they add are not',
+      'whoever sets up the device can add people; people they add cannot',
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
-        expect((_state(c) as SessionUnlocked).account.lead, isTrue);
+        expect((_state(c) as SessionUnlocked).account.addsPeople, isTrue);
         final okello = await _ctl(c)
             .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-        expect(okello.lead, isFalse);
+        expect(okello.addsPeople, isFalse);
       },
     );
 
-    test('someone who is not a lead cannot add people, reset PINs or '
+    test('someone who cannot add people cannot add people, reset PINs or '
         'replace the recovery code', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
@@ -297,24 +298,27 @@ void main() {
         throwsStateError,
       );
       expect(
-        () => _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true),
+        () =>
+            _ctl(c).setRoles(okello.id, roles: okello.roles, addsPeople: true),
         throwsStateError,
       );
       // The recovery code can set anyone's PIN, and its paper is kept by
-      // the lead who wrote it down; replacing it would leave the lead's
+      // whoever wrote it down; replacing it would leave that person's
       // paper useless and the new code with someone else.
       expect(() => _ctl(c).replaceRecoveryCode(), throwsStateError);
     });
 
     test(
-      'a lead can make another person a lead, who can then reset PINs',
+      'someone who can add people can give that to another, who can then '
+      'reset PINs',
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
         final achieng = (_state(c) as SessionUnlocked).account;
         final okello = await _ctl(c)
             .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-        await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+        await _ctl(c)
+            .setRoles(okello.id, roles: okello.roles, addsPeople: true);
         await _ctl(c).lock();
         await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
         await _ctl(c).resetPin(accountId: achieng.id, newPin: '402913');
@@ -325,7 +329,8 @@ void main() {
     );
 
     test(
-      'a device made before leads existed: its first account is the lead',
+      'a device made before this ability existed: its first account can add '
+      'people',
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
@@ -336,11 +341,11 @@ void main() {
           rig.accountsFile.readAsStringSync(),
         ) as Map<String, dynamic>;
         for (final a in json['accounts'] as List<dynamic>) {
-          (a as Map<String, dynamic>).remove('lead');
+          (a as Map<String, dynamic>).remove('addsPeople');
         }
         rig.accountsFile.writeAsStringSync(jsonEncode(json));
         final accounts = await rig.registry.read();
-        expect([for (final a in accounts) a.lead], [true, false]);
+        expect([for (final a in accounts) a.addsPeople], [true, false]);
       },
     );
   });
@@ -364,7 +369,7 @@ void main() {
       for (final s in e.subtype ?? const <Coding>[]) s.code!.valueString!,
     ];
 
-    test('the one who sets up the phone keeps their roles and is the lead '
+    test('the one who sets up the phone keeps their roles and can add people '
         'even with none', () async {
       final rig = await SessionRig.create();
       final c = rig.container();
@@ -378,33 +383,36 @@ void main() {
         pin: goodPin,
       );
       final me = (_state(c) as SessionUnlocked).account;
-      expect(me.lead, isTrue);
+      expect(me.addsPeople, isTrue);
       expect(me.roles, isEmpty);
       expect(me.occupation.code, '1342');
     });
 
-    test('a person added with no role is refused; Lead alone counts', () async {
-      final rig = await SessionRig.create();
-      final c = await _withFirstAccount(rig);
-      const none = Work(
-        roles: {},
-        occupation: Occupation.isco('3344', 'Medical Secretaries'),
-      );
-      expect(
-        () => _ctl(c).addAccount(work: none, name: 'Okello', pin: otherPin),
-        throwsArgumentError,
-      );
-      final okello = await _ctl(c).addAccount(
-        work: const Work(
+    test(
+      'a person added with no role is refused; adding people alone counts',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        const none = Work(
           roles: {},
-          occupation: Occupation.isco('1342', 'Health Services Managers'),
-          lead: true,
-        ),
-        name: 'Okello',
-        pin: otherPin,
-      );
-      expect(okello.lead, isTrue);
-    });
+          occupation: Occupation.isco('3344', 'Medical Secretaries'),
+        );
+        expect(
+          () => _ctl(c).addAccount(work: none, name: 'Okello', pin: otherPin),
+          throwsArgumentError,
+        );
+        final okello = await _ctl(c).addAccount(
+          work: const Work(
+            roles: {},
+            occupation: Occupation.isco('1342', 'Health Services Managers'),
+            addsPeople: true,
+          ),
+          name: 'Okello',
+          pin: otherPin,
+        );
+        expect(okello.addsPeople, isTrue);
+      },
+    );
 
     test('adding a person logs what they hold and their occupation', () async {
       final rig = await SessionRig.create();
@@ -419,7 +427,8 @@ void main() {
       );
     });
 
-    test('a lead gives and takes roles: logged as Security Roles Changed '
+    test('someone who can add people gives and takes roles: logged as '
+        'Security Roles Changed '
         'with what they hold after, and the others are told', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
@@ -429,13 +438,13 @@ void main() {
       await _ctl(c).setRoles(
         okello.id,
         roles: {ScarabRole.clinician, ScarabRole.registration},
-        lead: true,
+        addsPeople: true,
       );
       final stored = (await rig.registry.read()).firstWhere(
         (a) => a.id == okello.id,
       );
       expect(stored.roles, {ScarabRole.clinician, ScarabRole.registration});
-      expect(stored.lead, isTrue);
+      expect(stored.addsPeople, isTrue);
 
       final e = (await _events(c)).last;
       expect(e.type.code?.valueString, '110113');
@@ -444,7 +453,7 @@ void main() {
       expect(detail(e, SignInAudit.changeDetailType), 'rolesChanged');
       expect(
         detail(e, SignInAudit.rolesDetailType),
-        'lead clinician registration',
+        'addsPeople clinician registration',
       );
       expect(e.entity!.single.what?.display?.valueString, 'Okello');
       expect(e.agent.single.name?.valueString, 'Achieng');
@@ -453,25 +462,25 @@ void main() {
       await _ctl(c).setRoles(
         okello.id,
         roles: {ScarabRole.clinician},
-        lead: true,
+        addsPeople: true,
       );
       expect(
         detail((await _events(c)).last, SignInAudit.rolesDetailType),
-        'lead clinician',
+        'addsPeople clinician',
       );
 
-      // Okello, made a lead, can now take Achieng's lead away.
+      // Okello, now able to add people, can take that away from Achieng.
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       await _ctl(c).setRoles(
         achieng.id,
         roles: achieng.roles,
-        lead: false,
+        addsPeople: false,
       );
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
       final s = _state(c) as SessionUnlocked;
-      expect(s.account.lead, isFalse);
+      expect(s.account.addsPeople, isFalse);
       expect(
         [for (final n in s.notices) RecoveryAudit.notice(n)]
             .map((n) => (n.kind, n.by, n.name)),
@@ -479,25 +488,31 @@ void main() {
       );
     });
 
-    test('the last lead cannot stop being one; with two, either can', () async {
-      final rig = await SessionRig.create();
-      final c = await _withFirstAccount(rig);
-      final achieng = (_state(c) as SessionUnlocked).account;
-      expect(
-        () => _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false),
-        throwsA(isA<LastLead>()),
-      );
-      expect((await rig.registry.read()).single.lead, isTrue);
-      final okello = await _ctl(c)
-          .addAccount(work: nurse, name: 'Okello', pin: otherPin);
-      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
-      await _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false);
-      final leads = [
-        for (final a in await rig.registry.read())
-          if (a.lead) a.name,
-      ];
-      expect(leads, ['Okello']);
-    });
+    test(
+      'the last who can add people cannot lose it; with two, either can',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        final achieng = (_state(c) as SessionUnlocked).account;
+        expect(
+          () => _ctl(c)
+              .setRoles(achieng.id, roles: achieng.roles, addsPeople: false),
+          throwsA(isA<LastWhoAddsPeople>()),
+        );
+        expect((await rig.registry.read()).single.addsPeople, isTrue);
+        final okello = await _ctl(c)
+            .addAccount(work: nurse, name: 'Okello', pin: otherPin);
+        await _ctl(c)
+            .setRoles(okello.id, roles: okello.roles, addsPeople: true);
+        await _ctl(c)
+            .setRoles(achieng.id, roles: achieng.roles, addsPeople: false);
+        final adders = [
+          for (final a in await rig.registry.read())
+            if (a.addsPeople) a.name,
+        ];
+        expect(adders, ['Okello']);
+      },
+    );
 
     test(
       "taking someone's only role is logged, and the log reads back",
@@ -506,7 +521,7 @@ void main() {
         final c = await _withFirstAccount(rig);
         final okello = await _ctl(c)
             .addAccount(work: nurse, name: 'Okello', pin: otherPin);
-        await _ctl(c).setRoles(okello.id, roles: {}, lead: false);
+        await _ctl(c).setRoles(okello.id, roles: {}, addsPeople: false);
         final e = (await _events(c)).last;
         expect(detail(e, SignInAudit.changeDetailType), 'rolesChanged');
         expect(detail(e, SignInAudit.rolesDetailType), 'none');
@@ -515,18 +530,21 @@ void main() {
     );
 
     test(
-      'a lead locked out of their PIN does not count as the other lead',
+      'someone locked out of their PIN does not count as the other who can '
+      'add people',
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
         final achieng = (_state(c) as SessionUnlocked).account;
         final okello = await _ctl(c)
             .addAccount(work: nurse, name: 'Okello', pin: otherPin);
-        await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+        await _ctl(c)
+            .setRoles(okello.id, roles: okello.roles, addsPeople: true);
         await rig.registry.update(okello.id, (a) => a.copyWith(disabled: true));
         expect(
-          () => _ctl(c).setRoles(achieng.id, roles: achieng.roles, lead: false),
-          throwsA(isA<LastLead>()),
+          () => _ctl(c)
+              .setRoles(achieng.id, roles: achieng.roles, addsPeople: false),
+          throwsA(isA<LastWhoAddsPeople>()),
         );
       },
     );
@@ -537,14 +555,15 @@ void main() {
       final okello = await _ctl(c)
           .addAccount(work: nurse, name: 'Okello', pin: otherPin);
       final before = (await _events(c)).length;
-      await _ctl(c)
-          .setRoles(okello.id, roles: {ScarabRole.clinician}, lead: false);
+      await _ctl(
+        c,
+      ).setRoles(okello.id, roles: {ScarabRole.clinician}, addsPeople: false);
       await _ctl(c).setOccupation(okello.id, nurse.occupation);
       expect((await _events(c)).length, before);
     });
 
     test(
-      'someone who is not a lead cannot change roles or occupations',
+      'someone who cannot add people cannot change roles or occupations',
       () async {
         final rig = await SessionRig.create();
         final c = await _withFirstAccount(rig);
@@ -554,14 +573,17 @@ void main() {
         await _ctl(c).lock();
         await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
         expect(
-          () => _ctl(c).setRoles(okello.id, roles: {}, lead: true),
+          () => _ctl(c).setRoles(okello.id, roles: {}, addsPeople: true),
           throwsStateError,
         );
         expect(
           () => _ctl(c).setOccupation(achieng.id, clerk.occupation),
           throwsStateError,
         );
-        expect((await rig.registry.read()).where((a) => a.lead).length, 1);
+        expect(
+          (await rig.registry.read()).where((a) => a.addsPeople).length,
+          1,
+        );
       },
     );
 
@@ -601,7 +623,7 @@ void main() {
             ),
         ],
         [
-          (ScarabRole.system, 'lead'),
+          (ScarabRole.system, 'addsPeople'),
           (ScarabRole.system, 'clinician'),
           ('urn:oid:2.16.840.1.113883.2.9.6.2.7', '2211'),
         ],
@@ -609,7 +631,7 @@ void main() {
     });
   });
 
-  group('a PIN set by a lead', () {
+  group('a PIN set by someone who can add people', () {
     test('its owner must choose a new one at their next sign-in, and is told '
         'who set it', () async {
       final rig = await SessionRig.create();
@@ -636,7 +658,8 @@ void main() {
       expect(_state(c), isA<SessionUnlocked>());
     });
 
-    test('a lead resetting their own PIN need not change it again', () async {
+    test('someone who can add people resetting their own PIN need not change '
+        'it again', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final me = (_state(c) as SessionUnlocked).account;
@@ -653,7 +676,7 @@ void main() {
       final achieng = (_state(c) as SessionUnlocked).account;
       final okello = await _ctl(c)
           .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+      await _ctl(c).setRoles(okello.id, roles: okello.roles, addsPeople: true);
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       await _ctl(c).changeOwnPin('630174');

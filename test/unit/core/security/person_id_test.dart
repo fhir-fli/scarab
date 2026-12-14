@@ -129,7 +129,8 @@ void main() {
     );
 
     test(
-      'a lead adds a colleague who already signs in on another phone',
+      'someone who can add people adds a colleague who already signs in on '
+      'another phone',
       () async {
         final rig = await SessionRig.create();
         final c = await _phone(rig);

@@ -132,7 +132,7 @@ void main() {
   });
 
   testWidgets('someone already on the phone is not added again, and the '
-      'lead is told who', (tester) async {
+      'person adding is told who', (tester) async {
     final rig = await _atAddPerson(tester);
     final mine = (await tester.runAsync(rig.registry.read))!.single.personId;
     rig.codeToScan = mine;

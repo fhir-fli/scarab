@@ -13,7 +13,19 @@
       }
     }
   },
-  "msgPinStopped": "{name}'s PIN has stopped working after {tries} wrong tries. Ask a colleague who can sign in here to set a new one.",
+  "msgPinStopped": "{name}'s PIN has stopped working after {tries} wrong tries. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "msgPinStoppedAlone": "{name}'s PIN has stopped working after {tries} wrong tries. Use the recovery code.",
+  "@msgPinStoppedAlone": {
+    "description": "When nobody else on the phone who can add people can sign in (Grey 2026-12-14: on a one-person phone nothing names the ability).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
   "@msgPinStopped": {
     "placeholders": {
       "name": {
@@ -146,7 +158,16 @@
   },
   "signInWhoAreYou": "Who are you?",
   "signInNotYou": "Not you? Choose another person",
-  "signInPinStopped": "{name}'s PIN has stopped working. Ask a lead on this phone to set a new one, or use the recovery code.",
+  "signInPinStopped": "{name}'s PIN has stopped working. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "signInPinStoppedAlone": "{name}'s PIN has stopped working. Use the recovery code.",
+  "@signInPinStoppedAlone": {
+    "description": "On the sign-in screen when nobody else who can add people can sign in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "@signInPinStopped": {
     "placeholders": {
       "name": {
@@ -298,11 +319,15 @@
       }
     }
   },
-  "peopleLead": "Lead",
-  "@peopleLead": {
-    "description": "A person who may add people and set PINs on this device."
+  "peopleAddsPeople": "Adds people",
+  "peopleCanAddPeople": "Can add people and set PINs",
+  "@peopleCanAddPeople": {
+    "description": "The switch on a person's page, and the box when adding someone: what a \"lead\" was (Grey 2026-12-14: no title)."
   },
-  "peopleOnlyLeads": "Only a lead can add people or set PINs and passwords.",
+  "@peopleAddsPeople": {
+    "description": "In a person's line on People, when more than one person is on the phone: they can add people and set PINs."
+  },
+  "peopleCannotAddPeople": "You cannot add people or set PINs and passwords on this phone. Ask someone who can.",
   "peopleChangeMyPin": "Change my PIN or password",
   "changePinTitle": "Choose a new PIN or password",
   "changePinBody": "Someone else set your PIN or password, so they know it. Choose a new one that only you know.",
@@ -395,7 +420,19 @@
       }
     }
   },
-  "msgPasswordStopped": "{name}'s password has stopped working after {tries} wrong tries. Ask a colleague who can sign in here to set a new one.",
+  "msgPasswordStopped": "{name}'s password has stopped working after {tries} wrong tries. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "msgPasswordStoppedAlone": "{name}'s password has stopped working after {tries} wrong tries. Use the recovery code.",
+  "@msgPasswordStoppedAlone": {
+    "description": "As msgPinStoppedAlone, for a password.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
   "@msgPasswordStopped": {
     "description": "The wrong password that stopped it.",
     "placeholders": {
@@ -407,7 +444,16 @@
       }
     }
   },
-  "signInPasswordStopped": "{name}'s password has stopped working. Ask a lead on this phone to set a new one, or use the recovery code.",
+  "signInPasswordStopped": "{name}'s password has stopped working. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "signInPasswordStoppedAlone": "{name}'s password has stopped working. Use the recovery code.",
+  "@signInPasswordStoppedAlone": {
+    "description": "As signInPinStoppedAlone, for a password.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "@signInPasswordStopped": {
     "description": "On the sign-in screen, for a person whose password stopped.",
     "placeholders": {
@@ -583,7 +629,7 @@
       }
     }
   },
-  "personCodeBody": "To add {name} to another phone as the same person, the lead there taps “Already signs in on another phone?” and scans this code. The code names the person; it does not sign anyone in.",
+  "personCodeBody": "To add {name} to another phone as the same person, someone there who can add people taps “Already signs in on another phone?” and scans this code. The code names the person; it does not sign anyone in.",
   "@personCodeBody": {
     "placeholders": {
       "name": {
@@ -1306,8 +1352,8 @@
   "roleRegistrationHint": "Registers patients and puts them on lists. Does not see their care",
   "roleProtection": "Protection",
   "roleProtectionHint": "Restricted records. Scarab does not hold any yet",
-  "roleLeadHint": "Adds people, gives roles and sets PINs. Does not open charts by itself",
-  "workYouAreLead": "You set up this phone, so you are its lead: you add people, give roles and set PINs.",
+  "peopleCanAddPeopleHint": "Also gives and takes away roles. Does not open charts by itself",
+  "workYouCanAddPeople": "You set up this phone, so you can add people, give them roles and set their PINs.",
   "occupationLabel": "Occupation",
   "occupationChoose": "Choose",
   "occupationOther": "Another occupation",
@@ -1321,8 +1367,11 @@
   "workNeedOtherWords": "Enter the occupation",
   "peopleNoRole": "No role",
   "peopleRolesSection": "Roles",
-  "peopleOnlyLeadsRoles": "Only a lead can change roles.",
-  "peopleLastLead": "The only lead on this phone. Make someone else a lead first",
+  "peopleAskToChangeRoles": "Ask someone who can add people on this phone to change roles.",
+  "peopleNobodyElseCanAdd": "Nobody else on this phone can. Give it to someone else first",
+  "@peopleNobodyElseCanAdd": {
+    "description": "Under \"Can add people and set PINs\" for the only person on the phone who can: it cannot be turned off."
+  },
   "peopleChoosePerson": "Choose a person",
   "peopleChangeLogged": "Changed. Logged; everyone else on this phone is told.",
   "peopleYou": "{name} (you)",
@@ -1336,7 +1385,7 @@
   },
   "noticeWorkChangedBy": "{by} changed what {name} does on this phone.",
   "@noticeWorkChangedBy": {
-    "description": "A lead changed a person's roles or occupation.",
+    "description": "Someone who can add people changed a person's roles or occupation.",
     "placeholders": {
       "by": {
         "type": "String"
@@ -1346,7 +1395,7 @@
       }
     }
   },
-  "workTheyAreLead": "They will be this phone's lead: they add people, give roles and set PINs.",
+  "workTheyCanAddPeople": "They will be able to add people, give them roles and set their PINs.",
   "peopleChangeFailed": "Not changed. Open the person again to see what is saved.",
   "ptPatients": "Patients",
   "ptLists": "Lists",

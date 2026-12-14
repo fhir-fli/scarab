@@ -34,7 +34,8 @@ import 'package:scarab/core/security/roles.dart';
 ///   "Security Alert", subtype 110137 "User security Attributes Changed",
 ///   as the recovery events are (`RecoveryAudit`), so each person on the
 ///   device is told;
-/// - roles given or taken, Lead among them: the same type, subtype 110136
+/// - roles given or taken, the ability to add people among them: the same
+///   type, subtype 110136
 ///   "Security Roles Changed" ("Security roles have been changed",
 ///   `CodeSystem-dicom-dcim.json`, read 2026-12-13). Giving or taking a
 ///   role is an access-control change and is logged (ACCESS-ROLES "Roles",
@@ -182,7 +183,7 @@ abstract final class SignInAudit {
   static const changeDetailType = 'scarab-account-change';
 
   /// `entity.detail.type` for the roles the person holds after the change,
-  /// space-separated: `lead` and [ScarabRole.code]s, or `none`.
+  /// space-separated: `addsPeople` and [ScarabRole.code]s, or `none`.
   static const rolesDetailType = 'scarab-roles';
 
   /// `entity.detail.type` for the person's occupation after the change.
@@ -303,7 +304,8 @@ enum SessionEnd {
   final String display;
 }
 
-/// What a signed-in lead, or a person themselves, changed.
+/// What someone signed in who can add people, or a person themselves,
+/// changed.
 enum AccountChange {
   /// A person was added.
   added,
@@ -314,7 +316,7 @@ enum AccountChange {
   /// A person chose a new PIN for themselves.
   ownPin,
 
-  /// Roles were given or taken, Lead among them.
+  /// Roles were given or taken, the ability to add people among them.
   rolesChanged,
 
   /// Their occupation was changed.
@@ -336,7 +338,7 @@ class AuditPerson {
     required this.personId,
     required this.name,
     this.roles = const {},
-    this.lead = false,
+    this.addsPeople = false,
     this.occupation,
   });
 
@@ -346,7 +348,7 @@ class AuditPerson {
         personId: account.personId,
         name: account.name,
         roles: account.roles,
-        lead: account.lead,
+        addsPeople: account.addsPeople,
         occupation: account.occupation,
       );
 
@@ -356,19 +358,20 @@ class AuditPerson {
 
   /// Their roles on this phone; empty when not known.
   final Set<ScarabRole> roles;
-  final bool lead;
+  final bool addsPeople;
 
   /// Their occupation, or null when not known.
   final Occupation? occupation;
 
-  /// `lead` and the role codes, in a fixed order.
+  /// `addsPeople` and the role codes, in a fixed order.
   List<String> get roleCodes => [
-    if (lead) 'lead',
+    if (addsPeople) 'addsPeople',
     for (final r in ScarabRole.values)
       if (roles.contains(r)) r.code,
   ];
 
-  /// `agent.role`: each Scarab role (Lead among them) under
+  /// `agent.role`: each Scarab role (the ability to add people among them)
+  /// under
   /// [ScarabRole.system], then the occupation under [Occupation.system]
   /// (its own words as text when it has no code). Null when nothing is
   /// known.
@@ -381,8 +384,8 @@ class AuditPerson {
               system: FhirUri(ScarabRole.system),
               code: FhirCode(code),
               display: FhirString(
-                code == 'lead'
-                    ? 'Lead'
+                code == 'addsPeople'
+                    ? 'Can add people and set PINs'
                     : ScarabRole.values.byName(code).display,
               ),
             ),

@@ -1,0 +1,27 @@
+caught	sign-in not audited
+caught	wrong PIN not kept for the audit
+caught	stopped PIN recorded as a plain wrong PIN
+caught	waiting events never written
+caught	waiting events never cleared
+caught	sign-out not audited
+caught	idle lock recorded as a sign-out
+caught	unclosed session not found
+caught	first account cannot add people
+caught	anyone may add people
+caught	reset PIN need not be changed
+caught	own change does not clear the flag
+caught	own PIN change told to others
+caught	new person shown old notices
+caught	anyone may replace the recovery code
+caught	someone who cannot add people shown the new-code button
+caught	nobody can add people on an old device
+caught	the switch shown on a one-person phone
+caught	"Adds people" on a one-person phone
+caught	"No role" for the one person who can add people
+caught	audit events can be deleted
+caught	audit events can be changed
+caught	wrong PIN recorded as success
+caught	a stray dot when the roles part is empty
+caught	"give it away" told to someone who cannot
+caught	a stopped PIN on a one-person phone names the ability
+caught	the sign-in screen never knows nobody else can reset

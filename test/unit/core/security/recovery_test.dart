@@ -322,7 +322,7 @@ void main() {
       expect(_state(c), isA<SessionUnlocked>());
     });
 
-    test('adds a person, who is a lead whatever their work says, and can '
+    test('adds a person, who can add people whatever their work says, and can '
         'sign in', () async {
       final rig = await SessionRig.create();
       final (c, code) = await _setUp(rig);
@@ -335,9 +335,10 @@ void main() {
       final okello = (_state(c) as SessionLocked).accounts.firstWhere(
         (a) => a.name == 'Okello',
       );
-      // Only a lead may use the recovery session, so whoever it adds is
+      // Only someone who can add people may use the recovery session, so
+      // whoever it adds is
       // one (Grey 2026-11-25); their roles are kept.
-      expect(okello.lead, isTrue);
+      expect(okello.addsPeople, isTrue);
       expect(okello.roles, clinicianWork.roles);
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       expect(_state(c), isA<SessionUnlocked>());

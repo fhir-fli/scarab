@@ -259,7 +259,7 @@ void main() {
     });
   });
 
-  test('protection and lead alone open nothing', () async {
+  test('protection and adding people alone open nothing', () async {
     final device = await memoryDevice();
     await device.create(buildPatient(id: 'p1', family: 'Okello'));
     for (final access in [

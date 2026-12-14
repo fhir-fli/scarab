@@ -20,8 +20,8 @@ class NameThenPin extends StatefulWidget {
     required this.nameLabel,
     required this.onChosen,
     required this.forSelf,
-    required this.offerLead,
-    required this.alwaysLead,
+    required this.offerAddsPeople,
+    required this.alwaysAddsPeople,
     this.busy = false,
     super.key,
   });
@@ -31,11 +31,12 @@ class NameThenPin extends StatefulWidget {
   /// The person is setting up the phone for themselves (WorkForm.forSelf).
   final bool forSelf;
 
-  /// Lead is offered as a role (WorkForm.offerLead).
-  final bool offerLead;
+  /// The ability to add people is offered as a box (WorkForm.offerAddsPeople).
+  final bool offerAddsPeople;
 
-  /// They will be a lead whatever is chosen (WorkForm.alwaysLead).
-  final bool alwaysLead;
+  /// They will be able to add people whatever is chosen
+  /// (WorkForm.alwaysAddsPeople).
+  final bool alwaysAddsPeople;
 
   /// Called with the trimmed name, what they do, the PIN or password,
   /// entered twice, and the person's id from their other phone, if one was
@@ -183,8 +184,8 @@ class _NameThenPinState extends State<NameThenPin> {
           const SizedBox(height: 8),
           WorkForm(
             forSelf: widget.forSelf,
-            offerLead: widget.offerLead,
-            alwaysLead: widget.alwaysLead,
+            offerAddsPeople: widget.offerAddsPeople,
+            alwaysAddsPeople: widget.alwaysAddsPeople,
             initial: _work,
             busy: widget.busy,
             onDone: (work) => setState(() {

@@ -114,7 +114,7 @@ class AccountRegistry {
       );
     }
     final doc = _Doc(
-      accounts: _withALead(accounts),
+      accounts: _withSomeoneWhoAddsPeople(accounts),
       recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
       pending: [
         for (final e in json['pending'] as List<dynamic>? ?? const [])
@@ -127,13 +127,14 @@ class AccountRegistry {
     return doc;
   }
 
-  /// A device set up before leads existed has none; its first account,
-  /// the one who set the device up, is its lead (Grey, 2026-11-25:
-  /// whoever sets up the device is its lead).
-  static List<DeviceAccount> _withALead(List<DeviceAccount> accounts) =>
-      accounts.isEmpty || accounts.any((a) => a.lead)
+  /// A device set up before this ability existed has nobody with it; its
+  /// first account, the one who set the device up, gets it (Grey,
+  /// 2026-11-25: whoever sets up the device can add people).
+  static List<DeviceAccount> _withSomeoneWhoAddsPeople(
+    List<DeviceAccount> accounts,
+  ) => accounts.isEmpty || accounts.any((a) => a.addsPeople)
       ? accounts
-      : [accounts.first.copyWith(lead: true), ...accounts.skip(1)];
+      : [accounts.first.copyWith(addsPeople: true), ...accounts.skip(1)];
 
   /// Written to a new file then renamed over the old, so a crash mid-write
   /// leaves the old list, never half of one; a wrong-PIN count must never
@@ -187,7 +188,7 @@ class DeviceAccount {
     this.failures = 0,
     this.disabled = false,
     this.acknowledged = const [],
-    this.lead = false,
+    this.addsPeople = false,
     this.mustChangePin = false,
     this.secretKind = SecretKind.pin,
     this.biometric = false,
@@ -214,7 +215,7 @@ class DeviceAccount {
       for (final id in json['acknowledged'] as List<dynamic>? ?? const [])
         id as String,
     ],
-    lead: json['lead'] as bool? ?? false,
+    addsPeople: json['addsPeople'] as bool? ?? false,
     mustChangePin: json['mustChangePin'] as bool? ?? false,
     // Accounts made before passwords and biometrics existed: a PIN, off.
     secretKind: SecretKind.values.byName(
@@ -240,7 +241,7 @@ class DeviceAccount {
   final KdfParams kdf;
 
   /// What they do here (ACCESS-ROLES "Roles"); the sum of these is what
-  /// they may see and do. [lead] is separate.
+  /// they may see and do. [addsPeople] is separate.
   final Set<ScarabRole> roles;
 
   /// Their occupation, named in every log entry about what they did.
@@ -259,11 +260,12 @@ class DeviceAccount {
   /// May add people, give and take roles, and reset PINs (HL7 EHR-S FM
   /// TI.1.1-08: "manage password reset as an administrative function";
   /// TI.1.2-03: roles, "clinician versus administrator"). Grey,
-  /// 2026-11-25: whoever sets up the device is its lead; a lead can make
-  /// others leads; only leads add people or reset PINs. A lead can also
-  /// stop being one, except the last (people-v1, accepted 2026-12-13).
-  /// Being a lead opens no chart.
-  final bool lead;
+  /// 2026-11-25: whoever sets up the device can; they can give it to
+  /// others; only they add people or reset PINs. It can be taken away,
+  /// except from the last who can (people-v1, accepted 2026-12-13). It
+  /// opens no chart. Grey, 2026-12-14: no title ("lead" was confusing); on
+  /// screen it is "Can add people and set PINs" (people-v2).
+  final bool addsPeople;
 
   /// Someone else set this PIN, so it is known to them: the person must
   /// choose a new one when they next sign in (HL7 TI.1.1-09).
@@ -296,7 +298,7 @@ class DeviceAccount {
     List<String>? acknowledged,
     Set<ScarabRole>? roles,
     Occupation? occupation,
-    bool? lead,
+    bool? addsPeople,
     bool? mustChangePin,
     SecretKind? secretKind,
     bool? biometric,
@@ -313,7 +315,7 @@ class DeviceAccount {
     failures: failures ?? this.failures,
     disabled: disabled ?? this.disabled,
     acknowledged: acknowledged ?? this.acknowledged,
-    lead: lead ?? this.lead,
+    addsPeople: addsPeople ?? this.addsPeople,
     mustChangePin: mustChangePin ?? this.mustChangePin,
     secretKind: secretKind ?? this.secretKind,
     biometric: biometric ?? this.biometric,
@@ -335,7 +337,7 @@ class DeviceAccount {
     'failures': failures,
     'disabled': disabled,
     'acknowledged': acknowledged,
-    'lead': lead,
+    'addsPeople': addsPeople,
     'mustChangePin': mustChangePin,
     'secretKind': secretKind.name,
     'biometric': biometric,
