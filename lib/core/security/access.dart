@@ -178,8 +178,14 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
   // Sees "Name, date of birth, age, sex, photo, record number"; "Registers,
   // finds and merges patients"; and keeps patient lists (List). Not
   // "Chart contents: problems, vitals, notes, medicines". A Patient is
-  // never deleted, so no d.
-  ScarabRole.registration => ['user/Patient.crus', 'user/List.cruds'],
+  // never deleted, so no d. And the caregiver of a child they register
+  // (RelatedPerson, as HL7 v2 registration carries next of kin in NK1):
+  // Grey 2026-12-14.
+  ScarabRole.registration => [
+    'user/Patient.crus',
+    'user/RelatedPerson.crus',
+    'user/List.cruds',
+  ],
   // "Restricted records, on protection-role phones only": Scarab holds no
   // restricted records yet (SECURITY-MODEL §7.12), so nothing.
   ScarabRole.protection => [],

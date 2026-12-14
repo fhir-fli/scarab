@@ -450,11 +450,11 @@ void main() {
       expect(await _entries(c, '110113'), hasLength(1));
     });
 
-    test('registration lists patients without reading caregivers, so '
-        'nothing is refused', () async {
+    test('registration lists and searches patients with their '
+        'caregivers, and nothing is refused', () async {
       final rig = await SessionRig.create();
       final c = await asRegistration(rig);
-      await _unlocked(c).store.create(
+      final ann = await _unlocked(c).store.create(
         Patient(
           name: [
             HumanName(
@@ -464,12 +464,19 @@ void main() {
           ],
         ),
       );
+      await _unlocked(c).store.create(
+        RelatedPerson(
+          patient: Reference(reference: 'Patient/${ann.id}'.toFhirString),
+          name: [HumanName(text: 'Grace Akello'.toFhirString)],
+        ),
+      );
 
-      c.read(patientSearchQueryProvider.notifier).update('Okel');
+      c.read(patientSearchQueryProvider.notifier).update('Grace');
       final hits = await c.read(patientHitsProvider.future);
       await _ctl(c).logged;
 
       expect([for (final h in hits) h.patient.name], ['Ann Okello']);
+      expect(hits.single.patient.caregivers, ['Grace Akello']);
       expect(await _entries(c, '110113'), isEmpty);
       expect(await _entries(c, '110112'), hasLength(1));
     });
