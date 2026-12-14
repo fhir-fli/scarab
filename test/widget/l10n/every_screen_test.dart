@@ -27,6 +27,7 @@ import 'package:scarab/features/chart/screens/procedures_screen.dart';
 import 'package:scarab/features/chart/screens/studies_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
@@ -465,6 +466,55 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
 
   await _tap(tester, find.byTooltip(l.chartBack));
   await _until(tester, find.byType(ChartScreen), gone: true);
+  await t.at(PatientListHubScreen);
+
+  // Registering: a search that finds no one, its row, the form with every
+  // question it can ask, saved empty so each error shows.
+  await tester.enterText(
+    find.descendant(
+      of: find.byType(PatientListHubScreen),
+      matching: find.byType(TextField),
+    ),
+    'Qqzx',
+  );
+  await _until(tester, find.text(l.ptRegisterQuery('Qqzx')));
+  await t.at(PatientListHubScreen);
+  await _tap(tester, find.text(l.ptRegisterQuery('Qqzx')));
+  await _until(tester, find.byType(RegisterScreen));
+  await _tap(tester, find.text(l.rgSave));
+  await t.at(RegisterScreen);
+  // A date that is not one: its own error.
+  for (final (label, v) in [(l.rgDay, '30'), (l.rgMonth, '2')]) {
+    await tester.enterText(find.widgetWithText(TextField, label), v);
+  }
+  await tester.enterText(find.widgetWithText(TextField, l.rgYear), '2001');
+  await _tap(tester, find.text(l.rgSave));
+  await _until(tester, find.text(l.rgErrDobWrong));
+  await t.at(RegisterScreen);
+  // From the top down, as the tour's taps scroll down only.
+  await tester.drag(
+    find
+        .descendant(
+          of: find.byType(RegisterScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+    const Offset(0, 3000),
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.text(l.rgNoName));
+  await _tap(tester, find.text(l.rgDobUnknown));
+  await tester.enterText(find.widgetWithText(TextField, l.rgAge), '30');
+  await tester.pump();
+  await _tap(tester, find.text(l.rgFemale));
+  await _until(tester, find.text(l.rgPregnant));
+  await t.at(RegisterScreen);
+  await _tap(tester, find.text(l.rgMale));
+  await _tap(tester, find.text(l.rgRecordPregnancy));
+  await _until(tester, find.text(l.rgPregnant));
+  await t.at(RegisterScreen);
+  await _tap(tester, find.byTooltip(l.rgClose));
+  await _until(tester, find.byType(RegisterScreen), gone: true);
   await t.at(PatientListHubScreen);
 
   // The log of who looked, as the real session wrote it: the search by

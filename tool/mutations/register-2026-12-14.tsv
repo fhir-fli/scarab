@@ -1,0 +1,30 @@
+caught	check character ignores order
+caught	a taken number reused
+caught	numbers count up
+caught	a temporary name reused
+caught	no names left: none given
+caught	a typed age of 1000 years accepted
+caught	an estimate of 1000 years accepted
+caught	no name accepted
+caught	impossible dates accepted
+caught	future dates accepted
+caught	adults asked about caregivers
+caught	pregnancy asked of girls under 10
+caught	pregnancy recorded for anyone
+caught	caregiver kept for an adult
+caught	estimate in months saved as years
+caught	temporary name not an alias
+caught	pregnancy asked of registration
+caught	no cursor on the first error
+caught	a wrong date puts the cursor nowhere
+caught	the first error not scrolled to
+caught	Month and Year not marked
+caught	records saved one by one
+caught	a temporary name given before is given again
+caught	typing a child's birth year does not bring the caregiver question
+caught	no same-person check
+caught	"Same person" saves anyway
+caught	caregiver not saved
+caught	no note to tell the number
+caught	list not refreshed after saving
+caught	New patient for every role

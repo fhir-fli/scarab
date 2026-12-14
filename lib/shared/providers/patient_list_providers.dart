@@ -105,10 +105,10 @@ final allPatientsProvider = FutureProvider<List<PatientFacts>>((ref) async {
   final patients = (await store.search(
     resourceType: 'Patient',
   )).whereType<Patient>().toList();
-  // Caregivers only for a person whose roles may read them (ACCESS-ROLES:
-  // registration has Patient and List, not RelatedPerson); for anyone
+  // Caregivers only for a person whose roles may read them; for anyone
   // else the caregiver is not shown or searched, rather than the screen
-  // being refused.
+  // being refused. Every role that may search patients may read
+  // caregivers today (registration since Grey 2026-12-14).
   final carers = <String, List<RelatedPerson>>{};
   final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
   for (final c

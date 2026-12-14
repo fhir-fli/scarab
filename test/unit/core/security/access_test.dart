@@ -92,12 +92,12 @@ void main() {
         if (a.allows(i, type)) i,
     };
 
-    test('registration: patients and patient lists, nothing of their '
-        'care', () {
+    test('registration: patients, their caregivers and patient lists, '
+        'nothing of their care', () {
       final a = Access.of({ScarabRole.registration});
       for (final type in [..._allTypes, 'NotAType']) {
         final expected = switch (type) {
-          'Patient' => {
+          'Patient' || 'RelatedPerson' => {
             Interaction.create,
             Interaction.read,
             Interaction.update,

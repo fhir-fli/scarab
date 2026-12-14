@@ -1646,5 +1646,108 @@
       }
     }
   },
-  "ptNoneToAdd": "No patients found."
+  "ptNoneToAdd": "No patients found.",
+  "ptNewPatient": "New patient",
+  "ptRegisterQuery": "Register “{query}” as a new patient",
+  "@ptRegisterQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "rgTitle": "New patient",
+  "rgClose": "Close without saving",
+  "rgSave": "Save",
+  "rgGiven": "Given names",
+  "rgFamily": "Family name",
+  "rgOptional": "Optional",
+  "rgNoName": "They cannot give a name",
+  "rgTempNote": "They will be registered as {name}, a temporary name. It is replaced when the real name is known, and the records are joined.",
+  "@rgTempNote": {
+    "description": "Shown when they cannot give a name; name is a temporary name such as \"Foxtrot Whiskey\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rgAka": "Also known as",
+  "rgDob": "Date of birth",
+  "rgDay": "Day",
+  "rgMonth": "Month",
+  "rgYear": "Year",
+  "rgAge": "Age",
+  "rgYears": "Years",
+  "rgMonths": "Months",
+  "rgAgeIs": "Age: {age}",
+  "@rgAgeIs": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "rgDobUnknown": "Date of birth not known: enter an age",
+  "rgSex": "Sex",
+  "rgFemale": "Female",
+  "rgMale": "Male",
+  "rgOther": "Other",
+  "rgNotKnown": "Not known",
+  "rgPregnant": "Pregnant?",
+  "rgYes": "Yes",
+  "rgNo": "No",
+  "rgRecordPregnancy": "Record a pregnancy",
+  "rgCaregiver": "Caregiver's name",
+  "rgTwin": "Twin or triplet?",
+  "rgTwinTwin": "Twin",
+  "rgTriplet": "Triplet or more",
+  "rgLives": "Where they live",
+  "rgLivesHelp": "Optional. Area, street or camp",
+  "rgPhone": "Phone",
+  "rgErrName": "Enter their given name, or tick that they cannot give a name",
+  "rgErrDobMissing": "Enter their date of birth, or tick that it is not known",
+  "rgErrDobWrong": "Date of birth must be a real date in the past",
+  "rgErrAge": "Enter their age, even a rough one",
+  "rgErrSex": "Choose their sex. Not known is an answer",
+  "@rgErrSex": {
+    "description": "Error under Sex: \"Not known\" is one of the answers offered."
+  },
+  "rgDupTitle": "Is this the same person?",
+  "rgDupBody": "Someone with a similar name is already on this phone. Compare the age and where they live.",
+  "rgRegistering": "You are registering: {name}, {facts}",
+  "@rgRegistering": {
+    "description": "In the same-person check: the name, then age, sex and where they live.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "facts": {
+        "type": "String"
+      }
+    }
+  },
+  "rgDupNew": "Different person, save",
+  "rgDupSame": "Same person, open",
+  "rgRegistered": "{name} registered. Number {number}",
+  "@rgRegistered": {
+    "description": "Snackbar after saving; number is the record number such as 4827153-K.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "ptTellNumber": "Tell the patient their number, {number}. The last character is a check: a misheard number is not found, instead of finding someone else.",
+  "@ptTellNumber": {
+    "description": "In a just-registered patient's opened row; number is their record number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  }
 }

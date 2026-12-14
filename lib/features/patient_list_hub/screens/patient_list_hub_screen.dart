@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/fhir/registration.dart';
 import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -64,13 +67,25 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
 
   DateTime get _today => ref.read(clockProvider)();
 
-  void _toggle(PatientFacts p) =>
-      setState(() => _openId = _openId == p.id ? null : p.id);
+  void _toggle(PatientFacts p) => setState(() {
+    _openId = _openId == p.id ? null : p.id;
+    // patients-v15 openPatient: the note stays only on the new patient.
+    if (_justRegistered != _openId) _justRegistered = null;
+  });
 
-  void _snack(String text) {
+  /// The patient just registered: their opened row says to tell them
+  /// their number (patients-v15 justReg).
+  String? _justRegistered;
+
+  void _snack(String text, {Duration? duration}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: duration ?? const Duration(milliseconds: 4000),
+        ),
+      );
   }
 
   @override
@@ -138,12 +153,20 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     );
   }
 
-  /// New list on the Lists tab; Add patients on a list. Registering a
-  /// patient comes with the registration form (step 5b).
+  /// New patient on Patients (patients-v12: "new patient is a button in
+  /// the corner"), for someone whose roles may register; New list on the
+  /// Lists tab; Add patients on a list.
   Widget? _fab(BuildContext context, {required bool extended}) {
     final l = context.l10n;
-    if (_tab != _Tab.lists || _adding) return null;
-    final (icon, label, onPressed) = _listId == null
+    if (_adding) return null;
+    if (_tab == _Tab.patients && !_mayRegister) return null;
+    final (icon, label, onPressed) = _tab == _Tab.patients
+        ? (
+            Icons.person_add_alt_1,
+            l.ptNewPatient,
+            () => unawaited(_register(ref.read(patientSearchQueryProvider))),
+          )
+        : _listId == null
         ? (Icons.add, l.ptNewList, () => unawaited(_newList()))
         : (
             Icons.person_add_alt,
@@ -222,13 +245,25 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             ),
             SliverToBoxAdapter(
               child: found.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        query.trim().isEmpty
-                            ? l.ptNoneYet
-                            : l.ptNoneFound(query.trim()),
-                      ),
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            query.trim().isEmpty
+                                ? l.ptNoneYet
+                                : l.ptNoneFound(query.trim()),
+                          ),
+                        ),
+                        // patients-v15: the search carried into the form.
+                        if (query.trim().isNotEmpty && _mayRegister)
+                          ListTile(
+                            leading: const Icon(Icons.person_add_alt_1),
+                            title: Text(l.ptRegisterQuery(query.trim())),
+                            onTap: () => unawaited(_register(query)),
+                          ),
+                      ],
                     )
                   : _patients(
                       context,
@@ -255,9 +290,11 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     final similar = similarAmong([for (final h in hits) h.patient]);
     final wide = MediaQuery.sizeOf(context).width >= tableWidth;
     Widget opened(PatientFacts p, RowLayout layout) => _Opened(
+      key: _openedKey,
       patient: p,
       layout: layout,
       all: all,
+      justRegistered: p.id == _justRegistered,
       onChart: () => _openChart(p.id),
       onAddToList: () => unawaited(_pickLists(p)),
     );
@@ -288,6 +325,56 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       unawaited(context.router.push(ChartRoute(patientId: patientId)));
     }
   }
+
+  /// Whether the person's roles let them register a patient.
+  bool get _mayRegister =>
+      ref.read(fhirStoreProvider).allows(Interaction.create, 'Patient');
+
+  /// The register form, filled from [query]; then the patient's row,
+  /// opened (patients-v15 commit and dupSame).
+  Future<void> _register(String query) async {
+    final l = context.l10n;
+    final all = await ref.read(allPatientsProvider.future);
+    if (!mounted) return;
+    final outcome = await Navigator.of(context).push(
+      MaterialPageRoute<RegisterOutcome>(
+        fullscreenDialog: true,
+        builder: (_) => RegisterScreen(
+          form: RegisterForm.fromSearch(query),
+          all: all,
+        ),
+      ),
+    );
+    if (outcome == null || !mounted) return;
+    if (outcome is NewPatient) ref.invalidate(allPatientsProvider);
+    _search.clear();
+    ref.read(patientSearchQueryProvider.notifier).update('');
+    setState(() {
+      _tab = _Tab.patients;
+      _listId = null;
+      _adding = false;
+      _openId = outcome.patientId;
+      _justRegistered = outcome is NewPatient ? outcome.patientId : null;
+    });
+    if (outcome case NewPatient(:final name, :final number)) {
+      // patients-v15 snack(): six seconds.
+      _snack(
+        l.rgRegistered(name, number),
+        duration: const Duration(seconds: 6),
+      );
+    }
+    // Scroll the opened row into view once it is drawn.
+    await ref.read(patientHitsProvider.future);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final opened = _openedKey.currentContext;
+      if (opened != null && opened.mounted) {
+        Scrollable.ensureVisible(opened, alignment: 0.1);
+      }
+    });
+  }
+
+  /// The patient opened in place, to scroll to.
+  final GlobalKey _openedKey = GlobalKey();
 
   void _people() => Navigator.of(
     context,
@@ -746,11 +833,13 @@ class _AccountButton extends ConsumerWidget {
 /// left out until the visit screens are built.
 class _Opened extends ConsumerWidget {
   const _Opened({
+    super.key,
     required this.patient,
     required this.layout,
     required this.all,
     required this.onChart,
     required this.onAddToList,
+    this.justRegistered = false,
   });
 
   final PatientFacts patient;
@@ -760,6 +849,9 @@ class _Opened extends ConsumerWidget {
   final List<PatientFacts> all;
   final VoidCallback onChart;
   final VoidCallback onAddToList;
+
+  /// Just registered: say to tell them their number.
+  final bool justRegistered;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -794,9 +886,35 @@ class _Opened extends ConsumerWidget {
       (l.ptFactLists, on.isEmpty ? l.ptNoList : on.join('\n')),
     ];
     final text = Theme.of(context).textTheme;
+    final number = p.number;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (justRegistered && number != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, part)
+                      in l.ptTellNumber('\u0000').split('\u0000').indexed) ...[
+                    if (i > 0)
+                      TextSpan(
+                        text: number,
+                        style: numberStyle(text.bodyMedium),
+                      ),
+                    TextSpan(text: part),
+                  ],
+                ],
+              ),
+              style: text.bodyMedium,
+            ),
+          ),
         LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: 16,
