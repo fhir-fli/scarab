@@ -7,8 +7,6 @@ import 'package:scarab/core/fhir/patient_facts.dart';
 /// (the-tinkering patients-v15 formPage, accepted 2026-12-13), what is
 /// wrong with them, and the records they make.
 
-/// bumblebee's alias identifier: the name of someone who cannot give one.
-const aliasSystem = 'http://fhir-fli.dev/bumblebee/alias';
 const _bb = 'http://fhir-fli.dev/bumblebee/StructureDefinition/';
 
 /// ISO/IEC 7064 MOD 37-2 over 0-9, A-Z and `*`, the check character of
@@ -55,16 +53,51 @@ const phoneticWords = [
 ];
 
 /// A temporary name for someone who cannot give one: two different
-/// words of [phoneticWords] at random, never a name in [used] (the alert:
-/// not "the same or similar names"). Null when every pair is used.
-String? newTemporaryName(Random random, Set<String> used) {
-  final free = [
-    for (final a in phoneticWords)
-      for (final b in phoneticWords)
-        if (a != b && !used.contains('$a $b')) '$a $b',
-  ];
-  return free.isEmpty ? null : free[random.nextInt(free.length)];
+/// words of [phoneticWords] at random (the alert's "first and surname"),
+/// never a name in [used] (the alert: not "the same or similar names").
+/// When all 650 pairs are used, three different words: still never one
+/// used, rather than no name at all (our extension; the alert does not
+/// say).
+String newTemporaryName(Random random, Set<String> used) {
+  List<String> free(int n) {
+    final out = <String>[];
+    void add(List<String> words) {
+      if (words.length == n) {
+        final name = words.join(' ');
+        if (!used.contains(name)) out.add(name);
+        return;
+      }
+      for (final w in phoneticWords) {
+        if (!words.contains(w)) add([...words, w]);
+      }
+    }
+
+    add(const []);
+    return out;
+  }
+
+  for (var n = 2; ; n++) {
+    final names = free(n);
+    if (names.isNotEmpty) return names[random.nextInt(names.length)];
+  }
 }
+
+/// A new record id: a random (version 4) UUID, made on the phone (bumblebee
+/// ARCHITECTURE §3 item 1), so the records of one registration can point
+/// at each other and be stored in one transaction.
+String newResourceId(Random random) {
+  final b = [for (var i = 0; i < 16; i++) random.nextInt(256)];
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+      '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+/// The oldest age taken as typed: the oldest verified person lived to 122
+/// (Jeanne Calment, 1875-1997). Above it the date or age is a typing
+/// error. Also keeps the year within FHIR's date (R4B date: year 0001 on).
+const oldestAgeYears = 130;
 
 /// Sex as asked on the form; [unknown] is an answer ("Not known").
 enum SexAnswer { female, male, other, unknown }
@@ -149,14 +182,22 @@ class RegisterForm {
     final b = DateTime(y, m, d);
     if (b.year != y || b.month != m || b.day != d) return null;
     final now = DateTime(today.year, today.month, today.day);
-    return b.isAfter(now) ? null : b;
+    if (b.isAfter(now)) return null;
+    final oldest = DateTime(
+      today.year - oldestAgeYears,
+      today.month,
+      today.day,
+    );
+    return b.isBefore(oldest) ? null : b;
   }
 
   /// The age typed, when it is a whole number above 0.
   int? get estimate {
     if (!birthDateUnknown) return null;
     final n = int.tryParse(age.trim());
-    return n == null || n <= 0 ? null : n;
+    if (n == null || n <= 0) return null;
+    final years = n * ageUnit.inDays / AgeUnit.years.inDays;
+    return years > oldestAgeYears ? null : n;
   }
 
   /// Their age in years, as far as the form says (patients-v15

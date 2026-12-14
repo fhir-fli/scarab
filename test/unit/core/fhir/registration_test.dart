@@ -48,11 +48,26 @@ void main() {
         expect(n.substring(8), checkCharacter(n.substring(0, 7)));
         expect(taken.add(n), isTrue);
       }
-      // Not a count: two numbers made one after the other are not one
-      // apart.
-      final a = int.parse(newRecordNumber(Random(2), {}).substring(0, 7));
-      final b = int.parse(newRecordNumber(Random(3), {}).substring(0, 7));
-      expect((a - b).abs(), isNot(1));
+    });
+
+    test('not a count: numbers made one after another are spread out', () {
+      final random = Random(2);
+      final taken = <String>{};
+      final made = [
+        for (var i = 0; i < 50; i++)
+          int.parse(
+            (newRecordNumber(random, taken)..also(taken.add)).substring(0, 7),
+          ),
+      ];
+      for (var i = 1; i < made.length; i++) {
+        expect((made[i] - made[i - 1]).abs(), greaterThan(9), reason: '$i');
+      }
+    });
+
+    test('a taken number is never made again', () {
+      // The number Random(5) would make first, taken: the next is another.
+      final first = newRecordNumber(Random(5), {});
+      expect(newRecordNumber(Random(5), {first}), isNot(first));
     });
   });
 
@@ -61,15 +76,19 @@ void main() {
       final random = Random(4);
       final used = <String>{};
       for (var i = 0; i < 650; i++) {
-        final name = newTemporaryName(random, used)!;
+        final name = newTemporaryName(random, used);
         final words = name.split(' ');
         expect(words, hasLength(2));
         expect(phoneticWords, containsAll(words));
         expect(words.first, isNot(words.last));
         expect(used.add(name), isTrue);
       }
-      // 26 words, 26 × 25 ordered pairs: all used now.
-      expect(newTemporaryName(random, used), isNull);
+      // 26 words, 26 × 25 ordered pairs: all used now, so three words,
+      // still never one used.
+      final third = newTemporaryName(random, used);
+      expect(third.split(' '), hasLength(3));
+      expect(third.split(' ').toSet(), hasLength(3));
+      expect(used, isNot(contains(third)));
     });
   });
 
@@ -99,6 +118,36 @@ void main() {
           today,
         ),
         [RegisterError.birthDateWrong],
+      );
+      // Older than anyone has lived is a typing error, and year 0000 is
+      // not a FHIR date.
+      for (final year in ['1026', '0000']) {
+        expect(
+          validate(
+            RegisterForm(
+              given: 'Ann',
+              day: '1',
+              month: '1',
+              year: year,
+              sex: SexAnswer.female,
+            ),
+            today,
+          ),
+          [RegisterError.birthDateWrong],
+          reason: year,
+        );
+      }
+      expect(
+        validate(
+          RegisterForm(
+            given: 'Ann',
+            birthDateUnknown: true,
+            age: '131',
+            sex: SexAnswer.female,
+          ),
+          today,
+        ),
+        [RegisterError.age],
       );
       // Tomorrow is not a date of birth.
       expect(
@@ -320,4 +369,11 @@ void main() {
       expect(r.pregnancy, isNull);
     });
   });
+}
+
+extension<T> on T {
+  T also(void Function(T) f) {
+    f(this);
+    return this;
+  }
 }

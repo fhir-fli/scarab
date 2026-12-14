@@ -485,5 +485,6 @@
   "rgRegistering": "W ap anrejistre: {name}, {facts}",
   "rgDupNew": "Lòt moun, anrejistre",
   "rgDupSame": "Menm moun, louvri",
-  "rgRegistered": "{name} anrejistre. Nimewo {number}"
+  "rgRegistered": "{name} anrejistre. Nimewo {number}",
+  "ptTellNumber": "Bay pasyan an nimewo li, {number}. Dènye karaktè a se yon kontwòl: si yo tande nimewo a mal, yo p ap jwenn li, olye yo jwenn yon lòt moun."
 }

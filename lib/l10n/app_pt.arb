@@ -485,5 +485,6 @@
   "rgRegistering": "Está a registar: {name}, {facts}",
   "rgDupNew": "Outra pessoa, guardar",
   "rgDupSame": "Mesma pessoa, abrir",
-  "rgRegistered": "{name} registado. Número {number}"
+  "rgRegistered": "{name} registado. Número {number}",
+  "ptTellNumber": "Diga ao paciente o seu número, {number}. O último carácter é de controlo: um número mal ouvido não é encontrado, em vez de encontrar outra pessoa."
 }

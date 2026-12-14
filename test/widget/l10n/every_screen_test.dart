@@ -483,12 +483,35 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _until(tester, find.byType(RegisterScreen));
   await _tap(tester, find.text(l.rgSave));
   await t.at(RegisterScreen);
+  // A date that is not one: its own error.
+  for (final (label, v) in [(l.rgDay, '30'), (l.rgMonth, '2')]) {
+    await tester.enterText(find.widgetWithText(TextField, label), v);
+  }
+  await tester.enterText(find.widgetWithText(TextField, l.rgYear), '2001');
+  await _tap(tester, find.text(l.rgSave));
+  await _until(tester, find.text(l.rgErrDobWrong));
+  await t.at(RegisterScreen);
   // From the top down, as the tour's taps scroll down only.
+  await tester.drag(
+    find
+        .descendant(
+          of: find.byType(RegisterScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+    const Offset(0, 3000),
+  );
+  await tester.pumpAndSettle();
   await _tap(tester, find.text(l.rgNoName));
   await _tap(tester, find.text(l.rgDobUnknown));
-  await tester.enterText(find.widgetWithText(TextField, l.rgAge), '9');
+  await tester.enterText(find.widgetWithText(TextField, l.rgAge), '30');
   await tester.pump();
   await _tap(tester, find.text(l.rgFemale));
+  await _until(tester, find.text(l.rgPregnant));
+  await t.at(RegisterScreen);
+  await _tap(tester, find.text(l.rgMale));
+  await _tap(tester, find.text(l.rgRecordPregnancy));
+  await _until(tester, find.text(l.rgPregnant));
   await t.at(RegisterScreen);
   await _tap(tester, find.byTooltip(l.rgClose));
   await _until(tester, find.byType(RegisterScreen), gone: true);

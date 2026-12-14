@@ -204,6 +204,19 @@ class FhirStore {
     return _device.create(resource);
   }
 
+  /// Stores new [records], each with its own id, all in one transaction:
+  /// every one or none (a patient is never left half registered). Each is
+  /// checked first; false when the store already holds one of the ids.
+  Future<bool> createAll(List<Resource> records) async {
+    for (final r in records) {
+      if (r.id?.valueString == null) {
+        throw ArgumentError.value(r, 'records', 'has no id');
+      }
+      _check(Interaction.create, _typeOf(r), r.id?.valueString);
+    }
+    return _device.addAllUnlessHeld(records);
+  }
+
   /// Stores [resource] as the next version of the record with its id. See
   /// [DeviceStore.update].
   Future<Resource> update(Resource resource) async {

@@ -485,5 +485,6 @@
   "rgRegistering": "Stai registrando: {name}, {facts}",
   "rgDupNew": "Persona diversa, salva",
   "rgDupSame": "Stessa persona, apri",
-  "rgRegistered": "{name} registrato. Numero {number}"
+  "rgRegistered": "{name} registrato. Numero {number}",
+  "ptTellNumber": "Comunica al paziente il suo numero, {number}. L’ultimo carattere è di controllo: un numero capito male non viene trovato, invece di trovare un’altra persona."
 }

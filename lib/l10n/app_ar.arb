@@ -485,5 +485,6 @@
   "rgRegistering": "أنت تسجّل: {name}، {facts}",
   "rgDupNew": "شخص آخر، احفظ",
   "rgDupSame": "الشخص نفسه، افتح",
-  "rgRegistered": "سُجّل {name}. الرقم {number}"
+  "rgRegistered": "سُجّل {name}. الرقم {number}",
+  "ptTellNumber": "أخبر المريض برقمه، {number}. الحرف الأخير للتحقق: الرقم المسموع خطأً لا يُعثر عليه، بدل أن يُعثر على شخص آخر."
 }

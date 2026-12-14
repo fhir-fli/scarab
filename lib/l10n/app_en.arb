@@ -1691,5 +1691,14 @@
         "type": "String"
       }
     }
+  },
+  "ptTellNumber": "Tell the patient their number, {number}. The last character is a check: a misheard number is not found, instead of finding someone else.",
+  "@ptTellNumber": {
+    "description": "In a just-registered patient's opened row; number is their record number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
   }
 }

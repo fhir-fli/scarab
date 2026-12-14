@@ -460,8 +460,8 @@
   "rgAgeIs": "Âge : {age}",
   "rgDobUnknown": "Date de naissance inconnue : saisir un âge",
   "rgSex": "Sexe",
-  "rgFemale": "Femme",
-  "rgMale": "Homme",
+  "rgFemale": "Féminin",
+  "rgMale": "Masculin",
   "rgOther": "Autre",
   "rgNotKnown": "Inconnu",
   "rgPregnant": "Enceinte ?",
@@ -485,5 +485,6 @@
   "rgRegistering": "Vous inscrivez : {name}, {facts}",
   "rgDupNew": "Autre personne, enregistrer",
   "rgDupSame": "Même personne, ouvrir",
-  "rgRegistered": "{name} inscrit. Numéro {number}"
+  "rgRegistered": "{name} inscrit. Numéro {number}",
+  "ptTellNumber": "Donnez au patient son numéro, {number}. Le dernier caractère est un contrôle : un numéro mal entendu n’est pas trouvé, au lieu de trouver quelqu’un d’autre."
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -157,15 +158,42 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     RegisterError.sex => l.rgErrSex,
   };
 
+  /// Where each error is shown: scrolled to when it is the first.
+  final Map<RegisterError, GlobalKey> _where = {
+    RegisterError.name: GlobalKey(),
+    RegisterError.birthDateMissing: GlobalKey(),
+    RegisterError.age: GlobalKey(),
+    RegisterError.sex: GlobalKey(),
+  };
+
+  /// The two date errors share Day's place and cursor (patients-v15: the
+  /// date error focuses Day).
+  RegisterError _home(RegisterError e) =>
+      e == RegisterError.birthDateWrong ? RegisterError.birthDateMissing : e;
+
   Future<void> _save() async {
     if (_saving) return;
     final today = _today;
     final errors = validate(_f, today);
     if (errors.isNotEmpty) {
       setState(() => _errors = errors);
-      _focus[errors.first]!.requestFocus();
+      final first = _home(errors.first);
+      _focus[first]!.requestFocus();
+      final at = _where[first]!.currentContext;
+      if (at != null && at.mounted) {
+        await Scrollable.ensureVisible(at, alignment: 0.2);
+      }
       return;
     }
+    setState(() => _saving = true);
+    try {
+      await _checkThenCommit(today);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _checkThenCommit(DateTime today) async {
     // The same-person check (patients-v15 save): someone not temporary
     // whose name is similar.
     final preview = PatientFacts.of(
@@ -201,8 +229,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     await _commit(preview);
   }
 
+  /// Stores the patient and what goes with them in one transaction: all
+  /// of them or none, so a failure never leaves half a registration that
+  /// a second Save would duplicate.
   Future<void> _commit(PatientFacts preview) async {
-    setState(() => _saving = true);
     final number = newRecordNumber(_random, {
       for (final x in widget.all) ?x.number,
     });
@@ -213,13 +243,18 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       now: _today,
       recordsPregnancy: _recordsPregnancy,
     );
+    final id = newResourceId(_random);
+    final carer = records.caregiver;
+    final pregnancy = records.pregnancy;
+    final all = <Resource>[
+      records.patient.copyWith(id: FhirString(id)),
+      if (carer != null)
+        carer(id).copyWith(id: FhirString(newResourceId(_random))),
+      if (pregnancy != null)
+        pregnancy(id).copyWith(id: FhirString(newResourceId(_random))),
+    ];
     try {
-      final stored = await _store.create(records.patient);
-      final id = stored.id!.valueString!;
-      final carer = records.caregiver;
-      if (carer != null) await _store.create(carer(id));
-      final pregnancy = records.pregnancy;
-      if (pregnancy != null) await _store.create(pregnancy(id));
+      await _store.createAll(all);
       if (!mounted) return;
       Navigator.pop(
         context,
@@ -227,7 +262,6 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       );
     } on Exception catch (e) {
       if (!mounted) return;
-      setState(() => _saving = false);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.errorDetail('$e'))));
@@ -237,8 +271,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
   void _noName(bool on) => _set(() {
     _f.temporaryName = on
         ? newTemporaryName(_random, {
-            for (final x in widget.all)
+            for (final x in widget.all) ...[
+              ...x.aliases,
               if (x.temporary) ?x.name,
+            ],
           })
         : null;
   }, const [RegisterError.name]);
@@ -262,6 +298,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       TextInputType? keyboard,
       bool words = false,
       bool showError = true,
+      bool marked = false,
     }) {
       final box = TextField(
         controller: c,
@@ -280,43 +317,50 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           border: const OutlineInputBorder(),
           labelText: label,
           helperText: help,
-          errorText: error != null && _has(error)
-              ? (showError ? _errorText(l, error) : '')
+          errorMaxLines: 3,
+          helperMaxLines: 3,
+          errorText: marked || (error != null && _has(error))
+              ? (showError && error != null ? _errorText(l, error) : '')
               : null,
         ),
       );
       return width == null ? box : SizedBox(width: width, child: box);
     }
 
-    Widget group(String legend, List<Widget> children, {String? error}) =>
-        Padding(
-          padding: const EdgeInsets.only(top: _gap),
-          child: Semantics(
-            container: true,
-            label: legend,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  legend,
-                  style: text.titleMedium?.copyWith(
-                    color: error == null ? null : scheme.error,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...children,
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      error,
-                      style: text.bodySmall?.copyWith(color: scheme.error),
-                    ),
-                  ),
-              ],
+    Widget group(
+      String legend,
+      List<Widget> children, {
+      String? error,
+      Key? key,
+    }) => Padding(
+      key: key,
+      padding: const EdgeInsets.only(top: _gap),
+      child: Semantics(
+        container: true,
+        label: legend,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              legend,
+              style: text.titleMedium?.copyWith(
+                color: error == null ? null : scheme.error,
+              ),
             ),
-          ),
-        );
+            const SizedBox(height: 8),
+            ...children,
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  error,
+                  style: text.bodySmall?.copyWith(color: scheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
 
     Widget choice<T extends Object>(
       List<(T, String)> options,
@@ -392,6 +436,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 224),
+                key: _where[RegisterError.name],
                 child: IntrinsicWidth(
                   child: field(
                     _given,
@@ -420,103 +465,119 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         padding: const EdgeInsets.only(top: 12),
         child: field(_aka, l.rgAka, help: l.rgOptional),
       ),
-      group(l.rgDob, error: _f.birthDateUnknown ? null : dobError, [
-        if (_f.birthDateUnknown)
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              field(
-                _age,
-                l.rgAge,
-                error: RegisterError.age,
-                width: _shortField,
-                numeric: true,
-                maxLength: 3,
-                showError: false,
-              ),
-              choice(
-                [(AgeUnit.years, l.rgYears), (AgeUnit.months, l.rgMonths)],
-                _f.ageUnit,
-                (u) => _set(() => _f.ageUnit = u),
-              ),
-            ],
-          )
-        else
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              field(
-                _day,
-                l.rgDay,
-                error: RegisterError.birthDateMissing,
-                width: _shortField,
-                numeric: true,
-                maxLength: 2,
-                showError: false,
-              ),
-              field(
-                _month,
-                l.rgMonth,
-                width: _shortField,
-                numeric: true,
-                maxLength: 2,
-              ),
-              field(
-                _year,
-                l.rgYear,
-                width: _yearField,
-                numeric: true,
-                maxLength: 4,
-              ),
-            ],
-          ),
-        if (_f.birthDateUnknown && _has(RegisterError.age))
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              l.rgErrAge,
-              style: text.bodySmall?.copyWith(color: scheme.error),
+      group(
+        l.rgDob,
+        key: _where[RegisterError.birthDateMissing],
+        error: _f.birthDateUnknown ? null : dobError,
+        [
+          if (_f.birthDateUnknown)
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                KeyedSubtree(
+                  key: _where[RegisterError.age],
+                  child: field(
+                    _age,
+                    l.rgAge,
+                    error: RegisterError.age,
+                    width: _shortField,
+                    numeric: true,
+                    maxLength: 3,
+                    showError: false,
+                  ),
+                ),
+                choice(
+                  [(AgeUnit.years, l.rgYears), (AgeUnit.months, l.rgMonths)],
+                  _f.ageUnit,
+                  (u) => _set(() => _f.ageUnit = u),
+                ),
+              ],
+            )
+          else
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                field(
+                  _day,
+                  l.rgDay,
+                  error: RegisterError.birthDateMissing,
+                  width: _shortField,
+                  numeric: true,
+                  maxLength: 2,
+                  showError: false,
+                  marked: dobError != null,
+                ),
+                field(
+                  _month,
+                  l.rgMonth,
+                  width: _shortField,
+                  numeric: true,
+                  maxLength: 2,
+                  marked: dobError != null,
+                ),
+                field(
+                  _year,
+                  l.rgYear,
+                  width: _yearField,
+                  numeric: true,
+                  maxLength: 4,
+                  marked: dobError != null,
+                ),
+              ],
             ),
-          ),
-        if (ageNow != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8, left: 16),
-            child: Text(
-              l.rgAgeIs(ageWords(l, ageNow)),
-              style: text.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+          if (_f.birthDateUnknown && _has(RegisterError.age))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                l.rgErrAge,
+                style: text.bodySmall?.copyWith(color: scheme.error),
               ),
             ),
+          if (ageNow != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8, start: 16),
+              child: Text(
+                l.rgAgeIs(ageWords(l, ageNow)),
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          check(
+            l.rgDobUnknown,
+            _f.birthDateUnknown,
+            (v) => _set(() => _f.birthDateUnknown = v, const [
+              RegisterError.birthDateMissing,
+              RegisterError.birthDateWrong,
+              RegisterError.age,
+            ]),
           ),
-        check(
-          l.rgDobUnknown,
-          _f.birthDateUnknown,
-          (v) => _set(() => _f.birthDateUnknown = v, const [
-            RegisterError.birthDateMissing,
-            RegisterError.birthDateWrong,
-            RegisterError.age,
-          ]),
-        ),
-      ]),
-      group(l.rgSex, error: err(RegisterError.sex), [
-        choice(
-          [
-            (SexAnswer.female, l.rgFemale),
-            (SexAnswer.male, l.rgMale),
-            (SexAnswer.other, l.rgOther),
-            (SexAnswer.unknown, l.rgNotKnown),
-          ],
-          _f.sex,
-          (s) => _set(() {
-            _f.sex = s;
-            if (s == SexAnswer.female) _f.askPregnancyAnyway = false;
-          }, const [RegisterError.sex]),
-          focus: _focus[RegisterError.sex],
-        ),
-      ]),
+        ],
+      ),
+      group(
+        l.rgSex,
+        key: _where[RegisterError.sex],
+        error: err(RegisterError.sex),
+        [
+          choice(
+            [
+              (SexAnswer.female, l.rgFemale),
+              (SexAnswer.male, l.rgMale),
+              (SexAnswer.other, l.rgOther),
+              (SexAnswer.unknown, l.rgNotKnown),
+            ],
+            _f.sex,
+            (s) => _set(() {
+              _f.sex = s;
+              if (s == SexAnswer.female) _f.askPregnancyAnyway = false;
+            }, const [RegisterError.sex]),
+            focus: _focus[RegisterError.sex],
+          ),
+        ],
+      ),
       if (askPregnancy)
         group(l.rgPregnant, [
           choice(
@@ -584,32 +645,37 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       const SizedBox(height: 32),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: l.rgClose,
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(l.rgTitle),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: FilledButton(
-              onPressed: _saving ? null : () => unawaited(_save()),
-              child: Text(l.rgSave),
-            ),
+    // Not closed while saving: the result is what the Patients screen
+    // needs to show the new patient and their number.
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: l.rgClose,
+            icon: const Icon(Icons.close),
+            onPressed: _saving ? null : () => Navigator.pop(context),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: formMaxWidth),
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: form,
+          title: Text(l.rgTitle),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton(
+                onPressed: _saving ? null : () => unawaited(_save()),
+                child: Text(l.rgSave),
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: formMaxWidth),
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: form,
+              ),
             ),
           ),
         ),

@@ -13,6 +13,9 @@ const mrnSystem = 'http://fhir-fli.dev/bumblebee/mrn';
 /// (the-tinkering patients-v15, EST_SLACK).
 const estimateSlackYears = 5;
 
+/// bumblebee's alias identifier: the name of someone who cannot give one.
+const aliasSystem = 'http://fhir-fli.dev/bumblebee/alias';
+
 /// The units an age is shown in.
 enum AgeUnit {
   years(365.25),
@@ -81,6 +84,7 @@ class PatientFacts {
     this.number,
     this.caregivers = const [],
     this.twin = false,
+    this.aliases = const [],
   });
 
   /// The facts of [p]; [caregivers] are the people recorded as with
@@ -134,6 +138,10 @@ class PatientFacts {
         for (final c in caregivers)
           ?c.name?.map(_nameText).nonNulls.firstOrNull,
       ],
+      aliases: [
+        for (final i in p.identifier ?? <Identifier>[])
+          if (i.system?.valueString == aliasSystem) ?i.value?.valueString,
+      ],
       twin: switch (p.multipleBirthX) {
         FhirBoolean(:final valueBoolean) => valueBoolean ?? false,
         FhirInteger(:final valueInt) => (valueInt ?? 0) > 1,
@@ -166,6 +174,10 @@ class PatientFacts {
 
   /// One of twins, triplets or more.
   final bool twin;
+
+  /// Temporary names ever given (bumblebee alias identifiers), kept after
+  /// the real name is known: never given again.
+  final List<String> aliases;
 
   /// The whole date of birth, or null when it is partial or missing.
   DateTime? get wholeBirthDate {

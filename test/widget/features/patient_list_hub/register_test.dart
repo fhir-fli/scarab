@@ -40,6 +40,7 @@ typedef _Stores = ({FhirStore screen, FhirStore all});
 Future<_Stores> _pump(
   WidgetTester tester, {
   Set<ScarabRole> roles = const {ScarabRole.clinician},
+  Access? access,
   Size size = const Size(390, 844),
 }) async {
   late FhirStore store;
@@ -49,7 +50,10 @@ Future<_Stores> _pump(
     for (final r in _demo()) {
       await device.create(r);
     }
-    store = await memoryStore(device: device, access: Access.of(roles));
+    store = await memoryStore(
+      device: device,
+      access: access ?? Access.of(roles),
+    );
     all = await memoryStore(device: device);
   });
   tester.view
@@ -102,6 +106,14 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 Future<void> _enter(WidgetTester tester, String label, String text) async {
   final f = find.widgetWithText(TextField, label);
+  // The form is a lazy list: build what is below first.
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      f,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.ensureVisible(f);
   await tester.enterText(f, text);
   await tester.pump();
@@ -193,6 +205,14 @@ void main() {
       find.text(_en.rgRegistered('Rose Dorvil', facts.number!)),
       findsOneWidget,
     );
+    // Her row says to tell her the number.
+    expect(
+      find.textContaining(
+        'Tell the patient their number, ${facts.number}',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
     // The search is cleared and her row is open.
     expect(find.text(_en.ptOnPhone(11), skipOffstage: false), findsOneWidget);
     expect(find.text(_en.ptAddToList), findsOneWidget);
@@ -203,6 +223,74 @@ void main() {
     )).single;
     expect(pregnancy.subject!.reference!.valueString, 'Patient/${rose.id}');
     expect(pregnancy.code.coding!.single.code!.valueString, '82810-3');
+  });
+
+  testWidgets('registration: a woman of 30 is not asked about pregnancy', (
+    tester,
+  ) async {
+    final store = (await _pump(tester, roles: {ScarabRole.registration})).all;
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Ana');
+    await _fillAdult(tester);
+    expect(find.text(_en.rgPregnant), findsNothing);
+    await _tap(tester, find.text(_en.rgSave));
+    expect(await _all<Patient>(tester, store, 'Patient'), hasLength(11));
+    expect(await _all<Observation>(tester, store, 'Observation'), isEmpty);
+  });
+
+  testWidgets('a save refused part way stores nothing, so Save again '
+      'makes no second patient', (tester) async {
+    // May register patients but not caregivers.
+    final store = (await _pump(
+      tester,
+      access: Access(['user/Patient.crus', 'user/List.cruds']),
+    )).all;
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Mia');
+    await _enter(tester, _en.rgDay, '1');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2020');
+    await _tap(tester, find.text(_en.rgFemale));
+    await _enter(tester, _en.rgCaregiver, 'Lucie Toussaint');
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(await _all<Patient>(tester, store, 'Patient'), hasLength(10));
+    await _tap(tester, find.text(_en.rgSave));
+    expect(await _all<Patient>(tester, store, 'Patient'), hasLength(10));
+  });
+
+  testWidgets('Save brings the first wrong answer into view', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(360, 640));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgPhone, '3712');
+    await _tap(tester, find.text(_en.rgSave));
+    expect(
+      find.widgetWithText(TextField, _en.rgGiven).hitTestable(),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a wrong date marks Day, Month and Year and puts the cursor '
+      'in Day', (tester) async {
+    await _pump(tester);
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Ana');
+    await _enter(tester, _en.rgDay, '30');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2001');
+    await _tap(tester, find.text(_en.rgFemale));
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrDobWrong), findsOneWidget);
+    for (final label in [_en.rgDay, _en.rgMonth, _en.rgYear]) {
+      final f = tester.widget<TextField>(find.widgetWithText(TextField, label));
+      expect(f.decoration!.errorText, isNotNull, reason: label);
+    }
+    final day = tester.widget<TextField>(
+      find.widgetWithText(TextField, _en.rgDay),
+    );
+    expect(day.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets("registration: no pregnancy question; a child's caregiver "

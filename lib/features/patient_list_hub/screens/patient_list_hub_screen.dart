@@ -67,13 +67,25 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
 
   DateTime get _today => ref.read(clockProvider)();
 
-  void _toggle(PatientFacts p) =>
-      setState(() => _openId = _openId == p.id ? null : p.id);
+  void _toggle(PatientFacts p) => setState(() {
+    _openId = _openId == p.id ? null : p.id;
+    // patients-v15 openPatient: the note stays only on the new patient.
+    if (_justRegistered != _openId) _justRegistered = null;
+  });
 
-  void _snack(String text) {
+  /// The patient just registered: their opened row says to tell them
+  /// their number (patients-v15 justReg).
+  String? _justRegistered;
+
+  void _snack(String text, {Duration? duration}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: duration ?? const Duration(milliseconds: 4000),
+        ),
+      );
   }
 
   @override
@@ -282,6 +294,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       patient: p,
       layout: layout,
       all: all,
+      justRegistered: p.id == _justRegistered,
       onChart: () => _openChart(p.id),
       onAddToList: () => unawaited(_pickLists(p)),
     );
@@ -341,9 +354,14 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       _listId = null;
       _adding = false;
       _openId = outcome.patientId;
+      _justRegistered = outcome is NewPatient ? outcome.patientId : null;
     });
     if (outcome case NewPatient(:final name, :final number)) {
-      _snack(l.rgRegistered(name, number));
+      // patients-v15 snack(): six seconds.
+      _snack(
+        l.rgRegistered(name, number),
+        duration: const Duration(seconds: 6),
+      );
     }
     // Scroll the opened row into view once it is drawn.
     await ref.read(patientHitsProvider.future);
@@ -821,6 +839,7 @@ class _Opened extends ConsumerWidget {
     required this.all,
     required this.onChart,
     required this.onAddToList,
+    this.justRegistered = false,
   });
 
   final PatientFacts patient;
@@ -830,6 +849,9 @@ class _Opened extends ConsumerWidget {
   final List<PatientFacts> all;
   final VoidCallback onChart;
   final VoidCallback onAddToList;
+
+  /// Just registered: say to tell them their number.
+  final bool justRegistered;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -864,9 +886,35 @@ class _Opened extends ConsumerWidget {
       (l.ptFactLists, on.isEmpty ? l.ptNoList : on.join('\n')),
     ];
     final text = Theme.of(context).textTheme;
+    final number = p.number;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (justRegistered && number != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, part)
+                      in l.ptTellNumber('\u0000').split('\u0000').indexed) ...[
+                    if (i > 0)
+                      TextSpan(
+                        text: number,
+                        style: numberStyle(text.bodyMedium),
+                      ),
+                    TextSpan(text: part),
+                  ],
+                ],
+              ),
+              style: text.bodyMedium,
+            ),
+          ),
         LayoutBuilder(
           builder: (context, box) => Wrap(
             spacing: 16,
