@@ -12,6 +12,7 @@ import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 /// The real blocklist shipped with the app.
 PinRules realPinRules() => PinRules.fromAsset(
@@ -206,6 +207,7 @@ class SessionRig {
     bool biometricsAllowed = true,
   }) {
     final c = ProviderContainer(
+      retry: retryUnlessRefused,
       overrides: overrides(
         pinWrap: pinWrap,
         biometricsAllowed: biometricsAllowed,

@@ -1,7 +1,15 @@
-import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
+import 'dart:io';
 
-/// The device's FHIR record: every read and write scarab makes.
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
+import 'package:scarab/core/security/access.dart';
+
+export 'package:scarab/core/security/access.dart' show AccessRefused;
+
+/// The device's FHIR record, as the app itself uses it: the sign-in log,
+/// the people on the phone, the demo patient. Only the session and the
+/// opener hold one; screens get a [FhirStore], which checks each call
+/// against the person signed in.
 ///
 /// The store on the device is the record (bumblebee ARCHITECTURE §1: "the
 /// device is a complete system"; §2: the local store is `fhir_r4_db` with
@@ -13,16 +21,35 @@ import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 /// The store is fhirant's own (`FhirAntDb`), so its schema, search index and
 /// history are the ones the fhirant server runs on, and the server can be
 /// switched on over the same file.
-class FhirStore {
-  FhirStore(this.db);
+class DeviceStore {
+  DeviceStore(FhirAntDb db) : _db = db;
 
-  final FhirAntDb db;
+  /// Opens the encrypted store [file] under [passphrase]: SQLCipher through
+  /// sqlite3mc, opened by fhirant_db's `openStoreFile`, the one place a
+  /// store's cipher, journal and sync level are set, with SQLite on its own
+  /// isolate. A wrong passphrase fails here.
+  static Future<DeviceStore> openFile(File file, String passphrase) async {
+    final db = FhirAntDb(openStoreFile(file, passphrase));
+    try {
+      // The first statement reads the file: a wrong key fails here.
+      await db.initialize();
+    } catch (_) {
+      await db.close();
+      rethrow;
+    }
+    return DeviceStore(db);
+  }
+
+  /// Private, so nothing outside this file reaches the database around the
+  /// checks in [FhirStore] (ACCESS-ROLES "Enforced": "A test fails if any
+  /// file outside it reaches the database").
+  final FhirAntDb _db;
 
   /// The resource of [resourceType] with [id], or null when there is none.
   Future<Resource?> read({
     required String resourceType,
     required String id,
-  }) => db.getResource(_type(resourceType), id);
+  }) => _db.getResource(_type(resourceType), id);
 
   /// The resources of [resourceType] matching [parameters].
   ///
@@ -34,7 +61,7 @@ class FhirStore {
     Map<String, List<String>> parameters = const {},
     List<String>? sort,
     int? count,
-  }) => db.search(
+  }) => _db.search(
     resourceType: _type(resourceType),
     searchParameters: parameters,
     sort: sort,
@@ -47,7 +74,7 @@ class FhirStore {
   /// random UUID that never changes, so there is no temporary id to rewrite
   /// at sync (bumblebee ARCHITECTURE §3 item 1, ADR-004). The store assigns the
   /// version and `meta.lastUpdated`.
-  Future<Resource> create(Resource resource) => db.saveResource(resource);
+  Future<Resource> create(Resource resource) => _db.saveResource(resource);
 
   /// Stores [resource] as the next version of the record with its id.
   ///
@@ -59,7 +86,7 @@ class FhirStore {
     if (resource.id?.valueString == null) {
       throw ArgumentError.value(resource, 'resource', 'has no id to update');
     }
-    return db.saveResource(resource);
+    return _db.saveResource(resource);
   }
 
   /// Deletes the record; its versions stay in history. False when there was
@@ -69,7 +96,7 @@ class FhirStore {
     required String id,
   }) {
     _refuseAudit(resourceType);
-    return db.deleteResource(_type(resourceType), id);
+    return _db.deleteResource(_type(resourceType), id);
   }
 
   static void _refuseAudit(String resourceType) {
@@ -82,4 +109,139 @@ class FhirStore {
   static R4ResourceType _type(String name) =>
       R4ResourceType.fromString(name) ??
       (throw ArgumentError.value(name, 'resourceType', 'not an R4 type'));
+
+  /// Stores [records] under their own ids, all in one transaction, unless
+  /// the store already holds any of them. False when it held one.
+  Future<bool> addAllUnlessHeld(List<Resource> records) async {
+    if ((await _db.heldKeys(records)).isNotEmpty) return false;
+    await _db.saveResourceList(records);
+    return true;
+  }
+
+  /// Closes the database. Nothing can be read or written after.
+  Future<void> close() => _db.close();
+}
+
+/// The record as the person signed in sees it: every read and write a
+/// screen makes, checked against [access] (ACCESS-ROLES.md, "Enforced").
+///
+/// Each call is checked before it reaches the store, and every resource it
+/// returns is checked too, since a search can bring back other types
+/// (`_include`, `_revinclude`). A refused call throws [AccessRefused]; a
+/// refused resource in a search result is left out. Either way [onRefused]
+/// is told, so the refusal is logged: IHE BALP, "Authorization failures
+/// should follow FHIR core Access Denied", and a failure entry "may follow
+/// this pattern, but would not be a successful outcome" (`ihe.iti.balp`,
+/// StructureDefinition-IHE.BasicAudit.PatientRead.json, read 2026-12-13).
+class FhirStore {
+  FhirStore({
+    required this._device,
+    required this.access,
+    required this.onRefused,
+  });
+
+  final DeviceStore _device;
+
+  /// What the person signed in may do. Set only where the store is made,
+  /// by the session: a screen never holds the unchecked store to make
+  /// another (`store_boundary_test`).
+  final Access access;
+
+  /// Told of each refusal, before the call fails or the resource is left
+  /// out.
+  final void Function(AccessRefused refusal) onRefused;
+
+  /// The resource of [resourceType] with [id], or null when there is none.
+  Future<Resource?> read({
+    required String resourceType,
+    required String id,
+  }) async {
+    _check(Interaction.read, resourceType, id);
+    final found = await _device.read(resourceType: resourceType, id: id);
+    if (found != null) _check(Interaction.read, _typeOf(found), id);
+    return found;
+  }
+
+  /// The resources of [resourceType] matching [parameters], less any the
+  /// person may not see.
+  ///
+  /// [parameters] are FHIR search parameters as a client would send them,
+  /// name to values (R4B search.html): repeated names AND, a comma inside a
+  /// value ORs. [sort] takes `_sort` keys (`-date`); [count] is `_count`.
+  Future<List<Resource>> search({
+    required String resourceType,
+    Map<String, List<String>> parameters = const {},
+    List<String>? sort,
+    int? count,
+  }) async {
+    _check(Interaction.search, resourceType, null, parameters);
+    final found = await _device.search(
+      resourceType: resourceType,
+      parameters: parameters,
+      sort: sort,
+      count: count,
+    );
+    final shown = <Resource>[];
+    for (final r in found) {
+      if (access.allows(Interaction.search, _typeOf(r))) {
+        shown.add(r);
+      } else {
+        onRefused(
+          AccessRefused(Interaction.search, _typeOf(r), id: r.id?.valueString),
+        );
+      }
+    }
+    return shown;
+  }
+
+  // Each call is async, so a refusal is a failed future, never a throw
+  // before the future exists.
+
+  /// Stores [resource] as a new record and returns it as stored. See
+  /// [DeviceStore.create].
+  Future<Resource> create(Resource resource) async {
+    _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
+    return _device.create(resource);
+  }
+
+  /// Stores [resource] as the next version of the record with its id. See
+  /// [DeviceStore.update].
+  Future<Resource> update(Resource resource) async {
+    _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
+    return _device.update(resource);
+  }
+
+  /// Deletes the record; its versions stay in history. False when there was
+  /// nothing to delete.
+  Future<bool> delete({
+    required String resourceType,
+    required String id,
+  }) async {
+    _check(Interaction.delete, resourceType, id);
+    return _device.delete(resourceType: resourceType, id: id);
+  }
+
+  /// Whether the person may [interaction] on [resourceType]: for a
+  /// caller that logs what is asked before asking (the patient search).
+  bool allows(Interaction interaction, String resourceType) =>
+      access.allows(interaction, resourceType);
+
+  void _check(
+    Interaction interaction,
+    String resourceType,
+    String? id, [
+    Map<String, List<String>>? parameters,
+  ]) {
+    if (access.allows(interaction, resourceType)) return;
+    final refusal = AccessRefused(
+      interaction,
+      resourceType,
+      id: id,
+      parameters: parameters,
+    );
+    onRefused(refusal);
+    throw refusal;
+  }
+
+  static String _typeOf(Resource r) => r.resourceType.toString();
 }

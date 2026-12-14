@@ -3,27 +3,50 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/roles.dart';
 
-/// A real store in memory, the same `FhirAntDb` the app opens on the device,
-/// holding [seed]. Closed in tearDown.
+/// A real store in memory, the same `FhirAntDb` the app opens on the
+/// device, with no checks: what the session itself writes through. Closed
+/// in tearDown.
+Future<DeviceStore> memoryDevice() async {
+  final db = FhirAntDb(NativeDatabase.memory());
+  await db.initialize();
+  final device = DeviceStore(db);
+  addTearDown(device.close);
+  return device;
+}
+
+/// A clinician's access: what most screen tests run as.
+final clinicianAccess = Access.of({ScarabRole.clinician});
+
+/// A real store in memory holding [seed], checked as [access] (a clinician
+/// unless given). Each refusal is added to [refusals] when given.
 ///
 /// Tests run against the store itself rather than a mock of it, so a search
 /// parameter the store does not index, or a reference written in a form it
 /// does not match, fails here instead of on a phone.
-Future<FhirStore> memoryStore({List<Resource> seed = const []}) async {
-  final db = FhirAntDb(NativeDatabase.memory());
-  await db.initialize();
-  addTearDown(db.close);
-  final store = FhirStore(db);
+Future<FhirStore> memoryStore({
+  List<Resource> seed = const [],
+  Access? access,
+  List<AccessRefused>? refusals,
+  DeviceStore? device,
+}) async {
+  final d = device ?? await memoryDevice();
   for (final resource in seed) {
-    await store.create(resource);
+    await d.create(resource);
   }
-  return store;
+  return FhirStore(
+    device: d,
+    access: access ?? clinicianAccess,
+    onRefused: refusals?.add ?? (_) {},
+  );
 }
 
 /// A store that counts its reads, for tests of caching.
 class CountingStore extends FhirStore {
-  CountingStore(super.db);
+  CountingStore({required super.device})
+    : super(access: clinicianAccess, onRefused: (_) {});
 
   final List<String> reads = [];
 
@@ -40,7 +63,8 @@ class CountingStore extends FhirStore {
 /// A store whose every call fails, as a store that cannot be opened or
 /// read does.
 class FailingStore extends FhirStore {
-  FailingStore(super.db);
+  FailingStore({required super.device})
+    : super(access: clinicianAccess, onRefused: (_) {});
 
   @override
   Future<Resource?> read({

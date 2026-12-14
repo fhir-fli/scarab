@@ -20,3 +20,14 @@ final currentPractitionerIdProvider = Provider<String>((ref) {
   if (session is SessionUnlocked) return session.account.practitionerId;
   throw StateError('Nobody is signed in');
 });
+
+/// When a provider that failed is tried again: never after a refusal.
+///
+/// Riverpod tries a failed provider again, up to 10 times
+/// (`ProviderContainer.defaultRetry`, riverpod 3.5.0). A refusal is the
+/// same each time, and each try would write another refusal to the log,
+/// so a refusal is final; anything else is tried again as before.
+Duration? retryUnlessRefused(int retryCount, Object error) =>
+    error is AccessRefused
+    ? null
+    : ProviderContainer.defaultRetry(retryCount, error);

@@ -4,8 +4,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/key_vault.dart';
@@ -22,7 +24,7 @@ export 'package:scarab/core/security/session_message.dart';
 
 /// Opens the device's store under a passphrase, and destroys it.
 abstract interface class StoreOpener {
-  Future<FhirStore> open(String passphrase);
+  Future<DeviceStore> open(String passphrase);
 
   /// Deletes the store's files. Used only when making the first account
   /// fails part-way, before any record exists.
@@ -165,7 +167,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         method: _methodOf(account),
       );
     } catch (_) {
-      await store.db.close();
+      await store.close();
       await _opener.destroy();
       rethrow;
     }
@@ -503,7 +505,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         );
       } else {
         final r = state as SessionRecovering;
-        await r.store.create(
+        await r._device.create(
           RecoveryAudit.changed(
             at: _now(),
             person: AuditPerson.of(changed),
@@ -567,9 +569,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// session opened since. A step that waited on a file or the vault sets
   /// the state only then, so a lock in between is not undone.
   bool _stillOpen(SessionState current) => switch ((state, current)) {
-    (SessionUnlocked(store: final a), SessionUnlocked(store: final b)) =>
+    (SessionUnlocked(_device: final a), SessionUnlocked(_device: final b)) =>
       identical(a, b),
-    (SessionRecovering(store: final a), SessionRecovering(store: final b)) =>
+    (
+      SessionRecovering(_device: final a),
+      SessionRecovering(_device: final b),
+    ) =>
       identical(a, b),
     _ => false,
   };
@@ -589,11 +594,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void>? _lockUnderWay;
 
   Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
-    final FhirStore store;
+    final DeviceStore store;
     final Uint8List storeKey;
     switch (state) {
-      case SessionUnlocked(store: final s, storeKey: final k):
-      case SessionRecovering(store: final s, storeKey: final k):
+      case SessionUnlocked(_device: final s, storeKey: final k):
+      case SessionRecovering(_device: final s, storeKey: final k):
         store = s;
         storeKey = k;
       default:
@@ -625,10 +630,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
     _locking = false;
-    await store.db.close();
+    await store.close();
   }
 
-  Future<FhirStore> _open(List<int> storeKey) =>
+  Future<DeviceStore> _open(List<int> storeKey) =>
       _opener.open(_passphrase(storeKey));
 
   /// The person has written the recovery code down; it is not shown again.
@@ -688,7 +693,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void> _replaceRecoveryCode(SessionUnlocked current) async {
     final (code, recovery) = await _lockUnderNewCode(current.storeKey);
     await _registry.writeRecovery(recovery);
-    final event = await current.store.create(
+    final event = await current._device.create(
       RecoveryAudit.replaced(
         at: _now(),
         person: AuditPerson.of(current.account),
@@ -776,7 +781,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
   }
 
-  Future<void> _openRecovery(FhirStore store, Uint8List storeKey) async {
+  Future<void> _openRecovery(DeviceStore store, Uint8List storeKey) async {
     await _writePending(store);
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
     await _registry.writeRecovery(newRecord);
@@ -787,7 +792,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _lastActivity = now;
     state = SessionRecovering(
       accounts: await _registry.read(),
-      store: store,
+      device: store,
       storeKey: storeKey,
       startedAt: now,
       recoveryCode: newCode,
@@ -809,7 +814,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       newPin,
       kind: kind,
     );
-    await current.store.create(
+    await current._device.create(
       RecoveryAudit.changed(
         at: _now(),
         person: AuditPerson.of(account),
@@ -837,7 +842,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     // The holder of the recovery code holds the device (personal devices,
     // Grey 2026-11-25), so whoever they add may run it.
     final account = await _newAccount(
-      current.store,
+      current._device,
       current.storeKey,
       name,
       pin,
@@ -847,7 +852,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     );
     await _endBiometricsForSharing(null);
     await _registry.write([...await _registry.read(), account]);
-    await current.store.create(
+    await current._device.create(
       RecoveryAudit.changed(
         at: _now(),
         person: AuditPerson.of(account),
@@ -855,7 +860,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         added: true,
       ),
     );
-    await _seenAll(current.store, account);
+    await _seenAll(current._device, account);
     final accounts = await _registry.read();
     if (!_stillOpen(current)) return;
     state = (state as SessionRecovering).copyWith(accounts: accounts);
@@ -877,7 +882,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _requireGoodPin(pin, kind, name);
     final id = _personIdOrNew(personId, await _registry.read());
     final account = await _newAccount(
-      current.store,
+      current._device,
       current.storeKey,
       name,
       pin,
@@ -991,7 +996,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     DeviceAccount target,
     AccountChange change,
   ) async {
-    final event = await current.store.create(
+    final event = await current._device.create(
       SignInAudit.changed(
         at: _now(),
         by: AuditPerson.of(current.account),
@@ -1006,7 +1011,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         acknowledged: [...a.acknowledged, event.id!.valueString!],
       ),
     );
-    if (change == AccountChange.added) await _seenAll(current.store, target);
+    if (change == AccountChange.added) await _seenAll(current._device, target);
     state = (state as SessionUnlocked).copyWith(account: me);
     touch();
   }
@@ -1081,6 +1086,22 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     );
   }
 
+  /// Logs [refusal]: the store refused the person signed in
+  /// (`FhirStore.onRefused`).
+  void _refused(AccessRefused refusal) {
+    final current = _unlockedOrNull();
+    if (current == null) return;
+    _log(
+      current,
+      (at, deviceId) => ChartAudit.refused(
+        at: at,
+        person: AuditPerson.of(current.account),
+        deviceId: deviceId,
+        refusal: refusal,
+      ),
+    );
+  }
+
   /// Completes when every log entry asked for so far is stored.
   Future<void> get logged => _logWrites;
 
@@ -1122,7 +1143,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final at = _now();
     _logWrites = _logWrites.then((_) async {
       try {
-        await current.store.create(entry(at, await _registry.deviceId()));
+        await current._device.create(entry(at, await _registry.deviceId()));
       } on Object catch (e, s) {
         Zone.current.handleUncaughtError(e, s);
       }
@@ -1179,7 +1200,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// end of a session that was never closed, and this sign-in.
   Future<void> _signIn(
     DeviceAccount account,
-    FhirStore store,
+    DeviceStore store,
     Uint8List storeKey, {
     String? recoveryCode,
     SignInMethod method = SignInMethod.pin,
@@ -1204,7 +1225,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _locking = false;
     state = SessionUnlocked(
       account: account,
-      store: store,
+      device: store,
+      store: FhirStore(
+        device: store,
+        access: Access.of(account.roles),
+        onRefused: _refused,
+      ),
       storeKey: storeKey,
       signedInAt: now,
       recoveryCode: recoveryCode,
@@ -1216,7 +1242,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Writes the sign-in events that waited in the account list, and the end
   /// of a session the app never closed, then empties the list.
-  Future<void> _writePending(FhirStore store) async {
+  Future<void> _writePending(DeviceStore store) async {
     await _stampPersonIds(store);
     final accounts = {for (final a in await _registry.read()) a.id: a};
     final open = await _registry.readOpenSession();
@@ -1293,7 +1319,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// their [personId], when another phone's records have reached this one,
   /// or else a new one carrying it.
   Future<Practitioner> _practitionerFor(
-    FhirStore store,
+    DeviceStore store,
     String personId,
     String name,
   ) async {
@@ -1316,7 +1342,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Gives each person's Practitioner record their person id when it has
   /// none: people added before person ids existed (AccountRegistry gives
   /// their account one when it is first read).
-  Future<void> _stampPersonIds(FhirStore store) async {
+  Future<void> _stampPersonIds(DeviceStore store) async {
     for (final a in await _registry.read()) {
       final p = await store.read(
         resourceType: 'Practitioner',
@@ -1332,7 +1358,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   Future<DeviceAccount> _newAccount(
-    FhirStore store,
+    DeviceStore store,
     List<int> storeKey,
     String name,
     String pin,
@@ -1382,7 +1408,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// A person just added has nothing to be told: every security event
   /// already in the store, their own addition among them, is marked seen.
-  Future<void> _seenAll(FhirStore store, DeviceAccount account) async {
+  Future<void> _seenAll(DeviceStore store, DeviceAccount account) async {
     final events = await store.search(
       resourceType: 'AuditEvent',
       parameters: const {
@@ -1402,7 +1428,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Recovery events [account] has not been shown, oldest first.
   Future<List<AuditEvent>> _unseenNotices(
-    FhirStore store,
+    DeviceStore store,
     DeviceAccount account,
   ) async {
     final seen = account.acknowledged.toSet();
@@ -1562,6 +1588,7 @@ class SessionLocked extends SessionState {
 class SessionUnlocked extends SessionState {
   const SessionUnlocked({
     required this.account,
+    required this._device,
     required this.store,
     required this.storeKey,
     required this.signedInAt,
@@ -1569,8 +1596,17 @@ class SessionUnlocked extends SessionState {
     this.notices = const [],
   });
 
+  final DeviceStore _device;
+
   final DeviceAccount account;
+
+  /// The record as [account] may see it: what screens read and write.
   final FhirStore store;
+
+  /// The store with no checks, for tests that read the log. Nothing in the
+  /// app reads it outside this file (`store_boundary_test`).
+  @visibleForTesting
+  DeviceStore get deviceStore => _device;
 
   /// Held only while signed in; zeroed at lock.
   final Uint8List storeKey;
@@ -1582,6 +1618,7 @@ class SessionUnlocked extends SessionState {
   /// Recovery events this person has not yet been shown.
   final List<AuditEvent> notices;
 
+  /// With [account] changed, [store] checks against its roles at once.
   SessionUnlocked copyWith({
     DeviceAccount? account,
     String? recoveryCode,
@@ -1589,7 +1626,14 @@ class SessionUnlocked extends SessionState {
     List<AuditEvent>? notices,
   }) => SessionUnlocked(
     account: account ?? this.account,
-    store: store,
+    device: _device,
+    store: account == null
+        ? store
+        : FhirStore(
+            device: _device,
+            access: Access.of(account.roles),
+            onRefused: store.onRefused,
+          ),
     storeKey: storeKey,
     signedInAt: signedInAt,
     recoveryCode: clearRecoveryCode ? null : recoveryCode ?? this.recoveryCode,
@@ -1602,14 +1646,21 @@ class SessionUnlocked extends SessionState {
 class SessionRecovering extends SessionState {
   const SessionRecovering({
     required this.accounts,
-    required this.store,
+    required this._device,
     required this.storeKey,
     required this.startedAt,
     this.recoveryCode,
   });
 
   final List<DeviceAccount> accounts;
-  final FhirStore store;
+
+  /// Recovery opens no chart, so there is no checked store: only the
+  /// session writes here.
+  final DeviceStore _device;
+
+  /// The store with no checks, for tests that read the log.
+  @visibleForTesting
+  DeviceStore get deviceStore => _device;
 
   /// Held only during the session; zeroed when it ends.
   final Uint8List storeKey;
@@ -1623,7 +1674,7 @@ class SessionRecovering extends SessionState {
     bool clearRecoveryCode = false,
   }) => SessionRecovering(
     accounts: accounts ?? this.accounts,
-    store: store,
+    device: _device,
     storeKey: storeKey,
     startedAt: startedAt,
     recoveryCode: clearRecoveryCode ? null : recoveryCode,

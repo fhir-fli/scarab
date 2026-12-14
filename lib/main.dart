@@ -15,6 +15,7 @@ import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/platform_key_vault.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      retry: retryUnlessRefused,
       overrides: [
         keyVaultProvider.overrideWithValue(_vault(dir)),
         accountRegistryProvider.overrideWithValue(

@@ -132,7 +132,7 @@ void main() {
       final c = await _withFirstAccount(rig);
       final s = _state(c) as SessionUnlocked;
       expect(s.account.name, 'Achieng');
-      final p = await s.store.read(
+      final p = await s.deviceStore.read(
         resourceType: 'Practitioner',
         id: s.account.practitionerId,
       );
@@ -203,14 +203,14 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final first = _state(c) as SessionUnlocked;
-      await first.store.create(Patient(id: 'p1'.toFhirString));
+      await first.deviceStore.create(Patient(id: 'p1'.toFhirString));
       final id = first.account.id;
       await _ctl(c).lock();
 
       await _ctl(c).unlock(accountId: id, pin: goodPin);
       final again = _state(c) as SessionUnlocked;
       expect(
-        await again.store.read(resourceType: 'Patient', id: 'p1'),
+        await again.deviceStore.read(resourceType: 'Patient', id: 'p1'),
         isNotNull,
       );
     });
@@ -475,7 +475,7 @@ void main() {
       await _ctl(c).lock();
       expect(s.storeKey.every((b) => b == 0), isTrue);
       await expectLater(
-        s.store.read(resourceType: 'Patient', id: 'p1'),
+        s.deviceStore.read(resourceType: 'Patient', id: 'p1'),
         throwsA(anything),
       );
     });

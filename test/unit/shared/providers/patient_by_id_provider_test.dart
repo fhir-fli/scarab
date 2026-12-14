@@ -1,6 +1,4 @@
-import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
@@ -37,10 +35,7 @@ void main() {
     });
 
     test('reads the store once for the same id', () async {
-      final db = FhirAntDb(NativeDatabase.memory());
-      await db.initialize();
-      addTearDown(db.close);
-      final store = CountingStore(db);
+      final store = CountingStore(device: await memoryDevice());
       await store.create(buildPatient(id: 'p1', family: 'Smith'));
 
       final container = createContainer(
