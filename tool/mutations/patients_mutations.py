@@ -16,10 +16,12 @@ FACTS = 'lib/core/fhir/patient_facts.dart'
 VIEWS = 'lib/features/patient_list_hub/widgets/patient_views.dart'
 SCREEN = 'lib/features/patient_list_hub/screens/patient_list_hub_screen.dart'
 PROVIDERS = 'lib/shared/providers/patient_list_providers.dart'
+DIALOG = 'lib/features/patient_list_hub/widgets/create_list_dialog.dart'
 TESTS = [
     'test/unit/core/fhir/patient_facts_test.dart',
     'test/unit/shared/providers/patient_list_providers_test.dart',
     'test/widget/features/patient_list_hub/patient_list_hub_test.dart',
+    'test/widget/features/patient_list_hub/create_list_dialog_test.dart',
 ]
 
 MUTATIONS = [
@@ -44,8 +46,16 @@ MUTATIONS = [
     ('accents kept', FACTS,
      ".map((c) => _unaccent[c] ?? c)", ".map((c) => c)"),
     ('no ages in months', FACTS,
-     'if (years >= 2) return AgeShown(years, months: false);',
-     'return AgeShown(years, months: false);'),
+     'if (years >= 2) return AgeShown(years, AgeUnit.years);',
+     'return AgeShown(years, AgeUnit.years);'),
+    ('estimate unit read as years', FACTS,
+     '      AgeUnit.of(e),\n', '      AgeUnit.years,\n'),
+    ('birth year ignores the unit', FACTS,
+     'return a.count * unit.inDays / AgeUnit.years.inDays;',
+     'return a.count.toDouble();'),
+    ('Arabic letters dropped', FACTS,
+     "RegExp(r'[^\\p{L}\\p{N} ]', unicode: true)",
+     "RegExp('[^a-z0-9 ]')"),
     ('estimate not marked about', FACTS,
      '      estimated: true,\n', ''),
     ('twin not read', FACTS,
@@ -67,6 +77,15 @@ MUTATIONS = [
      'if (left - others < _leastName) {', 'if (false) {'),
     ('name column never squeezed', VIEWS,
      'widths[nameAt] = left - others;', ''),
+    ('opened row in the narrow rows: no phone', VIEWS,
+     'opened!(h.patient, RowLayout.rows),',
+     'opened!(h.patient, RowLayout.table),'),
+    ('list names compared by the search fold', DIALOG,
+     '  return key(a) == key(b);',
+     "  String f(String s) => key(s)\n"
+     "      .replaceAll(RegExp('[^a-z0-9 ]'), '')\n"
+     "      .replaceAllMapped(RegExp(r'(.)\\1+'), (m) => m[1]!);\n"
+     '  return f(a) == f(b);'),
     ('Open chart for every role', SCREEN,
      'if (ref.watch(opensChartsProvider))', 'if (true)'),
     ('a clinician\'s list patient does not open the chart', SCREEN,
@@ -77,6 +96,9 @@ MUTATIONS = [
 def main() -> None:
     out = open(sys.argv[1], 'w')
     saved = {f: pathlib.Path(f).read_text() for f in {m[1] for m in MUTATIONS}}
+    # Every target first, so a stale one stops the run before any test.
+    for name, path, old, _ in MUTATIONS:
+        assert saved[path].count(old) == 1, name
     try:
         for name, path, old, new in MUTATIONS:
             original = saved[path]
