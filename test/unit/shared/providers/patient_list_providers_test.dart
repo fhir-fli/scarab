@@ -73,8 +73,12 @@ void main() {
       expect(container.read(patientSearchQueryProvider), '');
     });
 
-    test('can be updated', () {
-      final container = createContainer();
+    test('can be updated', () async {
+      // Typing asks the signed-in person's store whether they may search.
+      final store = await memoryStore();
+      final container = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
       container.read(patientSearchQueryProvider.notifier).update('smith');
       expect(container.read(patientSearchQueryProvider), 'smith');
     });
