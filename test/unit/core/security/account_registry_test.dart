@@ -36,7 +36,7 @@ void main() {
     final changed = a.copyWith(
       failures: 3,
       disabled: true,
-      lead: true,
+      addsPeople: true,
       mustChangePin: true,
       secretKind: SecretKind.password,
       biometric: true,

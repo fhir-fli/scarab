@@ -142,10 +142,13 @@ void main() {
     expect(find.text('Your work'), findsOneWidget);
     expect(find.byType(PinPad), findsNothing);
 
-    // The one who sets up is the lead and needs no other role, but must
+    // The one who sets up can add people and needs no other role, but must
     // give an occupation (people-v1).
-    expect(find.byKey(const ValueKey('work-always-lead')), findsOneWidget);
-    expect(find.byKey(const ValueKey('work-role-lead')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('work-always-adds-people')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('work-role-adds-people')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('work-next')));
     await tester.tap(find.byKey(const ValueKey('work-next')));
     await tester.pump();
@@ -191,9 +194,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('person-name-next')));
     await tester.pump();
-    // Adding someone needs a role; Lead is offered (people-v1).
+    // Adding someone needs a role; adding people is offered (people-v1).
     expect(find.text('Their work'), findsOneWidget);
-    expect(find.byKey(const ValueKey('work-role-lead')), findsOneWidget);
+    expect(find.byKey(const ValueKey('work-role-adds-people')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('work-next')));
     await tester.tap(find.byKey(const ValueKey('work-next')));
     await tester.pump();
@@ -347,18 +350,26 @@ void main() {
     await _typePin(tester, otherPin);
     await _until(tester, _hub);
 
-    // Okello is not a lead: he may change his own PIN, nothing else.
+    // Okello cannot add people: he may change his own PIN, nothing else.
     await tapAccountItem(tester, 'People on this device');
     // The list of people is read from disk; wait for it.
     await _until(
       tester,
-      find.text('Only a lead can add people or set PINs and passwords.'),
+      find.text(
+        'You cannot add people or set PINs and passwords on this phone. '
+        'Ask someone who can.',
+      ),
     );
     expect(find.text('Add a person'), findsNothing);
     expect(find.byKey(const ValueKey('make-recovery-code')), findsNothing);
     await _openMe(tester);
     await _until(tester, find.text('Change my PIN or password'));
-    expect(find.text('Only a lead can change roles.'), findsOneWidget);
+    expect(
+      find.text(
+        'Ask someone who can add people on this phone to change roles.',
+      ),
+      findsOneWidget,
+    );
     // Every role switch is there, and none can be moved.
     final switches = tester.widgetList<SwitchListTile>(
       find.byType(SwitchListTile),

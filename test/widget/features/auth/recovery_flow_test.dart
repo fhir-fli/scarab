@@ -63,6 +63,17 @@ void main() {
       }
       await _typePin(tester, otherPin);
       await pumpUntil(tester, find.textContaining('PIN has stopped working'));
+      // One person on the phone: nobody else can set a new PIN, so only the
+      // recovery code is offered, and the ability is not named (Grey
+      // 2026-12-14, people-v2).
+      expect(
+        find.text(
+          "Achieng's PIN has stopped working after 10 wrong tries. Use the "
+          'recovery code.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('add people'), findsNothing);
 
       // The code from paper, after one wrong one.
       await _tapVisible(

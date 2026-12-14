@@ -157,8 +157,8 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
         NameThenPin(
           nameLabel: l10n.setupYourName,
           forSelf: true,
-          offerLead: false,
-          alwaysLead: true,
+          offerAddsPeople: false,
+          alwaysAddsPeople: true,
           onChosen: _create,
           busy: _busy,
         ),
@@ -191,8 +191,14 @@ class _SignInState extends ConsumerState<SignInScreen> {
   /// or face for, so dismissing the prompt does not bring it straight back.
   String? _biometricAsked;
 
-  String? _text(SessionMessage? m) =>
-      m == null ? null : sessionMessageText(context.l10n, m);
+  String? _text(SessionMessage? m) => m == null
+      ? null
+      : sessionMessageText(context.l10n, m, alone: _alone(_chosenId));
+
+  /// Nobody but [id] on this phone can add people and sign in: nobody can
+  /// set them a new PIN, so only the recovery code is offered.
+  bool _alone(String? id) =>
+      !hasAnotherWhoAddsPeople(widget.locked.accounts, id ?? '');
 
   String? get _pinMessage =>
       _lastTryWasCode ? null : _text(widget.locked.message);
@@ -291,9 +297,12 @@ class _SignInState extends ConsumerState<SignInScreen> {
         const SizedBox(height: 8),
         if (chosen.disabled && _pinMessage == null)
           Text(
-            password
-                ? l10n.signInPasswordStopped(chosen.name)
-                : l10n.signInPinStopped(chosen.name),
+            switch ((password, _alone(chosen.id))) {
+              (true, true) => l10n.signInPasswordStoppedAlone(chosen.name),
+              (true, false) => l10n.signInPasswordStopped(chosen.name),
+              (false, true) => l10n.signInPinStoppedAlone(chosen.name),
+              (false, false) => l10n.signInPinStopped(chosen.name),
+            },
             textAlign: TextAlign.center,
           )
         else if (!chosen.disabled) ...[
@@ -387,7 +396,7 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
     _reload();
   }
 
-  Widget _recoveryCard({required bool lead}) => FutureBuilder(
+  Widget _recoveryCard({required bool addsPeople}) => FutureBuilder(
     future: _recovery,
     builder: (context, snap) {
       final r = snap.data;
@@ -406,9 +415,9 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
             : r.failures > 0
             ? l10n.peopleRecoveryWorksFailures(r.failures)
             : l10n.peopleRecoveryWorks,
-        // Only a lead may replace the code (SessionController
-        // .replaceRecoveryCode).
-        action: lead
+        // Only someone who can add people may replace the code
+        // (SessionController.replaceRecoveryCode).
+        action: addsPeople
             ? TextButton(
                 key: const ValueKey('make-recovery-code'),
                 onPressed: _newCode,
@@ -467,15 +476,16 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
     final l10n = context.l10n;
     final session = ref.watch(sessionProvider);
     final me = session is SessionUnlocked ? session.account : null;
-    final lead = me?.lead ?? false;
+    final addsPeople = me?.addsPeople ?? false;
     final ctl = ref.read(sessionProvider.notifier);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.peopleTitle),
         actions: const [LanguageButton()],
       ),
-      // Only a lead adds people or sets PINs (Grey, 2026-11-25).
-      floatingActionButton: lead
+      // Only someone who can add people adds them or sets PINs (Grey,
+      // 2026-11-25).
+      floatingActionButton: addsPeople
           ? FloatingActionButton.extended(
               key: const ValueKey('add-person'),
               icon: const Icon(Icons.person_add_alt),
@@ -505,13 +515,13 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: _recoveryCard(lead: lead),
+                    child: _recoveryCard(addsPeople: addsPeople),
                   ),
-                  if (!lead)
+                  if (!addsPeople)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
-                        l10n.peopleOnlyLeads,
+                        l10n.peopleCannotAddPeople,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -523,7 +533,7 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
                         a.id == me?.id ? l10n.peopleYou(a.name) : a.name,
                       ),
                       subtitle: Text(
-                        '${roleLine(l10n, a)} · ${a.occupation.title}',
+                        personLine(l10n, a, people: accounts.length),
                       ),
                       selected: wide && a.id == _open,
                       onTap: () => _openPerson(a, accounts, wide: wide),
@@ -561,15 +571,40 @@ String initialsOf(String name) {
   return (first + words.last.characters.first).toUpperCase();
 }
 
-/// "Lead, Clinician": what a person holds, Lead first, or "No role".
-String roleLine(AppLocalizations l10n, DeviceAccount a) {
+/// "Adds people, Clinician": what a person holds, or "No role". "Adds
+/// people" only when more than one person is on the phone (people-v2). The
+/// one person on a phone who holds nothing else gets an empty line, not
+/// "No role": they can do everything there.
+String roleLine(AppLocalizations l10n, DeviceAccount a, {required int people}) {
   final names = [
-    if (a.lead) l10n.peopleLead,
+    if (a.addsPeople && people > 1) l10n.peopleAddsPeople,
     for (final r in ScarabRole.values)
       if (a.roles.contains(r)) roleName(l10n, r),
   ];
-  return names.isEmpty ? l10n.peopleNoRole : names.join(', ');
+  if (names.isNotEmpty) return names.join(', ');
+  return a.addsPeople ? '' : l10n.peopleNoRole;
 }
+
+/// A person's line on People: their roles, then their occupation. The
+/// roles part may be empty (roleLine), and then the occupation stands alone.
+String personLine(
+  AppLocalizations l10n,
+  DeviceAccount a, {
+  required int people,
+}) => [
+  roleLine(l10n, a, people: people),
+  a.occupation.title,
+].where((s) => s.isNotEmpty).join(' · ');
+
+/// The line under "Can add people and set PINs". "Give it to someone else
+/// first" only for a viewer who can act on it (people-v2).
+String addsPeopleNote(
+  AppLocalizations l10n, {
+  required bool lastWhoAdds,
+  required bool viewerCan,
+}) => lastWhoAdds && viewerCan
+    ? l10n.peopleNobodyElseCanAdd
+    : l10n.peopleCanAddPeopleHint;
 
 /// One person, full screen on a phone: reads the people again after each
 /// change so the switches show what is stored.
@@ -618,8 +653,8 @@ class _PersonPageState extends ConsumerState<_PersonPage> {
 }
 
 /// A person on this phone: their roles as switches and their occupation,
-/// which only a lead changes (the-tinkering people-v1, accepted
-/// 2026-12-13), then their sign-in and the buttons People had before.
+/// which only someone who can add people changes (the-tinkering people-v1,
+/// accepted 2026-12-13), then their sign-in and the buttons People had before.
 class PersonDetail extends ConsumerStatefulWidget {
   const PersonDetail({
     required this.account,
@@ -653,8 +688,10 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
     try {
       await change();
       messenger.showSnackBar(SnackBar(content: Text(l10n.peopleChangeLogged)));
-    } on LastLead {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleLastLead)));
+    } on LastWhoAddsPeople {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.peopleNobodyElseCanAdd)),
+      );
     } on Object {
       messenger.showSnackBar(SnackBar(content: Text(l10n.peopleChangeFailed)));
     }
@@ -672,16 +709,16 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
   Future<void> _setRole(ScarabRole? role, bool on) {
     final a = widget.account;
     final roles = {...a.roles};
-    var lead = a.lead;
+    var addsPeople = a.addsPeople;
     if (role == null) {
-      lead = on;
+      addsPeople = on;
     } else {
       on ? roles.add(role) : roles.remove(role);
     }
     return _change(
       () => ref
           .read(sessionProvider.notifier)
-          .setRoles(a.id, roles: roles, lead: lead),
+          .setRoles(a.id, roles: roles, addsPeople: addsPeople),
     );
   }
 
@@ -716,12 +753,13 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
     final theme = Theme.of(context);
     final session = ref.watch(sessionProvider);
     final me = session is SessionUnlocked ? session.account : null;
-    final lead = me?.lead ?? false;
+    final addsPeople = me?.addsPeople ?? false;
     final ctl = ref.read(sessionProvider.notifier);
     final a = widget.account;
     final self = a.id == me?.id;
-    final lastLead = a.lead && !hasAnotherLead(widget.everyone, a.id);
-    final canChange = lead && !_busy;
+    final lastWhoAdds =
+        a.addsPeople && !hasAnotherWhoAddsPeople(widget.everyone, a.id);
+    final canChange = addsPeople && !_busy;
     Widget section(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
@@ -746,12 +784,12 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
           ),
           isThreeLine: true,
         ),
-        if (!lead)
+        if (!addsPeople)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              l10n.peopleOnlyLeadsRoles,
-              key: const ValueKey('only-leads-roles'),
+              l10n.peopleAskToChangeRoles,
+              key: const ValueKey('ask-to-change-roles'),
             ),
           ),
         section(l10n.peopleRolesSection),
@@ -763,13 +801,24 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
             value: a.roles.contains(r),
             onChanged: canChange ? (on) => _setRole(r, on) : null,
           ),
-        SwitchListTile(
-          key: ValueKey('role-lead-${a.id}'),
-          title: Text(l10n.peopleLead),
-          subtitle: Text(lastLead ? l10n.peopleLastLead : l10n.roleLeadHint),
-          value: a.lead,
-          onChanged: canChange && !lastLead ? (on) => _setRole(null, on) : null,
-        ),
+        // A phone with one person shows nothing about it: they set the
+        // phone up, so they can (Grey 2026-12-14, people-v2).
+        if (widget.everyone.length > 1)
+          SwitchListTile(
+            key: ValueKey('role-adds-people-${a.id}'),
+            title: Text(l10n.peopleCanAddPeople),
+            subtitle: Text(
+              addsPeopleNote(
+                l10n,
+                lastWhoAdds: lastWhoAdds,
+                viewerCan: addsPeople,
+              ),
+            ),
+            value: a.addsPeople,
+            onChanged: canChange && !lastWhoAdds
+                ? (on) => _setRole(null, on)
+                : null,
+          ),
         section(l10n.occupationLabel),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -805,7 +854,7 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
                   onPressed: () => widget.push(const ChangePinScreen()),
                   child: Text(l10n.peopleChangeMyPin),
                 )
-              else if (lead)
+              else if (addsPeople)
                 OutlinedButton(
                   key: ValueKey('set-pin-${a.id}'),
                   onPressed: () => widget.push(
@@ -821,8 +870,8 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
                   child: Text(l10n.peopleSetNewPin),
                 ),
               // A person's code, to add them to another phone as the same
-              // person: their own, or anyone's for a lead.
-              if (self || lead)
+              // person: their own, or anyone's for someone who adds people.
+              if (self || addsPeople)
                 OutlinedButton(
                   key: ValueKey('show-code-${a.id}'),
                   onPressed: () => widget.push(PersonCodeScreen(account: a)),
@@ -947,13 +996,13 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
 class AddPersonScreen extends ConsumerStatefulWidget {
   const AddPersonScreen({
     required this.onAdd,
-    this.addsALead = false,
+    this.alwaysAddsPeople = false,
     super.key,
   });
 
-  /// The person added is a lead whatever is chosen: added in a recovery
-  /// session, which only a lead may use (Grey 2026-11-25).
-  final bool addsALead;
+  /// The person added can add people whatever is chosen: added in a
+  /// recovery session, which only such a person may use (Grey 2026-11-25).
+  final bool alwaysAddsPeople;
 
   final Future<void> Function(
     String name,
@@ -1020,8 +1069,8 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
           NameThenPin(
             nameLabel: context.l10n.addPersonTheirName,
             forSelf: false,
-            offerLead: !widget.addsALead,
-            alwaysLead: widget.addsALead,
+            offerAddsPeople: !widget.alwaysAddsPeople,
+            alwaysAddsPeople: widget.alwaysAddsPeople,
             onChosen: _add,
             busy: _busy,
           ),

@@ -395,8 +395,8 @@ void main() {
       final achieng = (_state(c) as SessionUnlocked).account;
       final okello = await _ctl(c)
           .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-      // Only a lead resets a PIN (Grey, 2026-11-25).
-      await _ctl(c).setRoles(okello.id, roles: okello.roles, lead: true);
+      // Only someone who can add people resets a PIN (Grey, 2026-11-25).
+      await _ctl(c).setRoles(okello.id, roles: okello.roles, addsPeople: true);
       await _ctl(c).lock();
       for (var i = 0; i < 10; i++) {
         await _ctl(c).unlock(accountId: achieng.id, pin: '111111');

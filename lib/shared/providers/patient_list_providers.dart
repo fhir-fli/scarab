@@ -154,9 +154,9 @@ class NavigationLog {
 }
 
 /// Whether the person signed in opens charts: clinicians (ACCESS-ROLES
-/// "Roles": registration finds and lists patients, "not their care"; a
-/// lead alone "does not open charts"). For them a patient on a list opens
-/// the chart; for others it opens in place (patients-v15).
+/// "Roles": registration finds and lists patients, "not their care"; being
+/// able to add people "does not open charts"). For them a patient on a list
+/// opens the chart; for others it opens in place (patients-v15).
 final opensChartsProvider = Provider<bool>((ref) {
   final s = ref.watch(sessionProvider);
   return s is SessionUnlocked && s.account.roles.contains(ScarabRole.clinician);

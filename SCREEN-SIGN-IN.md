@@ -124,10 +124,10 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 | 15 min idle, 12 h overall | NIST AAL3, Grey 2026-11-09 | built |
 | Recovery code, single use, notified | NIST §4.2 | built (EMERGENCY-ACCESS.md) |
 | Audit of sign-in, sign-out (and how it ended), wrong PIN, PIN stopped | HL7 TI.2.1.2.2/.5/.7; HIPAA 164.312(b) | built 2026-11-25 (`sign_in_audit.dart`). Wrong PINs wait in the account list until the store next opens; a session the app never closed is recorded at the next sign-in as "not-recorded" |
-| Audit of adding a person, resetting a PIN, making a lead | HL7 TI.1.2-02 | built 2026-11-25 |
+| Audit of adding a person, resetting a PIN, giving someone the ability to add people | HL7 TI.1.2-02 | built 2026-11-25 |
 | Reset PIN: the person must choose a new one at next sign-in | HL7 TI.1.1-09 | built 2026-11-25 (`ChangePinScreen`) |
 | Reset PIN: the person is told, with who did it | NIST §4.2.3 (recovery notice), by analogy | built 2026-11-25 |
-| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08; Grey 2026-11-25 | built 2026-11-25: leads. A device made before leads has its first account as lead |
+| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08; Grey 2026-11-25 | built 2026-11-25 (as "leads"; no title since 2026-12-14, decision 1). A device made before this has its first account able to add people |
 | Who is signed in, visible on every screen | Koppel, Fontaine, Heckle | not designed |
 | Quick switch to another person | same | not designed; time unmeasured |
 | Audit entries never changed or deleted | HL7 TI.2.2.1 | built 2026-11-25: the store refuses update and delete of an AuditEvent |
@@ -155,7 +155,13 @@ Asked one at a time.
    think that makes sense." Whoever sets up the device is its lead; a lead
    can make others leads; only leads add people or reset PINs; every reset
    is audited, the person is told, and they choose a new PIN at their next
-   sign-in.
+   sign-in. **Renamed 2026-12-14, Grey:** "calling it a lead is confusing";
+   on "phone admin": "admin still sounds too much ... I have epic installed
+   on my phone, I don't consider myself an admin for it"; then "yes" to no
+   title at all. The power is an ability, "Can add people and set PINs";
+   a phone with one person shows nothing about it; messages say "Ask
+   someone who can add people on this phone to ..." (the-tinkering
+   people-v2). The rules above do not change.
 2. **Whose device it is.** Grey, 2026-11-25: "Probably personal devices."
    What follows:
    - the clinician is their own device's lead, and keeps their own paper

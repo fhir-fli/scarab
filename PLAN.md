@@ -158,7 +158,7 @@ option (2026-11-09).
 - [x] 10 wrong PINs stop the PIN and delete its locked key; a signed-in
       colleague sets a new one. The count is written before each try.
 - [x] Locks after 15 minutes idle; PIN again after 12 hours
-- [x] Locks when put in the background (HIPAA risk analysis R12); a recovery code lost that way is replaced at a lead's next sign-in
+- [x] Locks when put in the background (HIPAA risk analysis R12); a recovery code lost that way is replaced at the next sign-in of someone who can add people
 - [x] No screenshots, blank in recent apps (FLAG_SECURE); no cloud backup
       or device transfer
 - [x] The signed-in practitioner owns their lists (`currentPractitionerIdProvider`)
