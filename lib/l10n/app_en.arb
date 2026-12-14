@@ -350,7 +350,6 @@
   "cancel": "Cancel",
   "add": "Add",
   "create": "Create",
-  "rename": "Rename",
   "delete": "Delete",
   "untitled": "Untitled",
   "unknownName": "Unknown",
@@ -385,57 +384,8 @@
       }
     }
   },
-  "hubNewList": "New List",
   "hubPeople": "People on this device",
   "hubLock": "Lock",
-  "hubSearchHint": "Search patients...",
-  "hubFirstList": "Create your first patient list",
-  "hubMyLists": "My Lists",
-  "hubRecent": "Recent",
-  "hubSelectList": "Select a list",
-  "hubListEmpty": "No patients in \"{title}\".\nSearch for patients and add them.",
-  "@hubListEmpty": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "hubListEmptyShort": "No patients in \"{title}\"",
-  "@hubListEmptyShort": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "hubThisList": "this list",
-  "hubNoRecent": "No recent patients.\nOpen a patient chart to see them here.",
-  "hubSearchError": "Search error: {detail}",
-  "@hubSearchError": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "hubNoResults": "No results found",
-  "hubAddToList": "Add to list",
-  "hubSelectListFirst": "Select a list first",
-  "createListTitle": "New Patient List",
-  "createListLabel": "List name",
-  "createListHint": "e.g. Monday Clinic",
-  "renameListTitle": "Rename List",
-  "renameListLabel": "New name",
-  "deleteListTitle": "Delete List",
-  "deleteListBody": "Delete \"{title}\"? This cannot be undone.",
-  "@deleteListBody": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "msgWrongPassword": "Wrong password. {left, plural, =1{1 try} other{{left} tries}} left.",
   "@msgWrongPassword": {
     "description": "After a wrong password.",
@@ -1397,5 +1347,255 @@
     }
   },
   "workTheyAreLead": "They will be this phone's lead: they add people, give roles and set PINs.",
-  "peopleChangeFailed": "Not changed. Open the person again to see what is saved."
+  "peopleChangeFailed": "Not changed. Open the person again to see what is saved.",
+  "ptPatients": "Patients",
+  "ptLists": "Lists",
+  "ptSearchHint": "Search name, number, phone, place",
+  "ptSearchLabel": "Search patients",
+  "ptSearchToAdd": "Search patients to add",
+  "ptClearSearch": "Clear search",
+  "ptOnPhone": "{count, plural, =1{1 patient on this phone} other{{count} patients on this phone}}",
+  "@ptOnPhone": {
+    "description": "Above the patients list when nothing is searched for.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ptFound": "{count, plural, =0{No patients found} =1{1 patient found} other{{count} patients found}}",
+  "@ptFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ptNoneFound": "No patients found for “{query}”. Spellings vary: try fewer letters, the caregiver's name, the number or a phone number.",
+  "@ptNoneFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "ptNoneYet": "No patients on this phone yet.",
+  "ptColName": "Name",
+  "ptColBorn": "Born",
+  "ptColSex": "Sex",
+  "ptColLives": "Lives",
+  "ptColPhone": "Phone",
+  "ptColNumber": "Number",
+  "ptColCaregiver": "Caregiver",
+  "ptTemporary": "(temporary name)",
+  "@ptTemporary": {
+    "description": "After a temporary name given to a patient who could not give one."
+  },
+  "ptAka": "Also known as {names}",
+  "@ptAka": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "ptSimilar": "Similar name",
+  "@ptSimilar": {
+    "description": "Marks a patient whose name sounds like another on the screen."
+  },
+  "ptAge": "{unit, select, months{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}",
+  "@ptAge": {
+    "description": "An age: unit is months (under two years) or years.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "ptAbout": "about {age}",
+  "@ptAbout": {
+    "description": "An estimated age, when the date of birth is not known.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "ptAgeUnknown": "Age not known",
+  "ptBorn": "{date} ({age})",
+  "@ptBorn": {
+    "description": "Date of birth, then the age it gives.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "ptPhoneNone": "Phone not recorded",
+  "ptNotRecorded": "Not recorded",
+  "ptNotKnown": "Not known",
+  "@ptNotKnown": {
+    "description": "In the Sex column when no sex is recorded."
+  },
+  "ptSexNone": "sex not recorded",
+  "@ptSexNone": {
+    "description": "In a phone row, after the age, when no sex is recorded."
+  },
+  "ptCaregiverIs": "Caregiver {name}",
+  "@ptCaregiverIs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ptFactPhone": "Phone",
+  "ptFactAka": "Also known as",
+  "ptFactCaregiver": "Caregiver",
+  "ptFactTwin": "Twin",
+  "ptYes": "Yes",
+  "ptFactSimilar": "Similar names on this phone",
+  "ptFactLists": "Lists",
+  "ptNoList": "Not on any list",
+  "ptOpenChart": "Open chart",
+  "ptAddToList": "Add to list",
+  "ptAccount": "Account: {name}",
+  "@ptAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ptListCount": "{count, plural, =1{1 patient} other{{count} patients}}",
+  "@ptListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ptNoLists": "No lists yet. Use New list to make one.",
+  "ptNewList": "New list",
+  "ptBackToLists": "Back to lists",
+  "ptDeleteList": "Delete this list",
+  "ptListEmpty": "No patients on this list yet. Use Add patients.",
+  "ptAddPatients": "Add patients",
+  "ptAddTo": "Add to {list}",
+  "@ptAddTo": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptTapToAdd": "Tap a patient to add them",
+  "ptDoneAdding": "Done adding",
+  "ptAdded": "{patient} added to {list}",
+  "@ptAdded": {
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptRemoveFrom": "Remove {patient} from this list",
+  "@ptRemoveFrom": {
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      }
+    }
+  },
+  "ptRemoveTitle": "Remove {patient}?",
+  "@ptRemoveTitle": {
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      }
+    }
+  },
+  "ptRemoveBody": "They will be taken off {list}. Their record stays on this phone.",
+  "@ptRemoveBody": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptRemove": "Remove",
+  "ptRemoved": "{patient} removed from {list}",
+  "@ptRemoved": {
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptDeleteTitle": "Delete {list}?",
+  "@ptDeleteTitle": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptDeleteBody": "{count, plural, =0{Only the list is deleted.} =1{The patient stays on this phone. Only the list is deleted.} other{The {count} patients stay on this phone. Only the list is deleted.}}",
+  "@ptDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ptDeleted": "List {list} deleted",
+  "@ptDeleted": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptListsUpdated": "Lists updated",
+  "ptSave": "Save",
+  "ptListCreated": "List {list} created",
+  "@ptListCreated": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "ptListExists": "There is already a list called {name}",
+  "@ptListExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ptListNameNeeded": "Enter a name for the list",
+  "ptListName": "List name",
+  "ptListExample": "For example, Follow up tomorrow, or Beds 4 to 12.",
+  "ptNoneFoundAdd": "No patients found for “{query}”.",
+  "@ptNoneFoundAdd": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "ptNoneToAdd": "No patients found."
 }

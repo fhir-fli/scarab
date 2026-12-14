@@ -76,8 +76,10 @@ flutter:
   assets:
     - assets/pin_blocklist.txt
     - assets/password_blocklist.txt
-    # The fake patient, stored only in a demo build (SCARAB_DEMO).
+    # The fake patients, stored only in a demo build (SCARAB_DEMO): the
+    # chart's, and the ten of the Patients screen (patients-v15).
     - assets/demo_patient.json
+    - assets/demo_patients.json
 
 # App icon: fhirfli-icons set. Regenerate with
 # `dart run flutter_launcher_icons`, then apply_app_icons.py for the favicon, Windows sizes, and the rest.

@@ -57,7 +57,7 @@ Future<SessionRig> _atPeople(WidgetTester tester) async {
   await _typePin(tester, goodPin);
   await recordRecoveryCode(tester);
   await _until(tester, find.byType(PatientListHubScreen));
-  await _tap(tester, find.byTooltip('People on this device'));
+  await tapAccountItem(tester, 'People on this device');
   await _until(tester, find.byType(PeopleScreen));
   return rig;
 }

@@ -127,16 +127,16 @@ void main() {
 
       final container = buildContainer();
 
-      // No search initially.
-      var results = await container.read(patientSearchResultsProvider.future);
-      expect(results, isEmpty);
+      // No search: everyone.
+      var results = await container.read(patientHitsProvider.future);
+      expect(results, hasLength(2));
 
       // Type a query.
       container.read(patientSearchQueryProvider.notifier).update('smi');
 
-      results = await container.read(patientSearchResultsProvider.future);
+      results = await container.read(patientHitsProvider.future);
       expect(results, hasLength(1));
-      expect(results.first.name?.first.family?.valueString, 'Smith');
+      expect(results.first.patient.name, contains('Smith'));
     });
   });
 }

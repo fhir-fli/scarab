@@ -4,490 +4,927 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
+import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
-import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
+import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
-import 'package:scarab/shared/widgets/patient_row.dart';
 
+/// Patients and lists (the-tinkering patients-v15, accepted 2026-12-13).
+///
+/// Patients: one search box over everyone on this phone, narrowing as you
+/// type; each row shows what the search matches (name, also known as,
+/// born, sex, where they live, phone, number, caregiver). A tap opens the
+/// row in place: what tells people apart, then where to go.
+///
+/// Lists: the person's own lists. For a clinician, a patient on a list
+/// opens their chart; for others, it opens in place.
 @RoutePage()
-class PatientListHubScreen extends ConsumerWidget {
+class PatientListHubScreen extends ConsumerStatefulWidget {
   const PatientListHubScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final listsAsync = ref.watch(patientListsProvider);
-    final recentEntries = ref.watch(recentPatientsProvider);
-    final searchQuery = ref.watch(patientSearchQueryProvider);
-    final searchResultsAsync = ref.watch(patientSearchResultsProvider);
-    final selectedIndex = ref.watch(selectedListIndexProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.appTitle),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: context.l10n.hubNewList,
-            onPressed: () => _showCreateDialog(context, ref),
-          ),
-          IconButton(
-            icon: const Icon(Icons.people_outline),
-            tooltip: context.l10n.hubPeople,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const PeopleScreen()),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.lock_outline),
-            tooltip: context.l10n.hubLock,
-            onPressed: () =>
-                unawaited(ref.read(sessionProvider.notifier).lock()),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Search bar.
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: context.l10n.hubSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (value) =>
-                  ref.read(patientSearchQueryProvider.notifier).update(value),
-            ),
-          ),
-
-          // Search results (shown when searching).
-          if (searchQuery.length >= 2)
-            _SearchResults(searchResultsAsync: searchResultsAsync),
-
-          // Main content.
-          Expanded(
-            child: listsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) =>
-                  Center(child: Text(context.l10n.errorDetail('$e'))),
-              data: (lists) {
-                if (lists.isEmpty && recentEntries.isEmpty) {
-                  return _EmptyState(
-                    onCreateList: () => _showCreateDialog(context, ref),
-                  );
-                }
-                return _ListContent(
-                  lists: lists,
-                  selectedIndex: selectedIndex,
-                  recentEntries: recentEntries,
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showCreateDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const CreateListDialog(),
-    );
-    if (name != null && name.isNotEmpty) {
-      final service = ref.read(patientListServiceProvider);
-      await service.createList(
-        name: name,
-        practitionerId: ref.read(currentPractitionerIdProvider),
-      );
-      ref.invalidate(patientListsProvider);
-    }
-  }
+  ConsumerState<PatientListHubScreen> createState() => _HubState();
 }
 
-/// Navigate to a patient chart. Uses NavigationLog in tests,
-/// AutoRoute in production.
-void _navigateToPatient(BuildContext context, WidgetRef ref, String patientId) {
-  final navLog = ref.read(navigationLogProvider);
-  if (navLog != null) {
-    navLog.pushedPatientIds.add(patientId);
-  } else {
-    // Navigation is fire and forget here; the caller is a tap handler with
-    // nothing to await. unawaited says so deliberately rather than leaving a
-    // dropped Future that reads like an oversight.
-    unawaited(context.router.push(ChartRoute(patientId: patientId)));
+enum _Tab { patients, lists }
+
+class _HubState extends ConsumerState<PatientListHubScreen> {
+  _Tab _tab = _Tab.patients;
+
+  /// The patient opened in place, on any pane.
+  String? _openId;
+
+  /// The list shown, on the Lists tab.
+  String? _listId;
+
+  /// Adding patients to [_listId].
+  bool _adding = false;
+  String _addQuery = '';
+  final _search = TextEditingController();
+  final _addSearch = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = ref.read(patientSearchQueryProvider);
   }
-}
 
-/// Extract patient ID from a FHIR reference string like 'Patient/p1'.
-String _patientIdFromReference(String reference) {
-  if (reference.startsWith('Patient/')) {
-    return reference.substring('Patient/'.length);
+  @override
+  void dispose() {
+    _search.dispose();
+    _addSearch.dispose();
+    super.dispose();
   }
-  return reference;
-}
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onCreateList});
+  DateTime get _today => ref.read(clockProvider)();
 
-  final VoidCallback onCreateList;
+  void _toggle(PatientFacts p) =>
+      setState(() => _openId = _openId == p.id ? null : p.id);
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.list_alt,
-            size: 64,
-            color: Theme.of(context).colorScheme.outline,
-          ),
-          const SizedBox(height: 16),
-          Text(context.l10n.hubFirstList),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onCreateList,
-            icon: const Icon(Icons.add),
-            label: Text(context.l10n.hubNewList),
-          ),
-        ],
+    final l = context.l10n;
+    final width = MediaQuery.sizeOf(context).width;
+    final medium = width >= tableWidth;
+    final pane = switch (_tab) {
+      _Tab.patients => _patientsPane(context),
+      _Tab.lists when _listId != null && _adding => _addPane(context),
+      _Tab.lists when _listId != null => _onePane(context),
+      _Tab.lists => _listsPane(context),
+    };
+    final fab = _fab(context, extended: !medium);
+    void go(int i) => setState(() {
+      _tab = _Tab.values[i];
+      _listId = null;
+      _adding = false;
+      _openId = null;
+    });
+    final destinations = [
+      (Icons.person_outline, Icons.person, l.ptPatients),
+      (Icons.list, Icons.list, l.ptLists),
+    ];
+    if (!medium) {
+      return Scaffold(
+        body: SafeArea(child: pane),
+        floatingActionButton: fab,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab.index,
+          onDestinationSelected: go,
+          destinations: [
+            for (final (icon, selected, label) in destinations)
+              NavigationDestination(
+                icon: Icon(icon),
+                selectedIcon: Icon(selected),
+                label: label,
+              ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        child: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _tab.index,
+              onDestinationSelected: go,
+              labelType: NavigationRailLabelType.all,
+              leading: fab,
+              destinations: [
+                for (final (icon, selected, label) in destinations)
+                  NavigationRailDestination(
+                    icon: Icon(icon),
+                    selectedIcon: Icon(selected),
+                    label: Text(label),
+                  ),
+              ],
+            ),
+            Expanded(child: pane),
+          ],
+        ),
       ),
     );
   }
-}
 
-class _ListContent extends ConsumerWidget {
-  const _ListContent({
-    required this.lists,
-    required this.selectedIndex,
-    required this.recentEntries,
-  });
-
-  final List<FhirList> lists;
-  final int selectedIndex;
-  final List<dynamic> recentEntries;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isWide = MediaQuery.sizeOf(context).width >= 800;
-
-    if (isWide) {
-      return Row(
-        children: [
-          SizedBox(
-            width: 240,
-            child: _ListSidebar(
-              lists: lists,
-              selectedIndex: selectedIndex,
-              recentCount: recentEntries.length,
-            ),
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: _SelectedListDetail(lists: lists)),
-        ],
-      );
-    }
-
-    // Narrow layout — show lists as a vertical list.
-    return _NarrowLayout(
-      lists: lists,
-      recentCount: recentEntries.length,
-    );
+  /// New list on the Lists tab; Add patients on a list. Registering a
+  /// patient comes with the registration form (step 5b).
+  Widget? _fab(BuildContext context, {required bool extended}) {
+    final l = context.l10n;
+    if (_tab != _Tab.lists || _adding) return null;
+    final (icon, label, onPressed) = _listId == null
+        ? (Icons.add, l.ptNewList, () => unawaited(_newList()))
+        : (
+            Icons.person_add_alt,
+            l.ptAddPatients,
+            () => setState(() {
+              _adding = true;
+              _addQuery = '';
+              _addSearch.clear();
+            }),
+          );
+    return extended
+        ? FloatingActionButton.extended(
+            heroTag: null,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+          )
+        : FloatingActionButton(
+            heroTag: null,
+            tooltip: label,
+            onPressed: onPressed,
+            child: Icon(icon),
+          );
   }
-}
 
-class _ListSidebar extends ConsumerWidget {
-  const _ListSidebar({
-    required this.lists,
-    required this.selectedIndex,
-    required this.recentCount,
-  });
+  // ---- Patients ----
 
-  final List<FhirList> lists;
-  final int selectedIndex;
-  final int recentCount;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListView(
-      children: [
-        if (lists.isNotEmpty)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
-            child: Text(
-              context.l10n.hubMyLists,
-              style: Theme.of(context).textTheme.labelMedium,
+  Widget _patientsPane(BuildContext context) {
+    final l = context.l10n;
+    final query = ref.watch(patientSearchQueryProvider);
+    final hits = ref.watch(patientHitsProvider);
+    final all = ref.watch(allPatientsProvider).value ?? const [];
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _SearchBox(
+              controller: _search,
+              hint: l.ptSearchHint,
+              label: l.ptSearchLabel,
+              onChanged: (q) {
+                ref.read(patientSearchQueryProvider.notifier).update(q);
+                setState(() => _openId = null);
+              },
+              trailing: [_AccountButton(onPeople: _people)],
             ),
           ),
-        for (var i = 0; i < lists.length; i++)
-          ListTile(
-            title: Text(lists[i].title?.valueString ?? context.l10n.untitled),
-            selected: i == selectedIndex,
-            onTap: () => ref.read(selectedListIndexProvider.notifier).update(i),
-            onLongPress: () => _showListOptions(context, ref, lists[i]),
-          ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.history),
-          title: Text(context.l10n.hubRecent),
-          trailing: recentCount > 0 ? Badge.count(count: recentCount) : null,
-          onTap: () => ref.read(selectedListIndexProvider.notifier).update(-1),
-          selected: selectedIndex == -1,
+        ),
+        ...hits.when(
+          loading: () => [
+            const SliverToBoxAdapter(child: LinearProgressIndicator()),
+          ],
+          error: (e, _) => [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(l.errorDetail('$e')),
+              ),
+            ),
+          ],
+          data: (found) => [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    query.trim().isEmpty
+                        ? l.ptOnPhone(found.length)
+                        : l.ptFound(found.length),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: found.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        query.trim().isEmpty
+                            ? l.ptNoneYet
+                            : l.ptNoneFound(query.trim()),
+                      ),
+                    )
+                  : _patients(
+                      context,
+                      found,
+                      all,
+                      RowActions(onTap: _toggle),
+                    ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
+          ],
         ),
       ],
     );
   }
 
-  Future<void> _showListOptions(
+  /// [hits] as a table or a phone's list, with similar names marked among
+  /// them; a patient opened in place shows similar names among [all].
+  Widget _patients(
     BuildContext context,
-    WidgetRef ref,
-    FhirList list,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (_) => ListOptionsSheet(list: list),
+    List<SearchHit> hits,
+    List<PatientFacts> all,
+    RowActions actions,
+  ) {
+    final similar = similarAmong([for (final h in hits) h.patient]);
+    final wide = MediaQuery.sizeOf(context).width >= tableWidth;
+    Widget opened(PatientFacts p) => _Opened(
+      patient: p,
+      all: all,
+      onChart: () => _openChart(p.id),
+      onAddToList: () => unawaited(_pickLists(p)),
     );
-    ref.invalidate(patientListsProvider);
+    return wide
+        ? PatientTable(
+            hits: hits,
+            similar: similar,
+            today: _today,
+            actions: actions,
+            openId: _openId,
+            opened: opened,
+          )
+        : PatientTiles(
+            hits: hits,
+            similar: similar,
+            today: _today,
+            actions: actions,
+            openId: _openId,
+            opened: opened,
+          );
   }
-}
 
-class _SelectedListDetail extends ConsumerWidget {
-  const _SelectedListDetail({required this.lists});
-
-  final List<FhirList> lists;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedIndex = ref.watch(selectedListIndexProvider);
-
-    if (selectedIndex == -1) {
-      return const _RecentPatientsView();
+  void _openChart(String patientId) {
+    final navLog = ref.read(navigationLogProvider);
+    if (navLog != null) {
+      navLog.pushedPatientIds.add(patientId);
+    } else {
+      unawaited(context.router.push(ChartRoute(patientId: patientId)));
     }
+  }
 
-    if (selectedIndex >= lists.length) {
-      return Center(child: Text(context.l10n.hubSelectList));
-    }
+  void _people() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const PeopleScreen()));
 
-    final list = lists[selectedIndex];
-    final entries = list.entry ?? [];
+  // ---- Lists ----
 
-    if (entries.isEmpty) {
-      return Center(
-        child: Text(
-          context.l10n.hubListEmpty(
-            list.title?.valueString ?? context.l10n.hubThisList,
+  Widget _listsPane(BuildContext context) {
+    final l = context.l10n;
+    final lists = ref.watch(patientListsProvider);
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _Bar(
+            title: l.ptLists,
+            actions: [_AccountButton(onPeople: _people)],
           ),
-          textAlign: TextAlign.center,
         ),
-      );
+        SliverToBoxAdapter(
+          child: lists.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(l.errorDetail('$e')),
+            ),
+            data: (lists) => lists.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(l.ptNoLists),
+                  )
+                : Column(
+                    children: [
+                      for (final list in lists)
+                        ListTile(
+                          leading: const Icon(Icons.list),
+                          title: Text(_title(l, list)),
+                          subtitle: Text(
+                            l.ptListCount(list.entry?.length ?? 0),
+                          ),
+                          onTap: () => setState(() {
+                            _listId = list.id?.valueString;
+                            _openId = null;
+                          }),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _title(AppLocalizations l, FhirList list) =>
+      list.title?.valueString ?? l.untitled;
+
+  FhirList? _shownList() => ref
+      .watch(patientListsProvider)
+      .value
+      ?.where((x) => x.id?.valueString == _listId)
+      .firstOrNull;
+
+  /// The patients on [list], in name order; a reference to a patient not
+  /// on this phone is left out.
+  List<SearchHit> _onList(FhirList list, List<PatientFacts> all) {
+    final ids = {
+      for (final e in list.entry ?? <ListEntry>[])
+        e.item.reference?.valueString?.replaceFirst('Patient/', ''),
+    };
+    return searchPatients(all.where((p) => ids.contains(p.id)), '', _today);
+  }
+
+  Widget _onePane(BuildContext context) {
+    final l = context.l10n;
+    final list = _shownList();
+    final all = ref.watch(allPatientsProvider).value;
+    if (list == null || all == null) {
+      return const Center(child: CircularProgressIndicator());
     }
-
-    return ListView.builder(
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final reference = entries[index].item.reference?.valueString ?? '';
-        final patientId = _patientIdFromReference(reference);
-        return _ResolvedPatientRow(patientId: patientId);
-      },
-    );
-  }
-}
-
-class _ResolvedPatientRow extends ConsumerWidget {
-  const _ResolvedPatientRow({required this.patientId});
-
-  final String patientId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final patientAsync = ref.watch(patientByIdProvider(patientId));
-
-    return patientAsync.when(
-      data: (patient) => PatientRow(
-        patient: patient,
-        onTap: () => _navigateToPatient(context, ref, patientId),
-      ),
-      loading: () => ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.person)),
-        title: Text(context.l10n.loading),
-      ),
-      error: (e, _) => ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.error)),
-        title: Text(patientId),
-        subtitle: Text(context.l10n.errorDetail('$e')),
-      ),
-    );
-  }
-}
-
-class _RecentPatientsView extends ConsumerWidget {
-  const _RecentPatientsView();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recent = ref.watch(recentPatientsProvider);
-
-    if (recent.isEmpty) {
-      return Center(
-        child: Text(context.l10n.hubNoRecent, textAlign: TextAlign.center),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: recent.length,
-      itemBuilder: (context, index) {
-        final entry = recent[index];
-        return _ResolvedPatientRow(patientId: entry.patientId);
-      },
-    );
-  }
-}
-
-class _NarrowLayout extends ConsumerWidget {
-  const _NarrowLayout({
-    required this.lists,
-    required this.recentCount,
-  });
-
-  final List<FhirList> lists;
-  final int recentCount;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
-      length: lists.length + 1,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            tabs: [
-              for (final list in lists)
-                Tab(text: list.title?.valueString ?? context.l10n.untitled),
-              Tab(text: context.l10n.hubRecent),
+    final name = _title(l, list);
+    final hits = _onList(list, all);
+    final chart = ref.watch(opensChartsProvider);
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _Bar(
+            title: name,
+            back: IconButton(
+              tooltip: l.ptBackToLists,
+              icon: const BackButtonIcon(),
+              onPressed: () => setState(() {
+                _listId = null;
+                _openId = null;
+              }),
+            ),
+            actions: [
+              IconButton(
+                tooltip: l.ptDeleteList,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => unawaited(_deleteList(list, hits.length)),
+              ),
             ],
           ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                for (var i = 0; i < lists.length; i++)
-                  _NarrowListView(list: lists[i]),
-                const _RecentPatientsView(),
-              ],
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(l.ptListCount(hits.length)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: hits.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l.ptListEmpty),
+                )
+              : _patients(
+                  context,
+                  hits,
+                  all,
+                  RowActions(
+                    // A clinician has this list to treat them: the chart.
+                    onTap: chart ? (p) => _openChart(p.id) : _toggle,
+                    expands: !chart,
+                    trailing: (p) => IconButton(
+                      tooltip: l.ptRemoveFrom(shownName(l, p)),
+                      icon: const Icon(Icons.close),
+                      onPressed: () => unawaited(_remove(list, p)),
+                    ),
+                  ),
+                ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 96)),
+      ],
+    );
+  }
+
+  Widget _addPane(BuildContext context) {
+    final l = context.l10n;
+    final list = _shownList();
+    final all = ref.watch(allPatientsProvider).value;
+    if (list == null || all == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final on = {for (final h in _onList(list, all)) h.patient.id};
+    final hits = searchPatients(
+      all.where((p) => !on.contains(p.id)),
+      _addQuery,
+      _today,
+    );
+    final q = _addQuery.trim();
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _Bar(
+            title: l.ptAddTo(_title(l, list)),
+            back: IconButton(
+              tooltip: l.ptDoneAdding,
+              icon: const BackButtonIcon(),
+              onPressed: () => setState(() => _adding = false),
             ),
           ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _SearchBox(
+              controller: _addSearch,
+              hint: l.ptSearchHint,
+              label: l.ptSearchToAdd,
+              onChanged: (v) {
+                if (v.trim() != _addQuery.trim()) {
+                  logPatientSearch(ref.read(chartLogProvider), v);
+                }
+                setState(() => _addQuery = v);
+              },
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(l.ptTapToAdd),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: hits.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    q.isEmpty ? l.ptNoneToAdd : l.ptNoneFoundAdd(q),
+                  ),
+                )
+              : _patients(
+                  context,
+                  hits,
+                  all,
+                  RowActions(
+                    expands: false,
+                    onTap: (p) => unawaited(_add(list, p)),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  PatientListService get _lists => ref.read(patientListServiceProvider);
+
+  Future<void> _add(FhirList list, PatientFacts p) async {
+    final l = context.l10n;
+    await _lists.addPatientToList(
+      listId: list.id!.valueString!,
+      patientId: p.id,
+    );
+    ref.invalidate(patientListsProvider);
+    if (mounted) _snack(l.ptAdded(shownName(l, p), _title(l, list)));
+  }
+
+  Future<void> _remove(FhirList list, PatientFacts p) async {
+    final l = context.l10n;
+    final name = shownName(l, p);
+    final yes = await _confirm(
+      l.ptRemoveTitle(name),
+      l.ptRemoveBody(_title(l, list)),
+      l.ptRemove,
+    );
+    if (!yes) return;
+    await _lists.removePatientFromList(
+      listId: list.id!.valueString!,
+      patientId: p.id,
+    );
+    ref.invalidate(patientListsProvider);
+    if (mounted) _snack(l.ptRemoved(name, _title(l, list)));
+  }
+
+  Future<void> _deleteList(FhirList list, int count) async {
+    final l = context.l10n;
+    final name = _title(l, list);
+    final yes = await _confirm(
+      l.ptDeleteTitle(name),
+      l.ptDeleteBody(count),
+      l.delete,
+    );
+    if (!yes) return;
+    await _lists.deleteList(listId: list.id!.valueString!);
+    ref.invalidate(patientListsProvider);
+    if (!mounted) return;
+    setState(() => _listId = null);
+    _snack(l.ptDeleted(name));
+  }
+
+  Future<bool> _confirm(String title, String body, String yes) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(yes),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _newList() async {
+    final l = context.l10n;
+    final lists = await ref.read(patientListsProvider.future);
+    if (!mounted) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => CreateListDialog(
+        taken: [for (final x in lists) _title(l, x)],
+      ),
+    );
+    if (name == null) return;
+    final made = await _lists.createList(
+      name: name,
+      practitionerId: ref.read(currentPractitionerIdProvider),
+    );
+    ref.invalidate(patientListsProvider);
+    if (!mounted) return;
+    setState(() => _listId = made.id?.valueString);
+    _snack(l.ptListCreated(name));
+  }
+
+  /// Add to list: every list, ticked when the patient is on it.
+  Future<void> _pickLists(PatientFacts p) async {
+    final l = context.l10n;
+    final lists = await ref.read(patientListsProvider.future);
+    if (!mounted) return;
+    bool has(FhirList x) => (x.entry ?? []).any(
+      (e) => e.item.reference?.valueString == 'Patient/${p.id}',
+    );
+    final chosen = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _PickLists(
+        patient: shownName(l, p),
+        lists: [for (final x in lists) (x.id!.valueString!, _title(l, x))],
+        on: {
+          for (final x in lists)
+            if (has(x)) x.id!.valueString!,
+        },
+      ),
+    );
+    if (chosen == null) return;
+    for (final x in lists) {
+      final id = x.id!.valueString!;
+      if (chosen.contains(id) && !has(x)) {
+        await _lists.addPatientToList(listId: id, patientId: p.id);
+      } else if (!chosen.contains(id) && has(x)) {
+        await _lists.removePatientFromList(listId: id, patientId: p.id);
+      }
+    }
+    ref.invalidate(patientListsProvider);
+    if (mounted) _snack(l.ptListsUpdated);
+  }
+}
+
+/// A Material 3 search bar.
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({
+    required this.controller,
+    required this.hint,
+    required this.label,
+    required this.onChanged,
+    this.trailing = const [],
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final String label;
+  final ValueChanged<String> onChanged;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Semantics(
+        label: label,
+        child: SearchBar(
+          controller: controller,
+          hintText: hint,
+          elevation: const WidgetStatePropertyAll(0),
+          leading: const Icon(Icons.search),
+          onChanged: onChanged,
+          trailing: [
+            if (controller.text.isNotEmpty)
+              IconButton(
+                tooltip: l.ptClearSearch,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+            ...trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A pane's top bar: back, title, actions.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.title, this.back, this.actions = const []});
+
+  final String title;
+  final Widget? back;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+      child: Row(
+        children: [
+          ?back,
+          Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(start: back == null ? 12 : 4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
+          ),
+          ...actions,
         ],
       ),
     );
   }
 }
 
-class _NarrowListView extends ConsumerWidget {
-  const _NarrowListView({required this.list});
+/// The signed-in person's initials; its menu names them and offers People
+/// and Lock.
+class _AccountButton extends ConsumerWidget {
+  const _AccountButton({required this.onPeople});
 
-  final FhirList list;
+  final VoidCallback onPeople;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entries = list.entry ?? [];
-
-    if (entries.isEmpty) {
-      return Center(
-        child: Text(
-          context.l10n.hubListEmptyShort(
-            list.title?.valueString ?? context.l10n.hubThisList,
+    final l = context.l10n;
+    final name = ref.watch(signedInNameProvider) ?? '';
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase())
+        .take(2)
+        .join();
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(child: Text(name)),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.people_outline),
+          onPressed: onPeople,
+          child: Text(l.hubPeople),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.lock_outline),
+          onPressed: () => unawaited(ref.read(sessionProvider.notifier).lock()),
+          child: Text(l.hubLock),
+        ),
+      ],
+      builder: (context, menu, _) => IconButton(
+        key: const ValueKey('account-menu'),
+        tooltip: l.ptAccount(name),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: CircleAvatar(
+          radius: 15,
+          child: Text(
+            initials,
+            style: Theme.of(context).textTheme.labelMedium,
           ),
         ),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final reference = entries[index].item.reference?.valueString ?? '';
-        final patientId = _patientIdFromReference(reference);
-        return _ResolvedPatientRow(patientId: patientId);
-      },
+      ),
     );
   }
 }
 
-class _SearchResults extends ConsumerWidget {
-  const _SearchResults({required this.searchResultsAsync});
+/// A patient opened in place: only what tells people apart and is not in
+/// their row, then where to go (patients-v15 expandHtml). Start visit is
+/// left out until the visit screens are built.
+class _Opened extends ConsumerWidget {
+  const _Opened({
+    required this.patient,
+    required this.all,
+    required this.onChart,
+    required this.onAddToList,
+  });
 
-  final AsyncValue<List<Patient>> searchResultsAsync;
+  final PatientFacts patient;
+  final List<PatientFacts> all;
+  final VoidCallback onChart;
+  final VoidCallback onAddToList;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return searchResultsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(8),
-        child: LinearProgressIndicator(),
-      ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(context.l10n.hubSearchError('$e')),
-      ),
-      data: (patients) {
-        if (patients.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(context.l10n.hubNoResults),
-          );
-        }
-        return ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 300),
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: patients.length,
-            itemBuilder: (context, index) {
-              final patient = patients[index];
-              final patientId = patient.id?.valueString ?? '';
-              return PatientRow(
-                patient: patient,
-                onTap: () => _navigateToPatient(context, ref, patientId),
-                trailing: IconButton(
-                  icon: const Icon(Icons.playlist_add),
-                  tooltip: context.l10n.hubAddToList,
-                  onPressed: () => _addToCurrentList(context, ref, patientId),
+    final l = context.l10n;
+    final p = patient;
+    final width = MediaQuery.sizeOf(context).width;
+    final phone = width < tableWidth;
+    final roomy = width >= roomyWidth;
+    final scheme = Theme.of(context).colorScheme;
+    final lists = ref.watch(patientListsProvider).value ?? const [];
+    final on = [
+      for (final x in lists)
+        if ((x.entry ?? []).any(
+          (e) => e.item.reference?.valueString == 'Patient/${p.id}',
+        ))
+          x.title?.valueString ?? l.untitled,
+    ];
+    final similar = [
+      for (final x in all)
+        if (x.id != p.id &&
+            x.name != null &&
+            p.name != null &&
+            similarNames(x.name!, p.name!))
+          x.name!,
+    ];
+    final facts = <(String, String)>[
+      if (phone) (l.ptFactPhone, p.phone ?? l.ptNotRecorded),
+      if (phone && p.aka.isNotEmpty) (l.ptFactAka, p.aka.join(', ')),
+      if (!roomy && p.caregivers.isNotEmpty)
+        (l.ptFactCaregiver, p.caregivers.join(', ')),
+      if (p.twin) (l.ptFactTwin, l.ptYes),
+      if (similar.isNotEmpty) (l.ptFactSimilar, similar.join(', ')),
+      (l.ptFactLists, on.isEmpty ? l.ptNoList : on.join('\n')),
+    ];
+    final text = Theme.of(context).textTheme;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 16,
+          children: [
+            for (final (k, v) in facts)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: phone ? (width - 48) / 2 : 172,
+                  maxWidth: phone ? (width - 48) / 2 : 260,
                 ),
-              );
-            },
-          ),
-        );
-      },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: scheme.outlineVariant),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        k,
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(v, style: text.bodyLarge),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (ref.watch(opensChartsProvider))
+              FilledButton.tonal(
+                onPressed: onChart,
+                child: Text(l.ptOpenChart),
+              ),
+            TextButton.icon(
+              onPressed: onAddToList,
+              icon: const Icon(Icons.playlist_add),
+              label: Text(l.ptAddToList),
+            ),
+          ],
+        ),
+      ],
+    );
+    return Container(
+      color: scheme.surfaceContainerLow,
+      padding: EdgeInsetsDirectional.fromSTEB(phone ? 16 : 88, 16, 16, 16),
+      child: phone
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PatientPhoto(p, size: 80),
+                const SizedBox(height: 16),
+                body,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PatientPhoto(p, size: 120),
+                const SizedBox(width: 24),
+                Expanded(child: body),
+              ],
+            ),
     );
   }
+}
 
-  Future<void> _addToCurrentList(
-    BuildContext context,
-    WidgetRef ref,
-    String patientId,
-  ) async {
-    final listsAsync = ref.read(patientListsProvider);
-    final selectedIndex = ref.read(selectedListIndexProvider);
-    final lists = listsAsync.value ?? [];
+/// Add to list: a tick for each list.
+class _PickLists extends StatefulWidget {
+  const _PickLists({
+    required this.patient,
+    required this.lists,
+    required this.on,
+  });
 
-    if (selectedIndex < 0 || selectedIndex >= lists.length) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.hubSelectListFirst)),
-      );
-      return;
-    }
+  final String patient;
+  final List<(String, String)> lists;
+  final Set<String> on;
 
-    final list = lists[selectedIndex];
-    final listId = list.id?.valueString ?? '';
-    final service = ref.read(patientListServiceProvider);
-    await service.addPatientToList(listId: listId, patientId: patientId);
-    ref.invalidate(patientListsProvider);
+  @override
+  State<_PickLists> createState() => _PickListsState();
+}
+
+class _PickListsState extends State<_PickLists> {
+  late final Set<String> _on = {...widget.on};
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(l.ptAddToList),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.patient),
+            if (widget.lists.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(l.ptNoLists),
+              ),
+            for (final (id, title) in widget.lists)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _on.contains(id),
+                title: Text(title),
+                onChanged: (v) =>
+                    setState(() => v! ? _on.add(id) : _on.remove(id)),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _on),
+          child: Text(l.ptSave),
+        ),
+      ],
+    );
   }
 }

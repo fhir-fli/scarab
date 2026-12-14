@@ -14,7 +14,7 @@ void main() {
         ),
       );
 
-      expect(find.text('New Patient List'), findsOneWidget);
+      expect(find.text('New list'), findsOneWidget);
       expect(
         find.widgetWithText(TextField, 'List name'),
         findsOneWidget,
@@ -63,8 +63,9 @@ void main() {
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
 
-      // Dialog stays open.
-      expect(find.text('New Patient List'), findsOneWidget);
+      // Dialog stays open, and says why.
+      expect(find.text('New list'), findsOneWidget);
+      expect(find.text('Enter a name for the list'), findsOneWidget);
       expect(result, isNull);
     });
 
