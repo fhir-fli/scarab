@@ -492,7 +492,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
         if (e.type.code?.valueString == '110112')
           utf8.decode(base64.decode(e.entity!.single.query!.valueString!)),
     ],
-    contains('Patient?name=Nakato'),
+    contains('Patient?_content=Nakato'),
   );
   final walked = [
     'overview',
