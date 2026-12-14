@@ -325,7 +325,7 @@ Rules that come with the roles:
   service provider) is the service that issues and checks sign-ins.
 
   How it works in Scarab. Person 1 is on Phone A and is being added to
-  Phone B. fhirant, the site server, is normally always running, so it does
+  Phone B. fhirant, the main server, is normally always running, so it does
   the checking; the offline path is only a backup.
   1. Person 1 is signed in on Phone A and taps "Add me to another phone".
   2. Phone A asks for their PIN or password again, or their fingerprint or
@@ -443,8 +443,16 @@ How it works, and where each part comes from:
   immediate notice to the security officer naming the user, the place and
   the patient (EMERG007, §4.1), and a debrief of the clinician after the
   emergency (§3.2 case a); Epic sites send the compliance office a message
-  (University of Iowa Epic support pages). Scarab shows the lead each opening
-  as it happens and the lead clears it at the end-of-shift handover.
+  (University of Iowa Epic support pages). Both are central: the person who
+  reviews is not on the device where the chart was opened. So in scarab the
+  lead reviews on the main server, not on a phone (Grey 2026-12-13: "Most
+  devices are only going to have one user"; on a one-person phone the lead
+  is never signed in to see it). Each phone's log reaches the main server
+  (see "Not in this proposal": the scarab sender); there the lead sees each
+  opening, naming who, whose chart, when and why, and clears it at the
+  end-of-shift handover. A lead does not clear their own opening; it waits
+  for the security official. Until the sender is built, no one can review an
+  opening.
 
 ### The log of who looked
 
@@ -509,8 +517,9 @@ How it works, and where each part comes from:
   activity records differ (ISO/IEC 19941 §8.5, §9.6.2).
 - **Can't be changed:** the store already refuses to edit or delete an
   AuditEvent (built 2026-11-25, `SCREEN-SIGN-IN.md`).
-- **Who reads it:** the lead, on a screen showing each emergency opening and
-  who opened which chart. Who reviews the lead: under HIPAA, the named
+- **Who reads it:** the lead, on a main-server screen showing each emergency
+  opening and who opened which chart, from every phone's log (Grey
+  2026-12-13). The phone does not show it. Who reviews the lead: under HIPAA, the named
   security official (164.308(a)(2)), who is not yet named (hipaa-program).
   SECURITY-MODEL §7.15 raises the same problem for restricted logs.
 - **Size:** unmeasured. The bumblebee 1,000-visit Cyclone Idai day is 6.7 MB
@@ -680,7 +689,7 @@ These were open questions for Grey; the guidelines answer them.
 
 - One identity per person across phones (person id in
   `Practitioner.identifier`, carried to each phone, named in every log entry).
-- Each phone's log to the site server (IHE ITI-20 FHIR Feed, add-only, own
+- Each phone's log to the main server (IHE ITI-20 FHIR Feed, add-only, own
   device only): the scarab sender. The fhirant side is built (pull request
   145).
 - The patient's keyword and consent opening (settled item 5).
