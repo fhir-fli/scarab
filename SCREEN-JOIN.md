@@ -5,30 +5,37 @@ Sync plan item S2. Started 2026-12-07. Every line names its source;
 
 Words: "the main server" is the fhirant phone or computer that holds the
 clinic's records and that every phone syncs with. Screens never say "site"
-(Grey 2026-12-08: it reads as a website). In this document "site" still
-appears where it names code (`SiteSync`) or quotes a source.
+(Grey 2026-12-08: it reads as a website), and neither does this document,
+except where it names code (`SiteSync`) or quotes a source. Nor is there a
+"lead" (Grey 2026-12-14: "calling it a lead is confusing"; no title at all):
+the person who may join a phone is "someone who can add people on this
+phone", which on a phone with one person is that person.
 
 ## 1. What this screen has to do
 
-1. A lead joins this phone to a site: scans the QR code the site's phone
-   shows, and the phone registers itself there.
+1. Someone who can add people on this phone joins it to the main server:
+   scans the QR code the main server shows, and the phone registers itself
+   there.
 2. The camera is refused.
-3. The code is used, expired, or not a site's code.
-4. The site cannot be reached, or answers with another certificate.
-5. Already joined: which site, and when the phone last reached it (S5).
-6. Leaving a site: the site's administrator removes the phone on the site's
-   Apps tab (fhirant). Whether Scarab also needs a "leave" here: unknown.
+3. The code is used, expired, or not a main server's code.
+4. The main server cannot be reached, or answers with another certificate.
+5. Already joined: which main server, and when the phone last reached it (S5).
+6. Leaving a main server: its administrator removes the phone on the main
+   server's Apps tab (fhirant). Whether Scarab also needs a "leave" here: unknown.
 
 ## 2. Who uses it, where
 
-- On the site: the administrator holds the site phone (fhirant), taps
+- On the main server: its administrator holds the main server's phone
+  (fhirant), taps
   "Add a phone", types the phone's name, and shows the QR code (built,
   fhirant PR #154).
-- On the phone: a lead. Joining gives the phone every record of the site,
-  which is device set-up, and Grey decided 2026-11-25 that only leads do
-  device set-up ("whoever sets up the device is its lead; only leads add
-  people or reset PINs", `account_registry.dart`). Lead-only here is
-  derived from that rule.
+- On the phone: someone who can add people (Grey 2026-12-14 dropped the
+  title "lead"; the-tinkering people-v2, join-v2). Joining gives the phone
+  every record of the main server, which is device set-up, and Grey decided
+  2026-11-25 that only those who set devices up add people ("whoever sets
+  up the device is its lead; only leads add people or reset PINs",
+  `account_registry.dart`, before the rename). Limiting joining to them is
+  derived from that rule; Grey 2026-12-14 kept it ("The workflow is fine").
 - Both phones are in the same room: the code is shown, not sent.
 
 ## 3. Evidence
@@ -76,7 +83,7 @@ Material 3, centred column, maximum width 420, as PR #27's scan screen.
 | Line | "On the main server: Administration, Apps, Add a phone. Then scan the code it shows." |
 | Viewfinder | Square camera view; the camera starts only when this screen opens (Android: in context) |
 | While joining | "Joining {main server address}…" |
-| Done | "Joined {main server address}." Back to where the lead came from |
+| Done | "Joined {main server address}." Back to Settings |
 
 Errors, each saying what to do:
 
@@ -86,16 +93,17 @@ Errors, each saying what to do:
 | Not a main server's code | Ignored while scanning: the camera may pass other codes |
 | Code used or expired (401) | "That code has been used or has run out. Ask for a new one on the main server." |
 | Certificate does not match | "The main server answered with a different certificate. Do not join; tell its administrator." |
-| Site unreachable | "Could not reach {main server address}. Check both phones are on the same network." |
-| Already registered (400) | "This phone is already registered there. Remove it on the main server's Apps tab, then scan a new code." (the site's own answer says the same, `device_join.dart`) |
+| Main server unreachable | "Could not reach {main server address}. Check both phones are on the same network." |
+| Already registered (400) | "This phone is already registered there. Remove it on the main server's Apps tab, then scan a new code." (the main server's own answer says the same, `device_join.dart`) |
 
-Whether a wrong certificate and an unreachable site can be told apart from
+Whether a wrong certificate and an unreachable main server can be told apart from
 the error `SiteSync.join` raises (pinned client, `AuditForwarder.pinnedClient`):
 unknown until it is tested; if not, one message covers both.
 
 ## 5. Where it lives
 
-In a Settings screen, under "Main server", shown to leads (Grey
+In a Settings screen, under "Main server", shown to anyone who can add
+people on this phone (Grey
 2026-12-08: it is changed, not set once, and people who move between
 locations connect to different servers). ODK does the same: the server is
 changed later through "Reconfigure with QR code in Project Management
@@ -195,7 +203,7 @@ server.
 
 - Widget tests with the scanner stand-in: each row of section 4's error
   table, seen failing first.
-- One test joins a real in-process fhirant site through `SiteSync.join`
+- One test joins a real in-process fhirant main server through `SiteSync.join`
   with a code made by `POST /admin/device-invitations`.
 - On the emulator against a fhirant server on the same machine, then two
   real phones on one Wi-Fi.
@@ -224,7 +232,7 @@ What others do and require:
 Proposal: each Scarab account is linked once to a server account, by that
 person signing in to the main server with their own server password while
 the phone can reach it, as DHIS2 and CommCare do for each account's first
-sign-in. After that the PIN works offline as now. A lead may still add a
-person offline (disaster use); until that person links, the records they
+sign-in. After that the PIN works offline as now. Someone who can add people may
+still add a person offline (disaster use); until that person links, the records they
 write carry "author not confirmed", the same mark as records made before
 joining.
