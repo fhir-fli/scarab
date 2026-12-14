@@ -34,7 +34,7 @@ phone may read them (§7.12) is designed separately.
 | DHIS2 | A role is a set of "authorities"; a user may hold several and gets their sum. Its guide: "Create one user role for each position within the organisation … Only give the user roles the exact authorities they need to perform their job, not more." (docs.dhis2.org, Users, Roles and Groups, read 2026-12-05) |
 | Community Health Toolkit | Roles in its app settings, each with named permissions such as `can_view_contacts`, `can_view_reports`, `can_export_all`; offline users carry their data on the phone and the app enforces the permissions (docs.communityhealthtoolkit.org, read 2026-12-05) |
 | fhirant (our server) | `admin`, `clinician`, `readonly`, each with default SMART scopes (`fhirant_server/lib/src/auth/account_rules.dart`, `utils/smart_scopes.dart`) |
-| Scarab today | One role flag: **lead**, who adds people and resets PINs (Grey 2026-11-25; `account_registry.dart`). Everyone else can do everything else. |
+| Scarab today | One flag: who can add people and reset PINs (Grey 2026-11-25, then called "lead"; no title since Grey 2026-12-14; `account_registry.dart`). Everyone else can do everything else. |
 
 Every system above enforces roles in software over a shared data set. None
 gives a role its own copy of the data.
@@ -232,21 +232,26 @@ observation, maternity care, isolation, discharge pharmacy"; the-tinkering
 |---|---|---|---|
 | **Clinician** (doctor, nurse, clinical officer, paramedic) | Every standard chart | Records care: vitals, problems, notes, orders, medicines | Restricted records (protection role only) |
 | **Registration** (front desk, forward screening) | Name, date of birth, age, sex, photo, record number, where the patient is (queue, bed) | Registers, finds and merges patients; puts them in the queue | Chart contents: problems, vitals, notes, medicines |
-| **Lead** (exists today) | Nothing extra | Adds people, gives and takes roles, resets PINs, reads the access log | Being a lead does not open charts; a lead who is also a clinician has both |
+| **Can add people and set PINs** (exists today; not a title, Grey 2026-12-14) | Nothing extra | Adds people, gives and takes roles, resets PINs | It does not open charts; someone who has it and is also a clinician has both |
 | **Protection** | Restricted records, on protection-role phones only | As SECURITY-MODEL §4.2 | Designed separately (§7.12) |
 
-Whoever sets up the phone is its lead (settled 2026-11-25) and, under this
-proposal, is asked which other roles they hold.
+Whoever sets up the phone can add people (settled 2026-11-25) and, under
+this proposal, is asked which other roles they hold. There is no title for
+it (Grey 2026-12-14: "calling it a lead is confusing"; "admin still sounds
+too much ... I have epic installed on my phone, I don't consider myself an
+admin for it"). On screen it is the switch "Can add people and set PINs",
+and a phone with one person shows nothing about it (the-tinkering
+people-v2).
 
 These are our local roles. Each person also carries an occupation from the
-ILO's ISCO-08 list, entered when the lead adds them, and it goes in each log
+ILO's ISCO-08 list, entered when they are added, and it goes in each log
 entry. Usual occupations per role (the pairing is ours):
 
 | Our role | ISCO-08 |
 |---|---|
 | Clinician | 2211 generalist doctor, 2212 specialist, 2221 nurse, 2222 midwife, 2240 paramedical practitioner (clinical officer), 3221 nursing associate, 3258 ambulance worker |
 | Registration | 3344 medical secretary, 3252 medical records clerk, 4132 data entry clerk, 3253 community health worker |
-| Lead | 1342 health service manager, or any of the above |
+| Can add people | 1342 health service manager, or any of the above |
 
 How the occupation sits in the AuditEvent is checked when the log entry is
 diffed against the BALP example (see "How it will be proved").
@@ -300,14 +305,15 @@ Rules that come with the roles:
   one person opened" runs on the identifier, so it works across phones
   before any sync. Removing a person sets `Practitioner.active` to false;
   each phone then disables that person's account the next time it hears of
-  it, and until sync exists the lead removes them on each phone. The QR
+  it, and until sync exists someone who can add people removes them on each
+  phone. The QR
   hand-over and the join are ours; the identifier, its place in the log and
   the Person link are the standards'. Work items: the identifier and QR
   (scarab), the join (scarab, with sync).
 
   **Linking a person on a new phone (added 2026-12-06).** As built in scarab
   #27, the person id is not secret (it is in every log entry), and anyone
-  setting up a phone, or any lead, can type another person's id and set a PIN
+  setting up a phone, or anyone who can add people, can type another person's id and set a PIN
   they know. That account's log entries then read as the other person's.
   The person never takes part, and nothing on the phone checks for them.
 
@@ -335,30 +341,31 @@ Rules that come with the roles:
      Person 1's person id, their name, a long random number used once (112
      bits), and a time 10 minutes ahead. At the same moment Phone A tells
      fhirant "I made this number for Person 1".
-  4. On Phone B, a lead is signed in: the team member allowed to add people
-     on Phone B (Scarab already requires one for adding). They tap Add
+  4. On Phone B, someone who can add people is signed in (Scarab already
+     requires one for adding). They tap Add
      person, then "Already signs in on another phone?", and point Phone B's
      camera at Phone A's screen. Nothing passes between the phones over the
      network.
   5. Phone B asks fhirant whether Phone A made this number for Person 1, and
      whether it is unused and under 10 minutes old. If yes, fhirant marks it
      used. If not, Phone B refuses.
-  6. Phone B shows Person 1's name from the code, and the lead checks it
-     against the person standing there. Person 1 sets their PIN or password
+  6. Phone B shows Person 1's name from the code, and the person adding checks
+     it against the person standing there. Person 1 sets their PIN or password
      for Phone B. Both phones log it.
   7. The next time Person 1 signs in on Phone A, it tells them: "You were
-     added to Phone B at [time] by [lead's name]", with a way to say it was
+     added to Phone B at [time] by [name]", with a way to say it was
      not them.
 
   Someone else claiming to be Person 1. Today whoever sets up a new phone
-  becomes its lead (Grey, 2026-11-25, session.dart createFirstAccount), and
-  scarab #27 lets them, or any lead, type Person 1's id. So Person 2 could
-  set up Phone B, or be added by a lead who goes along with it, as Person 1.
+  can add people (Grey, 2026-11-25, session.dart createFirstAccount), and
+  scarab #27 lets them, or anyone who can add people, type Person 1's id. So
+  Person 2 could set up Phone B, or be added by someone who goes along with
+  it, as Person 1.
   The rules that stop it:
   - The only way to join a phone as an existing person is a code Phone A
     made after Person 1 re-entered their PIN, password, fingerprint or face.
-    Typing an id is removed. This holds with no lead (first set-up of
-    Phone B) and with a lead who goes along, because neither can make the
+    Typing an id is removed. This holds with nobody yet on Phone B
+    (its first set-up) and with someone adding who goes along, because neither can make the
     code without Person 1.
   - Phone A signs the code with a key only Phone A has. Every phone gets the
     other phones' checking keys from fhirant. So Phone B can tell a real
@@ -369,7 +376,7 @@ Rules that come with the roles:
     They can be joined later with a fresh code from Phone A.
   - fhirant keeps the list of which phones each person was confirmed on. A
     record that arrives naming Person 1 from a phone not on that list is
-    refused and shown to the site's security official (see "Open").
+    refused and shown to the clinic's security official (see "Open").
 
 
   Typing a bare person id is removed. The person id stays public; the
@@ -378,11 +385,11 @@ Rules that come with the roles:
   later flag (fhirant, which needs the phone-to-server sign-in in fhirant's
   plan).
 - **People who arrive mid-response.** Volunteers arriving after setup are the
-  "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). The lead adds
+  "unanticipated users" risk (NIST SP 1800-3 Vol B §4.4.2.3). Someone who can add people adds
   them on the phone, as today; no outside directory is needed offline.
-- **A lost PIN.** Today the lead resets it. PASS AC §2.3.6 describes a second,
-  known colleague vouching for the person; we propose the lead's reset stays
-  the only path and is logged.
+- **A lost PIN.** Today someone who can add people resets it. PASS AC §2.3.6
+  describes a second, known colleague vouching for the person; we propose
+  that reset stays the only path and is logged.
 - **Changes to roles are logged.** Giving or taking a role is an
   access-control change and gets a log entry (PASS AC requirement ACG-3).
 
@@ -401,8 +408,8 @@ without setting one, and Yale's HIPAA procedure gives "8 hours or 1 day" for
 pre-staged emergency accounts, a different mechanism. The same paper says a
 clinician who saw a patient in an emergency keeps a legitimate need to know
 about that patient afterwards (§4.1); in scarab a clinician already sees every
-ordinary chart, so this matters only for registration and restricted records. The log entry carries the reason, the lead
-sees each one, and the person is reminded that it was logged. This follows
+ordinary chart, so this matters only for registration and restricted records. The log entry carries the reason, it
+is reviewed on the main server, and the person is reminded that it was logged. This follows
 EHR-S FM TI.1.3.1 ("single patient" category, time limit, reason, after-action
 report) and is what HL7 calls break-glass (PASS AC glossary; E2147 uses the
 same word).
@@ -412,8 +419,8 @@ How it works, and where each part comes from:
 - **It is a normal permission with conditions**, not a separate role: the
   clinician permission, switched on for one patient by a stated reason and
   ended by the time limit (HL7 RBAC R2 §7, "conditional permission").
-- **Two separate things.** One person opening one chart is break-glass. A site
-  in crisis is an *emergency condition*, which the lead would declare and which
+- **Two separate things.** One person opening one chart is break-glass. A clinic
+  in crisis is an *emergency condition*, which someone would declare and which
   changes the rules for everyone. HL7 keeps them as two fields (PASS AC
   use case AC-1 and Table 12). This proposal builds only the first. Whether
   scarab needs the second is open.
@@ -439,19 +446,20 @@ How it works, and where each part comes from:
   if the log cannot be written, an emergency opening still goes ahead and the
   failure is shown and flagged. Normal access whose log fails is refused
   (PASS AC §2.6.2.3.1 and its Appendix C on obligations done with the action).
-- **The lead is told at once and reviews afterwards.** The VA paper asks for
+- **It is reported at once and reviewed afterwards.** The VA paper asks for
   immediate notice to the security officer naming the user, the place and
   the patient (EMERG007, §4.1), and a debrief of the clinician after the
-  emergency (§3.2 case a); Epic sites send the compliance office a message
+  emergency (§3.2 case a); hospitals using Epic send the compliance office a message
   (University of Iowa Epic support pages). Both are central: the person who
-  reviews is not on the device where the chart was opened. So in scarab the
-  lead reviews on the main server, not on a phone (Grey 2026-12-13: "Most
-  devices are only going to have one user"; on a one-person phone the lead
-  is never signed in to see it). Each phone's log reaches the main server
-  (see "Not in this proposal": the scarab sender); there the lead sees each
-  opening, naming who, whose chart, when and why, and clears it at the
-  end-of-shift handover. A lead does not clear their own opening; it waits
-  for the security official. Until the sender is built, no one can review an
+  reviews is not on the device where the chart was opened. So in scarab
+  openings are reviewed on the main server, not on a phone (Grey 2026-12-13:
+  "Most devices are only going to have one user"; on a one-person phone
+  nobody else is ever signed in to see it). Each phone's log reaches the
+  main server (see "Not in this proposal": the scarab sender); there the
+  reviewer sees each opening, naming who, whose chart, when and why, and
+  clears it at the end-of-shift handover. Nobody clears their own opening;
+  it waits for the security official. Who the reviewer is on the main
+  server: Open item 1. Until the sender is built, no one can review an
   opening.
 
 ### The log of who looked
@@ -483,7 +491,7 @@ How it works, and where each part comes from:
 
   **How it should leave the phone.** IHE already defines this: the Record
   Audit Event transaction (IHE ITI Supplement "Add RESTful ATNA", Rev 3.6,
-  2025-11-25, ITI-20 FHIR Feed, 3.20.4.2 to 3.20.4.5, read 2026-12-06). The phone is the "Secure Application"; the site
+  2025-11-25, ITI-20 FHIR Feed, 3.20.4.2 to 3.20.4.5, read 2026-12-06). The phone is the "Secure Application"; the main
   server is the "Audit Record Repository". The phone sends its waiting log
   entries as one batch Bundle of AuditEvent creates (POST only); the server
   "shall validate" each, keeps those it does not discard, and makes them
@@ -513,13 +521,14 @@ How it works, and where each part comes from:
   a patient may ask for: E2147 gives the patient their own access log on
   request.
 - **Kept separately from the records.** Deleting or merging a patient does not
-  delete their access log; log retention is a site rule, as laws on keeping
+  delete their access log; log retention is the clinic's rule, as laws on keeping
   activity records differ (ISO/IEC 19941 §8.5, §9.6.2).
 - **Can't be changed:** the store already refuses to edit or delete an
   AuditEvent (built 2026-11-25, `SCREEN-SIGN-IN.md`).
-- **Who reads it:** the lead, on a main-server screen showing each emergency
-  opening and who opened which chart, from every phone's log (Grey
-  2026-12-13). The phone does not show it. Who reviews the lead: under HIPAA, the named
+- **Who reads it:** the reviewer, on a main-server screen showing each
+  emergency opening and who opened which chart, from every phone's log (Grey
+  2026-12-13). The phone does not show it. Who the reviewer is, and who
+  reviews the reviewer: under HIPAA, the named
   security official (164.308(a)(2)), who is not yet named (hipaa-program).
   SECURITY-MODEL §7.15 raises the same problem for restricted logs.
 - **Size:** unmeasured. The bumblebee 1,000-visit Cyclone Idai day is 6.7 MB
@@ -539,7 +548,7 @@ How it works, and where each part comes from:
 - Negative tests for every role: a request for something the role must not
   see returns nothing, on every route and screen, including ones not built for
   that role (the method of the MITRE FHIR Access Control IG).
-- A test that a person removed by the lead loses access on a phone the next
+- A test that a person removed from the team loses access on a phone the next
   time that phone updates, and a record of how long that took (NIST SP 800-162
   §3.3.1).
 
@@ -560,7 +569,7 @@ Out of scope here, but the reading turned these up and §7.12 must answer them:
     gave it, when, and the nature of the emergency (42 CFR 2.51, eCFR, read
     verbatim). Part 2 binds only federally assisted substance-use programmes,
     so for us it is a model for the log, not a duty. Whether HIPAA binds a
-    site depends on who runs it (see the hipaa-program review).
+    clinic depends on who runs it (see the hipaa-program review).
   - A clinician cannot ask for what they do not know exists. FHIR's own
     example of the reply to a refused read says "additional information may
     be available using the Break-The-Glass Protocol"
@@ -631,8 +640,8 @@ These were open questions for Grey; the guidelines answer them.
    person's scope of practice (WHO, *Classification and Minimum Standards for
    Emergency Medical Teams*, 2021, professional licensing standards 26 and
    28); prescriptions carry the prescriber's name and signature (§5.1.23). So
-   scarab keeps one Clinician role and adds two permissions the lead grants
-   per person from their licence: *sign an order or prescription*, and
+   scarab keeps one Clinician role and adds two permissions given
+   per person, by someone who can add people, from their licence: *sign an order or prescription*, and
    *prescribe controlled medicines*. Anyone in the Clinician role may write an
    order for a named clinician to sign, as a nurse writes a verbal order for
    the physician to countersign (HL7 HACC scenarios SOE-005, POE-017/018;
@@ -651,13 +660,13 @@ These were open questions for Grey; the guidelines answer them.
    break-glass procedure ("an administrative assistant is entering orders
    during an emergency"). Each such order is logged with both people.
 3. **The time limit.** Until sign-out, at most 72 hours (above).
-4. **A site-wide emergency mode.** Not built. The sources describe it as a
+4. **A clinic-wide emergency mode.** Not built. The sources describe it as a
    hospital switching from normal to emergency running: changing the access
    rules, provisioning outside staff fast, notifying authorities, raising
    auditing (Davis 2009, §3 and the Katrina use case; PASS AC use case AC-1;
    NIST SP 1800-3 "dynamic access"). Scarab runs only in emergencies, so its
-   ordinary rules are already those: the lead adds arriving staff on the
-   phone, registration may enter orders for a present clinician, every read
+   ordinary rules are already those: whoever can add people adds arriving
+   staff on the phone, registration may enter orders for a present clinician, every read
    is logged. This is our conclusion from those sources, not a source's
    ruling.
 
@@ -696,7 +705,8 @@ These were open questions for Grey; the guidelines answer them.
 
 ## Open
 
-1. Who reviews the lead: the HIPAA security official, not yet named.
+1. Who reviews emergency openings on the main server, and who reviews that
+   person: the HIPAA security official, not yet named.
 2. ISO 22600 parts 1-2 (*Privilege management and access control*), where ISO
    puts permissions and policy. No copy found yet (Grey searched, 2026-12-05).
    Second-hand only: its author's 2020 slides to the HL7 Security Work Group
