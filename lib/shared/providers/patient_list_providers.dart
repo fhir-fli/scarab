@@ -2,6 +2,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
@@ -85,7 +86,10 @@ class PatientSearchQueryNotifier extends Notifier<String> {
   /// A search that ran is logged as it is typed: a newer keystroke may
   /// replace it at once, and it was still searched for.
   void update(String query) {
-    if (query.trim() != state.trim()) {
+    // A search the person's roles refuse is logged by the store as
+    // refused instead (ACCESS-ROLES step 2).
+    if (query.trim() != state.trim() &&
+        ref.read(fhirStoreProvider).allows(Interaction.search, 'Patient')) {
       logPatientSearch(ref.read(chartLogProvider), query);
     }
     state = query;
@@ -101,10 +105,18 @@ final allPatientsProvider = FutureProvider<List<PatientFacts>>((ref) async {
   final patients = (await store.search(
     resourceType: 'Patient',
   )).whereType<Patient>().toList();
+  // Caregivers only for a person whose roles may read them (ACCESS-ROLES:
+  // registration has Patient and List, not RelatedPerson); for anyone
+  // else the caregiver is not shown or searched, rather than the screen
+  // being refused.
   final carers = <String, List<RelatedPerson>>{};
-  for (final c in (await store.search(
-    resourceType: 'RelatedPerson',
-  )).whereType<RelatedPerson>()) {
+  final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
+  for (final c
+      in mayReadCarers
+          ? (await store.search(
+              resourceType: 'RelatedPerson',
+            )).whereType<RelatedPerson>()
+          : const <RelatedPerson>[]) {
     final to = c.patient.reference?.valueString;
     if (to != null) (carers[to] ??= []).add(c);
   }

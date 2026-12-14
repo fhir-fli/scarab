@@ -22,14 +22,14 @@ class DemoStoreOpener implements StoreOpener {
   final List<String> bundles;
 
   @override
-  Future<FhirStore> open(String passphrase) async {
+  Future<DeviceStore> open(String passphrase) async {
     final store = await inner.open(passphrase);
     try {
       for (final b in bundles) {
         await loadDemoPatient(store, b);
       }
     } catch (_) {
-      await store.db.close();
+      await store.close();
       rethrow;
     }
     return store;
@@ -41,7 +41,7 @@ class DemoStoreOpener implements StoreOpener {
 
 /// Stores the records of [bundleJson] under their own ids, all in one
 /// transaction, unless the store already holds any of them.
-Future<void> loadDemoPatient(FhirStore store, String bundleJson) async {
+Future<void> loadDemoPatient(DeviceStore store, String bundleJson) async {
   final bundle = Bundle.fromJson(
     jsonDecode(bundleJson) as Map<String, dynamic>,
   );
@@ -49,8 +49,6 @@ Future<void> loadDemoPatient(FhirStore store, String bundleJson) async {
     for (final e in bundle.entry ?? <BundleEntry>[])
       if (e.resource != null) e.resource!,
   ];
-  if (records.isEmpty || (await store.db.heldKeys(records)).isNotEmpty) {
-    return;
-  }
-  await store.db.saveResourceList(records);
+  if (records.isEmpty) return;
+  await store.addAllUnlessHeld(records);
 }

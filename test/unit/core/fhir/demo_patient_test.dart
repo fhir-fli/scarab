@@ -18,8 +18,9 @@ void main() {
       (await store.search(resourceType: type)).length;
 
   test('loads the fake patient with every record under its own id', () async {
-    final store = await memoryStore();
-    await loadDemoPatient(store, json);
+    final device = await memoryDevice();
+    await loadDemoPatient(device, json);
+    final store = await memoryStore(device: device);
 
     final patients = await store.search(resourceType: 'Patient');
     expect(patients, hasLength(1));
@@ -63,8 +64,9 @@ void main() {
   test(
     'every record is labelled as test data and as the DEMO deployment',
     () async {
-      final store = await memoryStore();
-      await loadDemoPatient(store, json);
+      final device = await memoryDevice();
+      await loadDemoPatient(device, json);
+      final store = await memoryStore(device: device);
       final labelled = await store.search(
         resourceType: 'Patient',
         parameters: {
@@ -92,9 +94,10 @@ void main() {
   );
 
   test('a second load stores nothing again', () async {
-    final store = await memoryStore();
-    await loadDemoPatient(store, json);
-    await loadDemoPatient(store, json);
+    final device = await memoryDevice();
+    await loadDemoPatient(device, json);
+    await loadDemoPatient(device, json);
+    final store = await memoryStore(device: device);
 
     expect(await count(store, 'Patient'), 1);
     expect(await count(store, 'Observation'), 95);
@@ -106,8 +109,9 @@ void main() {
     final list = File('assets/demo_patients.json').readAsStringSync();
 
     test('ten patients and three caregivers, labelled fake', () async {
-      final store = await memoryStore();
-      await loadDemoPatient(store, list);
+      final device = await memoryDevice();
+      await loadDemoPatient(device, list);
+      final store = await memoryStore(device: device);
       expect(await count(store, 'Patient'), 10);
       expect(await count(store, 'RelatedPerson'), 3);
       final labelled = await store.search(
@@ -122,10 +126,11 @@ void main() {
     });
 
     test('loads beside the chart patient, each once', () async {
-      final store = await memoryStore();
+      final device = await memoryDevice();
       for (final b in [json, list, json, list]) {
-        await loadDemoPatient(store, b);
+        await loadDemoPatient(device, b);
       }
+      final store = await memoryStore(device: device);
       expect(await count(store, 'Patient'), 11);
     });
   });

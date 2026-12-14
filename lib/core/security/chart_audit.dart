@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 
 /// The AuditEvents written when a chart page is shown and when patients are
@@ -161,6 +162,100 @@ abstract final class ChartAudit {
       ),
     ],
   );
+
+  /// The `type` and `subtype` search values for a refusal.
+  static const securityAlertSearch = '${SignInAudit.dcm}|110113';
+  static const restrictedSearch = '${SignInAudit.dcm}|110132';
+
+  /// `entity.detail.type` of the refusal's free-text description, the name
+  /// DICOM gives it.
+  static const alertDescription = 'Alert Description';
+
+  /// `entity.detail.type` naming what was refused: [Interaction] name.
+  static const interactionDetailType = 'scarab-interaction';
+
+  /// [person] was refused [refusal]: their roles do not allow it.
+  ///
+  /// DICOM PS3.15 A.5.3.11 "Security Alert" (read 2026-12-13 at
+  /// dicom.nema.org, current edition), subtype 110132 "Use of Restricted
+  /// Function": "A use of a restricted function has been attempted"
+  /// (`CodeSystem-dicom-dcim.json` in R4B; in the R4B
+  /// `audit-event-sub-type` value set). Action "Shall be: E Execute". The
+  /// outcome is the alert's severity: "A Minor or Serious failure indicates
+  /// that mitigation efforts were effective in maintaining system
+  /// security", and the call was stopped, so 4 Minor failure. The alert
+  /// subject is "Shall be: 2 System Object", identified by "the URI of the
+  /// file or other resource that is the subject of the alert" (the record,
+  /// `Patient/123`, or the search, `Observation?patient=123`), with a
+  /// detail "Alert Description" in free text. ParticipantObjectName is
+  /// mandatory there too ("M"): `entity.name`, the same words, or "A new
+  /// List" for a refused create of a record with no id, which names no
+  /// instance and so has no `what` (R4B: `what` "Identifies a specific
+  /// instance of the entity").
+  ///
+  /// This is the refusal IHE BALP asks for ("Authorization failures should
+  /// follow FHIR core Access Denied"), written as the security event DICOM
+  /// names, since a refused call never reached the record: a Patient
+  /// Record entry (110110) needs the patient, which a refused read of an
+  /// Observation never learnt.
+  static AuditEvent refused({
+    required DateTime at,
+    required AuditPerson person,
+    required String deviceId,
+    required AccessRefused refusal,
+  }) {
+    // The record, or the search; a refused create of a record with no id
+    // yet names no instance, so it has no `what`, only its name.
+    final subject = refusal.id != null
+        ? '${refusal.resourceType}/${refusal.id}'
+        : refusal.interaction == Interaction.search
+        ? queryText(refusal.resourceType, refusal.parameters ?? const {})
+        : null;
+    return AuditEvent(
+      type: _dcm('110113', 'Security Alert'),
+      subtype: [_dcm('110132', 'Use of Restricted Function')],
+      action: AuditEventAction.e,
+      recorded: FhirInstant.fromDateTime(at.toUtc()),
+      outcome: AuditEventOutcome.value4,
+      outcomeDesc: FhirString(
+        'Refused: ${refusal.interaction.name} ${refusal.resourceType}; '
+        'not allowed by the roles of the person signed in',
+      ),
+      agent: [_treating(person), _process(deviceId, '110150', 'Application')],
+      source: SignInAudit.sourceOf(deviceId),
+      entity: [
+        AuditEventEntity(
+          what: subject == null
+              ? null
+              : Reference(reference: FhirString(subject)),
+          type: Coding(
+            system: FhirUri(_entityTypeSystem),
+            code: FhirCode('2'),
+            display: FhirString('System Object'),
+          ),
+          // ParticipantObjectName is "M" in A.5.3.11.
+          name: FhirString(subject ?? 'A new ${refusal.resourceType}'),
+          detail: [
+            AuditEventDetail(
+              type: FhirString(alertDescription),
+              valueX: FhirString(
+                '${_rolesText(person)}; may not '
+                '${refusal.interaction.name} ${refusal.resourceType}',
+              ),
+            ),
+            AuditEventDetail(
+              type: FhirString(interactionDetailType),
+              valueX: FhirString(refusal.interaction.name),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _rolesText(AuditPerson person) => person.roleCodes.isEmpty
+      ? 'No role'
+      : 'Roles: ${person.roleCodes.join(' ')}';
 
   /// The search as a FHIR search would be written, relative to the store:
   /// `Patient?name=ok`.
