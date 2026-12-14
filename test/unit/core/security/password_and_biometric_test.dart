@@ -45,7 +45,7 @@ void main() {
   Future<List<AuditEvent>> signIns(ProviderContainer c) async {
     final s = state(c) as SessionUnlocked;
     final events =
-        (await s.store.search(
+        (await s.deviceStore.search(
               resourceType: 'AuditEvent',
               parameters: const {
                 'type': [SignInAudit.typeSearch],
@@ -217,13 +217,16 @@ void main() {
       await ctl(c).unlockWithBiometric(accountId: id);
       expect(state(c), isA<SessionUnlocked>());
       final key = (state(c) as SessionUnlocked).storeKey;
-      final store = (state(c) as SessionUnlocked).store;
+      final store = (state(c) as SessionUnlocked).deviceStore;
       await ctl(c).lock();
       expect(state(c), isA<SessionLocked>());
       expect(key.every((b) => b == 0), isTrue, reason: 'key wiped');
       await ctl(c).unlock(accountId: id, pin: goodPin);
       expect(state(c), isA<SessionUnlocked>());
-      expect(identical((state(c) as SessionUnlocked).store, store), isFalse);
+      expect(
+        identical((state(c) as SessionUnlocked).deviceStore, store),
+        isFalse,
+      );
     });
 
     test('the PIN still signs in when it is on', () async {
@@ -485,7 +488,7 @@ void main() {
         await ctl(c).lock();
         await ctl(c).unlock(accountId: me.id, pin: goodPin);
         final s = state(c) as SessionUnlocked;
-        final changes = (await s.store.search(
+        final changes = (await s.deviceStore.search(
           resourceType: 'AuditEvent',
           parameters: const {
             'type': ['${SignInAudit.dcm}|110113'],

@@ -1,0 +1,280 @@
+import 'package:drift/native.dart';
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/roles.dart';
+
+import '../../../helpers/helpers.dart';
+
+// The check in FhirStore (ACCESS-ROLES.md, "Enforced"): each call is
+// checked before it reaches the record, every resource returned is
+// checked, and each refusal is reported so it is logged. The method is the
+// MITRE FHIR Access Control IG's, as ACCESS-ROLES cites it: each person
+// asks for records they must not get, and gets nothing.
+
+Observation _bp(String id) => Observation(
+  id: FhirString(id),
+  status: ObservationStatus.final_,
+  code: CodeableConcept(text: 'Blood pressure'.toFhirString),
+  subject: Reference(reference: 'Patient/p1'.toFhirString),
+);
+
+final _registration = Access.of({ScarabRole.registration});
+
+/// A record store whose search answers [answer], whatever was asked, and
+/// which counts the calls that reach it.
+class _ScriptedDevice extends DeviceStore {
+  _ScriptedDevice(super.db);
+
+  List<Resource> answer = [];
+  int calls = 0;
+
+  @override
+  Future<List<Resource>> search({
+    required String resourceType,
+    Map<String, List<String>> parameters = const {},
+    List<String>? sort,
+    int? count,
+  }) async {
+    calls++;
+    return answer;
+  }
+
+  @override
+  Future<Resource?> read({required String resourceType, required String id}) {
+    calls++;
+    return super.read(resourceType: resourceType, id: id);
+  }
+}
+
+void main() {
+  group('registration', () {
+    late DeviceStore device;
+    late FhirStore store;
+    late List<AccessRefused> refused;
+
+    setUp(() async {
+      device = await memoryDevice();
+      await device.create(buildPatient(id: 'p1', family: 'Okello'));
+      await device.create(_bp('o1'));
+      await device.create(
+        DocumentReference(
+          id: 'd1'.toFhirString,
+          status: DocumentReferenceStatus.current,
+          content: [
+            DocumentReferenceContent(
+              attachment: Attachment(title: 'Note'.toFhirString),
+            ),
+          ],
+        ),
+      );
+      refused = [];
+      store = await memoryStore(
+        device: device,
+        access: _registration,
+        refusals: refused,
+      );
+    });
+
+    test('reads and finds patients', () async {
+      expect(await store.read(resourceType: 'Patient', id: 'p1'), isNotNull);
+      expect(await store.search(resourceType: 'Patient'), hasLength(1));
+      expect(refused, isEmpty);
+    });
+
+    test('keeps patient lists', () async {
+      final list = await store.create(
+        FhirList(
+          status: ListStatus.current,
+          mode: ListMode.working,
+          title: 'Ward'.toFhirString,
+        ),
+      );
+      expect(
+        await store.delete(resourceType: 'List', id: list.id!.valueString!),
+        isTrue,
+      );
+      expect(refused, isEmpty);
+    });
+
+    test('is refused a vital sign, and told so', () async {
+      await expectLater(
+        store.read(resourceType: 'Observation', id: 'o1'),
+        throwsA(
+          isA<AccessRefused>()
+              .having((r) => r.interaction, 'interaction', Interaction.read)
+              .having((r) => r.resourceType, 'type', 'Observation')
+              .having((r) => r.id, 'id', 'o1'),
+        ),
+      );
+      expect(refused.single.id, 'o1');
+    });
+
+    test('is refused a search of their care, with the search kept for '
+        'the log', () async {
+      final parameters = {
+        'patient': ['p1'],
+      };
+      await expectLater(
+        store.search(resourceType: 'Condition', parameters: parameters),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(refused.single.interaction, Interaction.search);
+      expect(refused.single.parameters, parameters);
+    });
+
+    test('cannot write care: nothing is stored', () async {
+      await expectLater(
+        store.create(_bp('o2')),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(await device.read(resourceType: 'Observation', id: 'o2'), isNull);
+    });
+
+    test('cannot change care: the record is as it was', () async {
+      final changed = _bp('o1').copyWith(
+        code: CodeableConcept(text: 'Changed'.toFhirString),
+      );
+      await expectLater(store.update(changed), throwsA(isA<AccessRefused>()));
+      final kept =
+          (await device.read(
+                resourceType: 'Observation',
+                id: 'o1',
+              ))!
+              as Observation;
+      expect(kept.code.text?.valueString, 'Blood pressure');
+    });
+
+    test('cannot delete a note: it is still there', () async {
+      await expectLater(
+        store.delete(resourceType: 'DocumentReference', id: 'd1'),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(
+        await device.read(resourceType: 'DocumentReference', id: 'd1'),
+        isNotNull,
+      );
+    });
+
+    test('cannot delete a patient', () async {
+      await expectLater(
+        store.delete(resourceType: 'Patient', id: 'p1'),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(await device.read(resourceType: 'Patient', id: 'p1'), isNotNull);
+    });
+
+    test('is refused a type no role names', () async {
+      await expectLater(
+        store.search(resourceType: 'Practitioner'),
+        throwsA(isA<AccessRefused>()),
+      );
+    });
+  });
+
+  test('a refused call never reaches the record', () async {
+    final db = FhirAntDb(NativeDatabase.memory());
+    await db.initialize();
+    final device = _ScriptedDevice(db);
+    addTearDown(device.close);
+    final store = FhirStore(
+      device: device,
+      access: _registration,
+      onRefused: (_) {},
+    );
+
+    await expectLater(
+      store.read(resourceType: 'Observation', id: 'o1'),
+      throwsA(isA<AccessRefused>()),
+    );
+    await expectLater(
+      store.search(resourceType: 'Observation'),
+      throwsA(isA<AccessRefused>()),
+    );
+    expect(device.calls, 0);
+  });
+
+  // A search can bring back other types than the one asked for
+  // (`_include`, `_revinclude`); the store's own search does not today, so
+  // a stand-in answers with them.
+  test('every resource a search returns is checked: one it may not see is '
+      'left out, and reported', () async {
+    final db = FhirAntDb(NativeDatabase.memory());
+    await db.initialize();
+    final device = _ScriptedDevice(db);
+    addTearDown(device.close);
+    final refused = <AccessRefused>[];
+    final store = FhirStore(
+      device: device,
+      access: _registration,
+      onRefused: refused.add,
+    );
+    final patient = buildPatient(id: 'p1', family: 'Okello');
+    device.answer = [patient, _bp('o1'), _bp('o2')];
+
+    final shown = await store.search(resourceType: 'Patient');
+
+    expect(shown, [patient]);
+    expect(
+      [for (final r in refused) '${r.resourceType}/${r.id}'],
+      [
+        'Observation/o1',
+        'Observation/o2',
+      ],
+    );
+  });
+
+  group('clinician', () {
+    test('reads and writes care', () async {
+      final store = await memoryStore(seed: [_bp('o1')]);
+      expect(
+        await store.read(resourceType: 'Observation', id: 'o1'),
+        isNotNull,
+      );
+      await store.create(_bp('o2'));
+      expect(await store.search(resourceType: 'Observation'), hasLength(2));
+    });
+
+    test('never reads the log of who looked', () async {
+      final device = await memoryDevice();
+      await device.create(
+        AuditEvent(
+          type: Coding(code: '110110'.toFhirCode),
+          recorded: FhirInstant.fromDateTime(DateTime.utc(2026, 12, 13)),
+          agent: [AuditEventAgent(requestor: FhirBoolean(true))],
+          source: AuditEventSource(
+            observer: Reference(display: 'phone'.toFhirString),
+          ),
+        ),
+      );
+      final refused = <AccessRefused>[];
+      final store = await memoryStore(device: device, refusals: refused);
+      await expectLater(
+        store.search(resourceType: 'AuditEvent'),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(refused, hasLength(1));
+    });
+  });
+
+  test('protection and lead alone open nothing', () async {
+    final device = await memoryDevice();
+    await device.create(buildPatient(id: 'p1', family: 'Okello'));
+    for (final access in [
+      Access.of({ScarabRole.protection}),
+      Access.none,
+    ]) {
+      final store = await memoryStore(device: device, access: access);
+      await expectLater(
+        store.read(resourceType: 'Patient', id: 'p1'),
+        throwsA(isA<AccessRefused>()),
+      );
+      await expectLater(
+        store.search(resourceType: 'List'),
+        throwsA(isA<AccessRefused>()),
+      );
+    }
+  });
+}

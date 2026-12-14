@@ -1,6 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -112,8 +113,11 @@ final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
   };
   final store = ref.watch(fhirStoreProvider);
   // Logged as it is sent: a newer keystroke can replace this search
-  // before it returns, and it was still searched for.
-  ref.read(chartLogProvider).searched('Patient', parameters);
+  // before it returns, and it was still searched for. A search the
+  // person's roles refuse is logged by the store as refused instead.
+  if (store.allows(Interaction.search, 'Patient')) {
+    ref.read(chartLogProvider).searched('Patient', parameters);
+  }
   final found = await store.search(
     resourceType: 'Patient',
     parameters: parameters,

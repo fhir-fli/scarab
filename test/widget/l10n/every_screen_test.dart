@@ -157,7 +157,7 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 /// The records a ward patient might have, so every list has rows to lay
 /// out.
-Future<void> _seed(FhirStore store) async {
+Future<void> _seed(DeviceStore store) async {
   const pid = 'tour-patient';
   final resources = <Resource>[
     buildPatient(
@@ -325,7 +325,8 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
 
   // The hub, with records in the store.
   await t.at(PatientListHubScreen);
-  final store = (container.read(sessionProvider) as SessionUnlocked).store;
+  final store =
+      (container.read(sessionProvider) as SessionUnlocked).deviceStore;
   await _settle(tester, _seed(store));
 
   await _tap(tester, find.byTooltip(l.hubNewList));
@@ -570,6 +571,20 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(PeopleScreen);
   await _back(tester, PeopleScreen);
   await t.at(PatientListHubScreen);
+
+  // Every screen a clinician opened was refused nothing: a page reading a
+  // type no role grants would leave a Use of Restricted Function entry.
+  final log = (await tester.runAsync(
+    () => store.search(resourceType: 'AuditEvent'),
+  ))!.cast<AuditEvent>();
+  List<String> subtypes(String code) => [
+    for (final e in log)
+      for (final s in e.subtype ?? <Coding>[])
+        if (s.code?.valueString == code) code,
+  ];
+  // The roles changed on the People page above are in it: the log is read.
+  expect(subtypes('110136'), isNotEmpty);
+  expect(subtypes('110132'), isEmpty);
 
   // Locked: a wrong PIN, then the recovery code.
   await _tap(tester, find.byTooltip(l.hubLock));

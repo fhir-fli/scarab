@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/chart_audit.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 
@@ -30,7 +33,7 @@ Future<ProviderContainer> _signedIn(SessionRig rig) async {
 
 /// Every AuditEvent in the open store, in the order stored.
 Future<List<AuditEvent>> _all(ProviderContainer c) async =>
-    (await _unlocked(c).store.search(resourceType: 'AuditEvent'))
+    (await _unlocked(c).deviceStore.search(resourceType: 'AuditEvent'))
         .cast<AuditEvent>()
         .toList()
       ..sort(
@@ -314,11 +317,172 @@ void main() {
     _ctl(c).pageShown(_patient, 'overview');
     await _ctl(c).logged;
     final e = (await _entries(c, '110110')).single;
-    final store = _unlocked(c).store;
+    final store = _unlocked(c).deviceStore;
     expect(() => store.update(e), throwsStateError);
     expect(
       () => store.delete(resourceType: 'AuditEvent', id: e.id!.valueString!),
       throwsStateError,
     );
+  });
+  // A refusal by the store is logged (ACCESS-ROLES "Enforced"; IHE BALP,
+  // read 2026-12-13 in ihe.iti.balp PatientRead: "Authorization failures
+  // should follow FHIR core Access Denied"), as a DICOM PS3.15 A.5.3.11
+  // Security Alert with subtype 110132 (read 2026-12-13 at dicom.nema.org;
+  // the codes and quotes are in ChartAudit.refused).
+  group('a refusal', () {
+    const registrationWork = Work(
+      roles: {ScarabRole.registration},
+      occupation: Occupation.isco('3344', 'Medical Secretaries'),
+    );
+
+    Future<ProviderContainer> asRegistration(SessionRig rig) async {
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(
+        c,
+      ).createFirstAccount(work: registrationWork, name: 'Opio', pin: goodPin);
+      return c;
+    }
+
+    String? alertDetail(AuditEvent e, String type) => e.entity!.single.detail
+        ?.where((d) => d.type.valueString == type)
+        .map((d) => (d.valueX as FhirString).valueString)
+        .firstOrNull;
+
+    test('writes one Security Alert naming who, what, and that it was '
+        'stopped', () async {
+      final rig = await SessionRig.create();
+      final c = await asRegistration(rig);
+      final me = _unlocked(c).account;
+
+      await expectLater(
+        _unlocked(c).store.read(resourceType: 'Observation', id: 'o1'),
+        throwsA(isA<AccessRefused>()),
+      );
+      await _ctl(c).logged;
+
+      final e = (await _entries(c, '110113')).single;
+      expect(e.subtype!.single.code?.valueString, '110132');
+      expect(e.action, AuditEventAction.e);
+      expect(e.outcome, AuditEventOutcome.value4);
+      expect(e.outcomeDesc?.valueString, contains('read Observation'));
+      final person = e.agent.firstWhere((a) => a.requestor.valueBoolean!);
+      expect(
+        person.who?.reference?.valueString,
+        'Practitioner/${me.practitionerId}',
+      );
+      expect(
+        [for (final r in person.role!) r.coding!.single.code!.valueString],
+        ['lead', 'registration', '3344'],
+      );
+      final subject = e.entity!.single;
+      expect(subject.what?.reference?.valueString, 'Observation/o1');
+      expect(subject.name?.valueString, 'Observation/o1');
+      expect(subject.type?.code?.valueString, '2');
+      expect(
+        alertDetail(e, ChartAudit.alertDescription),
+        'Roles: lead registration; may not read Observation',
+      );
+      expect(alertDetail(e, ChartAudit.interactionDetailType), 'read');
+    });
+
+    test('of a search names the search', () async {
+      final rig = await SessionRig.create();
+      final c = await asRegistration(rig);
+
+      await expectLater(
+        _unlocked(c).store.search(
+          resourceType: 'Condition',
+          parameters: {
+            'patient': ['p1'],
+          },
+        ),
+        throwsA(isA<AccessRefused>()),
+      );
+      await _ctl(c).logged;
+
+      final e = (await _entries(c, '110113')).single;
+      expect(
+        e.entity!.single.what?.reference?.valueString,
+        'Condition?patient=p1',
+      );
+    });
+
+    test('of a new record with no id names no instance', () async {
+      final rig = await SessionRig.create();
+      final c = await asRegistration(rig);
+
+      await expectLater(
+        _unlocked(c).store.create(
+          Condition(subject: Reference(reference: 'Patient/p1'.toFhirString)),
+        ),
+        throwsA(isA<AccessRefused>()),
+      );
+      await _ctl(c).logged;
+
+      final subject = (await _entries(c, '110113')).single.entity!.single;
+      expect(subject.what, isNull);
+      expect(subject.name?.valueString, 'A new Condition');
+    });
+
+    test('of a patient search is not also logged as a search', () async {
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(c).createFirstAccount(
+        work: const Work(
+          roles: {ScarabRole.protection},
+          occupation: Occupation.other('Caseworker'),
+        ),
+        name: 'Opio',
+        pin: goodPin,
+      );
+
+      c.read(patientSearchQueryProvider.notifier).update('Ok');
+      await expectLater(
+        c.read(patientSearchResultsProvider.future),
+        throwsA(isA<AccessRefused>()),
+      );
+      await _ctl(c).logged;
+
+      expect(await _entries(c, '110112'), isEmpty);
+      // Once: a refusal is not tried again (retryUnlessRefused).
+      expect(await _entries(c, '110113'), hasLength(1));
+    });
+
+    test('a clinician reading a chart writes none', () async {
+      final rig = await SessionRig.create();
+      final c = await _signedIn(rig);
+      await _unlocked(c).store.read(resourceType: 'Observation', id: 'o1');
+      await _ctl(c).logged;
+      expect(await _entries(c, '110113'), isEmpty);
+    });
+
+    test('roles given to the person signed in open their store at '
+        'once', () async {
+      final rig = await SessionRig.create();
+      final c = await asRegistration(rig);
+      final me = _unlocked(c).account;
+
+      await _ctl(c).setRoles(
+        me.id,
+        roles: {ScarabRole.registration, ScarabRole.clinician},
+        lead: true,
+      );
+
+      expect(
+        await _unlocked(c).store.read(resourceType: 'Observation', id: 'o1'),
+        isNull,
+      );
+      await _ctl(c).logged;
+      // The change itself is a Security Alert (110136); no refusal.
+      expect(
+        [
+          for (final e in await _entries(c, '110113'))
+            e.subtype!.first.code?.valueString,
+        ],
+        ['110136'],
+      );
+    });
   });
 }

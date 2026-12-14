@@ -47,12 +47,12 @@ void main() {
     addTearDown(tester.view.reset);
     final store = (await tester.runAsync(() async {
       if (seed != null) return memoryStore(seed: seed);
-      final s = await memoryStore();
+      final d = await memoryDevice();
       await loadDemoPatient(
-        s,
+        d,
         File('assets/demo_patient.json').readAsStringSync(),
       );
-      return s;
+      return memoryStore(device: d);
     }))!;
     await tester.pumpWidget(
       ProviderScope(

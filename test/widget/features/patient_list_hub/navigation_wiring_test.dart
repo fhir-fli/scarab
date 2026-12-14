@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
@@ -25,6 +26,10 @@ Widget _buildHub({
 }) {
   final mockListService = listService ?? MockPatientListService();
   final mockStore = store ?? MockFhirStore();
+  // A clinician's store: the search is allowed, so it is logged.
+  when(
+    () => mockStore.allows(Interaction.search, 'Patient'),
+  ).thenReturn(true);
 
   when(
     () => mockListService.fetchLists(

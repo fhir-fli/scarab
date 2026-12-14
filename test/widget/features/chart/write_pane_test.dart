@@ -62,15 +62,16 @@ void main() {
     }
   }
 
+  /// The demo patient in a store with no checks, made outside the fake
+  /// clock.
+  Future<DeviceStore> demoDevice(WidgetTester tester) async =>
+      (await tester.runAsync(_loadDemo))!;
+
+  /// The demo patient, as a clinician sees it.
   Future<FhirStore> demoStore(WidgetTester tester) async =>
-      (await tester.runAsync(() async {
-        final s = await memoryStore();
-        await loadDemoPatient(
-          s,
-          File('assets/demo_patient.json').readAsStringSync(),
-        );
-        return s;
-      }))!;
+      (await tester.runAsync(
+        () async => memoryStore(device: await _loadDemo()),
+      ))!;
 
   Future<void> open(
     WidgetTester tester,
@@ -429,8 +430,7 @@ void main() {
   });
 
   testWidgets('a save that fails says so', (tester) async {
-    final good = await demoStore(tester);
-    final store = _FailingStore(good.db);
+    final store = _FailingStore(device: await demoDevice(tester));
     await open(tester, store, 1440);
     await tester.enterText(box(0), 'Words that will not save.');
     await settle(tester);
@@ -606,7 +606,8 @@ void main() {
 
 /// A store whose writes all fail, as a full disk would.
 class _FailingStore extends FhirStore {
-  _FailingStore(super.db);
+  _FailingStore({required super.device})
+    : super(access: clinicianAccess, onRefused: (_) {});
 
   @override
   Future<Resource> create(Resource resource) =>
@@ -615,4 +616,10 @@ class _FailingStore extends FhirStore {
   @override
   Future<Resource> update(Resource resource) =>
       Future.error(StateError('disk full'));
+}
+
+Future<DeviceStore> _loadDemo() async {
+  final d = await memoryDevice();
+  await loadDemoPatient(d, File('assets/demo_patient.json').readAsStringSync());
+  return d;
 }

@@ -26,7 +26,8 @@ SessionController _ctl(ProviderContainer c) => c.read(sessionProvider.notifier);
 
 SessionState _state(ProviderContainer c) => c.read(sessionProvider);
 
-FhirStore _store(ProviderContainer c) => (_state(c) as SessionUnlocked).store;
+DeviceStore _store(ProviderContainer c) =>
+    (_state(c) as SessionUnlocked).deviceStore;
 
 Future<ProviderContainer> _withFirstAccount(SessionRig rig) async {
   final c = rig.container();
@@ -165,7 +166,7 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final id = (_state(c) as SessionUnlocked).account.id;
-      final store = (_state(c) as SessionUnlocked).store;
+      final store = (_state(c) as SessionUnlocked).deviceStore;
       rig.clock.advance(SessionController.idleLimit);
       await Future.wait([
         _ctl(c).lockInBackground(),

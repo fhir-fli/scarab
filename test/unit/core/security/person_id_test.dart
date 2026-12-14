@@ -15,7 +15,7 @@ SessionController _ctl(ProviderContainer c) => c.read(sessionProvider.notifier);
 SessionUnlocked _in(ProviderContainer c) =>
     c.read(sessionProvider) as SessionUnlocked;
 
-FhirStore _store(ProviderContainer c) => _in(c).store;
+DeviceStore _store(ProviderContainer c) => _in(c).deviceStore;
 
 /// A phone with its first person signed in.
 Future<ProviderContainer> _phone(

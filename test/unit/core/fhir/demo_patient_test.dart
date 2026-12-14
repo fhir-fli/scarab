@@ -18,8 +18,9 @@ void main() {
       (await store.search(resourceType: type)).length;
 
   test('loads the fake patient with every record under its own id', () async {
-    final store = await memoryStore();
-    await loadDemoPatient(store, json);
+    final device = await memoryDevice();
+    await loadDemoPatient(device, json);
+    final store = await memoryStore(device: device);
 
     final patients = await store.search(resourceType: 'Patient');
     expect(patients, hasLength(1));
@@ -63,8 +64,9 @@ void main() {
   test(
     'every record is labelled as test data and as the DEMO deployment',
     () async {
-      final store = await memoryStore();
-      await loadDemoPatient(store, json);
+      final device = await memoryDevice();
+      await loadDemoPatient(device, json);
+      final store = await memoryStore(device: device);
       final labelled = await store.search(
         resourceType: 'Patient',
         parameters: {
@@ -92,9 +94,10 @@ void main() {
   );
 
   test('a second load stores nothing again', () async {
-    final store = await memoryStore();
-    await loadDemoPatient(store, json);
-    await loadDemoPatient(store, json);
+    final device = await memoryDevice();
+    await loadDemoPatient(device, json);
+    await loadDemoPatient(device, json);
+    final store = await memoryStore(device: device);
 
     expect(await count(store, 'Patient'), 1);
     expect(await count(store, 'Observation'), 95);

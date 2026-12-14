@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 
@@ -13,17 +12,9 @@ class FileStoreOpener implements StoreOpener {
   final File file;
 
   @override
-  Future<FhirStore> open(String passphrase) async {
+  Future<DeviceStore> open(String passphrase) {
     file.parent.createSync(recursive: true);
-    final db = FhirAntDb(openStoreFile(file, passphrase));
-    try {
-      // The first statement reads the file: a wrong key fails here.
-      await db.initialize();
-    } catch (_) {
-      await db.close();
-      rethrow;
-    }
-    return FhirStore(db);
+    return DeviceStore.openFile(file, passphrase);
   }
 
   @override
