@@ -97,6 +97,14 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The register form's own list (the Patients list is under it).
+final Finder _form = find
+    .descendant(
+      of: find.byType(RegisterScreen),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
   await tester.pumpAndSettle();
@@ -111,7 +119,7 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
     await tester.scrollUntilVisible(
       f,
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: _form,
     );
   }
   await tester.ensureVisible(f);
@@ -270,6 +278,27 @@ void main() {
       find.widgetWithText(TextField, _en.rgGiven).hitTestable(),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Save brings a missing Sex into view', (tester) async {
+    // Sex is a set of buttons, not a text field: focusing it alone does
+    // not scroll. A child, so the caregiver and twin questions make the
+    // form longer than the screen; a small phone (360 × 480).
+    await _pump(tester, size: const Size(360, 480));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Ana');
+    await _enter(tester, _en.rgDay, '1');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2020');
+    // Typing the year alone brings the caregiver question.
+    await _enter(tester, _en.rgCaregiver, 'Lucie Toussaint');
+    await _enter(tester, _en.rgPhone, '3712');
+    await _enter(tester, _en.rgLives, 'Camp 4');
+    await tester.drag(_form, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.text(_en.rgFemale).hitTestable(), findsNothing);
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrSex).hitTestable(), findsOneWidget);
   });
 
   testWidgets('a wrong date marks Day, Month and Year and puts the cursor '

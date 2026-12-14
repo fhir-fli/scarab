@@ -82,6 +82,15 @@ String newTemporaryName(Random random, Set<String> used) {
   }
 }
 
+/// Every temporary name already given: the ones in use and every alias
+/// kept after a real name was known, so none is given twice.
+Set<String> temporaryNamesGiven(Iterable<PatientFacts> all) => {
+  for (final x in all) ...[
+    ...x.aliases,
+    if (x.temporary) ?x.name,
+  ],
+};
+
 /// A new record id: a random (version 4) UUID, made on the phone (bumblebee
 /// ARCHITECTURE §3 item 1), so the records of one registration can point
 /// at each other and be stored in one transaction.

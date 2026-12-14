@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/registration.dart';
@@ -62,6 +63,27 @@ void main() {
       for (var i = 1; i < made.length; i++) {
         expect((made[i] - made[i - 1]).abs(), greaterThan(9), reason: '$i');
       }
+    });
+
+    test('a temporary name stays given after the real name is known', () {
+      final named = Patient(
+        identifier: [
+          Identifier(
+            system: FhirUri(aliasSystem),
+            value: FhirString('Kilo Lima'),
+          ),
+        ],
+        name: [
+          HumanName(use: NameUse.official, given: [FhirString('Ana')]),
+        ],
+      );
+      final waiting = Patient(
+        name: [HumanName(use: NameUse.temp, text: FhirString('Echo Fox'))],
+      );
+      expect(
+        temporaryNamesGiven([PatientFacts.of(named), PatientFacts.of(waiting)]),
+        {'Kilo Lima', 'Echo Fox'},
+      );
     });
 
     test('a taken number is never made again', () {

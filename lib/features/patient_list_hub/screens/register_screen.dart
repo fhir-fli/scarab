@@ -270,12 +270,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 
   void _noName(bool on) => _set(() {
     _f.temporaryName = on
-        ? newTemporaryName(_random, {
-            for (final x in widget.all) ...[
-              ...x.aliases,
-              if (x.temporary) ?x.name,
-            ],
-          })
+        ? newTemporaryName(_random, temporaryNamesGiven(widget.all))
         : null;
   }, const [RegisterError.name]);
 
@@ -312,7 +307,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             ? TextCapitalization.words
             : TextCapitalization.none,
         autocorrect: false,
-        onChanged: error == null ? null : (_) => setState(() {}),
+        // Every answer can change what the form asks next (a child's
+        // birth year brings the caregiver question; patients-v15 redraws
+        // on every input), so every field redraws it.
+        onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
           labelText: label,
