@@ -104,4 +104,34 @@ void main() {
     final patient = await store.read(resourceType: 'Patient', id: patientId);
     expect(patient!.meta!.versionId!.valueString, '1');
   });
+
+  group('the Patients screen bundle (patients-v15)', () {
+    final list = File('assets/demo_patients.json').readAsStringSync();
+
+    test('ten patients and three caregivers, labelled fake', () async {
+      final device = await memoryDevice();
+      await loadDemoPatient(device, list);
+      final store = await memoryStore(device: device);
+      expect(await count(store, 'Patient'), 10);
+      expect(await count(store, 'RelatedPerson'), 3);
+      final labelled = await store.search(
+        resourceType: 'Patient',
+        parameters: {
+          '_security': [
+            'http://terminology.hl7.org/CodeSystem/v3-ActReason|HTEST',
+          ],
+        },
+      );
+      expect(labelled, hasLength(10));
+    });
+
+    test('loads beside the chart patient, each once', () async {
+      final device = await memoryDevice();
+      for (final b in [json, list, json, list]) {
+        await loadDemoPatient(device, b);
+      }
+      final store = await memoryStore(device: device);
+      expect(await count(store, 'Patient'), 11);
+    });
+  });
 }

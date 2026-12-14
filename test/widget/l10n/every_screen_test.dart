@@ -28,10 +28,8 @@ import 'package:scarab/features/chart/screens/studies_screen.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
-import 'package:scarab/features/patient_list_hub/widgets/list_options_sheet.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
-import 'package:scarab/shared/widgets/patient_row.dart';
 
 import '../../helpers/helpers.dart';
 
@@ -329,7 +327,24 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
       (container.read(sessionProvider) as SessionUnlocked).deviceStore;
   await _settle(tester, _seed(store));
 
-  await _tap(tester, find.byTooltip(l.hubNewList));
+  // The Patients screen reads everyone once: again, now they are seeded.
+  container.invalidate(allPatientsProvider);
+  await _until(
+    tester,
+    find.textContaining('Nakato Florence', findRichText: true),
+  );
+  await t.at(PatientListHubScreen);
+
+  // Lists: a new list, then adding to it.
+  await _tap(tester, find.text(l.ptLists).last);
+  await t.at(PatientListHubScreen);
+  Finder fab(String label) => find.text(label).evaluate().isNotEmpty
+      ? find.text(label)
+      : find.byTooltip(label);
+  await _tap(tester, fab(l.ptNewList));
+  await t.at(CreateListDialog);
+  await _tap(tester, find.text(l.create));
+  await _until(tester, find.text(l.ptListNameNeeded));
   await t.at(CreateListDialog);
   await tester.enterText(
     find.descendant(
@@ -339,35 +354,21 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     'Ward 3 medical, Monday',
   );
   await _tap(tester, find.text(l.create));
-  await _until(
+  await _until(tester, find.text(l.ptListEmpty));
+  await t.at(PatientListHubScreen);
+  await _tap(tester, fab(l.ptAddPatients));
+  await _until(tester, find.text(l.ptTapToAdd));
+  await t.at(PatientListHubScreen);
+  await _tap(
     tester,
-    find.descendant(
-      of: find.byType(PatientListHubScreen),
-      matching: find.text('Ward 3 medical, Monday'),
-    ),
+    find.textContaining('Nakato Florence', findRichText: true),
   );
-  final listTile = find.descendant(
-    of: find.byType(ListTile),
-    matching: find.text('Ward 3 medical, Monday'),
-  );
-  if (listTile.evaluate().isNotEmpty) {
-    await tester.longPress(listTile);
-  } else {
-    // On a phone the lists are tabs, which offer no way to the sheet: it is
-    // opened here so its layout is still checked.
-    final list = container.read(patientListsProvider).value!.single;
-    // Not awaited: it completes when the sheet is closed, below.
-    showModalBottomSheet<void>(
-      context: tester.element(find.byType(PatientListHubScreen)),
-      builder: (_) => ListOptionsSheet(list: list),
-    );
-  }
-  await tester.pump();
-  await t.at(ListOptionsSheet);
-  Navigator.of(tester.element(find.byType(ListOptionsSheet))).pop();
-  await tester.pump();
+  await _tap(tester, find.byTooltip(l.ptDoneAdding));
+  await _until(tester, find.text(l.ptListCount(1)));
+  await t.at(PatientListHubScreen);
 
-  // A patient chart, every tab.
+  // Patients: a search, the patient opened in place, then the chart.
+  await _tap(tester, find.text(l.ptPatients).last);
   await tester.enterText(
     find.descendant(
       of: find.byType(PatientListHubScreen),
@@ -375,8 +376,14 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     ),
     'Nakato',
   );
-  await _until(tester, find.byType(PatientRow));
-  await _tap(tester, find.byType(PatientRow));
+  await _until(tester, find.text(l.ptFound(1)));
+  await _tap(
+    tester,
+    find.textContaining('Nakato Florence', findRichText: true),
+  );
+  await _until(tester, find.text(l.ptOpenChart));
+  await t.at(PatientListHubScreen);
+  await _tap(tester, find.text(l.ptOpenChart));
   await t.at(ChartScreen);
   await t.at(OverviewScreen);
 
@@ -486,7 +493,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
         if (e.type.code?.valueString == '110112')
           utf8.decode(base64.decode(e.entity!.single.query!.valueString!)),
     ],
-    contains('Patient?name=Nakato'),
+    contains('Patient?_content=Nakato'),
   );
   final walked = [
     'overview',
@@ -506,7 +513,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   );
 
   // People: your own page, add one, change their work, set a PIN.
-  await _tap(tester, find.byTooltip(l.hubPeople));
+  await tapAccountItem(tester, l.hubPeople);
   await t.at(PeopleScreen);
   final meId = (container.read(sessionProvider) as SessionUnlocked).account.id;
   await _until(tester, find.byKey(ValueKey('person-$meId')));
@@ -587,7 +594,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   expect(subtypes('110132'), isEmpty);
 
   // Locked: a wrong PIN, then the recovery code.
-  await _tap(tester, find.byTooltip(l.hubLock));
+  await tapAccountItem(tester, l.hubLock);
   await t.at(SignInScreen);
   await _tap(tester, find.text('Achieng'));
   await _typePin(tester, otherPin);
@@ -652,7 +659,6 @@ void main() {
         'PatientListHubScreen',
         'RecoveryEntry',
         'CreateListDialog',
-        'ListOptionsSheet',
         'LanguageScreen',
       ]),
     );

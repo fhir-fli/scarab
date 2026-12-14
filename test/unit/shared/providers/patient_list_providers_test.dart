@@ -2,6 +2,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
@@ -47,19 +48,6 @@ void main() {
     });
   });
 
-  group('selectedListIndexProvider', () {
-    test('defaults to 0', () {
-      final container = createContainer();
-      expect(container.read(selectedListIndexProvider), 0);
-    });
-
-    test('can be updated', () {
-      final container = createContainer();
-      container.read(selectedListIndexProvider.notifier).update(2);
-      expect(container.read(selectedListIndexProvider), 2);
-    });
-  });
-
   group('recentPatientsProvider', () {
     test('returns recent entries from service', () {
       final service = RecentPatientsService()
@@ -85,66 +73,93 @@ void main() {
       expect(container.read(patientSearchQueryProvider), '');
     });
 
-    test('can be updated', () {
-      final container = createContainer();
+    test('can be updated', () async {
+      // Typing asks the signed-in person's store whether they may search.
+      final store = await memoryStore();
+      final container = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
       container.read(patientSearchQueryProvider.notifier).update('smith');
       expect(container.read(patientSearchQueryProvider), 'smith');
     });
   });
 
-  group('patientSearchResultsProvider', () {
+  group('allPatientsProvider and patientHitsProvider', () {
     late RecordingChartLog log;
 
-    Future<ProviderContainer> containerOver(String query) async {
+    Future<ProviderContainer> over({int extra = 0}) async {
       log = RecordingChartLog();
       final store = await memoryStore(
         seed: [
           buildPatient(id: 'p1', family: 'Smith', given: 'John'),
           buildPatient(id: 'p2', family: 'Smithers', given: 'Ann'),
           buildPatient(id: 'p3', family: 'Okello', given: 'Grace'),
+          RelatedPerson(
+            id: FhirString('c1'),
+            patient: Reference(reference: FhirString('Patient/p3')),
+            name: [
+              HumanName(
+                family: FhirString('Akello'),
+                given: [FhirString('Rose')],
+              ),
+            ],
+          ),
+          for (var i = 0; i < extra; i++)
+            buildPatient(id: 'x$i', family: 'Extra$i', given: 'Person'),
         ],
       );
-      final container = createContainer(
+      return createContainer(
         overrides: [
           fhirStoreProvider.overrideWithValue(store),
           chartLogProvider.overrideWithValue(log),
+          clockProvider.overrideWithValue(() => DateTime(2026, 12, 13)),
         ],
       );
-      container.read(patientSearchQueryProvider.notifier).update(query);
-      return container;
     }
 
-    List<String?> ids(List<Patient> patients) =>
-        patients.map((p) => p.id?.valueString).toList()..sort();
+    List<String> ids(List<SearchHit> hits) =>
+        [for (final h in hits) h.patient.id]..sort();
 
-    test('returns empty when query is less than 2 chars', () async {
-      final container = await containerOver('s');
-
-      final result = await container.read(patientSearchResultsProvider.future);
-      expect(result, isEmpty);
-      // Nothing was searched, so nothing is logged.
+    test('everyone, with no search; nothing logged', () async {
+      final c = await over();
+      expect(ids(await c.read(patientHitsProvider.future)), ['p1', 'p2', 'p3']);
       expect(log.calls, isEmpty);
     });
 
-    test('matches the start of a name, any case', () async {
-      // R4B search.html 3.1.1.4.8 string, verbatim (read 2026-11-09 at
-      // hl7.org/fhir/R4B/search.html): "By default, a field matches a
-      // string query if the value of the field equals or starts with the
-      // supplied parameter value, after both have been normalized by case
-      // and combining characters."
-      final container = await containerOver('sm');
-
-      final result = await container.read(patientSearchResultsProvider.future);
-      expect(ids(result), ['p1', 'p2']);
+    test("reads past the store's first page: everyone on the phone", () async {
+      final c = await over(extra: 120);
+      expect(await c.read(allPatientsProvider.future), hasLength(123));
     });
 
-    test('matches a given name', () async {
-      final container = await containerOver('grace');
+    test('the start of a name, any case', () async {
+      final c = await over();
+      c.read(patientSearchQueryProvider.notifier).update('sm');
+      expect(ids(await c.read(patientHitsProvider.future)), ['p1', 'p2']);
+    });
 
-      final result = await container.read(patientSearchResultsProvider.future);
-      expect(ids(result), ['p3']);
+    test("a caregiver's name finds the patient", () async {
+      final c = await over();
+      c.read(patientSearchQueryProvider.notifier).update('rose');
+      expect(ids(await c.read(patientHitsProvider.future)), ['p3']);
+      final grace = (await c.read(allPatientsProvider.future)).singleWhere(
+        (p) => p.id == 'p3',
+      );
+      expect(grace.caregivers, ['Rose Akello']);
+    });
+
+    test('each search is logged by what was searched for', () async {
+      final c = await over();
+      c.read(patientSearchQueryProvider.notifier)
+        ..update('g')
+        ..update('gr')
+        // Spaces alone change nothing searched for.
+        ..update('gr ')
+        ..update('');
       // Logged by what was searched for (ACCESS-ROLES.md, "Searches too").
-      expect(log.calls, ['searched Patient?name=grace']);
+      expect(log.calls, [
+        'searched Patient?_content=g',
+        'searched Patient?_content=gr',
+      ]);
     });
   });
 }

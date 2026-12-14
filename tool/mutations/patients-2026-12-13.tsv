@@ -1,0 +1,25 @@
+caught	birth year does not match
+caught	estimate matches its year only
+caught	phone not searched
+caught	number not searched
+caught	caregiver not searched
+caught	also known as not searched
+caught	no sound-alike match
+caught	accents kept
+caught	no ages in months
+caught	estimate unit read as years
+caught	birth year ignores the unit
+caught	Arabic letters dropped
+caught	estimate not marked about
+caught	twin not read
+caught	search not logged
+caught	tablet: no phone under where they live
+caught	one column per fact on a tablet
+caught	no line between phone rows
+caught	similar names not marked on a phone
+caught	table kept when too narrow for it
+caught	name column never squeezed
+caught	opened row in the narrow rows: no phone
+caught	list names compared by the search fold
+caught	Open chart for every role
+caught	a clinician's list patient does not open the chart

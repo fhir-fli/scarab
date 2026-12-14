@@ -1,200 +1,578 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
-import 'package:scarab/core/services/recent_patients_service.dart';
+import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
 
-class MockPatientListService extends Mock implements PatientListService {}
+/// The Patients screen against the ten fake patients of patients-v15
+/// (assets/demo_patients.json), on the prototype's day, at its three
+/// sizes: phone 390, tablet 820, laptop 1440.
+const _phone = Size(390, 844);
+const _tablet = Size(820, 1180);
+const _laptop = Size(1440, 900);
 
-Widget _buildHub({
+final _today = DateTime(2026, 11, 22);
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
+
+List<Resource> _demo() {
+  final b = Bundle.fromJson(
+    jsonDecode(File('assets/demo_patients.json').readAsStringSync())
+        as Map<String, dynamic>,
+  );
+  return [for (final e in b.entry!) e.resource!];
+}
+
+String _idOf(String number) => _demo()
+    .whereType<Patient>()
+    .singleWhere((p) => p.identifier!.first.value!.valueString == number)
+    .id!
+    .valueString!;
+
+class _Rig {
+  late FhirStore store;
+  final log = RecordingChartLog();
+  final nav = NavigationLog();
+}
+
+Future<_Rig> _pump(
+  WidgetTester tester, {
+  Size size = _phone,
+  bool clinician = true,
   List<FhirList> lists = const [],
-  RecentPatientsService? recentService,
-  MockPatientListService? listService,
-}) {
-  final mockService = listService ?? MockPatientListService();
-  when(
-    () => mockService.fetchLists(
-      practitionerId: any(named: 'practitionerId'),
-    ),
-  ).thenAnswer((_) async => lists);
-
-  return ProviderScope(
-    overrides: [
-      patientListServiceProvider.overrideWithValue(mockService),
-      currentPractitionerIdProvider.overrideWithValue('pr1'),
-      if (recentService != null)
-        recentPatientsServiceProvider.overrideWithValue(recentService),
-    ],
-    child: MaterialApp(
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const PatientListHubScreen(),
+}) async {
+  final rig = _Rig();
+  await tester.runAsync(() async {
+    rig.store = await memoryStore(seed: [..._demo(), ...lists]);
+  });
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        fhirStoreProvider.overrideWithValue(rig.store),
+        patientListServiceProvider.overrideWithValue(
+          PatientListService(store: rig.store),
+        ),
+        currentPractitionerIdProvider.overrideWithValue('pr1'),
+        chartLogProvider.overrideWithValue(rig.log),
+        clockProvider.overrideWithValue(() => _today),
+        opensChartsProvider.overrideWithValue(clinician),
+        signedInNameProvider.overrideWithValue('Achieng Rose'),
+        navigationLogProvider.overrideWithValue(rig.nav),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const PatientListHubScreen(),
+      ),
     ),
   );
+  await _settle(tester);
+  return rig;
+}
+
+/// Lets the in-memory store answer, then the frames that follow.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
+FhirList _list(String id, String title, List<String> numbers) => buildFhirList(
+  id: id,
+  title: title,
+  sourceReference: 'Practitioner/pr1',
+  patientIds: [for (final n in numbers) _idOf(n)],
+);
+
+Finder _rowOf(String name) => find.ancestor(
+  of: find.textContaining(name, findRichText: true),
+  matching: find.byType(InkWell),
+);
+
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(TextField).first, text);
+  await _settle(tester);
 }
 
 void main() {
-  group('PatientListHubScreen', () {
-    testWidgets('shows search bar', (tester) async {
-      await tester.pumpWidget(_buildHub());
-      await tester.pumpAndSettle();
+  // Widths and row heights measured in the font a phone draws them in
+  // (Roboto, Material's default on Android), not the test font's square
+  // glyphs, as write_pane_test does.
+  setUpAll(() async {
+    final fonts =
+        '${Platform.environment['FLUTTER_ROOT']}'
+        '/bin/cache/artifacts/material_fonts';
+    final roboto = FontLoader('Roboto');
+    for (final w in ['Regular', 'Medium', 'Bold']) {
+      roboto.addFont(
+        File('$fonts/Roboto-$w.ttf').readAsBytes().then(ByteData.sublistView),
+      );
+    }
+    await roboto.load();
+    // Record numbers are drawn in 'monospace'; Android's is Droid Sans
+    // Mono, whose letters are 0.6 em wide, as DejaVu Sans Mono's are.
+    final mono = FontLoader('monospace')
+      ..addFont(
+        File(
+          '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
+        ).readAsBytes().then(ByteData.sublistView),
+      );
+    await mono.load();
+  });
 
-      expect(find.byType(TextField), findsOneWidget);
+  for (final (label, size) in [
+    ('phone', _phone),
+    ('tablet', _tablet),
+    ('laptop', _laptop),
+  ]) {
+    group('at $label width', () {
+      testWidgets('lists everyone on the phone, with no overflow', (
+        tester,
+      ) async {
+        await _pump(tester, size: size);
+        expect(find.text(_en.ptOnPhone(10)), findsOneWidget);
+        for (final n in [
+          'Esther Louis',
+          'Marie Jean-Baptiste',
+          'Mari Jean Baptiste',
+          'Wisline Pierre',
+        ]) {
+          expect(
+            find.textContaining(n, findRichText: true),
+            findsWidgets,
+            reason: n,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('shows every fact the search matches', (tester) async {
+        await _pump(tester, size: size);
+        String all() => [
+          for (final w in tester.widgetList<RichText>(find.byType(RichText)))
+            w.text.toPlainText(),
+        ].join('\n');
+        final text = all();
+        // Born: the date with its four-digit year, and the age.
+        expect(text, contains('Mar 12, 1984'));
+        expect(text, contains('42 years'));
+        // No date of birth: the estimate says so by itself.
+        expect(text, contains('about 62 years'));
+        expect(text, contains('21 months'));
+        // Number, where they live.
+        expect(text, contains('M3-A1-0007-X'));
+        expect(text, contains('Delmas 33'));
+        expect(text, contains('Cité Soleil'));
+        // Sex.
+        expect(text, contains('Female'));
+        expect(text, contains('(temporary name)'));
+        // The caregiver: in a phone's row and the laptop's column; a
+        // tablet shows it in the opened row.
+        if (size != _tablet) expect(text, contains('Rose-Marie Joseph'));
+        if (size != _phone) {
+          // Phone and also known as, in the table.
+          expect(text, contains('3712 4410'));
+          expect(text, contains('Phone not recorded'));
+          expect(text, contains('Also known as Manou'));
+        }
+      });
+
+      testWidgets('a tap opens the row in place; again closes it', (
+        tester,
+      ) async {
+        await _pump(tester, size: size);
+        await tester.tap(_rowOf('Marie Jean-Baptiste').first);
+        await _settle(tester);
+        expect(find.text(_en.ptFactSimilar), findsOneWidget);
+        // Named under Similar names, as well as in their own row.
+        expect(
+          find.text('Mari Jean Baptiste'),
+          findsNWidgets(size == _phone ? 2 : 1),
+        );
+        expect(find.text(_en.ptNoList), findsOneWidget);
+        expect(find.text(_en.ptOpenChart), findsOneWidget);
+        if (size == _phone) {
+          // Not in a phone row: phone and also known as.
+          expect(find.text('3712 4410'), findsOneWidget);
+          expect(find.text('Manou'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(_rowOf('Marie Jean-Baptiste').first);
+        await _settle(tester);
+        expect(find.text(_en.ptFactSimilar), findsNothing);
+      });
+    });
+  }
+
+  group('table columns', () {
+    testWidgets('laptop: one column for each fact', (tester) async {
+      await _pump(tester, size: _laptop);
+      for (final h in [
+        _en.ptColName,
+        _en.ptColBorn,
+        _en.ptColSex,
+        _en.ptColLives,
+        _en.ptColPhone,
+        _en.ptColNumber,
+        _en.ptColCaregiver,
+      ]) {
+        expect(find.text(h), findsOneWidget, reason: h);
+      }
     });
 
-    testWidgets('shows empty state when no lists', (tester) async {
-      await tester.pumpWidget(_buildHub());
-      await tester.pumpAndSettle();
+    testWidgets('tablet: sex under born, phone under lives, no caregiver', (
+      tester,
+    ) async {
+      await _pump(tester, size: _tablet);
+      expect(find.text(_en.ptColSex), findsNothing);
+      expect(find.text(_en.ptColPhone), findsNothing);
+      expect(find.text(_en.ptColCaregiver), findsNothing);
+      final born = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((w) => w.text.toPlainText())
+          .firstWhere((t) => t.startsWith('Mar 12, 1984'));
+      expect(born, 'Mar 12, 1984\nFemale · 42 years');
+      // The caregiver moves into the opened row.
+      await tester.tap(_rowOf('Samuel Joseph').first);
+      await _settle(tester);
+      expect(find.text(_en.ptFactCaregiver), findsOneWidget);
+      expect(find.text('Rose-Marie Joseph'), findsOneWidget);
+    });
 
+    for (final (label, size) in [('tablet', _tablet), ('laptop', _laptop)]) {
+      testWidgets('$label: rows 48 to 56 high, a line under each, '
+          'nothing wider than the window', (tester) async {
+        await _pump(tester, size: size);
+        final rows = find.descendant(
+          of: find.byType(PatientTable),
+          matching: find.byType(InkWell),
+        );
+        expect(rows, findsNWidgets(10));
+        for (final r in rows.evaluate()) {
+          final box = r.renderObject! as RenderBox;
+          final words = [
+            for (final t
+                in find
+                    .descendant(
+                      of: find.byWidget(r.widget),
+                      matching: find.byType(RichText),
+                    )
+                    .evaluate())
+              (t.widget as RichText).text.toPlainText(),
+          ].join(' | ');
+          expect(box.size.height, inInclusiveRange(48, 56), reason: words);
+          expect(box.size.width, lessThanOrEqualTo(size.width));
+        }
+        // The heading's line and one under each row.
+        expect(
+          find.descendant(
+            of: find.byType(PatientTable),
+            matching: find.byType(Divider),
+          ),
+          findsNWidgets(11),
+        );
+      });
+    }
+  });
+
+  double lineOf(WidgetTester tester, String text) => tester
+      .getSize(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText() == text,
+        ),
+      )
+      .height;
+
+  testWidgets('squeezed (720 wide): the name wraps, the number and the '
+      'dates keep their lines', (tester) async {
+    await _pump(tester, size: const Size(720, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTable), findsOneWidget);
+    final one = lineOf(tester, 'M3-A1-0004-2');
+    expect(lineOf(tester, 'M3-A1-0007-X'), one);
+    expect(
+      lineOf(tester, 'Mar 12, 1984\nFemale · 42 years'),
+      lessThan(2.5 * one),
+    );
+    // The name and what is said under it take the rest, wrapping.
+    expect(
+      lineOf(tester, 'Marie Jean-Baptiste\nAlso known as Manou · Similar name'),
+      greaterThan(lineOf(tester, 'Esther Louis')),
+    );
+  });
+
+  testWidgets("too narrow for the table (640 wide): the phone's rows", (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(640, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTiles), findsOneWidget);
+    expect(find.text(_en.ptColNumber), findsNothing);
+    expect(find.text('Mar 12, 1984 (42 years) · Female'), findsOneWidget);
+    // These rows show no phone and no also known as: opened, the row does.
+    await tester.tap(_rowOf('Marie Jean-Baptiste').first);
+    await _settle(tester);
+    expect(find.text(_en.ptFactPhone), findsOneWidget);
+    expect(find.text('3712 4410'), findsOneWidget);
+    expect(find.text(_en.ptFactAka), findsOneWidget);
+  });
+
+  testWidgets('1150 wide, a table without the caregiver column: the '
+      'opened row has the caregiver', (tester) async {
+    await _pump(tester, size: const Size(1150, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PatientTable), findsOneWidget);
+    expect(find.text(_en.ptColCaregiver), findsNothing);
+    await tester.tap(_rowOf('Samuel Joseph').first);
+    await _settle(tester);
+    expect(find.text(_en.ptFactCaregiver), findsOneWidget);
+    expect(find.text('Rose-Marie Joseph'), findsOneWidget);
+  });
+
+  testWidgets('phone: a line between rows, and born then sex first', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(
+      find.descendant(
+        of: find.byType(PatientTiles),
+        matching: find.byType(Divider),
+      ),
+      findsNWidgets(9),
+    );
+    expect(find.text('Mar 12, 1984 (42 years) · Female'), findsOneWidget);
+    expect(find.text('about 30 years · Male'), findsOneWidget);
+  });
+
+  group('search', () {
+    testWidgets('narrows as you type, and each search is logged', (
+      tester,
+    ) async {
+      final rig = await _pump(tester);
+      await _type(tester, 'Manou');
+      expect(find.text(_en.ptFound(1)), findsOneWidget);
       expect(
-        find.textContaining('Create your first patient list'),
+        find.textContaining('Marie Jean-Baptiste', findRichText: true),
+        findsOneWidget,
+      );
+      expect(rig.log.calls, ['searched Patient?_content=Manou']);
+    });
+
+    testWidgets('by phone, number, birth year and caregiver', (tester) async {
+      await _pump(tester, size: _laptop);
+      for (final (q, n) in [
+        ('4890 1123', 3),
+        ('M3-A1-0026', 1),
+        ('1984', 1),
+        ('Rose-Marie', 1),
+      ]) {
+        await _type(tester, q);
+        expect(find.text(_en.ptFound(n)), findsOneWidget, reason: q);
+      }
+    });
+
+    testWidgets('nothing found says what to try', (tester) async {
+      await _pump(tester);
+      await _type(tester, 'zzz');
+      expect(find.text(_en.ptNoneFound('zzz')), findsOneWidget);
+    });
+
+    testWidgets('similar names are marked among the hits', (tester) async {
+      await _pump(tester);
+      await _type(tester, 'Marie');
+      expect(find.text(_en.ptSimilar), findsNWidgets(2));
+      await _type(tester, 'Manou');
+      expect(find.text(_en.ptSimilar), findsNothing);
+    });
+
+    testWidgets('clearing the search lists everyone again', (tester) async {
+      await _pump(tester);
+      await _type(tester, 'Manou');
+      await tester.tap(find.byTooltip(_en.ptClearSearch));
+      await _settle(tester);
+      expect(find.text(_en.ptOnPhone(10)), findsOneWidget);
+    });
+  });
+
+  group('roles', () {
+    testWidgets('a clinician opens the chart from an opened row', (
+      tester,
+    ) async {
+      final rig = await _pump(tester);
+      await tester.tap(_rowOf('Esther Louis').first);
+      await _settle(tester);
+      await tester.tap(find.text(_en.ptOpenChart));
+      expect(rig.nav.pushedPatientIds, [_idOf('M3-A1-0004-2')]);
+    });
+
+    testWidgets('registration is not offered the chart', (tester) async {
+      await _pump(tester, clinician: false);
+      await tester.tap(_rowOf('Esther Louis').first);
+      await _settle(tester);
+      expect(find.text(_en.ptNoList), findsOneWidget);
+      expect(find.text(_en.ptOpenChart), findsNothing);
+    });
+  });
+
+  group('lists', () {
+    final home = [
+      () => _list('l1', 'Follow up tomorrow', ['M3-A1-0021-0', 'M3-A1-0022-Z']),
+    ];
+
+    Future<void> openLists(WidgetTester tester) async {
+      await tester.tap(find.text(_en.ptLists).last);
+      await _settle(tester);
+    }
+
+    testWidgets('a clinician opens the chart from a list', (tester) async {
+      final rig = await _pump(tester, lists: [home.first()]);
+      await openLists(tester);
+      expect(find.text('Follow up tomorrow'), findsOneWidget);
+      expect(find.text(_en.ptListCount(2)), findsOneWidget);
+      await tester.tap(find.text('Follow up tomorrow'));
+      await _settle(tester);
+      await tester.tap(_rowOf('Wisline Pierre').first);
+      await _settle(tester);
+      expect(rig.nav.pushedPatientIds, [_idOf('M3-A1-0022-Z')]);
+    });
+
+    testWidgets('for registration, a list patient opens in place', (
+      tester,
+    ) async {
+      final rig = await _pump(
+        tester,
+        clinician: false,
+        lists: [home.first()],
+      );
+      await openLists(tester);
+      await tester.tap(find.text('Follow up tomorrow'));
+      await _settle(tester);
+      await tester.tap(_rowOf('Wisline Pierre').first);
+      await _settle(tester);
+      expect(rig.nav.pushedPatientIds, isEmpty);
+      expect(find.text(_en.ptFactTwin), findsOneWidget);
+    });
+
+    testWidgets('new list, add patients, remove one, delete the list', (
+      tester,
+    ) async {
+      await _pump(tester, size: _tablet);
+      await openLists(tester);
+      expect(find.text(_en.ptNoLists), findsOneWidget);
+
+      await tester.tap(find.byTooltip(_en.ptNewList));
+      await _settle(tester);
+      expect(find.byType(CreateListDialog), findsOneWidget);
+      await tester.tap(find.text(_en.create));
+      await _settle(tester);
+      expect(find.text(_en.ptListNameNeeded), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(CreateListDialog),
+          matching: find.byType(TextField),
+        ),
+        'Ward 3',
+      );
+      await tester.tap(find.text(_en.create));
+      await _settle(tester);
+      expect(find.text(_en.ptListEmpty), findsOneWidget);
+
+      await tester.tap(find.byTooltip(_en.ptAddPatients));
+      await _settle(tester);
+      expect(find.text(_en.ptAddTo('Ward 3')), findsOneWidget);
+      await tester.tap(_rowOf('Esther Louis').first);
+      await _settle(tester);
+      expect(find.text('Esther Louis added to Ward 3'), findsOneWidget);
+      // Already on the list: no longer offered.
+      expect(_rowOf('Esther Louis'), findsNothing);
+      await tester.tap(find.byTooltip(_en.ptDoneAdding));
+      await _settle(tester);
+      expect(find.text(_en.ptListCount(1)), findsOneWidget);
+
+      await tester.tap(find.byTooltip(_en.ptRemoveFrom('Esther Louis')));
+      await _settle(tester);
+      expect(find.text(_en.ptRemoveTitle('Esther Louis')), findsOneWidget);
+      await tester.tap(find.text(_en.ptRemove));
+      await _settle(tester);
+      expect(find.text(_en.ptListEmpty), findsOneWidget);
+
+      await tester.tap(find.byTooltip(_en.ptDeleteList));
+      await _settle(tester);
+      expect(find.text(_en.ptDeleteBody(0)), findsOneWidget);
+      await tester.tap(find.text(_en.delete));
+      await _settle(tester);
+      expect(find.text(_en.ptNoLists), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a list name already used is refused', (tester) async {
+      await _pump(tester, lists: [home.first()]);
+      await openLists(tester);
+      await tester.tap(find.text(_en.ptNewList));
+      await _settle(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(CreateListDialog),
+          matching: find.byType(TextField),
+        ),
+        'follow up TOMORROW',
+      );
+      await tester.tap(find.text(_en.create));
+      await _settle(tester);
+      expect(
+        find.text(_en.ptListExists('follow up TOMORROW')),
         findsOneWidget,
       );
     });
 
-    testWidgets('shows list names when lists exist', (tester) async {
-      await tester.pumpWidget(
-        _buildHub(
-          lists: [
-            buildFhirList(id: 'l1', title: 'Monday Clinic'),
-            buildFhirList(id: 'l2', title: 'Follow-ups'),
-          ],
-        ),
+    testWidgets('Add to list from an opened row ticks and unticks lists', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, lists: [home.first()]);
+      await tester.tap(_rowOf('Esther Louis').first);
+      await _settle(tester);
+      await tester.tap(find.text(_en.ptAddToList));
+      await _settle(tester);
+      await tester.tap(
+        find.widgetWithText(CheckboxListTile, 'Follow up tomorrow'),
       );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Monday Clinic'), findsOneWidget);
-      expect(find.text('Follow-ups'), findsOneWidget);
-    });
-
-    testWidgets('shows patient rows for selected list', (tester) async {
-      await tester.pumpWidget(
-        _buildHub(
-          lists: [
-            buildFhirList(
-              id: 'l1',
-              title: 'My List',
-              patientIds: ['p1', 'p2'],
-            ),
-          ],
-        ),
+      await tester.pump();
+      await tester.tap(find.text(_en.ptSave));
+      await _settle(tester);
+      expect(find.text(_en.ptListsUpdated), findsOneWidget);
+      late FhirList saved;
+      await tester.runAsync(() async {
+        saved =
+            (await rig.store.read(resourceType: 'List', id: 'l1'))! as FhirList;
+      });
+      expect(
+        saved.entry!.map((e) => e.item.reference!.valueString),
+        contains('Patient/${_idOf('M3-A1-0004-2')}'),
       );
-      await tester.pumpAndSettle();
-
-      // The list has 2 patient references, but we can't resolve them
-      // without a real server. We should see the patient IDs at minimum.
-      expect(find.text('My List'), findsOneWidget);
-    });
-
-    testWidgets('shows new list button', (tester) async {
-      await tester.pumpWidget(_buildHub());
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.add), findsWidgets);
-    });
-
-    testWidgets('tapping new list shows create dialog', (tester) async {
-      await tester.pumpWidget(_buildHub());
-      await tester.pumpAndSettle();
-
-      // Find and tap the add button.
-      await tester.tap(find.byIcon(Icons.add).first);
-      await tester.pumpAndSettle();
-
-      expect(find.text('New Patient List'), findsOneWidget);
-      expect(find.byType(TextField), findsWidgets);
-    });
-
-    testWidgets('create dialog creates list on confirm', (tester) async {
-      final mockService = MockPatientListService();
-      when(
-        () => mockService.fetchLists(
-          practitionerId: any(named: 'practitionerId'),
-        ),
-      ).thenAnswer((_) async => []);
-      when(
-        () => mockService.createList(
-          name: any(named: 'name'),
-          practitionerId: any(named: 'practitionerId'),
-        ),
-      ).thenAnswer(
-        (_) async => buildFhirList(id: 'new', title: 'My New List'),
-      );
-
-      await tester.pumpWidget(_buildHub(listService: mockService));
-      await tester.pumpAndSettle();
-
-      // Open dialog.
-      await tester.tap(find.byIcon(Icons.add).first);
-      await tester.pumpAndSettle();
-
-      // Enter name.
-      await tester.enterText(
-        find.byType(TextField).last,
-        'My New List',
-      );
-
-      // Confirm.
-      await tester.tap(find.text('Create'));
-      await tester.pumpAndSettle();
-
-      verify(
-        () => mockService.createList(
-          name: 'My New List',
-          practitionerId: 'pr1',
-        ),
-      ).called(1);
-    });
-
-    testWidgets('shows recent patients section', (tester) async {
-      final recentService = RecentPatientsService()..addRecent('p1');
-
-      await tester.pumpWidget(_buildHub(recentService: recentService));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Recent'), findsOneWidget);
-    });
-
-    testWidgets('delete list shows confirmation dialog', (tester) async {
-      await tester.pumpWidget(
-        _buildHub(
-          lists: [
-            buildFhirList(id: 'l1', title: 'Monday Clinic'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Long press on the list name to trigger options.
-      await tester.longPress(find.text('Monday Clinic'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Delete'), findsOneWidget);
-    });
-
-    testWidgets('rename list shows rename dialog', (tester) async {
-      await tester.pumpWidget(
-        _buildHub(
-          lists: [
-            buildFhirList(id: 'l1', title: 'Monday Clinic'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Long press to trigger options.
-      await tester.longPress(find.text('Monday Clinic'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Rename'), findsOneWidget);
+      // The opened row now names the list.
+      expect(find.text('Follow up tomorrow'), findsOneWidget);
     });
   });
 }

@@ -52,7 +52,7 @@ void main() {
       await pumpUntil(tester, _hub);
 
       // Locked out.
-      await tester.tap(find.byTooltip('Lock'));
+      await tapAccountItem(tester, 'Lock');
       await pumpUntil(tester, find.text('Achieng'));
       for (var left = 9; left > 0; left--) {
         await _typePin(tester, otherPin);

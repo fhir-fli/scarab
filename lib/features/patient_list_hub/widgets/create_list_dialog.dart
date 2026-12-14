@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/l10n/l10n.dart';
 
+/// New list (patients-v15): a name, with an example; no name, or the name
+/// of a list there already is, says so under the box.
 class CreateListDialog extends StatefulWidget {
-  const CreateListDialog({super.key});
+  const CreateListDialog({this.taken = const [], super.key});
+
+  /// The names of the lists there are.
+  final List<String> taken;
 
   @override
   State<CreateListDialog> createState() => _CreateListDialogState();
@@ -10,6 +15,7 @@ class CreateListDialog extends StatefulWidget {
 
 class _CreateListDialogState extends State<CreateListDialog> {
   final _controller = TextEditingController();
+  String? _error;
 
   @override
   void dispose() {
@@ -19,34 +25,57 @@ class _CreateListDialogState extends State<CreateListDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return AlertDialog(
-      title: Text(context.l10n.createListTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: InputDecoration(
-          labelText: context.l10n.createListLabel,
-          hintText: context.l10n.createListHint,
-        ),
-        onSubmitted: (_) => _submit(),
+      title: Text(l.ptNewList),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.ptListExample),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: l.ptListName,
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
+          child: Text(l.cancel),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(context.l10n.create),
-        ),
+        TextButton(onPressed: _submit, child: Text(l.create)),
       ],
     );
   }
 
   void _submit() {
+    final l = context.l10n;
     final name = _controller.text.trim();
-    if (name.isNotEmpty) {
-      Navigator.pop(context, name);
+    final error = name.isEmpty
+        ? l.ptListNameNeeded
+        : widget.taken.any((t) => _sameName(t, name))
+        ? l.ptListExists(name)
+        : null;
+    if (error != null) {
+      setState(() => _error = error);
+      return;
     }
+    Navigator.pop(context, name);
   }
+}
+
+/// Two list names are the same list when they differ only in letter case
+/// or spacing. Not the search's fold: that merges "Ward 1" and "Ward 11".
+bool _sameName(String a, String b) {
+  String key(String s) =>
+      s.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+  return key(a) == key(b);
 }

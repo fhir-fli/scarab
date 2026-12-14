@@ -1,7 +1,10 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/chart_audit.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -25,23 +28,6 @@ final patientListsProvider = FutureProvider<List<FhirList>>((ref) async {
     practitionerId: ref.watch(currentPractitionerIdProvider),
   );
 });
-
-/// Index of the currently selected list in the sidebar.
-final selectedListIndexProvider =
-    NotifierProvider<SelectedListIndexNotifier, int>(
-      SelectedListIndexNotifier.new,
-    );
-
-class SelectedListIndexNotifier extends Notifier<int> {
-  @override
-  int build() => 0;
-
-  // Riverpod 3.x makes the state setter @protected, so mutation is exposed
-  // as a named method. Documented in CLAUDE.md as this project's shape; a
-  // setter here would read as assignment to the notifier itself.
-  // ignore: use_setters_to_change_properties
-  void update(int index) => state = index;
-}
 
 // --- Recent Patients ---
 
@@ -97,36 +83,87 @@ class PatientSearchQueryNotifier extends Notifier<String> {
     return '';
   }
 
-  // ignore: use_setters_to_change_properties
-  void update(String query) => state = query;
+  /// A search that ran is logged as it is typed: a newer keystroke may
+  /// replace it at once, and it was still searched for.
+  void update(String query) {
+    // A search the person's roles refuse is logged by the store as
+    // refused instead (ACCESS-ROLES step 2).
+    if (query.trim() != state.trim() &&
+        ref.read(fhirStoreProvider).allows(Interaction.search, 'Patient')) {
+      logPatientSearch(ref.read(chartLogProvider), query);
+    }
+    state = query;
+  }
 }
 
-/// Search results based on the current query.
-/// Only searches when query has 2+ characters. Each search that runs is
-/// logged by what was searched for (ACCESS-ROLES.md, "Searches too").
-final patientSearchResultsProvider = FutureProvider<List<Patient>>((ref) async {
-  final query = ref.watch(patientSearchQueryProvider);
-  if (query.length < 2) return [];
-
-  final parameters = {
-    'name': [query],
-  };
+/// Everyone on this phone, with what the Patients screen shows and
+/// searches (patients-v15: "everyone listed at once", narrowing as you
+/// type). Read once and searched in memory, so a search matches a
+/// caregiver or a sound-alike name, which the store's name search cannot.
+final allPatientsProvider = FutureProvider<List<PatientFacts>>((ref) async {
   final store = ref.watch(fhirStoreProvider);
-  // Logged as it is sent: a newer keystroke can replace this search
-  // before it returns, and it was still searched for. A search the
-  // person's roles refuse is logged by the store as refused instead.
-  if (store.allows(Interaction.search, 'Patient')) {
-    ref.read(chartLogProvider).searched('Patient', parameters);
-  }
-  final found = await store.search(
+  final patients = (await store.search(
     resourceType: 'Patient',
-    parameters: parameters,
-    count: 50,
-  );
-  return found.whereType<Patient>().toList();
+  )).whereType<Patient>().toList();
+  // Caregivers only for a person whose roles may read them (ACCESS-ROLES:
+  // registration has Patient and List, not RelatedPerson); for anyone
+  // else the caregiver is not shown or searched, rather than the screen
+  // being refused.
+  final carers = <String, List<RelatedPerson>>{};
+  final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
+  for (final c
+      in mayReadCarers
+          ? (await store.search(
+              resourceType: 'RelatedPerson',
+            )).whereType<RelatedPerson>()
+          : const <RelatedPerson>[]) {
+    final to = c.patient.reference?.valueString;
+    if (to != null) (carers[to] ??= []).add(c);
+  }
+  return [
+    for (final p in patients)
+      PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
+  ];
 });
+
+/// The patients matching the search box, in name order; everyone when it
+/// is empty.
+final patientHitsProvider = FutureProvider<List<SearchHit>>((ref) async {
+  final query = ref.watch(patientSearchQueryProvider);
+  final all = await ref.watch(allPatientsProvider.future);
+  return searchPatients(all, query, ref.read(clockProvider)());
+});
+
+/// Logs a search by what was searched for (ACCESS-ROLES.md, "Searches
+/// too"; E2147 §3.1.18.1), as `Patient?_content=…`: R4 `_content`
+/// "Search on the entire content of the resource" (search.html 3.1.1.4.1),
+/// the nearest standard parameter to one box that matches names, places,
+/// numbers and phones. Everyone listed with no search is a list of names,
+/// which is not logged.
+void logPatientSearch(ChartLog log, String query) {
+  final q = query.trim();
+  if (q.isEmpty) return;
+  log.searched('Patient', {
+    '_content': [q],
+  });
+}
 
 /// Captures navigation calls for testing. Not used in production.
 class NavigationLog {
   final List<String> pushedPatientIds = [];
 }
+
+/// Whether the person signed in opens charts: clinicians (ACCESS-ROLES
+/// "Roles": registration finds and lists patients, "not their care"; a
+/// lead alone "does not open charts"). For them a patient on a list opens
+/// the chart; for others it opens in place (patients-v15).
+final opensChartsProvider = Provider<bool>((ref) {
+  final s = ref.watch(sessionProvider);
+  return s is SessionUnlocked && s.account.roles.contains(ScarabRole.clinician);
+});
+
+/// The name of the person signed in, for the account button.
+final signedInNameProvider = Provider<String?>((ref) {
+  final s = ref.watch(sessionProvider);
+  return s is SessionUnlocked ? s.account.name : null;
+});

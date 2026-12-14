@@ -5,25 +5,29 @@ import 'package:flutter/foundation.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 
-/// A demo build (`--dart-define=SCARAB_DEMO=true`) puts the fake patient of
-/// the-tinkering prototype visit-v44 in the store. Never in a release build,
+/// A demo build (`--dart-define=SCARAB_DEMO=true`) puts fake patients in the
+/// store: the chart's, of the-tinkering prototype visit-v44, and the ten of
+/// the Patients screen, of patients-v15. Never in a release build,
 /// so fake records cannot reach a store that holds real ones.
 const bool scarabDemo = bool.fromEnvironment('SCARAB_DEMO') && !kReleaseMode;
 
-/// Opens the store, then adds the fake patient if it is not there yet.
+/// Opens the store, then adds each bundle of fake records not there yet.
 class DemoStoreOpener implements StoreOpener {
-  DemoStoreOpener(this.inner, this.bundleJson);
+  DemoStoreOpener(this.inner, this.bundles);
 
   final StoreOpener inner;
 
-  /// `assets/demo_patient.json`, made by `tool/demo_patient.py`.
-  final String bundleJson;
+  /// `assets/demo_patient.json`, made by `tool/demo_patient.py`, and
+  /// `assets/demo_patients.json`, made by `tool/demo_patients.py`.
+  final List<String> bundles;
 
   @override
   Future<DeviceStore> open(String passphrase) async {
     final store = await inner.open(passphrase);
     try {
-      await loadDemoPatient(store, bundleJson);
+      for (final b in bundles) {
+        await loadDemoPatient(store, b);
+      }
     } catch (_) {
       await store.close();
       rethrow;

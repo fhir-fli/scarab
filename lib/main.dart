@@ -36,10 +36,10 @@ Future<void> main() async {
         ),
         storeOpenerProvider.overrideWithValue(
           scarabDemo
-              ? DemoStoreOpener(
-                  opener,
+              ? DemoStoreOpener(opener, [
                   await rootBundle.loadString('assets/demo_patient.json'),
-                )
+                  await rootBundle.loadString('assets/demo_patients.json'),
+                ])
               : opener,
         ),
         pinRulesProvider.overrideWithValue(rules),

@@ -182,7 +182,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
@@ -230,7 +230,7 @@ void main() {
       await recordRecoveryCode(tester);
       await _until(tester, _hub);
 
-      await tester.tap(find.byTooltip('Lock'));
+      await tapAccountItem(tester, 'Lock');
       await _until(tester, find.text('Achieng'));
       expect(_hub, findsNothing);
 
@@ -319,7 +319,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
@@ -340,7 +340,7 @@ void main() {
 
     await _pageBack(tester);
     await _until(tester, _hub);
-    await tester.tap(find.byTooltip('Lock'));
+    await tapAccountItem(tester, 'Lock');
     await _until(tester, find.text('Who are you?'));
     await tester.tap(find.text('Okello'));
     await _until(tester, find.byType(PinPad));
@@ -348,7 +348,7 @@ void main() {
     await _until(tester, _hub);
 
     // Okello is not a lead: he may change his own PIN, nothing else.
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     // The list of people is read from disk; wait for it.
     await _until(
       tester,
@@ -414,7 +414,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
-    await tester.tap(find.byTooltip('Lock'));
+    await tapAccountItem(tester, 'Lock');
     await _until(tester, find.byType(PasswordField));
     expect(find.byType(PinPad), findsNothing);
     await _typePassword(tester, 'mango-tree-42');
@@ -442,7 +442,7 @@ void main() {
   testWidgets('after a second person is added, People shows the '
       'shared-phone note, not the fingerprint switch', (tester) async {
     await _setUp(tester);
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await _pageBack(tester);
@@ -465,7 +465,7 @@ void main() {
     tester,
   ) async {
     final rig = await _setUp(tester);
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
@@ -484,7 +484,7 @@ void main() {
     await _until(tester, _hub);
 
     final before = rig.vault.reads.length;
-    await tester.tap(find.byTooltip('Lock'));
+    await tapAccountItem(tester, 'Lock');
     // The sign-in screen asks for the fingerprint at once; the fake phone
     // matches it, so the hub opens with no PIN typed.
     await _until(tester, find.byType(PinPad));
@@ -496,7 +496,7 @@ void main() {
     tester,
   ) async {
     final rig = await _setUp(tester);
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
@@ -515,7 +515,7 @@ void main() {
     await _until(tester, _hub);
 
     rig.vault.nextFailure = const VaultCancelled();
-    await tester.tap(find.byTooltip('Lock'));
+    await tapAccountItem(tester, 'Lock');
     // The first prompt is asked by itself and dismissed; the button stays,
     // and is not used up.
     await _until(tester, find.byKey(const ValueKey('use-biometric')));
@@ -554,7 +554,7 @@ void main() {
     tester,
   ) async {
     await _setUp(tester, biometricsAllowed: false);
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _openMe(tester);
     await _until(tester, find.text('Change my PIN or password'));
     await tester.pump();
@@ -577,7 +577,7 @@ void main() {
     await _typePin(tester, goodPin);
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
-    await tester.tap(find.byTooltip('People on this device'));
+    await tapAccountItem(tester, 'People on this device');
     await _openMe(tester);
     await _until(
       tester,

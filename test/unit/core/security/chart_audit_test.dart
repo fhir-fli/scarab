@@ -440,7 +440,7 @@ void main() {
 
       c.read(patientSearchQueryProvider.notifier).update('Ok');
       await expectLater(
-        c.read(patientSearchResultsProvider.future),
+        c.read(patientHitsProvider.future),
         throwsA(isA<AccessRefused>()),
       );
       await _ctl(c).logged;
@@ -448,6 +448,30 @@ void main() {
       expect(await _entries(c, '110112'), isEmpty);
       // Once: a refusal is not tried again (retryUnlessRefused).
       expect(await _entries(c, '110113'), hasLength(1));
+    });
+
+    test('registration lists patients without reading caregivers, so '
+        'nothing is refused', () async {
+      final rig = await SessionRig.create();
+      final c = await asRegistration(rig);
+      await _unlocked(c).store.create(
+        Patient(
+          name: [
+            HumanName(
+              family: 'Okello'.toFhirString,
+              given: ['Ann'.toFhirString],
+            ),
+          ],
+        ),
+      );
+
+      c.read(patientSearchQueryProvider.notifier).update('Okel');
+      final hits = await c.read(patientHitsProvider.future);
+      await _ctl(c).logged;
+
+      expect([for (final h in hits) h.patient.name], ['Ann Okello']);
+      expect(await _entries(c, '110113'), isEmpty);
+      expect(await _entries(c, '110112'), hasLength(1));
     });
 
     test('a clinician reading a chart writes none', () async {
