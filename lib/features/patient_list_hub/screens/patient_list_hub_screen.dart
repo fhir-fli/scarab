@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/fhir/registration.dart';
 import 'package:scarab/core/routing/router.gr.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -138,12 +141,20 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     );
   }
 
-  /// New list on the Lists tab; Add patients on a list. Registering a
-  /// patient comes with the registration form (step 5b).
+  /// New patient on Patients (patients-v12: "new patient is a button in
+  /// the corner"), for someone whose roles may register; New list on the
+  /// Lists tab; Add patients on a list.
   Widget? _fab(BuildContext context, {required bool extended}) {
     final l = context.l10n;
-    if (_tab != _Tab.lists || _adding) return null;
-    final (icon, label, onPressed) = _listId == null
+    if (_adding) return null;
+    if (_tab == _Tab.patients && !_mayRegister) return null;
+    final (icon, label, onPressed) = _tab == _Tab.patients
+        ? (
+            Icons.person_add_alt_1,
+            l.ptNewPatient,
+            () => unawaited(_register(ref.read(patientSearchQueryProvider))),
+          )
+        : _listId == null
         ? (Icons.add, l.ptNewList, () => unawaited(_newList()))
         : (
             Icons.person_add_alt,
@@ -222,13 +233,25 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             ),
             SliverToBoxAdapter(
               child: found.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        query.trim().isEmpty
-                            ? l.ptNoneYet
-                            : l.ptNoneFound(query.trim()),
-                      ),
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            query.trim().isEmpty
+                                ? l.ptNoneYet
+                                : l.ptNoneFound(query.trim()),
+                          ),
+                        ),
+                        // patients-v15: the search carried into the form.
+                        if (query.trim().isNotEmpty && _mayRegister)
+                          ListTile(
+                            leading: const Icon(Icons.person_add_alt_1),
+                            title: Text(l.ptRegisterQuery(query.trim())),
+                            onTap: () => unawaited(_register(query)),
+                          ),
+                      ],
                     )
                   : _patients(
                       context,
@@ -255,6 +278,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     final similar = similarAmong([for (final h in hits) h.patient]);
     final wide = MediaQuery.sizeOf(context).width >= tableWidth;
     Widget opened(PatientFacts p, RowLayout layout) => _Opened(
+      key: _openedKey,
       patient: p,
       layout: layout,
       all: all,
@@ -288,6 +312,51 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       unawaited(context.router.push(ChartRoute(patientId: patientId)));
     }
   }
+
+  /// Whether the person's roles let them register a patient.
+  bool get _mayRegister =>
+      ref.read(fhirStoreProvider).allows(Interaction.create, 'Patient');
+
+  /// The register form, filled from [query]; then the patient's row,
+  /// opened (patients-v15 commit and dupSame).
+  Future<void> _register(String query) async {
+    final l = context.l10n;
+    final all = await ref.read(allPatientsProvider.future);
+    if (!mounted) return;
+    final outcome = await Navigator.of(context).push(
+      MaterialPageRoute<RegisterOutcome>(
+        fullscreenDialog: true,
+        builder: (_) => RegisterScreen(
+          form: RegisterForm.fromSearch(query),
+          all: all,
+        ),
+      ),
+    );
+    if (outcome == null || !mounted) return;
+    if (outcome is NewPatient) ref.invalidate(allPatientsProvider);
+    _search.clear();
+    ref.read(patientSearchQueryProvider.notifier).update('');
+    setState(() {
+      _tab = _Tab.patients;
+      _listId = null;
+      _adding = false;
+      _openId = outcome.patientId;
+    });
+    if (outcome case NewPatient(:final name, :final number)) {
+      _snack(l.rgRegistered(name, number));
+    }
+    // Scroll the opened row into view once it is drawn.
+    await ref.read(patientHitsProvider.future);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final opened = _openedKey.currentContext;
+      if (opened != null && opened.mounted) {
+        Scrollable.ensureVisible(opened, alignment: 0.1);
+      }
+    });
+  }
+
+  /// The patient opened in place, to scroll to.
+  final GlobalKey _openedKey = GlobalKey();
 
   void _people() => Navigator.of(
     context,
@@ -746,6 +815,7 @@ class _AccountButton extends ConsumerWidget {
 /// left out until the visit screens are built.
 class _Opened extends ConsumerWidget {
   const _Opened({
+    super.key,
     required this.patient,
     required this.layout,
     required this.all,

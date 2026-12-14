@@ -236,6 +236,22 @@ void main() {
       expect(o['effectiveDateTime'], isNotNull);
     });
 
+    test('a form half filled still makes a record to show (the age '
+        'line before Sex is answered)', () {
+      final r = recordsOf(
+        RegisterForm(given: 'A', birthDateUnknown: true, age: '30'),
+        number: '',
+        today: today,
+        now: now,
+        recordsPregnancy: false,
+      );
+      expect(r.patient.gender, isNull);
+      expect(
+        PatientFacts.of(r.patient).ageOn(today).toString(),
+        'about 30 years',
+      );
+    });
+
     test('pregnancy is not recorded for someone not a clinician', () {
       final r = recordsOf(
         RegisterForm(

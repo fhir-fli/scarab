@@ -217,8 +217,8 @@ List<RegisterError> validate(RegisterForm f, DateTime today) => [
 ];
 
 /// The records a registration makes.
-class Registered {
-  const Registered(this.patient, {this.caregiver, this.pregnancy});
+class RegistrationRecords {
+  const RegistrationRecords(this.patient, {this.caregiver, this.pregnancy});
 
   final Patient patient;
 
@@ -233,7 +233,7 @@ class Registered {
 /// 2026-12-14) and it was answered, a pregnancy status (bumblebee and IPS
 /// pregnancy status: LOINC 82810-3, answered in SNOMED CT, "Not known" as
 /// NullFlavor UNK as bumblebee's PregnancyStatusVS).
-Registered recordsOf(
+RegistrationRecords recordsOf(
   RegisterForm f, {
   required String number,
   required DateTime today,
@@ -276,9 +276,12 @@ Registered recordsOf(
       if (text(f.aka) != null)
         HumanName(use: NameUse.nickname, text: FhirString(f.aka.trim())),
     ],
-    gender: AdministrativeGender.values.firstWhere(
-      (g) => g.valueString == f.sex!.name,
-    ),
+    gender: switch (f.sex) {
+      null => null,
+      final sex => AdministrativeGender.values.firstWhere(
+        (g) => g.valueString == sex.name,
+      ),
+    },
     birthDate: birth == null ? null : FhirDate.fromDateTime(birth),
     telecom: [
       if (text(f.phone) != null)
@@ -296,7 +299,7 @@ Registered recordsOf(
   );
   final carer = text(f.caregiver);
   final pregnant = f.pregnant;
-  return Registered(
+  return RegistrationRecords(
     patient,
     caregiver: child && carer != null
         ? (id) => RelatedPerson(

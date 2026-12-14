@@ -128,9 +128,10 @@ enum RowLayout {
 /// How a row of patients behaves: what a tap does, and what sits at its
 /// end.
 class RowActions {
-  const RowActions({required this.onTap, this.trailing, this.expands = true});
+  const RowActions({this.onTap, this.trailing, this.expands = true});
 
-  final void Function(PatientFacts) onTap;
+  /// Null: the rows are shown only (the same-person check).
+  final void Function(PatientFacts)? onTap;
 
   /// A button at the end of each row (remove from this list).
   final Widget Function(PatientFacts)? trailing;
@@ -199,7 +200,7 @@ class PatientTiles extends StatelessWidget {
       child: Material(
         color: open ? scheme.secondaryContainer : Colors.transparent,
         child: InkWell(
-          onTap: () => actions.onTap(p),
+          onTap: actions.onTap == null ? null : () => actions.onTap!(p),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
             child: Row(
@@ -454,7 +455,7 @@ class PatientTable extends StatelessWidget {
                   ? scheme.primary.withValues(alpha: 0.08)
                   : Colors.transparent,
               child: InkWell(
-                onTap: () => actions.onTap(p),
+                onTap: actions.onTap == null ? null : () => actions.onTap!(p),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: rowMinHeight),
                   child: cells(
