@@ -207,7 +207,7 @@ void main() {
       'Patient',
     )).singleWhere((p) => PatientFacts.of(p).name == 'Rose Dorvil');
     final facts = PatientFacts.of(rose);
-    expect(facts.number, matches(RegExp(r'^\d{7}-[0-9A-Z*]$')));
+    expect(facts.number, matches(RegExp(r'^00-\d{3}-\d{4}-[0-9A-HJ-NP-Z]$')));
     expect(facts.lives, 'Petion-Ville');
     expect(
       find.text(_en.rgRegistered('Rose Dorvil', facts.number!)),

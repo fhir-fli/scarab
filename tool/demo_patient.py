@@ -69,8 +69,11 @@ patient = rec(
             'coding': [{'system': SCT, 'code': '446151000124109',
                         'display': 'Male gender identity'}],
             'text': P('Man', "['gender','Gender','Man']")}}]}],
+    # Not the prototype's 1205-306-K: Scarab's decided form (Grey
+    # 2026-12-14), phone code 00, check character over all nine digits
+    # (ISO/IEC 7064 MOD 37-2), as tool/demo_patients.py writes it.
     identifier=[{'system': 'http://fhir-fli.dev/bumblebee/mrn',
-                 'value': P('1205-306-K', 'No. <strong class="mono">1205-306-K</strong>')}],
+                 'value': '00-120-5307-Y'}],
     name=[{'use': 'official', 'family': P('Ramírez'), 'given': [P('Jefferson')]}],
     gender=P('male', 'Sex <strong>male</strong>'),
     birthDate=P('1982-03-11', 'DOB <strong>1982-03-11</strong>'),

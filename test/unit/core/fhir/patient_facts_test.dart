@@ -42,7 +42,7 @@ void main() {
       expect(marie.sex, 'female');
       expect(marie.lives, 'Delmas 33');
       expect(marie.phone, '3712 4410');
-      expect(marie.number, 'M3-A1-0007-X');
+      expect(marie.number, '00-731-9689-8');
       expect(marie.temporary, isFalse);
 
       expect(who('Jeanne Pierre').caregivers, ['Jean Pierre']);
@@ -165,9 +165,34 @@ void main() {
     });
 
     test('by number, with or without dashes, from three characters', () {
-      expect(found('M3-A1-0007'), ['Marie Jean-Baptiste']);
-      expect(found('m3a10007x'), ['Marie Jean-Baptiste']);
-      expect(found('0026'), ['Samuel Joseph']);
+      expect(found('00-731-9689'), ['Marie Jean-Baptiste']);
+      expect(found('00 731 9689 8'), ['Marie Jean-Baptiste']);
+      expect(found('0073196898'), ['Marie Jean-Baptiste']);
+      expect(found('979-6614'), ['Samuel Joseph']);
+    });
+
+    test('a number said without its phone code lists every match', () {
+      // OpenEvidence 2026-12-14: staff may drop the code; search must
+      // list every match, never pick one.
+      Patient withNumber(String n, String given) => Patient(
+        identifier: [
+          Identifier(system: FhirUri(mrnSystem), value: FhirString(n)),
+        ],
+        name: [
+          HumanName(use: NameUse.official, given: [FhirString(given)]),
+        ],
+      );
+      final two = [
+        PatientFacts.of(withNumber('00-482-7153-P', 'Ana')),
+        PatientFacts.of(withNumber('07-482-7153-9', 'Rose')),
+      ];
+      List<String> hits(String q) => [
+        for (final p in two)
+          if (p.match(q, today) != null) p.name!,
+      ];
+      expect(hits('4827153'), ['Ana', 'Rose']);
+      expect(hits('482-7153'), ['Ana', 'Rose']);
+      expect(hits('07-482-7153'), ['Rose']);
     });
 
     test('by phone, typed with spaces, from three digits', () {
