@@ -29,6 +29,8 @@ import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+import 'package:scarab/features/settings/screens/join_main_server_screen.dart';
+import 'package:scarab/features/settings/screens/settings_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 
@@ -562,8 +564,21 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     ],
   );
 
+  // Settings: the join screen's reason for the camera and its scan, then
+  // People.
+  await tapAccountItem(tester, l.settingsTitle);
+  await t.at(SettingsScreen);
+  await _until(tester, find.byKey(const ValueKey('settings-main-server')));
+  await _tap(tester, find.byKey(const ValueKey('settings-main-server')));
+  await t.at(JoinMainServerScreen);
+  await _tap(tester, find.byKey(const ValueKey('join-continue')));
+  await _until(tester, find.byKey(const ValueKey('fake-scanner')));
+  await t.at(JoinMainServerScreen);
+  await _back(tester, JoinMainServerScreen);
+  await t.at(SettingsScreen);
+
   // People: your own page, add one, change their work, set a PIN.
-  await tapAccountItem(tester, l.hubPeople);
+  await _tap(tester, find.byKey(const ValueKey('settings-people')));
   await t.at(PeopleScreen);
   final meId = (container.read(sessionProvider) as SessionUnlocked).account.id;
   await _until(tester, find.byKey(ValueKey('person-$meId')));
@@ -627,6 +642,8 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _back(tester, PersonDetail);
   await t.at(PeopleScreen);
   await _back(tester, PeopleScreen);
+  await t.at(SettingsScreen);
+  await _back(tester, SettingsScreen);
   await t.at(PatientListHubScreen);
 
   // Every screen a clinician opened was refused nothing: a page reading a

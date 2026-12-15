@@ -169,6 +169,10 @@ class SessionRig {
   /// tests have no camera.
   String? codeToScan;
 
+  /// Whether the stand-in camera is refused, as the person refusing
+  /// Android's camera question.
+  bool cameraRefused = false;
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -187,11 +191,15 @@ class SessionRig {
     kdfParamsProvider.overrideWithValue(fastKdf),
     clockProvider.overrideWithValue(() => clock.now),
     codeScannerProvider.overrideWithValue(
-      (onCode) => Center(
+      (onCode, {onRefused}) => Center(
         child: IconButton(
           key: const ValueKey('fake-scanner'),
           icon: const Icon(Icons.qr_code_scanner),
           onPressed: () {
+            if (cameraRefused) {
+              onRefused?.call();
+              return;
+            }
             final code = codeToScan;
             if (code != null) onCode(code);
           },

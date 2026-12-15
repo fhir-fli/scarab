@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
+import 'package:fhirant_server/fhirant_server.dart'
+    show DeviceInvitation, MainServerSync;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
@@ -117,6 +121,42 @@ class DeviceStore {
     await _db.saveResourceList(records);
     return true;
   }
+
+  /// Registers this phone at the main server [invitation] names, with the
+  /// one-time code in it, by fhirant's own join (`MainServerSync.join`:
+  /// the phone's client_id and public key, kept in this store), then keeps
+  /// the main server's address and certificate fingerprint where fhirant
+  /// keeps the server a device sends its log to (`audit_forwarding`), as
+  /// fhirant's own main server keeps the cloud server. Throws what the join
+  /// throws: `DeviceJoinFailure` when the main server refuses, an I/O error
+  /// when it cannot be reached or its certificate is not the one named.
+  /// [client] replaces the pinned HTTP client, in tests.
+  Future<void> joinMainServer(
+    DeviceInvitation invitation, {
+    http.Client Function(String? certificate)? client,
+  }) async {
+    await MainServerSync(
+      _db,
+      // The join sends nothing to this phone's own request handling; the
+      // records sync, built next, gives it fhirant's router over this store.
+      router: (_) => throw StateError('the join uses no local requests'),
+      localBase: Uri.parse('http://127.0.0.1'),
+      client: client,
+    ).join(invitation);
+    await _db.setAuditForwardingReceiver(
+      invitation.mainServer,
+      certificate: invitation.certificate,
+    );
+  }
+
+  /// Forgets the main server this phone joined, as a phone whose join
+  /// answer was lost on the way: registered there, and not knowing it.
+  @visibleForTesting
+  Future<void> forgetMainServerForTest() =>
+      _db.setAuditForwardingReceiver(null);
+
+  /// The main server this phone has joined, or null when none.
+  Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
 
   /// Closes the database. Nothing can be read or written after.
   Future<void> close() => _db.close();

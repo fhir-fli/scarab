@@ -409,7 +409,6 @@
       }
     }
   },
-  "hubPeople": "People on this device",
   "hubLock": "Lock",
   "msgWrongPassword": "Wrong password. {left, plural, =1{1 try} other{{left} tries}} left.",
   "@msgWrongPassword": {
@@ -1747,6 +1746,119 @@
     "placeholders": {
       "number": {
         "type": "String"
+      }
+    }
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the Settings screen, opened from the account menu."
+  },
+  "settingsMainServer": "Main server",
+  "@settingsMainServer": {
+    "description": "Settings entry: the main server this phone syncs with. Never \"site\"."
+  },
+  "settingsNotJoined": "Not joined",
+  "@settingsNotJoined": {
+    "description": "Under \"Main server\" in Settings: this phone has not joined one."
+  },
+  "settingsPeople": "People on this phone",
+  "@settingsPeople": {
+    "description": "Settings entry that opens People."
+  },
+  "settingsPeopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@settingsPeopleCount": {
+    "description": "Under \"People on this phone\": how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "joinTitle": "Join the main server",
+  "@joinTitle": {
+    "description": "Title of the join screen."
+  },
+  "joinWhere": "On the main server: Administration, Apps, Add a phone. Then scan the code it shows.",
+  "@joinWhere": {
+    "description": "Where the code is. Administration, Apps and Add a phone are the main server app's own words (fhirant, English only), kept as they appear there."
+  },
+  "joinCameraWhy": "Scarab needs the camera to read the main server's code. Android asks you next.",
+  "@joinCameraWhy": {
+    "description": "Said before the phone asks for the camera (Android guidance: explain first)."
+  },
+  "joinContinue": "Continue",
+  "@joinContinue": {
+    "description": "Button: go on to the camera."
+  },
+  "joinCancel": "Cancel",
+  "@joinCancel": {
+    "description": "Button: leave the join screen before the camera."
+  },
+  "joinCameraRefused": "Scarab needs the camera to read the main server's code. Without it this phone cannot join.",
+  "@joinCameraRefused": {
+    "description": "The camera was refused. No link to system settings (Android guidance)."
+  },
+  "joinAskAgain": "Ask again",
+  "@joinAskAgain": {
+    "description": "Button: ask for the camera again. Offered once: after two refusals Android no longer asks."
+  },
+  "joinBack": "Back",
+  "@joinBack": {
+    "description": "Button: back to Settings."
+  },
+  "joinCameraReads": "The camera reads the code by itself.",
+  "@joinCameraReads": {
+    "description": "Under the camera view."
+  },
+  "joinJoining": "Joining {address}…",
+  "@joinJoining": {
+    "description": "While the main server is asked. No way back.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "joinJoined": "Joined {address}.",
+  "@joinJoined": {
+    "description": "The main server took this phone.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "joinDone": "Done",
+  "@joinDone": {
+    "description": "Button: back to Settings after joining."
+  },
+  "joinUsed": "That code has been used or has run out. Ask for a new one on the main server.",
+  "@joinUsed": {
+    "description": "The main server answered 401: the code is used, past its 10 minutes, or unknown (it cannot tell which)."
+  },
+  "joinCertificate": "The main server answered with a different certificate. Do not join; tell its administrator.",
+  "@joinCertificate": {
+    "description": "The main server's certificate is not the one in its code. \"Administrator\" is the main server's, as fhirant names it."
+  },
+  "joinUnreachable": "Could not reach {address}. Check both phones are on the same network.",
+  "@joinUnreachable": {
+    "description": "No answer from the main server.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "joinTaken": "This phone is already registered there. Remove it on the main server's Apps tab, then scan a new code.",
+  "@joinTaken": {
+    "description": "The main server answered 400: it already holds this phone."
+  },
+  "joinRefused": "The main server refused this phone ({status}). Tell its administrator.",
+  "@joinRefused": {
+    "description": "Any other refusal, with the HTTP status. Ours: SCREEN-JOIN has no message for it.",
+    "placeholders": {
+      "status": {
+        "type": "int"
       }
     }
   }

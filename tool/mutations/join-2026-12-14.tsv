@@ -1,0 +1,16 @@
+caught	anyone may join the phone
+caught	Main server shown to everyone
+caught	the store does not keep where it joined
+caught	a refused join logged as a success
+caught	a refused join not logged
+caught	the others are told of a join
+caught	a used code read as already registered
+caught	already registered read as a used code
+caught	another certificate read as unreachable
+caught	unreachable read as another certificate
+caught	another QR code taken for a join
+caught	the camera before the reason
+caught	Ask again forever
+caught	the camera refusal never heard
+caught	the camera off after a refusal message
+caught	a joined phone offered the scan again

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
@@ -992,6 +993,41 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     await _recordChange(current, account, AccountChange.occupationChanged);
   }
 
+  /// Joins this phone to the main server [invitation] names (SCREEN-JOIN):
+  /// registers it there with the one-time code and keeps where. Only
+  /// someone who can add people can: joining gives the phone the main
+  /// server's records, which is setting the phone up (SCREEN-JOIN section 2).
+  /// Logged whether or not the main server takes the phone; rethrows what
+  /// the join throws. A main server that connects and never answers is
+  /// given [joinTimeout] (fhirant's join sets only a connection timeout).
+  Future<void> joinMainServer(DeviceInvitation invitation) async {
+    final current = _requireAddsPeople();
+    Object? failure;
+    try {
+      await current._device.joinMainServer(invitation).timeout(joinTimeout);
+    } catch (e) {
+      failure = e;
+      rethrow;
+    } finally {
+      await current._device.create(
+        SignInAudit.joinedMainServer(
+          at: _now(),
+          by: AuditPerson.of(current.account),
+          deviceId: await _registry.deviceId(),
+          mainServer: invitation.mainServer,
+          failure: failure?.toString(),
+        ),
+      );
+      touch();
+    }
+  }
+
+  /// How long a join may take in all.
+  static const joinTimeout = Duration(seconds: 30);
+
+  /// The main server this phone has joined, or null.
+  Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
+
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
   /// else on the device at their next sign-in; the one who made it needs
   /// no notice of it.
@@ -1445,6 +1481,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return [
       for (final e in events.cast<AuditEvent>())
         if (!seen.contains(e.id!.valueString) &&
+            !SignInAudit.isJoin(e) &&
             RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin &&
             RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownSetting)
           e,

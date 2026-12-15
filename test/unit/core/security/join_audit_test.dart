@@ -1,0 +1,96 @@
+// Joining the main server through the session: only someone who can add
+// people on this phone may (SCREEN-JOIN section 2); every try is logged as
+// Security Alert, Network Configuration (SignInAudit.joinedMainServer); no
+// one else on the phone is told of it, because no notice for it was
+// designed. Against a real fhirant main server in this process.
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/security/sign_in_audit.dart';
+
+import '../../../helpers/helpers.dart';
+
+SessionController _ctl(ProviderContainer c) => c.read(sessionProvider.notifier);
+
+SessionUnlocked _unlocked(ProviderContainer c) =>
+    c.read(sessionProvider) as SessionUnlocked;
+
+Future<ProviderContainer> _withFirstAccount(SessionRig rig) async {
+  final c = rig.container();
+  await _ctl(c).start();
+  await _ctl(c)
+      .createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
+  await _ctl(c).recoveryCodeRecorded();
+  return c;
+}
+
+Future<List<AuditEvent>> _joins(ProviderContainer c) async =>
+    (await _unlocked(c).deviceStore.search(resourceType: 'AuditEvent'))
+        .cast<AuditEvent>()
+        .where(SignInAudit.isJoin)
+        .toList();
+
+void main() {
+  late MainServerRig main;
+
+  setUp(() async => main = await MainServerRig.start());
+  tearDown(() => main.stop());
+
+  test('someone who cannot add people cannot join the phone, and nothing is '
+      'sent or kept', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final okello = await _ctl(c)
+        .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    expect(okello.addsPeople, isFalse);
+    await _ctl(c).lock();
+    await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+    await _ctl(c).changeOwnPin('630174');
+    final code = await main.invitation();
+    await expectLater(_ctl(c).joinMainServer(code), throwsStateError);
+    expect(await _ctl(c).mainServer(), isNull);
+    // The code was not spent: it still joins a phone.
+    await (await memoryDevice()).joinMainServer(code);
+  });
+
+  test('a join is logged, with who, the main server and the outcome; the '
+      'others on the phone are not told', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final okello = await _ctl(c)
+        .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    await _ctl(c).joinMainServer(await main.invitation());
+    expect(await _ctl(c).mainServer(), main.base);
+    final joins = await _joins(c);
+    expect(joins, hasLength(1));
+    final e = joins.single;
+    expect(e.type.code?.valueString, '110113');
+    expect(
+      e.subtype!.map((s) => s.code?.valueString),
+      [SignInAudit.joinSubtype],
+    );
+    expect(e.outcome?.valueString, '0');
+    expect(e.outcomeDesc, isNull);
+    expect(e.entity!.single.name!.valueString, main.base);
+    expect(e.agent.single.name!.valueString, 'Achieng');
+
+    await _ctl(c).lock();
+    await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+    expect(
+      _unlocked(c).notices.where(SignInAudit.isJoin),
+      isEmpty,
+    );
+  });
+
+  test('a refused join is logged as a failure, with why', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final code = await main.invitation(pin: List.filled(32, 'ab').join(':'));
+    await expectLater(_ctl(c).joinMainServer(code), throwsA(anything));
+    final e = (await _joins(c)).single;
+    expect(e.outcome?.valueString, '4');
+    expect(e.outcomeDesc?.valueString, contains('Handshake'));
+    expect(await _ctl(c).mainServer(), isNull);
+  });
+}

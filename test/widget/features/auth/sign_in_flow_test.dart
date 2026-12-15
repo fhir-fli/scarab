@@ -7,6 +7,7 @@ import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/settings/screens/settings_screen.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -79,6 +80,18 @@ Finder get _hub => find.byType(PatientListHubScreen);
 Future<void> _pageBack(WidgetTester tester) async {
   await tester.tap(find.byType(BackButton).last);
   await tester.pump();
+}
+
+/// Back from Settings, where People now is (the-tinkering join-v2), to
+/// the hub.
+Future<void> _leaveSettings(WidgetTester tester) async {
+  // Past the page closing above, so the back button left is Settings'.
+  await tester.pump(const Duration(seconds: 1));
+  await _until(tester, find.byType(SettingsScreen));
+  await _pageBack(tester);
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.byType(SettingsScreen), findsNothing);
+  await _until(tester, _hub);
 }
 
 /// On People, opens the signed-in person's own page.
@@ -185,7 +198,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
@@ -322,7 +335,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
 
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _until(tester, find.text('Add a person'));
     await tester.tap(find.text('Add a person'));
     await _until(tester, find.text('Their name'));
@@ -342,7 +355,7 @@ void main() {
     );
 
     await _pageBack(tester);
-    await _until(tester, _hub);
+    await _leaveSettings(tester);
     await tapAccountItem(tester, 'Lock');
     await _until(tester, find.text('Who are you?'));
     await tester.tap(find.text('Okello'));
@@ -351,7 +364,13 @@ void main() {
     await _until(tester, _hub);
 
     // Okello cannot add people: he may change his own PIN, nothing else.
-    await tapAccountItem(tester, 'People on this device');
+    // Settings does not offer him the main server (SCREEN-JOIN section 2).
+    await tapAccountItem(tester, 'Settings');
+    await _until(tester, find.byKey(const ValueKey('settings-people')));
+    expect(find.byKey(const ValueKey('settings-main-server')), findsNothing);
+    expect(find.text('Main server'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('settings-people')));
+    await tester.pump();
     // The list of people is read from disk; wait for it.
     await _until(
       tester,
@@ -453,7 +472,7 @@ void main() {
   testWidgets('after a second person is added, People shows the '
       'shared-phone note, not the fingerprint switch', (tester) async {
     await _setUp(tester);
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await _pageBack(tester);
@@ -476,7 +495,7 @@ void main() {
     tester,
   ) async {
     final rig = await _setUp(tester);
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
@@ -492,7 +511,7 @@ void main() {
     await _pageBack(tester);
     await _until(tester, find.byType(PeopleScreen));
     await _pageBack(tester);
-    await _until(tester, _hub);
+    await _leaveSettings(tester);
 
     final before = rig.vault.reads.length;
     await tapAccountItem(tester, 'Lock');
@@ -507,7 +526,7 @@ void main() {
     tester,
   ) async {
     final rig = await _setUp(tester);
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
@@ -523,7 +542,7 @@ void main() {
     await _pageBack(tester);
     await _until(tester, find.byType(PeopleScreen));
     await _pageBack(tester);
-    await _until(tester, _hub);
+    await _leaveSettings(tester);
 
     rig.vault.nextFailure = const VaultCancelled();
     await tapAccountItem(tester, 'Lock');
@@ -565,7 +584,7 @@ void main() {
     tester,
   ) async {
     await _setUp(tester, biometricsAllowed: false);
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _openMe(tester);
     await _until(tester, find.text('Change my PIN or password'));
     await tester.pump();
@@ -588,7 +607,7 @@ void main() {
     await _typePin(tester, goodPin);
     await recordRecoveryCode(tester);
     await _until(tester, _hub);
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _openMe(tester);
     await _until(
       tester,

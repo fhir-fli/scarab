@@ -16,24 +16,20 @@ dependencies:
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
   #
-  # fhirant_server gives the phone its sync with a site (SiteSync: the
-  # one-scan join, field stamps, whole-record merge) and its device identity
-  # (SYNC-PLAN S1). Both packages are pinned to one fhirant commit, because
+  # fhirant_server gives the phone its sync with the main server
+  # (MainServerSync: the one-scan join, field stamps, whole-record merge) and
+  # its device identity (SYNC-PLAN S1). Both packages are pinned to one fhirant commit, because
   # the server's copy of the store must be the same code as the app's.
   fhirant_db:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
-      ref: bd947cf8a95e17a7e98544aff7be3b3b3fb7d0f9
-  # unimported: imported by Scarab's half of sync, being
-  # built next (SYNC-PLAN, approved 2026-12-06); until then it is pinned
-  # here with fhirant_db so the two stay one commit. Remove this line when
-  # lib/ imports it.
+      ref: 24c620efc964fc22496e5d3741ba4bfb9a1ef26d
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_server
-      ref: bd947cf8a95e17a7e98544aff7be3b3b3fb7d0f9
+      ref: 24c620efc964fc22496e5d3741ba4bfb9a1ef26d
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -54,6 +50,13 @@ dev_dependencies:
   auto_route_generator: ^10.4.0
   build_runner: ^2.11.1
   drift: ^2.29.0
+  # A real fhirant main server over https in the join test: its TLS
+  # identity. The same fhirant commit as fhirant_db and fhirant_server.
+  fhirant_crypto:
+    git:
+      url: https://github.com/fhir-fli/fhirant.git
+      path: packages/fhirant_crypto
+      ref: 24c620efc964fc22496e5d3741ba4bfb9a1ef26d
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4

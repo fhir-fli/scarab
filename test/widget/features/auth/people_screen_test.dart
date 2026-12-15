@@ -80,7 +80,7 @@ void main() {
     await _typePin(tester, goodPin);
     await recordRecoveryCode(tester);
     await _until(tester, find.byType(PatientListHubScreen));
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _until(tester, find.text('Choose a person'));
     final achieng = (await tester.runAsync(rig.registry.read))!.single;
     expect(achieng.addsPeople, isTrue);
@@ -143,7 +143,7 @@ void main() {
     await recordRecoveryCode(tester);
     await _until(tester, find.byType(PatientListHubScreen));
 
-    await tapAccountItem(tester, 'People on this device');
+    await openPeople(tester);
     await _until(tester, find.text('Choose a person'));
     await _tap(tester, find.text('Add a person'));
     await _until(tester, find.byType(AddPersonScreen));
