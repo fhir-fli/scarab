@@ -124,4 +124,33 @@ void main() {
       throwsA(anything),
     );
   });
+
+  // Review of #27: the app sent to the background mid-join closed the
+  // store under it; the main server had taken the phone, which kept
+  // nothing and logged nothing.
+  test('a lock while the join waits for its answer: the phone still keeps '
+      'the main server and logs the join', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 2));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _ctl(c).lockInBackground();
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await join;
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(await _ctl(c).mainServer(), road.base);
+    final e = (await _joins(c)).single;
+    expect(e.outcome?.valueString, '0');
+  });
 }

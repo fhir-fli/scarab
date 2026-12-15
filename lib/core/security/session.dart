@@ -631,6 +631,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
     _locking = false;
+    // A join under way writes to this store when it ends (joinMainServer);
+    // the session is locked meanwhile, and the join is bounded (its
+    // connection and request limits).
+    await _joinUnderWay;
     await store.close();
   }
 
@@ -1000,8 +1004,32 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Logged whether or not the main server takes the phone; rethrows what
   /// the join throws. Each request is called off after
   /// [joinDeadlineProvider] (DeviceStore.joinMainServer).
+  ///
+  /// A lock while it runs (the app sent to the background) does not cut it
+  /// off: the main server may already have taken the phone, so the store
+  /// stays open until the join has kept the main server and logged the try
+  /// ([_lock] waits for [_joinUnderWay] before closing it). Review of #27:
+  /// closing it under the join left the phone registered there with no
+  /// main server kept and nothing logged.
   Future<void> joinMainServer(DeviceInvitation invitation) async {
     final current = _requireAddsPeople();
+    final run = _join(current, invitation);
+    final settled = run.then<void>((_) {}, onError: (Object _) {});
+    _joinUnderWay = settled;
+    try {
+      await run;
+    } finally {
+      if (identical(_joinUnderWay, settled)) _joinUnderWay = null;
+    }
+  }
+
+  /// A join of the main server not yet finished, logged and kept.
+  Future<void>? _joinUnderWay;
+
+  Future<void> _join(
+    SessionUnlocked current,
+    DeviceInvitation invitation,
+  ) async {
     Object? failure;
     try {
       await current._device.joinMainServer(

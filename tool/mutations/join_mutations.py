@@ -104,10 +104,10 @@ MUTATIONS = [
       // turns HttpException into ClientException).
       error = l10n.joinUnreachable(invitation.mainServer);
     } on Object {
-      // Anything else the join throws, Errors included (fhirant's join
-      // reads an unexpected error body with a cast: a TypeError; review of
-      // #27): still a way out, never "Joining..." for ever. What it was is
-      // in the log entry the session wrote.
+      // Anything else the join throws, Errors included (before fhirant
+      // #176 an unexpected refusal body threw a TypeError; review of #27):
+      // still a way out, never "Joining..." for ever. What it was is in the
+      // log entry the session wrote.
       error = l10n.joinUnreachable(invitation.mainServer);
     }""",
      """    }"""),
@@ -116,8 +116,12 @@ MUTATIONS = [
           ? l10n.joinCertificate
           : l10n.joinUnreachable(invitation.mainServer);""",
      """      error = l10n.joinCertificate;"""),
-    # The `on Object` guard has no mutation: since fhirant #176 no known
-    # failure of the join throws an Error, so no test can reach it.
+    # The `on Object` guard has no mutation of its own: since fhirant #176
+    # no known failure of the join throws an Error, so no test can reach it.
+    ('a lock closes the store under a join', SESSION,
+     """    await _joinUnderWay;
+    await store.close();""",
+     """    await store.close();"""),
     ('a late answer not called off', STORE,
      """        client: (certificate) =>
             _Deadline(AuditForwarder.pinnedClient(certificate), trigger),""",
