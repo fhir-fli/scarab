@@ -32,3 +32,5 @@ caught	caregiver not saved
 caught	no note to tell the number
 caught	list not refreshed after saving
 caught	New patient for every role
+caught	a number said without its phone code finds nobody
+caught	a spaced number ending in a letter finds nobody
