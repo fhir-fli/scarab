@@ -364,3 +364,42 @@ Numbers marked [checked] were matched to the PubMed abstract on 2026-11-25.
   immutability and an audit trail may not (survivor care).
 - **Until sync ships:** one device per site, since two unsynced devices
   will create duplicates.
+
+## 11. OpenEvidence on record numbers made offline on several phones (2026-12-14)
+
+[SECONDARY, a synthesis with 14 references.] Question: how to make short
+spoken patient record numbers on several offline phones so two patients
+never share one.
+
+- **No guidance or comparative study settles it.** WHO and the Joint
+  Commission require two identifiers but set no format or generation
+  method. HL7 (v2 CX assigning authority, FHIR Identifier.system) treats
+  a number as unique only within one issuer: partition the number space,
+  do not rely on chance.
+- **Ruling:** a device code assigned uniquely by the server when the
+  phone joins, or a server-issued pool of random numbers; either way the
+  server checks uniqueness at sync as a backstop. A device-chosen code
+  concentrates the risk: with 20 phones about one deployment in four has
+  two phones sharing a code for its whole life.
+- **Codes are retired, never reissued** (reinstall, restore from backup,
+  a replaced ground server), and unique at the cloud server.
+- **Dropped prefix:** staff may say only the digits; search must take the
+  full number or list every match. Never open a chart from a number
+  alone; show name, age and sex to confirm.
+- **Letters or digits:** no evidence. Digits are language-neutral and
+  robust over radio; letters are confusable by sound (B/D/P/T/V, M/N,
+  F/S) and by sight with digits (O/0, I/1, S/5, Z/2, B/8). Two digits
+  give 100 codes. MOD 37-2 can output O, I, 0, 1 or `*`; compute it over
+  the code as well as the digits.
+- **Length:** no standard; about 7 digits is short-term memory span;
+  print in groups of 3 to 4 (the NHS number is 3-3-4).
+- **Field reports:** Kerry Town Ebola treatment centre used non-sequential
+  IDs with check digits, "experienced several problems with ID numbers but
+  were able to resolve these mostly because we used check digits" (Oza
+  2019, BMC Med Inform Decis Mak, doi 10.1186/s12911-019-0817-9, PMID
+  31133075 [checked, full text]). Similar-appearing MRNs were present on
+  44% of NICU patient-days (Gray 2006, Pediatrics, PMID 16396847
+  [checked]). No report of collisions from offline generation.
+- **Our arithmetic corrected:** 0.5 expected shared pairs at 3,000
+  patients is a 39% chance of at least one (1 − e^−0.5), not "about 1 in
+  3".
