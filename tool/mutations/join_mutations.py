@@ -116,11 +116,8 @@ MUTATIONS = [
           ? l10n.joinCertificate
           : l10n.joinUnreachable(invitation.mainServer);""",
      """      error = l10n.joinCertificate;"""),
-    ('an Error thrown by the join not caught', SCREEN,
-     """    } on Object {
-      // Anything else the join throws, Errors included""",
-     """    } on Exception {
-      // Anything else the join throws, Errors included"""),
+    # The `on Object` guard has no mutation: since fhirant #176 no known
+    # failure of the join throws an Error, so no test can reach it.
     ('a late answer not called off', STORE,
      """        client: (certificate) =>
             _Deadline(AuditForwarder.pinnedClient(certificate), trigger),""",

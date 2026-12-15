@@ -251,7 +251,8 @@ void main() {
       (
         Breakage.oddAnswer,
         (String a) =>
-            'Could not reach $a. Check both phones are on the same network.',
+            'The main server refused this phone (503). Tell its '
+            'administrator.',
       ),
       (
         Breakage.status,

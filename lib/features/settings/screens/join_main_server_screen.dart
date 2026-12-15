@@ -84,10 +84,10 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
       // turns HttpException into ClientException).
       error = l10n.joinUnreachable(invitation.mainServer);
     } on Object {
-      // Anything else the join throws, Errors included (fhirant's join
-      // reads an unexpected error body with a cast: a TypeError; review of
-      // #27): still a way out, never "Joining..." for ever. What it was is
-      // in the log entry the session wrote.
+      // Anything else the join throws, Errors included (before fhirant
+      // #176 an unexpected refusal body threw a TypeError; review of #27):
+      // still a way out, never "Joining..." for ever. What it was is in the
+      // log entry the session wrote. No known case reaches it now.
       error = l10n.joinUnreachable(invitation.mainServer);
     }
     if (!mounted) return;

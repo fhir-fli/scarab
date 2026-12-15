@@ -188,13 +188,16 @@ void main() {
       );
     });
 
-    test('an answer fhirant does not expect: thrown, nothing kept', () async {
+    test('a refusal whose error is not a string: refused with its status, '
+        'nothing kept', () async {
       final broken = await BrokenMainServer.start(Breakage.oddAnswer);
       addTearDown(broken.stop);
       final phone = await memoryDevice();
       await expectLater(
         phone.joinMainServer(broken.invitation(), deadline: _deadline),
-        throwsA(anything),
+        throwsA(
+          isA<DeviceJoinFailure>().having((e) => e.status, 'status', 503),
+        ),
       );
       expect(await phone.mainServer(), isNull);
     });

@@ -117,8 +117,8 @@ enum Breakage {
   /// Plain http at the address the code says is https.
   plainHttp,
 
-  /// Answers 400 with an error that is not a string, which fhirant's join
-  /// does not expect (it reads `error` as a String).
+  /// Answers 503 with an `error` that is not a string (fhirant's join
+  /// threw a TypeError for it before fhirant #176).
   oddAnswer,
 }
 
@@ -159,10 +159,10 @@ class BrokenMainServer {
       );
       server.listen((r) async {
         await r.drain<void>();
-        r.response.statusCode = breakage == Breakage.oddAnswer ? 400 : status;
+        r.response.statusCode = breakage == Breakage.oddAnswer ? 503 : status;
         if (breakage == Breakage.oddAnswer) {
           r.response.headers.contentType = ContentType.json;
-          r.response.write('{"error":{"code":400}}');
+          r.response.write('{"error":{"code":503}}');
         }
         await r.response.close();
       });
