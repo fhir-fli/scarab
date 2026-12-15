@@ -63,8 +63,10 @@ MUTATIONS = [
      """        400 => l10n.joinTaken,""",
      """        400 => l10n.joinUsed,"""),
     ('another certificate read as unreachable', SCREEN,
-     """      error = l10n.joinCertificate;""",
-     """      error = l10n.joinUnreachable(invitation.mainServer);"""),
+     """          ? l10n.joinCertificate
+          : l10n.joinUnreachable(invitation.mainServer);""",
+     """          ? l10n.joinUnreachable(invitation.mainServer)
+          : l10n.joinUnreachable(invitation.mainServer);"""),
     ('unreachable read as another certificate', SCREEN,
      """    } on SocketException {
       error = l10n.joinUnreachable(invitation.mainServer);""",
@@ -95,6 +97,30 @@ MUTATIONS = [
                           ? _join
                           : null,""",
      """                      onTap: _join,"""),
+    # From the review of #27 (2026-12-15).
+    ('a dropped connection not caught', SCREEN,
+     """    } on http.ClientException {
+      // Closed mid-answer, or called off at the deadline (package:http
+      // turns HttpException into ClientException).
+      error = l10n.joinUnreachable(invitation.mainServer);
+    } on Exception {
+      // Anything else the join throws: still a way out, never "Joining..."
+      // for ever. What it was is in the log entry the session wrote.
+      error = l10n.joinUnreachable(invitation.mainServer);
+    }""",
+     """    }"""),
+    ('every handshake failure read as the certificate', SCREEN,
+     """      error = '$e'.contains('CERTIFICATE_VERIFY_FAILED')
+          ? l10n.joinCertificate
+          : l10n.joinUnreachable(invitation.mainServer);""",
+     """      error = l10n.joinCertificate;"""),
+    ('a late answer not called off', STORE,
+     """        client: (certificate) =>
+            _Deadline(AuditForwarder.pinnedClient(certificate), trigger),""",
+     """        client: AuditForwarder.pinnedClient,"""),
+    ('no deadline at all', STORE,
+     """    final timer = Timer(deadline, calledOff.complete);""",
+     """    final timer = Timer(const Duration(days: 1), calledOff.complete);"""),
 ]
 
 
@@ -103,6 +129,12 @@ def main() -> None:
     env = dict(os.environ, TMPDIR=str(pathlib.Path.home() / '.cache/claude-tmp/scarab-tests'))
     pathlib.Path(env['TMPDIR']).mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[2:])
+    # The tests must pass on the unchanged code, or every verdict means nothing.
+    r = subprocess.run(['flutter', 'test', *TESTS], capture_output=True, text=True, env=env)
+    out.write(f"{'baseline passes' if r.returncode == 0 else 'BASELINE FAILS'}\t(no mutation)\n")
+    out.flush()
+    if r.returncode != 0:
+        sys.exit('the tests fail with no mutation')
     for name, src, old, new in MUTATIONS:
         if only and name not in only:
             continue

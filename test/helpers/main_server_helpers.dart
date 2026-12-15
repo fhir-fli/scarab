@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
@@ -103,4 +104,139 @@ class MainServerRig {
     await server.stop();
     await db.close();
   }
+}
+
+/// What a main server that goes wrong does, for [BrokenMainServer].
+enum Breakage {
+  /// Reads the request, then drops the connection with no answer.
+  drop,
+
+  /// Answers with an HTTP status of its own ([BrokenMainServer.status]).
+  status,
+
+  /// Plain http at the address the code says is https.
+  plainHttp,
+}
+
+/// A server at a main server's address that goes wrong in one way, over
+/// TLS with a certificate of its own unless [Breakage.plainHttp].
+class BrokenMainServer {
+  BrokenMainServer._(this._close, this.base, this.certificate);
+
+  static Future<BrokenMainServer> start(
+    Breakage breakage, {
+    int status = 503,
+  }) async {
+    if (breakage == Breakage.plainHttp) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((r) async {
+        r.response.statusCode = 201;
+        await r.response.close();
+      });
+      return BrokenMainServer._(
+        () => server.close(force: true),
+        'https://127.0.0.1:${server.port}',
+        List.filled(32, '00').join(':'),
+      );
+    }
+    final tls = generateTlsIdentity();
+    final context = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(tls.certificatePem))
+      ..usePrivateKeyBytes(utf8.encode(tls.privateKeyPem));
+    final hash = await Sha256().hash(certificateDer(tls.certificatePem));
+    final certificate = hash.bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join(':');
+    if (breakage == Breakage.status) {
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        context,
+      );
+      server.listen((r) async {
+        await r.drain<void>();
+        r.response.statusCode = status;
+        await r.response.close();
+      });
+      return BrokenMainServer._(
+        () => server.close(force: true),
+        'https://127.0.0.1:${server.port}',
+        certificate,
+      );
+    }
+    final server = await SecureServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+    );
+    server.listen((socket) {
+      final seen = <int>[];
+      socket.listen((bytes) {
+        seen.addAll(bytes);
+        if (utf8.decode(seen, allowMalformed: true).contains('\r\n\r\n')) {
+          socket.destroy();
+        }
+      }, onError: (_) {});
+    });
+    return BrokenMainServer._(
+      server.close,
+      'https://127.0.0.1:${server.port}',
+      certificate,
+    );
+  }
+
+  final Future<Object?> Function() _close;
+
+  /// Its address.
+  final String base;
+
+  /// The fingerprint a code for it would carry.
+  final String certificate;
+
+  /// A code naming it.
+  DeviceInvitation invitation() => DeviceInvitation(
+    mainServer: base,
+    code: 'a-code',
+    certificate: certificate,
+  );
+
+  Future<void> stop() async => _close();
+}
+
+/// Passes bytes between a phone and [MainServerRig] at the TCP level, so
+/// the main server's own certificate still answers, holding each answer
+/// back for [hold]: a main server whose answer comes late.
+class SlowRoad {
+  SlowRoad._(this._server, this.base);
+
+  static Future<SlowRoad> start(MainServerRig main, Duration hold) async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((phone) async {
+      final to = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        main.server.port!,
+      );
+      phone.listen(to.add, onDone: to.destroy, onError: (_) => to.destroy());
+      to.listen(
+        (bytes) async {
+          await Future<void>.delayed(hold);
+          try {
+            phone.add(bytes);
+          } on Object {
+            // The phone gave up and closed.
+          }
+        },
+        onDone: phone.destroy,
+        onError: (_) => phone.destroy(),
+      );
+    });
+    return SlowRoad._(server, 'https://127.0.0.1:${server.port}');
+  }
+
+  final ServerSocket _server;
+
+  /// The address to give the phone instead of the main server's.
+  final String base;
+
+  Future<void> stop() => _server.close();
 }

@@ -60,6 +60,8 @@ Future<void> _scan(WidgetTester tester, SessionRig rig, String text) async {
   await _until(tester, find.textContaining('Joining'), gone: true);
 }
 
+/// Each join request's deadline, as the app's (joinDeadlineProvider).
+const _deadline = Duration(seconds: 30);
 void main() {
   // flutter_test answers every HTTP request 400 without sending it
   // (_binding_io.dart, HttpOverrides.global); this test talks to a real
@@ -198,7 +200,7 @@ void main() {
     // Registered at the main server, and the store then forgot where (as a
     // phone whose join answer was lost on the way).
     await tester.runAsync(() async {
-      await store.joinMainServer(await main.invitation());
+      await store.joinMainServer(await main.invitation(), deadline: _deadline);
       await store.forgetMainServerForTest();
     });
     await openJoin(tester);
@@ -225,6 +227,46 @@ void main() {
       'Could not reach ${main.base}. Check both phones are on the same '
       'network.',
     );
+  });
+
+  // Found by the review of #27: a dropped connection left "Joining..." up
+  // with no way out; plain http at the address was told as a certificate.
+  testWidgets('a main server that goes wrong: each told, never stuck on '
+      'Joining', (tester) async {
+    await setUpPhone(tester);
+    await openJoin(tester);
+    await _tap(tester, find.byKey(const ValueKey('join-continue')));
+    await _until(tester, _scanner);
+    for (final (breakage, message) in [
+      (
+        Breakage.drop,
+        (String a) =>
+            'Could not reach $a. Check both phones are on the same network.',
+      ),
+      (
+        Breakage.plainHttp,
+        (String a) =>
+            'Could not reach $a. Check both phones are on the same network.',
+      ),
+      (
+        Breakage.status,
+        (String a) =>
+            'The main server refused this phone (503). Tell its '
+            'administrator.',
+      ),
+    ]) {
+      final broken = (await tester.runAsync(
+        () => BrokenMainServer.start(breakage),
+      ))!;
+      await _scan(tester, rig, broken.invitation().toQr());
+      expect(
+        tester.widget<Text>(_problem).data,
+        message(broken.base),
+        reason: '$breakage',
+      );
+      expect(_scanner, findsOneWidget, reason: '$breakage');
+      await tester.runAsync(broken.stop);
+    }
   });
 
   testWidgets('the camera refused: said, no settings link, Ask again once', (

@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
 import 'package:fhirant_server/fhirant_server.dart'
-    show DeviceInvitation, MainServerSync;
+    show AuditForwarder, DeviceInvitation, MainServerSync;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
@@ -130,24 +131,39 @@ class DeviceStore {
   /// fhirant's own main server keeps the cloud server. Throws what the join
   /// throws: `DeviceJoinFailure` when the main server refuses, an I/O error
   /// when it cannot be reached or its certificate is not the one named.
-  /// [client] replaces the pinned HTTP client, in tests.
+  ///
+  /// Each request is called off at [deadline] (fhirant's join sets only a
+  /// 20 s connection timeout, so a main server that connects and never
+  /// answers would hold it for ever). Called off, not just stopped waiting
+  /// for: a join that answered after the phone gave up would otherwise go
+  /// on to keep the main server while the phone said it had failed.
   Future<void> joinMainServer(
     DeviceInvitation invitation, {
-    http.Client Function(String? certificate)? client,
+    required Duration deadline,
   }) async {
-    await MainServerSync(
-      _db,
-      // The join sends nothing to this phone's own request handling; the
-      // records sync, built next, gives it fhirant's router over this store.
-      router: (_) => throw StateError('the join uses no local requests'),
-      localBase: Uri.parse('http://127.0.0.1'),
-      client: client,
-    ).join(invitation);
+    final calledOff = Completer<void>();
+    final timer = Timer(deadline, calledOff.complete);
+    try {
+      await _join(invitation, calledOff.future);
+    } finally {
+      timer.cancel();
+    }
     await _db.setAuditForwardingReceiver(
       invitation.mainServer,
       certificate: invitation.certificate,
     );
   }
+
+  Future<void> _join(DeviceInvitation invitation, Future<void> trigger) =>
+      MainServerSync(
+        _db,
+        // The join sends nothing to this phone's own request handling; the
+        // records sync, built next, gives it fhirant's router over this store.
+        router: (_) => throw StateError('the join uses no local requests'),
+        localBase: Uri.parse('http://127.0.0.1'),
+        client: (certificate) =>
+            _Deadline(AuditForwarder.pinnedClient(certificate), trigger),
+      ).join(invitation);
 
   /// Forgets the main server this phone joined, as a phone whose join
   /// answer was lost on the way: registered there, and not knowing it.
@@ -160,6 +176,32 @@ class DeviceStore {
 
   /// Closes the database. Nothing can be read or written after.
   Future<void> close() => _db.close();
+}
+
+/// [inner], with every request called off when [trigger] completes
+/// (package:http's AbortableRequest: the IO client aborts the connection
+/// and throws `RequestAbortedException`, a `ClientException`).
+class _Deadline extends http.BaseClient {
+  _Deadline(this.inner, this.trigger);
+
+  final http.Client inner;
+  final Future<void> trigger;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is! http.Request) {
+      throw ArgumentError.value(request, 'request', 'only whole requests');
+    }
+    return inner.send(
+      http.AbortableRequest(request.method, request.url, abortTrigger: trigger)
+        ..headers.addAll(request.headers)
+        ..followRedirects = request.followRedirects
+        ..bodyBytes = request.bodyBytes,
+    );
+  }
+
+  @override
+  void close() => inner.close();
 }
 
 /// The record as the person signed in sees it: every read and write a

@@ -173,6 +173,9 @@ class SessionRig {
   /// Android's camera question.
   bool cameraRefused = false;
 
+  /// Each join request's deadline (joinDeadlineProvider).
+  Duration joinDeadline = const Duration(seconds: 30);
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -190,6 +193,7 @@ class SessionRig {
     pinWrapProvider.overrideWithValue(pinWrap),
     kdfParamsProvider.overrideWithValue(fastKdf),
     clockProvider.overrideWithValue(() => clock.now),
+    joinDeadlineProvider.overrideWith((ref) => joinDeadline),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

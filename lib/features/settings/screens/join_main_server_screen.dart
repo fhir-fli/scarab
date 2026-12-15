@@ -1,9 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:fhirant_server/fhirant_server.dart'
     show DeviceInvitation, DeviceJoinFailure;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
@@ -67,14 +67,25 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
         400 => l10n.joinTaken,
         _ => l10n.joinRefused(e.status),
       };
-    } on HandshakeException {
-      // The pinned client refuses a certificate other than the code's.
-      error = l10n.joinCertificate;
+    } on HandshakeException catch (e) {
+      // The pinned client refuses a certificate other than the code's:
+      // BoringSSL's CERTIFICATE_VERIFY_FAILED. A connection closed during
+      // the handshake (a port that is not the main server, or plain http
+      // there) is a HandshakeException too, and is not the certificate
+      // (measured, review of #27). The exception has no code for it, only
+      // its text.
+      error = '$e'.contains('CERTIFICATE_VERIFY_FAILED')
+          ? l10n.joinCertificate
+          : l10n.joinUnreachable(invitation.mainServer);
     } on SocketException {
       error = l10n.joinUnreachable(invitation.mainServer);
-    } on TimeoutException {
+    } on http.ClientException {
+      // Closed mid-answer, or called off at the deadline (package:http
+      // turns HttpException into ClientException).
       error = l10n.joinUnreachable(invitation.mainServer);
-    } on HttpException {
+    } on Exception {
+      // Anything else the join throws: still a way out, never "Joining..."
+      // for ever. What it was is in the log entry the session wrote.
       error = l10n.joinUnreachable(invitation.mainServer);
     }
     if (!mounted) return;

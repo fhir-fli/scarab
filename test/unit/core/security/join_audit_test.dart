@@ -4,6 +4,7 @@
 // one else on the phone is told of it, because no notice for it was
 // designed. Against a real fhirant main server in this process.
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/session.dart';
@@ -31,6 +32,8 @@ Future<List<AuditEvent>> _joins(ProviderContainer c) async =>
         .where(SignInAudit.isJoin)
         .toList();
 
+/// Each join request's deadline, as the app's (joinDeadlineProvider).
+const _deadline = Duration(seconds: 30);
 void main() {
   late MainServerRig main;
 
@@ -51,7 +54,7 @@ void main() {
     await expectLater(_ctl(c).joinMainServer(code), throwsStateError);
     expect(await _ctl(c).mainServer(), isNull);
     // The code was not spent: it still joins a phone.
-    await (await memoryDevice()).joinMainServer(code);
+    await (await memoryDevice()).joinMainServer(code, deadline: _deadline);
   });
 
   test('a join is logged, with who, the main server and the outcome; the '
@@ -92,5 +95,28 @@ void main() {
     expect(e.outcome?.valueString, '4');
     expect(e.outcomeDesc?.valueString, contains('Handshake'));
     expect(await _ctl(c).mainServer(), isNull);
+  });
+
+  test('an answer that comes after the deadline: logged as a failure, and '
+      'the phone keeps no main server, then or later', () async {
+    final rig = await SessionRig.create()
+      ..joinDeadline = const Duration(seconds: 1);
+    final c = await _withFirstAccount(rig);
+    final road = await SlowRoad.start(main, const Duration(seconds: 3));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    await expectLater(
+      _ctl(c).joinMainServer(
+        DeviceInvitation(
+          mainServer: road.base,
+          code: made.code,
+          certificate: made.certificate,
+        ),
+      ),
+      throwsA(anything),
+    );
+    await Future<void>.delayed(const Duration(seconds: 4));
+    expect(await _ctl(c).mainServer(), isNull);
+    expect((await _joins(c)).single.outcome?.valueString, '4');
   });
 }

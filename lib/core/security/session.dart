@@ -998,13 +998,16 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// someone who can add people can: joining gives the phone the main
   /// server's records, which is setting the phone up (SCREEN-JOIN section 2).
   /// Logged whether or not the main server takes the phone; rethrows what
-  /// the join throws. A main server that connects and never answers is
-  /// given [joinTimeout] (fhirant's join sets only a connection timeout).
+  /// the join throws. Each request is called off after
+  /// [joinDeadlineProvider] (DeviceStore.joinMainServer).
   Future<void> joinMainServer(DeviceInvitation invitation) async {
     final current = _requireAddsPeople();
     Object? failure;
     try {
-      await current._device.joinMainServer(invitation).timeout(joinTimeout);
+      await current._device.joinMainServer(
+        invitation,
+        deadline: ref.read(joinDeadlineProvider),
+      );
     } catch (e) {
       failure = e;
       rethrow;
@@ -1021,9 +1024,6 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       touch();
     }
   }
-
-  /// How long a join may take in all.
-  static const joinTimeout = Duration(seconds: 30);
 
   /// The main server this phone has joined, or null.
   Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
@@ -1760,6 +1760,12 @@ final kdfParamsProvider = Provider<KdfParams>(
 );
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// How long each request of a join of the main server may take before it
+/// is called off (SessionController.joinMainServer). Shorter in tests.
+final joinDeadlineProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 30),
+);
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
