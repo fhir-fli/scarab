@@ -12,9 +12,15 @@ void main() {
   group('record numbers', () {
     test('the check character agrees with the prototype', () {
       // patients-v15 BASE: M3-A1-0007-X, M3-A1-0012 ..., written by its
-      // own checkChar.
+      // own checkChar; dashes skipped.
       expect(checkCharacter('M3-A1-0007'), 'X');
       expect(checkCharacter('M3A10007'), 'X');
+    });
+
+    test('the check character agrees with a published MOD 37-2', () {
+      // python-stdnum 2.2, stdnum/iso7064/mod_37_2.py docstring:
+      // calc_check_digit('G123489654321') == 'Y'.
+      expect(checkCharacter('G123489654321'), 'Y');
     });
 
     test('catches every single mistyped digit', () {
@@ -40,14 +46,48 @@ void main() {
       }
     });
 
-    test('seven random digits and a check character, never one taken', () {
+    test('phone code, seven random digits in groups, a check character '
+        'over all nine; never one taken', () {
       final random = Random(1);
       final taken = <String>{};
       for (var i = 0; i < 200; i++) {
-        final n = newRecordNumber(random, taken);
-        expect(n, matches(RegExp(r'^[1-9]\d{6}-[0-9A-Z*]$')));
-        expect(n.substring(8), checkCharacter(n.substring(0, 7)));
+        final n = newRecordNumber(random, taken, phoneCode: '07');
+        expect(n, matches(RegExp(r'^07-\d{3}-\d{4}-[0-9A-Z*]$')));
+        expect(n.substring(12), checkCharacter(n.substring(0, 11)));
         expect(taken.add(n), isTrue);
+      }
+    });
+
+    test('never a check character of O, I or *', () {
+      final random = Random(4);
+      final seen = <String>{};
+      for (var i = 0; i < 2000; i++) {
+        seen.add(newRecordNumber(random, {}).substring(12));
+      }
+      expect(seen.intersection({'O', 'I', '*'}), isEmpty);
+      // Every other character still occurs: 37 less the three.
+      expect(seen, hasLength(34));
+    });
+
+    test('a phone not yet joined uses 00', () {
+      expect(newRecordNumber(Random(1), {}), startsWith('00-'));
+    });
+
+    test('the check character covers the phone code', () {
+      // The same seven digits from two phones: a misheard code is caught.
+      final a = newRecordNumber(Random(3), {}, phoneCode: '07');
+      final b = newRecordNumber(Random(3), {}, phoneCode: '01');
+      expect(a.substring(3, 11), b.substring(3, 11));
+      expect(a.substring(12), isNot(b.substring(12)));
+    });
+
+    test('a phone code is two digits', () {
+      for (final code in ['7', '007', 'AB', '']) {
+        expect(
+          () => newRecordNumber(Random(1), {}, phoneCode: code),
+          throwsArgumentError,
+          reason: code,
+        );
       }
     });
 
@@ -57,7 +97,10 @@ void main() {
       final made = [
         for (var i = 0; i < 50; i++)
           int.parse(
-            (newRecordNumber(random, taken)..also(taken.add)).substring(0, 7),
+            (newRecordNumber(
+              random,
+              taken,
+            )..also(taken.add)).substring(3, 11).replaceAll('-', ''),
           ),
       ];
       for (var i = 1; i < made.length; i++) {

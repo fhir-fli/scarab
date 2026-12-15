@@ -111,7 +111,7 @@ void main() {
       expect(find.text('Ramírez, Jefferson'), findsOneWidget);
       expect(find.text(l.allergiesKnown(2)), findsOneWidget);
       for (final fact in [
-        '${l.bannerNumber} 1205-306-K',
+        '${l.bannerNumber} 00-120-5307-Y',
         '${l.bannerSex} Male',
         '${l.bannerGender} Man',
       ]) {

@@ -182,7 +182,7 @@ void main() {
         expect(text, contains('about 62 years'));
         expect(text, contains('21 months'));
         // Number, where they live.
-        expect(text, contains('M3-A1-0007-X'));
+        expect(text, contains('00-731-9689-8'));
         expect(text, contains('Delmas 33'));
         expect(text, contains('Cité Soleil'));
         // Sex.
@@ -310,8 +310,8 @@ void main() {
     await _pump(tester, size: const Size(720, 900));
     expect(tester.takeException(), isNull);
     expect(find.byType(PatientTable), findsOneWidget);
-    final one = lineOf(tester, 'M3-A1-0004-2');
-    expect(lineOf(tester, 'M3-A1-0007-X'), one);
+    final one = lineOf(tester, '00-173-8015-1');
+    expect(lineOf(tester, '00-731-9689-8'), one);
     expect(
       lineOf(tester, 'Mar 12, 1984\nFemale · 42 years'),
       lessThan(2.5 * one),
@@ -384,7 +384,7 @@ void main() {
       await _pump(tester, size: _laptop);
       for (final (q, n) in [
         ('4890 1123', 3),
-        ('M3-A1-0026', 1),
+        ('00-979-6614', 1),
         ('1984', 1),
         ('Rose-Marie', 1),
       ]) {
@@ -424,7 +424,7 @@ void main() {
       await tester.tap(_rowOf('Esther Louis').first);
       await _settle(tester);
       await tester.tap(find.text(_en.ptOpenChart));
-      expect(rig.nav.pushedPatientIds, [_idOf('M3-A1-0004-2')]);
+      expect(rig.nav.pushedPatientIds, [_idOf('00-173-8015-1')]);
     });
 
     testWidgets('registration is not offered the chart', (tester) async {
@@ -438,7 +438,8 @@ void main() {
 
   group('lists', () {
     final home = [
-      () => _list('l1', 'Follow up tomorrow', ['M3-A1-0021-0', 'M3-A1-0022-Z']),
+      () =>
+          _list('l1', 'Follow up tomorrow', ['00-359-1609-0', '00-773-5052-B']),
     ];
 
     Future<void> openLists(WidgetTester tester) async {
@@ -455,7 +456,7 @@ void main() {
       await _settle(tester);
       await tester.tap(_rowOf('Wisline Pierre').first);
       await _settle(tester);
-      expect(rig.nav.pushedPatientIds, [_idOf('M3-A1-0022-Z')]);
+      expect(rig.nav.pushedPatientIds, [_idOf('00-773-5052-B')]);
     });
 
     testWidgets('for registration, a list patient opens in place', (
@@ -569,7 +570,7 @@ void main() {
       });
       expect(
         saved.entry!.map((e) => e.item.reference!.valueString),
-        contains('Patient/${_idOf('M3-A1-0004-2')}'),
+        contains('Patient/${_idOf('00-173-8015-1')}'),
       );
       // The opened row now names the list.
       expect(find.text('Follow up tomorrow'), findsOneWidget);

@@ -15,8 +15,12 @@ is typed twice. What the prototype shows, and where it goes:
 - sex: Patient.gender.
 - where they live: Patient.address.text (as the chart's fake patient).
 - phone: Patient.telecom, system phone.
-- number: bumblebee's mrn identifier, with its check character (ISO/IEC
-  7064 MOD 37-2, as the prototype computes it).
+- number: bumblebee's mrn identifier in Scarab's decided form (Grey
+  2026-12-14): phone code 00 (a phone not yet joined), seven digits, and an
+  ISO/IEC 7064 MOD 37-2 check character over all nine, "00-482-7153-K".
+  The prototype's numbers (M3-A1-0007) predate that decision, so the
+  digits are drawn at random, seeded by the prototype's id: the same on
+  every run.
 - caregiver: a bumblebee RelatedPerson ("a parent, guardian or caregiver
   with the patient") for the patient, with their name. The prototype does
   not say how they are related, so relationship is left out.
@@ -31,6 +35,7 @@ test-data label (HTEST) and bumblebee's deployment tag DEMO.
 Usage: python3 -I tool/demo_patients.py ../the-tinkering/prototypes/patients-v15.html
 """
 import json
+import random
 import re
 import sys
 import uuid
@@ -54,6 +59,17 @@ def check_char(s):
     for c in s.replace('-', '').upper():
         p = ((p + ALNUM.index(c)) * 2) % 37
     return ALNUM[(38 - p) % 37]
+
+
+def record_number(seed):
+    """Scarab's record number, as newRecordNumber makes it, for phone 00:
+    never a check character of O, I or *."""
+    r = random.Random(seed)
+    while True:
+        d = f'{r.randrange(10 ** 7):07d}'
+        c = check_char('00' + d)
+        if c not in 'OI*':
+            return f'00-{d[:3]}-{d[3:]}-{c}'
 
 
 def rid(key):
@@ -92,7 +108,7 @@ def patient(p):
     if p['aka']:
         names.append({'use': 'nickname', 'text': p['aka']})
     body = {
-        'identifier': [{'system': MRN, 'value': f"{p['id']}-{check_char(p['id'])}"}],
+        'identifier': [{'system': MRN, 'value': record_number(p['id'])}],
         'name': names,
         'gender': SEX[p['sex']],
     }
