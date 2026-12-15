@@ -34,12 +34,14 @@ MUTATIONS = [
     ('O, I or * issued as the check character', CORE,
      'if (!_unsaid.contains(check) && !taken.contains(number)) return number;',
      'if (!taken.contains(number)) return number;'),
+    # A counter that always moves on, so the loop still passes a taken
+    # number or an unsaid check character and returns: the tests, not a
+    # hang, must decide.
     ('numbers count up', CORE,
-     "final digits = random.nextInt(10000000).toString().padLeft(7, '0');",
-     # Steps of 0-2 from the count, so the loop can still get past a
-     # taken number or an unsaid check character and return.
-     "final digits = (taken.length + random.nextInt(3)).toString()"
-     ".padLeft(7, '0');"),
+     "  while (true) {\n"
+     "    final digits = random.nextInt(10000000).toString().padLeft(7, '0');",
+     "  for (var k = taken.length; ; k++) {\n"
+     "    final digits = k.toString().padLeft(7, '0');"),
     ('check character ignores the phone code', CORE,
      "final check = checkCharacter('$phoneCode$digits');",
      'final check = checkCharacter(digits);'),
