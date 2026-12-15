@@ -103,9 +103,11 @@ MUTATIONS = [
       // Closed mid-answer, or called off at the deadline (package:http
       // turns HttpException into ClientException).
       error = l10n.joinUnreachable(invitation.mainServer);
-    } on Exception {
-      // Anything else the join throws: still a way out, never "Joining..."
-      // for ever. What it was is in the log entry the session wrote.
+    } on Object {
+      // Anything else the join throws, Errors included (fhirant's join
+      // reads an unexpected error body with a cast: a TypeError; review of
+      // #27): still a way out, never "Joining..." for ever. What it was is
+      // in the log entry the session wrote.
       error = l10n.joinUnreachable(invitation.mainServer);
     }""",
      """    }"""),
@@ -114,6 +116,11 @@ MUTATIONS = [
           ? l10n.joinCertificate
           : l10n.joinUnreachable(invitation.mainServer);""",
      """      error = l10n.joinCertificate;"""),
+    ('an Error thrown by the join not caught', SCREEN,
+     """    } on Object {
+      // Anything else the join throws, Errors included""",
+     """    } on Exception {
+      // Anything else the join throws, Errors included"""),
     ('a late answer not called off', STORE,
      """        client: (certificate) =>
             _Deadline(AuditForwarder.pinnedClient(certificate), trigger),""",

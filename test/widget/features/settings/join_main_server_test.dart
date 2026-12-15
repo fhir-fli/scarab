@@ -249,6 +249,11 @@ void main() {
             'Could not reach $a. Check both phones are on the same network.',
       ),
       (
+        Breakage.oddAnswer,
+        (String a) =>
+            'Could not reach $a. Check both phones are on the same network.',
+      ),
+      (
         Breakage.status,
         (String a) =>
             'The main server refused this phone (503). Tell its '

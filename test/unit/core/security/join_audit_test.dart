@@ -118,5 +118,10 @@ void main() {
     await Future<void>.delayed(const Duration(seconds: 4));
     expect(await _ctl(c).mainServer(), isNull);
     expect((await _joins(c)).single.outcome?.valueString, '4');
+    // The main server registered it: the code is spent.
+    await expectLater(
+      (await memoryDevice()).joinMainServer(made, deadline: _deadline),
+      throwsA(anything),
+    );
   });
 }

@@ -132,11 +132,12 @@ class DeviceStore {
   /// throws: `DeviceJoinFailure` when the main server refuses, an I/O error
   /// when it cannot be reached or its certificate is not the one named.
   ///
-  /// Each request is called off at [deadline] (fhirant's join sets only a
-  /// 20 s connection timeout, so a main server that connects and never
-  /// answers would hold it for ever). Called off, not just stopped waiting
-  /// for: a join that answered after the phone gave up would otherwise go
-  /// on to keep the main server while the phone said it had failed.
+  /// Each request is called off at [deadline] once its connection is open
+  /// (package:http listens for the call-off only then); opening the
+  /// connection has fhirant's own 20 s limit. Called off, not just stopped
+  /// waiting for: a join the main server answered after the phone gave up
+  /// would otherwise go on to keep the main server while the phone said it
+  /// had failed (review of #27).
   Future<void> joinMainServer(
     DeviceInvitation invitation, {
     required Duration deadline,

@@ -116,6 +116,10 @@ enum Breakage {
 
   /// Plain http at the address the code says is https.
   plainHttp,
+
+  /// Answers 400 with an error that is not a string, which fhirant's join
+  /// does not expect (it reads `error` as a String).
+  oddAnswer,
 }
 
 /// A server at a main server's address that goes wrong in one way, over
@@ -147,7 +151,7 @@ class BrokenMainServer {
     final certificate = hash.bytes
         .map((b) => b.toRadixString(16).padLeft(2, '0'))
         .join(':');
-    if (breakage == Breakage.status) {
+    if (breakage == Breakage.status || breakage == Breakage.oddAnswer) {
       final server = await HttpServer.bindSecure(
         InternetAddress.loopbackIPv4,
         0,
@@ -155,7 +159,11 @@ class BrokenMainServer {
       );
       server.listen((r) async {
         await r.drain<void>();
-        r.response.statusCode = status;
+        r.response.statusCode = breakage == Breakage.oddAnswer ? 400 : status;
+        if (breakage == Breakage.oddAnswer) {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write('{"error":{"code":400}}');
+        }
         await r.response.close();
       });
       return BrokenMainServer._(
@@ -204,8 +212,12 @@ class BrokenMainServer {
 }
 
 /// Passes bytes between a phone and [MainServerRig] at the TCP level, so
-/// the main server's own certificate still answers, holding each answer
-/// back for [hold]: a main server whose answer comes late.
+/// the main server's own certificate still answers. The handshake goes
+/// through at once; once the phone has written a second time (its TLS
+/// Finished, with or before its request), everything the main server sends
+/// back is held for [hold]. So the main server gets the request and acts on
+/// it, and its answer comes late (review of #27: holding the handshake too
+/// called the join off before anything was sent).
 class SlowRoad {
   SlowRoad._(this._server, this.base);
 
@@ -216,10 +228,18 @@ class SlowRoad {
         InternetAddress.loopbackIPv4,
         main.server.port!,
       );
-      phone.listen(to.add, onDone: to.destroy, onError: (_) => to.destroy());
+      var phoneWrites = 0;
+      phone.listen(
+        (bytes) {
+          phoneWrites++;
+          to.add(bytes);
+        },
+        onDone: to.destroy,
+        onError: (_) => to.destroy(),
+      );
       to.listen(
         (bytes) async {
-          await Future<void>.delayed(hold);
+          if (phoneWrites >= 2) await Future<void>.delayed(hold);
           try {
             phone.add(bytes);
           } on Object {

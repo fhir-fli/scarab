@@ -83,9 +83,11 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
       // Closed mid-answer, or called off at the deadline (package:http
       // turns HttpException into ClientException).
       error = l10n.joinUnreachable(invitation.mainServer);
-    } on Exception {
-      // Anything else the join throws: still a way out, never "Joining..."
-      // for ever. What it was is in the log entry the session wrote.
+    } on Object {
+      // Anything else the join throws, Errors included (fhirant's join
+      // reads an unexpected error body with a cast: a TypeError; review of
+      // #27): still a way out, never "Joining..." for ever. What it was is
+      // in the log entry the session wrote.
       error = l10n.joinUnreachable(invitation.mainServer);
     }
     if (!mounted) return;

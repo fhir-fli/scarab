@@ -156,12 +156,13 @@ void main() {
       );
     });
 
-    test('answers after the deadline: called off, and the phone does not '
-        'keep it later either', () async {
+    test('answers after the deadline: called off at the deadline, and the '
+        'phone does not keep the main server that registered it', () async {
       final road = await SlowRoad.start(main, const Duration(seconds: 3));
       addTearDown(road.stop);
       final made = await main.invitation();
       final phone = await memoryDevice();
+      final clock = Stopwatch()..start();
       await expectLater(
         phone.joinMainServer(
           DeviceInvitation(
@@ -173,8 +174,28 @@ void main() {
         ),
         throwsA(isA<http.RequestAbortedException>()),
       );
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
       // Past the late answer: still nothing kept.
       await Future<void>.delayed(const Duration(seconds: 4));
+      expect(await phone.mainServer(), isNull);
+      // The main server did act on it: the code is spent. This is the case
+      // a timeout that only stopped waiting got wrong.
+      await expectLater(
+        (await memoryDevice()).joinMainServer(made, deadline: _deadline),
+        throwsA(
+          isA<DeviceJoinFailure>().having((e) => e.status, 'status', 401),
+        ),
+      );
+    });
+
+    test('an answer fhirant does not expect: thrown, nothing kept', () async {
+      final broken = await BrokenMainServer.start(Breakage.oddAnswer);
+      addTearDown(broken.stop);
+      final phone = await memoryDevice();
+      await expectLater(
+        phone.joinMainServer(broken.invitation(), deadline: _deadline),
+        throwsA(anything),
+      );
       expect(await phone.mainServer(), isNull);
     });
   });

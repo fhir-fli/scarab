@@ -15,7 +15,8 @@ caught	Ask again forever
 caught	the camera refusal never heard
 caught	the camera off after a refusal message
 caught	a joined phone offered the scan again
-caught	a dropped connection not caught
 caught	every handshake failure read as the certificate
+caught	a dropped connection not caught
+caught	an Error thrown by the join not caught
 caught	a late answer not called off
 caught	no deadline at all
