@@ -18,11 +18,13 @@ import sys
 CORE = 'lib/core/fhir/registration.dart'
 FORM = 'lib/features/patient_list_hub/screens/register_screen.dart'
 HUB = 'lib/features/patient_list_hub/screens/patient_list_hub_screen.dart'
+FACTS = 'lib/core/fhir/patient_facts.dart'
 # The first three mutations took 5.4 minutes together (2026-12-14).
 TIMEOUT_S = 900
 TESTS = [
     'test/unit/core/fhir/registration_test.dart',
     'test/widget/features/patient_list_hub/register_test.dart',
+    'test/unit/core/fhir/patient_facts_test.dart',
 ]
 
 MUTATIONS = [
@@ -115,6 +117,12 @@ MUTATIONS = [
      'if (outcome is NewPatient) ref.invalidate(allPatientsProvider);', ''),
     ('New patient for every role', HUB,
      'if (_tab == _Tab.patients && !_mayRegister) return null;', ''),
+    ('a number said without its phone code finds nobody', FACTS,
+     "n.toUpperCase().replaceAll('-', '').contains(qid)",
+     "n.toUpperCase().replaceAll('-', '').startsWith(qid)"),
+    ('a spaced number ending in a letter finds nobody', FACTS,
+     r"RegExp(r'(?<!\S)(\d{7,})[\s-]+([A-Za-z])(?!\S)')",
+     r"RegExp(r'(?!)')"),
 ]
 
 

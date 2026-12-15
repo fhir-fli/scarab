@@ -71,7 +71,10 @@ patient = rec(
             'text': P('Man', "['gender','Gender','Man']")}}]}],
     # Not the prototype's 1205-306-K: Scarab's decided form (Grey
     # 2026-12-14), phone code 00, check character over all nine digits
-    # (ISO/IEC 7064 MOD 37-2), as tool/demo_patients.py writes it.
+    # (ISO/IEC 7064 MOD 37-2). Typed here, not made by
+    # tool/demo_patients.py: the prototype's digits 1205306 give the
+    # check character *, which is never issued, so the last digit was
+    # moved on by one, to 1205307 (check Y).
     identifier=[{'system': 'http://fhir-fli.dev/bumblebee/mrn',
                  'value': '00-120-5307-Y'}],
     name=[{'use': 'official', 'family': P('Ramírez'), 'given': [P('Jefferson')]}],

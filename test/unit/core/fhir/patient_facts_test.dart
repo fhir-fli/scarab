@@ -171,6 +171,16 @@ void main() {
       expect(found('979-6614'), ['Samuel Joseph']);
     });
 
+    test('by number typed with spaces, ending in a letter', () {
+      // Wisline's check character is a letter, B; 24 of the 34 issued
+      // check characters are letters.
+      expect(found('00 773 5052 B'), ['Wisline Pierre']);
+      expect(found('773 5052 b'), ['Wisline Pierre']);
+      expect(found('7735052-B'), ['Wisline Pierre']);
+      // A lone letter after a short number is still its own word.
+      expect(queryWords('482 B'), ['482', 'B']);
+    });
+
     test('a number said without its phone code lists every match', () {
       // OpenEvidence 2026-12-14: staff may drop the code; search must
       // list every match, never pick one.

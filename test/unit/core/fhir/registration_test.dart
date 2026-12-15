@@ -17,6 +17,12 @@ void main() {
       expect(checkCharacter('M3A10007'), 'X');
     });
 
+    test('the check character agrees with a published MOD 37-2', () {
+      // python-stdnum 2.2, stdnum/iso7064/mod_37_2.py docstring:
+      // calc_check_digit('G123489654321') == 'Y'.
+      expect(checkCharacter('G123489654321'), 'Y');
+    });
+
     test('catches every single mistyped digit', () {
       const n = '4827153';
       final c = checkCharacter(n);
