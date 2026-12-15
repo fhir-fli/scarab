@@ -153,4 +153,91 @@ void main() {
     final e = (await _joins(c)).single;
     expect(e.outcome?.valueString, '0');
   });
+
+  // Review of #27, second round: a lock that waited on the join kept the
+  // lock under way, so after an unlock a later lock did nothing and the
+  // phone stayed open in the background.
+  test('a lock while a join waits, an unlock, and another lock: the phone '
+      'locks again', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 4));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final firstLock = _ctl(c).lockInBackground();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(c.read(sessionProvider), isA<SessionUnlocked>());
+    await _ctl(c).lockInBackground();
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await join;
+    await firstLock;
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(await _ctl(c).mainServer(), road.base);
+  });
+
+  test('a join that fails while a lock waits for it: logged as a failure, '
+      'and the phone opens again', () async {
+    final rig = await SessionRig.create()
+      ..joinDeadline = const Duration(seconds: 1);
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 3));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    // The lock returns once the join has failed and the store is closed.
+    final failed = expectLater(join, throwsA(anything));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _ctl(c).lockInBackground();
+    await failed;
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(await _ctl(c).mainServer(), isNull);
+    expect((await _joins(c)).single.outcome?.valueString, '4');
+  });
+
+  test(
+    'a second join while one runs is refused; the first still joins',
+    () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final road = await SlowRoad.start(main, const Duration(seconds: 2));
+      addTearDown(road.stop);
+      final made = await main.invitation();
+      final first = _ctl(c).joinMainServer(
+        DeviceInvitation(
+          mainServer: road.base,
+          code: made.code,
+          certificate: made.certificate,
+        ),
+      );
+      await expectLater(
+        _ctl(c).joinMainServer(await main.invitation()),
+        throwsStateError,
+      );
+      await first;
+      expect(await _ctl(c).mainServer(), road.base);
+      expect((await _joins(c)).single.outcome?.valueString, '0');
+    },
+  );
 }

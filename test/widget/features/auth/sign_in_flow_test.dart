@@ -566,8 +566,10 @@ void main() {
             w.onPressed == null,
       ),
     );
-    expect(rig.vault.nextFailure, isNull, reason: 'asked once by itself');
+    // The prompt is asked once the last session's store is closed
+    // (SessionController._closed), after the button greys.
     await _until(tester, enabled);
+    expect(rig.vault.nextFailure, isNull, reason: 'asked once by itself');
     expect(find.byType(PinPad), findsOneWidget);
     // Not asked again by itself: the read count stays where it is.
     final reads = rig.vault.reads.length;

@@ -117,11 +117,27 @@ MUTATIONS = [
           : l10n.joinUnreachable(invitation.mainServer);""",
      """      error = l10n.joinCertificate;"""),
     # The `on Object` guard has no mutation of its own: since fhirant #176
-    # no known failure of the join throws an Error, so no test can reach it.
+    # no failure the screen can bring about throws an Error (a second join
+    # while one runs is refused with a StateError, but the screen starts
+    # none), so no test of the screen can reach it.
     ('a lock closes the store under a join', SESSION,
-     """    await _joinUnderWay;
-    await store.close();""",
-     """    await store.close();"""),
+     """      await _joinUnderWay;
+      if (logout != null) {""",
+     """      if (logout != null) {"""),
+    ('a lock waiting on a join blocks later locks', SESSION,
+     """    ).whenComplete(() => _lockUnderWay = null));
+    await _closing;""",
+     """    ).then((_) => _closing).whenComplete(() => _lockUnderWay = null));"""),
+    ('a session opens before the last one is closed', SESSION,
+     """  Future<void> unlock({required String accountId, required String pin}) async {
+    await _closed();""",
+     """  Future<void> unlock({required String accountId, required String pin}) async {"""),
+    ('two joins at once', SESSION,
+     """    if (_joinUnderWay != null) {
+      throw StateError('A join of the main server is already under way');
+    }
+""",
+     ""),
     ('a late answer not called off', STORE,
      """        client: (certificate) =>
             _Deadline(AuditForwarder.pinnedClient(certificate), trigger),""",
@@ -142,6 +158,7 @@ def main() -> None:
     out.write(f"{'baseline passes' if r.returncode == 0 else 'BASELINE FAILS'}\t(no mutation)\n")
     out.flush()
     if r.returncode != 0:
+        print(r.stdout, r.stderr, sep='\n', flush=True)
         sys.exit('the tests fail with no mutation')
     for name, src, old, new in MUTATIONS:
         if only and name not in only:

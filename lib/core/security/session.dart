@@ -178,6 +178,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// leaves the session locked with the number of tries left; the tenth
   /// stops it.
   Future<void> unlock({required String accountId, required String pin}) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
@@ -353,6 +354,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Signs in [accountId] with the phone's fingerprint or face.
   Future<void> unlockWithBiometric({required String accountId}) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
@@ -581,19 +583,29 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   };
 
   /// Ends the session, or a recovery session: closes the store and forgets
-  /// its key. [ended] says why, when [message] does not.
-  Future<void> lock({SessionMessage? message, SessionEnd? ended}) {
+  /// its key. [ended] says why, when [message] does not. Returns once the
+  /// store is closed; the session is locked before then ([_lock]).
+  Future<void> lock({SessionMessage? message, SessionEnd? ended}) async {
     // Hidden and paused arrive back to back, and the timer may fire
     // between: a lock already under way is the one lock, so the session
     // ends once and its store is closed once.
-    return _lockUnderWay ??= _lock(
+    await (_lockUnderWay ??= _lock(
       message: message,
       ended: ended,
-    ).whenComplete(() => _lockUnderWay = null);
+    ).whenComplete(() => _lockUnderWay = null));
+    await _closing;
   }
 
   Future<void>? _lockUnderWay;
 
+  /// Locks the session at once, then closes its store in [_closing]: the
+  /// Logout, once what the session was still writing is written, and the
+  /// store closed after it. A join of the main server under way is among
+  /// those writes, and may take until its deadline (joinMainServer).
+  /// [_lockUnderWay] ends with the locking, so a lock of a later session is
+  /// never the old one; that session opens only once [_closing] is done
+  /// ([_closed]). Review of #27: a lock that waited on the join inside
+  /// [_lockUnderWay] made every later lock a no-op until the join ended.
   Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final DeviceStore store;
     final Uint8List storeKey;
@@ -608,35 +620,60 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _timer?.cancel();
     _lastActivity = null;
     final current = state;
+    final at = _now();
     if (current is SessionUnlocked) {
       // The page on screen is closed, and from here nothing more is
-      // logged: the Logout is the session's last entry.
+      // logged.
       _closePage(current);
       _locking = true;
-      await _logWrites;
-      await store.create(
-        SignInAudit.signOut(
-          at: _now(),
-          person: AuditPerson.of(current.account),
-          deviceId: await _registry.deviceId(),
-          ended: switch (message) {
-            LockedIdle() => SessionEnd.idle,
-            SignedOutAfter() => SessionEnd.overall,
-            _ => ended ?? SessionEnd.signedOut,
-          },
-        ),
-      );
-      await _registry.writeOpenSession(null);
     }
     storeKey.fillRange(0, storeKey.length, 0);
     state = SessionLocked(await _registry.read(), message: message);
     _locking = false;
-    // A join under way writes to this store when it ends (joinMainServer);
-    // the session is locked meanwhile, and the join is bounded (its
-    // connection and request limits).
-    await _joinUnderWay;
-    await store.close();
+    _closing = _close(
+      store,
+      current is SessionUnlocked
+          ? (deviceId) => SignInAudit.signOut(
+              at: at,
+              person: AuditPerson.of(current.account),
+              deviceId: deviceId,
+              ended: switch (message) {
+                LockedIdle() => SessionEnd.idle,
+                SignedOutAfter() => SessionEnd.overall,
+                _ => ended ?? SessionEnd.signedOut,
+              },
+            )
+          : null,
+    );
   }
+
+  /// Writes what the session still had under way, then its Logout, which
+  /// is the session's last entry: written last, with the time it locked.
+  /// The open-session mark goes only once the Logout is written, so a stop
+  /// before then is logged at the next sign-in ([_writePending]).
+  Future<void> _close(
+    DeviceStore store,
+    AuditEvent Function(String deviceId)? logout,
+  ) async {
+    try {
+      await _logWrites;
+      await _joinUnderWay;
+      if (logout != null) {
+        await store.create(logout(await _registry.deviceId()));
+        await _registry.writeOpenSession(null);
+      }
+    } finally {
+      await store.close();
+    }
+  }
+
+  /// The closing of the last session's store, from [_lock].
+  Future<void> _closing = Future.value();
+
+  /// Waits until the last session's store is closed, whether or not that
+  /// went well: a session opens only after it, so that store is never open
+  /// twice and the account file is written by one at a time.
+  Future<void> _closed() => _closing.then<void>((_) {}, onError: (Object _) {});
 
   Future<DeviceStore> _open(List<int> storeKey) =>
       _opener.open(_passphrase(storeKey));
@@ -726,6 +763,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// 800-63B-4 §4.2.1.1: after use, the code is invalidated and a new one
   /// issued). Wrong codes are counted like wrong PINs.
   Future<void> recover(String input) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     final code = RecoveryCode.normalize(input);
@@ -1008,11 +1046,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// A lock while it runs (the app sent to the background) does not cut it
   /// off: the main server may already have taken the phone, so the store
   /// stays open until the join has kept the main server and logged the try
-  /// ([_lock] waits for [_joinUnderWay] before closing it). Review of #27:
+  /// ([_close] waits for [_joinUnderWay] before closing it). Review of #27:
   /// closing it under the join left the phone registered there with no
-  /// main server kept and nothing logged.
+  /// main server kept and nothing logged. One join at a time: a second
+  /// while one runs is refused, so the wait covers every join.
   Future<void> joinMainServer(DeviceInvitation invitation) async {
     final current = _requireAddsPeople();
+    if (_joinUnderWay != null) {
+      throw StateError('A join of the main server is already under way');
+    }
     final run = _join(current, invitation);
     final settled = run.then<void>((_) {}, onError: (Object _) {});
     _joinUnderWay = settled;
