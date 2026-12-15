@@ -9,13 +9,17 @@ The registration tests must fail for every one. Run from the repo root:
 Writes one line per mutation as it finishes; restores each file from the
 copy read at the start, after each mutation and at the end.
 """
+import os
 import pathlib
+import signal
 import subprocess
 import sys
 
 CORE = 'lib/core/fhir/registration.dart'
 FORM = 'lib/features/patient_list_hub/screens/register_screen.dart'
 HUB = 'lib/features/patient_list_hub/screens/patient_list_hub_screen.dart'
+# The first three mutations took 5.4 minutes together (2026-12-14).
+TIMEOUT_S = 900
 TESTS = [
     'test/unit/core/fhir/registration_test.dart',
     'test/widget/features/patient_list_hub/register_test.dart',
@@ -32,7 +36,10 @@ MUTATIONS = [
      'if (!taken.contains(number)) return number;'),
     ('numbers count up', CORE,
      "final digits = random.nextInt(10000000).toString().padLeft(7, '0');",
-     "final digits = taken.length.toString().padLeft(7, '0');"),
+     # Steps of 0-2 from the count, so the loop can still get past a
+     # taken number or an unsaid check character and return.
+     "final digits = (taken.length + random.nextInt(3)).toString()"
+     ".padLeft(7, '0');"),
     ('check character ignores the phone code', CORE,
      "final check = checkCharacter('$phoneCode$digits');",
      'final check = checkCharacter(digits);'),
@@ -119,11 +126,20 @@ def main() -> None:
         for name, path, old, new in MUTATIONS:
             original = saved[path]
             pathlib.Path(path).write_text(original.replace(old, new))
-            r = subprocess.run(
-                ['flutter', 'test', *TESTS],
-                capture_output=True, text=True)
+            # A mutation can make the code loop for ever; a test run that
+            # never ends has not passed, so it counts as caught, marked.
+            # Its own process group, so a timeout also ends flutter_tester.
+            proc = subprocess.Popen(
+                ['flutter', 'test', *TESTS], stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True)
+            try:
+                code = proc.wait(timeout=TIMEOUT_S)
+                verdict = 'caught' if code != 0 else 'MISSED'
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                verdict = 'caught (hung)'
             pathlib.Path(path).write_text(original)
-            verdict = 'caught' if r.returncode != 0 else 'MISSED'
             out.write(f'{verdict}\t{name}\n')
             out.flush()
             print(verdict, name, flush=True)
