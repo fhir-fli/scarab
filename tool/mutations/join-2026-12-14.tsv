@@ -19,7 +19,8 @@ caught	a dropped connection not caught
 caught	every handshake failure read as the certificate
 caught	a lock closes the store under a join
 caught	the Logout waits for the join
-caught	a joined lock reports the close
+caught	a joined lock reports the failure
+caught	a failed read reported before the store closes
 caught	a failed Logout closes the store under the join
 caught	an unreadable account list keeps the session open
 caught	a fingerprint session opens before the last one is closed
