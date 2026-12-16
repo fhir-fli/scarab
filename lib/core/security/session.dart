@@ -812,6 +812,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         await _replaceRecoveryCode(current);
       } finally {
         _issuingCode = false;
+        // A limit that came due while the code was being made found it
+        // pending and set no timer (checkLimits): set it again, or a code
+        // that failed to be made (the screen-lock prompt cancelled) left
+        // the session open with no timer (review of #29). A limit already
+        // passed then locks at once; a code on screen still holds it off.
+        _schedule();
       }
     } finally {
       _stepEnded(step);
@@ -990,7 +996,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
       );
       await _endBiometricsForSharing(current);
-      await _registry.write([...await _registry.read(), account]);
+      await _registry.add(account);
       await current._device.create(
         RecoveryAudit.changed(
           at: _now(),
@@ -1036,7 +1042,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         work,
       );
       await _endBiometricsForSharing(current);
-      await _registry.write([...await _registry.read(), account]);
+      await _registry.add(account);
       await _recordChange(current, account, AccountChange.added);
       return account;
     } finally {
@@ -1126,10 +1132,20 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           roles.containsAll(before.roles)) {
         return;
       }
+      // Checked again in the write's own turn: two changes at once could
+      // each see the other still able to add people (review of #29).
       final account = await _registry.update(
         accountId,
         (a) =>
             a.copyWith(roles: Set.unmodifiable(roles), addsPeople: addsPeople),
+        check: (all) {
+          final now = all.firstWhere((a) => a.id == accountId);
+          if (!addsPeople &&
+              now.addsPeople &&
+              !hasAnotherWhoAddsPeople(all, accountId)) {
+            throw const LastWhoAddsPeople();
+          }
+        },
       );
       await _recordChange(current, account, AccountChange.rolesChanged);
     } finally {
@@ -1258,7 +1274,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   /// The main server this phone has joined, or null.
-  Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
+  /// A step ([_steps]): the store stays open until it has read.
+  Future<String?> mainServer() async {
+    final step = _stepStarted();
+    try {
+      return await _requireUnlocked()._device.mainServer();
+    } finally {
+      _stepEnded(step);
+    }
+  }
 
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
   /// else on the device at their next sign-in; the one who made it needs
@@ -1447,9 +1471,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// run while the phone sleeps.
   Future<void> checkLimits() async {
     // Not while a new recovery code is being made or on screen, as for
-    // [lockInBackground]: the old code is already cancelled. Writing it
-    // down ([recoveryCodeRecorded]) counts as activity and starts the
-    // timer again; a limit passed meanwhile then locks at once.
+    // [lockInBackground]: the old code is already cancelled. No timer is
+    // set meanwhile: it would fire at once, over and over. Writing the
+    // code down ([recoveryCodeRecorded]) counts as activity: the idle
+    // limit starts again from then, and an overall limit passed meanwhile
+    // locks at once.
     if (_codePending) return;
     final current = state;
     if (current is SessionRecovering) {

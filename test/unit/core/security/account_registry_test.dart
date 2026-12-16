@@ -115,6 +115,29 @@ void main() {
     expect(id, isNotEmpty);
   });
 
+  // Review of #29: adding someone read the list and wrote it back in two
+  // turns, losing a change queued between them.
+  test('an account added while another changes: both kept', () async {
+    const b = DeviceAccount(
+      id: 'a2',
+      name: 'Okello',
+      practitionerId: 'pr2',
+      personId: 'urn:uuid:00000000-0000-4000-8000-000000000002',
+      salt: [4],
+      kdf: fastKdf,
+      roles: {ScarabRole.clinician},
+      occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
+    );
+    await registry.write([a]);
+    await Future.wait([
+      registry.add(b),
+      registry.update('a1', (x) => x.copyWith(failures: 2)),
+    ]);
+    final back = await registry.read();
+    expect(back.map((x) => x.id), ['a1', 'a2']);
+    expect(back.first.failures, 2);
+  });
+
   test('leaves no temporary file behind', () async {
     await registry.write([a]);
     expect(dir.listSync().map((e) => e.uri.pathSegments.last), [

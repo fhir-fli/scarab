@@ -70,6 +70,70 @@ MUTATIONS = [
     ('the sign-in list is not read again after the steps', SESSION,
      """      if (stepsRan) await _relist();""",
      """      if (stepsRan && !stepsRan) await _relist();"""),
+    ('acknowledgeNotices not counted as a step', SESSION,
+     '  Future<void> acknowledgeNotices() async {\n    final step = _stepStarted();',
+     '  Future<void> acknowledgeNotices() async {\n    final step = Completer<void>();'),
+    ('replaceRecoveryCode not counted as a step', SESSION,
+     '  Future<void> replaceRecoveryCode() async {\n    final step = _stepStarted();',
+     '  Future<void> replaceRecoveryCode() async {\n    final step = Completer<void>();'),
+    ('recoverySetPin not counted as a step', SESSION,
+     '  Future<void> recoverySetPin({\n    required String accountId,\n    required String newPin,\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<void> recoverySetPin({\n    required String accountId,\n    required String newPin,\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = Completer<void>();'),
+    ('recoveryAddAccount not counted as a step', SESSION,
+     '  Future<void> recoveryAddAccount({\n    required String name,\n    required String pin,\n    required Work work,\n    SecretKind kind = SecretKind.pin,\n    String? personId,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<void> recoveryAddAccount({\n    required String name,\n    required String pin,\n    required Work work,\n    SecretKind kind = SecretKind.pin,\n    String? personId,\n  }) async {\n    final step = Completer<void>();'),
+    ('addAccount not counted as a step', SESSION,
+     '  Future<DeviceAccount> addAccount({\n    required String name,\n    required String pin,\n    required Work work,\n    SecretKind kind = SecretKind.pin,\n    String? personId,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<DeviceAccount> addAccount({\n    required String name,\n    required String pin,\n    required Work work,\n    SecretKind kind = SecretKind.pin,\n    String? personId,\n  }) async {\n    final step = Completer<void>();'),
+    ('resetPin not counted as a step', SESSION,
+     '  Future<void> resetPin({\n    required String accountId,\n    required String newPin,\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<void> resetPin({\n    required String accountId,\n    required String newPin,\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = Completer<void>();'),
+    ('changeOwnPin not counted as a step', SESSION,
+     '  Future<void> changeOwnPin(\n    String newPin, {\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<void> changeOwnPin(\n    String newPin, {\n    SecretKind kind = SecretKind.pin,\n  }) async {\n    final step = Completer<void>();'),
+    ('setRoles not counted as a step', SESSION,
+     '  Future<void> setRoles(\n    String accountId, {\n    required Set<ScarabRole> roles,\n    required bool addsPeople,\n  }) async {\n    final step = _stepStarted();',
+     '  Future<void> setRoles(\n    String accountId, {\n    required Set<ScarabRole> roles,\n    required bool addsPeople,\n  }) async {\n    final step = Completer<void>();'),
+    ('setOccupation not counted as a step', SESSION,
+     '  Future<void> setOccupation(String accountId, Occupation occupation) async {\n    final step = _stepStarted();',
+     '  Future<void> setOccupation(String accountId, Occupation occupation) async {\n    final step = Completer<void>();'),
+    ('enableBiometric not counted as a step', SESSION,
+     '  Future<void> enableBiometric() async {\n    final step = _stepStarted();',
+     '  Future<void> enableBiometric() async {\n    final step = Completer<void>();'),
+    ('disableBiometric not counted as a step', SESSION,
+     '  Future<void> disableBiometric() async {\n    final step = _stepStarted();',
+     '  Future<void> disableBiometric() async {\n    final step = Completer<void>();'),
+    ('mainServer not counted as a step', SESSION,
+     '  Future<String?> mainServer() async {\n    final step = _stepStarted();',
+     '  Future<String?> mainServer() async {\n    final step = Completer<void>();'),
+    ('no timer after a code is made', SESSION,
+     """        _issuingCode = false;
+        // A limit that came due""",
+     """        _issuingCode = false;
+        return;
+        // A limit that came due"""),
+    ('a person added in two turns', SESSION,
+     """      await _registry.add(account);
+      await _recordChange(current, account, AccountChange.added);""",
+     """      await _registry.write([...await _registry.read(), account]);
+      await _recordChange(current, account, AccountChange.added);"""),
+    ('a person added in recovery in two turns', SESSION,
+     """      await _registry.add(account);
+      await current._device.create(""",
+     """      await _registry.write([...await _registry.read(), account]);
+      await current._device.create("""),
+    ('the registry adds in two turns', REGISTRY,
+     """  Future<void> add(DeviceAccount account) => _inTurn(() async {
+    final doc = await _readAll();
+    await _writeDoc(doc.copyWith(accounts: [...doc.accounts, account]));
+  });""",
+     """  Future<void> add(DeviceAccount account) async {
+    final accounts = await read();
+    await write([...accounts, account]);
+  }"""),
+    ('the last who adds people checked outside the write', REGISTRY,
+     """    check?.call(doc.accounts);""",
+     """"""),
     ('the account file has two writers', REGISTRY,
      """    final run = _last.then((_) => work());""",
      """    final run = work();"""),

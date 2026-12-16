@@ -7,6 +7,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/recovery_audit.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
@@ -140,6 +141,94 @@ void main() {
     expect(await _logged(c), contains(RecoveryNoticeKind.workChangedBy));
   });
 
+  test('fingerprint sign-in turned off as the phone locks is off and '
+      'logged', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    await _ctl(c).enableBiometric();
+    await Future.wait([_ctl(c).disableBiometric(), _ctl(c).lock()]);
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(_unlocked(c).account.biometric, isFalse);
+    expect(
+      (await _logged(c)).where((k) => k == RecoveryNoticeKind.ownSetting),
+      hasLength(2),
+    );
+  });
+
+  test('an occupation changed as the phone locks is kept and logged', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final okello = await _ctl(
+      c,
+    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    const nurse = Occupation.isco('2221', 'Nursing Professionals');
+    await Future.wait([
+      _ctl(c).setOccupation(okello.id, nurse),
+      _ctl(c).lock(),
+    ]);
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    final now = (await rig.registry.read()).firstWhere(
+      (a) => a.id == okello.id,
+    );
+    expect(now.occupation.sameAs(nurse), isTrue);
+    expect(await _logged(c), contains(RecoveryNoticeKind.workChangedBy));
+  });
+
+  test('notices read as the phone locks are not shown again', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final okello = await _ctl(
+      c,
+    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    await _ctl(c).resetPin(accountId: okello.id, newPin: _thirdPin);
+    await _ctl(c).lock();
+    await _ctl(c).unlock(accountId: okello.id, pin: _thirdPin);
+    expect(_unlocked(c).notices, isNotEmpty);
+    await Future.wait([_ctl(c).acknowledgeNotices(), _ctl(c).lock()]);
+    await _ctl(c).unlock(accountId: okello.id, pin: _thirdPin);
+    expect(_unlocked(c).notices, isEmpty);
+  });
+
+  test('the main server read as the phone locks is read', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final read = _ctl(c).mainServer();
+    await Future.wait([read, _ctl(c).lock()]);
+    expect(await read, isNull);
+  });
+
+  // Review of #29: the check that someone can still add people read the
+  // list in one turn and wrote in another, so two changes at once could
+  // each see the other still able to.
+  test('two people losing the ability to add people at once: one is '
+      'refused', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final okello = await _ctl(c).addAccount(
+      work: const Work(
+        roles: {ScarabRole.clinician},
+        occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
+        addsPeople: true,
+      ),
+      name: 'Okello',
+      pin: otherPin,
+    );
+    final outcomes = await Future.wait([
+      for (final id in [achieng.id, okello.id])
+        _ctl(c)
+            .setRoles(id, roles: {ScarabRole.clinician}, addsPeople: false)
+            .then<Object?>((_) => null, onError: (Object e) => e),
+    ]);
+    expect(outcomes.whereType<LastWhoAddsPeople>(), hasLength(1));
+    expect(
+      (await rig.registry.read()).where((a) => a.addsPeople),
+      hasLength(1),
+    );
+  });
+
   group('in a recovery session', () {
     test('a PIN set as the phone locks opens the store', () async {
       final rig = await SessionRig.create();
@@ -198,18 +287,50 @@ void main() {
       expect(c.read(sessionProvider), isA<SessionRecovering>());
     });
 
+    test('while it is on screen; once written down, an overall limit '
+        'passed meanwhile locks at once', () async {
+      final rig = await SessionRig.create();
+      final (c, _) = await _withFirstAccount(rig);
+      await _ctl(c).replaceRecoveryCode();
+      rig.clock.advance(SessionController.overallLimit);
+      await _ctl(c).checkLimits();
+      expect(_unlocked(c).recoveryCode, isNotNull);
+      await _ctl(c).recoveryCodeRecorded();
+      await _ctl(c).checkLimits();
+      expect(c.read(sessionProvider), isA<SessionLocked>());
+    });
+
+    test('while it is on screen; once written down, the idle limit starts '
+        'again from then', () async {
+      final rig = await SessionRig.create();
+      final (c, _) = await _withFirstAccount(rig);
+      await _ctl(c).replaceRecoveryCode();
+      rig.clock.advance(SessionController.idleLimit * 2);
+      await _ctl(c).checkLimits();
+      expect(_unlocked(c).recoveryCode, isNotNull);
+      await _ctl(c).recoveryCodeRecorded();
+      await _ctl(c).checkLimits();
+      expect(c.read(sessionProvider), isA<SessionUnlocked>());
+      rig.clock.advance(SessionController.idleLimit);
+      await _ctl(c).checkLimits();
+      expect(c.read(sessionProvider), isA<SessionLocked>());
+    });
+
+    // Review of #29: a limit that came due while the code was being made
+    // set no timer, and a code that then failed to be made left the
+    // session open with none.
     test(
-      'while it is on screen; once written down, they apply again',
+      'a code that fails to be made: a limit passed meanwhile locks',
       () async {
         final rig = await SessionRig.create();
         final (c, _) = await _withFirstAccount(rig);
-        await _ctl(c).replaceRecoveryCode();
-        rig.clock.advance(SessionController.overallLimit);
+        rig.vault.nextFailure = const VaultCancelled();
+        final making = _ctl(c).replaceRecoveryCode();
+        rig.clock.advance(SessionController.idleLimit * 2);
         await _ctl(c).checkLimits();
-        expect(_unlocked(c).recoveryCode, isNotNull);
-        await _ctl(c).recoveryCodeRecorded();
-        rig.clock.advance(SessionController.idleLimit);
-        await _ctl(c).checkLimits();
+        expect(c.read(sessionProvider), isA<SessionUnlocked>());
+        await expectLater(making, throwsA(isA<VaultCancelled>()));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
         expect(c.read(sessionProvider), isA<SessionLocked>());
       },
     );

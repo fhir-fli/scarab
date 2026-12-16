@@ -49,6 +49,14 @@ class AccountRegistry {
     () async => _writeDoc((await _readAll()).copyWith(accounts: accounts)),
   );
 
+  /// Adds [account] at the end of the list, in one turn: a read and a
+  /// write made separately lose a change queued between them (review of
+  /// #29).
+  Future<void> add(DeviceAccount account) => _inTurn(() async {
+    final doc = await _readAll();
+    await _writeDoc(doc.copyWith(accounts: [...doc.accounts, account]));
+  });
+
   /// Replaces the recovery record, keeping everything else.
   Future<void> writeRecovery(RecoveryRecord? recovery) => _inTurn(
     () async =>
@@ -183,11 +191,16 @@ class AccountRegistry {
   }
 
   /// Applies [change] to the account with [id] and writes the list.
+  /// [check] sees the whole list first, in the same turn, and may throw to
+  /// leave it unchanged: a rule over everyone (someone must still be able
+  /// to add people) holds only if no change comes between it and the write.
   Future<DeviceAccount> update(
     String id,
-    DeviceAccount Function(DeviceAccount) change,
-  ) => _inTurn(() async {
+    DeviceAccount Function(DeviceAccount) change, {
+    void Function(List<DeviceAccount> accounts)? check,
+  }) => _inTurn(() async {
     final doc = await _readAll();
+    check?.call(doc.accounts);
     final accounts = [...doc.accounts];
     final i = accounts.indexWhere((a) => a.id == id);
     if (i < 0) throw StateError('No account $id');
