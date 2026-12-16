@@ -10,10 +10,10 @@ import 'package:scarab/core/fhir/registration.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
-import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
+import 'package:scarab/features/settings/screens/settings_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -212,7 +212,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
                 ref.read(patientSearchQueryProvider.notifier).update(q);
                 setState(() => _openId = null);
               },
-              trailing: [_AccountButton(onPeople: _people)],
+              trailing: [_AccountButton(onSettings: _settings)],
             ),
           ),
         ),
@@ -376,9 +376,10 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   /// The patient opened in place, to scroll to.
   final GlobalKey _openedKey = GlobalKey();
 
-  void _people() => Navigator.of(
+  // People on this phone is in Settings (the-tinkering join-v2).
+  void _settings() => Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => const PeopleScreen()));
+  ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
 
   // ---- Lists ----
 
@@ -390,7 +391,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
         SliverToBoxAdapter(
           child: _Bar(
             title: l.ptLists,
-            actions: [_AccountButton(onPeople: _people)],
+            actions: [_AccountButton(onSettings: _settings)],
           ),
         ),
         SliverToBoxAdapter(
@@ -784,9 +785,9 @@ class _Bar extends StatelessWidget {
 /// The signed-in person's initials; its menu names them and offers People
 /// and Lock.
 class _AccountButton extends ConsumerWidget {
-  const _AccountButton({required this.onPeople});
+  const _AccountButton({required this.onSettings});
 
-  final VoidCallback onPeople;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -802,9 +803,9 @@ class _AccountButton extends ConsumerWidget {
       menuChildren: [
         MenuItemButton(child: Text(name)),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.people_outline),
-          onPressed: onPeople,
-          child: Text(l.hubPeople),
+          leadingIcon: const Icon(Icons.settings_outlined),
+          onPressed: onSettings,
+          child: Text(l.settingsTitle),
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.lock_outline),

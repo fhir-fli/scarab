@@ -1,7 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
+import 'package:fhirant_server/fhirant_server.dart'
+    show AuditForwarder, DeviceInvitation, MainServerSync;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
@@ -22,7 +27,9 @@ export 'package:scarab/core/security/access.dart' show AccessRefused;
 /// history are the ones the fhirant server runs on, and the server can be
 /// switched on over the same file.
 class DeviceStore {
-  DeviceStore(FhirAntDb db) : _db = db;
+  DeviceStore(FhirAntDb db) : _db = db {
+    if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
+  }
 
   /// Opens the encrypted store [file] under [passphrase]: SQLCipher through
   /// sqlite3mc, opened by fhirant_db's `openStoreFile`, the one place a
@@ -39,6 +46,14 @@ class DeviceStore {
     }
     return DeviceStore(db);
   }
+
+  /// How many stores are open now, and the most ever open at once: a test
+  /// checks a session never opens the store while the last session still
+  /// has it open (review of #27).
+  @visibleForTesting
+  static int openNow = 0;
+  @visibleForTesting
+  static int mostOpenAtOnce = 0;
 
   /// Private, so nothing outside this file reaches the database around the
   /// checks in [FhirStore] (ACCESS-ROLES "Enforced": "A test fails if any
@@ -118,8 +133,98 @@ class DeviceStore {
     return true;
   }
 
+  /// Registers this phone at the main server [invitation] names, with the
+  /// one-time code in it, by fhirant's own join (`MainServerSync.join`:
+  /// the phone's client_id and public key, kept in this store), then keeps
+  /// the main server's address and certificate fingerprint where fhirant
+  /// keeps the server a device sends its log to (`audit_forwarding`), as
+  /// fhirant's own main server keeps the cloud server. Throws what the join
+  /// throws: `DeviceJoinFailure` when the main server refuses, an I/O error
+  /// when it cannot be reached or its certificate is not the one named.
+  ///
+  /// Each request is called off at [deadline] once its connection is open
+  /// (package:http listens for the call-off only then); opening the
+  /// connection has fhirant's own 20 s limit. Called off, not just stopped
+  /// waiting for: a join the main server answered after the phone gave up
+  /// would otherwise go on to keep the main server while the phone said it
+  /// had failed (review of #27).
+  Future<void> joinMainServer(
+    DeviceInvitation invitation, {
+    required Duration deadline,
+  }) async {
+    final calledOff = Completer<void>();
+    final timer = Timer(deadline, calledOff.complete);
+    try {
+      await _join(invitation, calledOff.future);
+    } finally {
+      timer.cancel();
+    }
+    await _db.setAuditForwardingReceiver(
+      invitation.mainServer,
+      certificate: invitation.certificate,
+    );
+  }
+
+  Future<void> _join(DeviceInvitation invitation, Future<void> trigger) =>
+      MainServerSync(
+        _db,
+        // The join sends nothing to this phone's own request handling; the
+        // records sync, built next, gives it fhirant's router over this store.
+        router: (_) => throw StateError('the join uses no local requests'),
+        localBase: Uri.parse('http://127.0.0.1'),
+        client: (certificate) =>
+            _Deadline(AuditForwarder.pinnedClient(certificate), trigger),
+      ).join(invitation);
+
+  /// Forgets the main server this phone joined, as a phone whose join
+  /// answer was lost on the way: registered there, and not knowing it.
+  @visibleForTesting
+  Future<void> forgetMainServerForTest() =>
+      _db.setAuditForwardingReceiver(null);
+
+  /// The main server this phone has joined, or null when none.
+  Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
+
   /// Closes the database. Nothing can be read or written after.
-  Future<void> close() => _db.close();
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    // Counted as open until its close returns, so a test that sees the
+    // count drop knows the close has finished (review of #27, fourth round).
+    try {
+      await _db.close();
+    } finally {
+      openNow--;
+    }
+  }
+
+  bool _closed = false;
+}
+
+/// [inner], with every request called off when [trigger] completes
+/// (package:http's AbortableRequest: the IO client aborts the connection
+/// and throws `RequestAbortedException`, a `ClientException`).
+class _Deadline extends http.BaseClient {
+  _Deadline(this.inner, this.trigger);
+
+  final http.Client inner;
+  final Future<void> trigger;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is! http.Request) {
+      throw ArgumentError.value(request, 'request', 'only whole requests');
+    }
+    return inner.send(
+      http.AbortableRequest(request.method, request.url, abortTrigger: trigger)
+        ..headers.addAll(request.headers)
+        ..followRedirects = request.followRedirects
+        ..bodyBytes = request.bodyBytes,
+    );
+  }
+
+  @override
+  void close() => inner.close();
 }
 
 /// The record as the person signed in sees it: every read and write a
