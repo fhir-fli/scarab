@@ -155,6 +155,11 @@ MUTATIONS = [
 ]
 
 
+# A whole run of the tests takes under 5 minutes here; three times that
+# is a hang.
+HUNG_AFTER = 15 * 60
+
+
 def main() -> None:
     out = open(sys.argv[1], 'w')
     env = dict(os.environ, TMPDIR=str(pathlib.Path.home() / '.cache/claude-tmp/scarab-tests'))
@@ -174,9 +179,15 @@ def main() -> None:
         assert original.count(old) == 1, name
         try:
             src.write_text(original.replace(old, new))
-            r = subprocess.run(['flutter', 'test', *TESTS],
-                               capture_output=True, text=True, env=env)
-            verdict = 'caught' if r.returncode != 0 else 'MISSED'
+            # A planted bug can leave a test waiting forever; the test then
+            # fails at its own time limit, but the test process may not exit.
+            try:
+                r = subprocess.run(['flutter', 'test', *TESTS],
+                                   capture_output=True, text=True, env=env,
+                                   timeout=HUNG_AFTER)
+                verdict = 'caught' if r.returncode != 0 else 'MISSED'
+            except subprocess.TimeoutExpired:
+                verdict = 'caught (tests hung)'
         finally:
             src.write_text(original)
         out.write(f'{verdict}\t{name}\n')

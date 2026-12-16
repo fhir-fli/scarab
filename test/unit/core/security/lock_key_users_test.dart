@@ -341,7 +341,7 @@ void main() {
       final making = _ctl(c).replaceRecoveryCode();
       await Future.wait([
         expectLater(making, throwsA(isA<VaultCancelled>())),
-        _ctl(c).lock(),
+        _ctl(c).lock().timeout(const Duration(seconds: 10)),
       ]);
       await _ctl(c)
           .unlock(accountId: achieng.id, pin: goodPin)
