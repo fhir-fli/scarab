@@ -107,7 +107,9 @@ MUTATIONS = [
       // Anything else the join throws, Errors included (before fhirant
       // #176 an unexpected refusal body threw a TypeError; review of #27):
       // still a way out, never "Joining..." for ever. What it was is in the
-      // log entry the session wrote.
+      // log entry the session wrote, except a refusal before the join
+      // starts (not allowed, or a join already under way), which is not
+      // logged; this screen brings about neither.
       error = l10n.joinUnreachable(invitation.mainServer);
     }""",
      """    }"""),
@@ -121,13 +123,29 @@ MUTATIONS = [
     # while one runs is refused with a StateError, but the screen starts
     # none), so no test of the screen can reach it.
     ('a lock closes the store under a join', SESSION,
-     """      await _joinUnderWay;
+     """      }
+      await _joinUnderWay;
+    } finally {""",
+     """      }
+    } finally {"""),
+    # No mutation for a lock that waits on the join inside _lockUnderWay
+    # (the second review of #27): since 5301acb no later session can lock
+    # before the last store has closed (unlock waits in _closed), so that
+    # change no longer alters what the session does: on 2026-12-15 no test
+    # failed under it, as expected of a change with no effect.
+    ('the Logout waits for the join', SESSION,
+     """      await _logWrites;
       if (logout != null) {""",
-     """      if (logout != null) {"""),
-    ('a lock waiting on a join blocks later locks', SESSION,
-     """    ).whenComplete(() => _lockUnderWay = null));
-    await _closing;""",
-     """    ).then((_) => _closing).whenComplete(() => _lockUnderWay = null));"""),
+     """      await _logWrites;
+      await _joinUnderWay;
+      if (logout != null) {"""),
+    ('a failed close thrown by every later lock', SESSION,
+     """    if (startedClose) {
+      await _closing;
+    } else {
+      await _closed();
+    }""",
+     """    await _closing;"""),
     ('a session opens before the last one is closed', SESSION,
      """  Future<void> unlock({required String accountId, required String pin}) async {
     await _closed();""",

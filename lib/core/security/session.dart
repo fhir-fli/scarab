@@ -589,24 +589,32 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     // Hidden and paused arrive back to back, and the timer may fire
     // between: a lock already under way is the one lock, so the session
     // ends once and its store is closed once.
-    await (_lockUnderWay ??= _lock(
+    final startedClose = await (_lockUnderWay ??= _lock(
       message: message,
       ended: ended,
     ).whenComplete(() => _lockUnderWay = null));
-    await _closing;
+    // A close that failed is reported by the lock that started it, and
+    // only that one. Review of #27: every later lock, made while locked
+    // (each trip to the background from the sign-in screen), threw the
+    // old error again.
+    if (startedClose) {
+      await _closing;
+    } else {
+      await _closed();
+    }
   }
 
-  Future<void>? _lockUnderWay;
+  /// The lock under way; true when it started a close of the store.
+  Future<bool>? _lockUnderWay;
 
-  /// Locks the session at once, then closes its store in [_closing]: the
-  /// Logout, once what the session was still writing is written, and the
-  /// store closed after it. A join of the main server under way is among
-  /// those writes, and may take until its deadline (joinMainServer).
+  /// Locks the session at once, then closes its store in [_closing]
+  /// ([_close]: the Logout, then a join of the main server under way, which
+  /// may take until its deadline, then the store closed).
   /// [_lockUnderWay] ends with the locking, so a lock of a later session is
   /// never the old one; that session opens only once [_closing] is done
   /// ([_closed]). Review of #27: a lock that waited on the join inside
   /// [_lockUnderWay] made every later lock a no-op until the join ended.
-  Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
+  Future<bool> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final DeviceStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -615,7 +623,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         store = s;
         storeKey = k;
       default:
-        return;
+        return false;
     }
     _timer?.cancel();
     _lastActivity = null;
@@ -645,23 +653,29 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
             )
           : null,
     );
+    return true;
   }
 
-  /// Writes what the session still had under way, then its Logout, which
-  /// is the session's last entry: written last, with the time it locked.
-  /// The open-session mark goes only once the Logout is written, so a stop
-  /// before then is logged at the next sign-in ([_writePending]).
+  /// Writes what the session was still writing, then its Logout, with the
+  /// time it locked, and clears the open-session mark; only then waits for
+  /// a join under way to keep its main server and log itself, and closes
+  /// the store. The Logout does not wait for the join (up to its deadline,
+  /// joinMainServer): the app may be stopped in the background meanwhile,
+  /// and the session's end would then be logged only at the next sign-in,
+  /// as not recorded (review of #27). Each entry keeps its own time
+  /// (AuditEvent.recorded), so a join that ends after the lock is logged
+  /// after the Logout: what happened.
   Future<void> _close(
     DeviceStore store,
     AuditEvent Function(String deviceId)? logout,
   ) async {
     try {
       await _logWrites;
-      await _joinUnderWay;
       if (logout != null) {
         await store.create(logout(await _registry.deviceId()));
         await _registry.writeOpenSession(null);
       }
+      await _joinUnderWay;
     } finally {
       await store.close();
     }
@@ -671,8 +685,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void> _closing = Future.value();
 
   /// Waits until the last session's store is closed, whether or not that
-  /// went well: a session opens only after it, so that store is never open
-  /// twice and the account file is written by one at a time.
+  /// went well: a session opens only after it, so this file never opens the
+  /// store while its last session still has it open, and the account file
+  /// is not written by both. The database's own close finishes a little
+  /// after (drift 2.35.4: the close returns once its isolate takes the
+  /// request, remote/client_impl.dart; the isolate closes SQLite after,
+  /// remote/server_impl.dart shutdown), which SQLite's file locks make
+  /// safe.
   Future<void> _closed() => _closing.then<void>((_) {}, onError: (Object _) {});
 
   Future<DeviceStore> _open(List<int> storeKey) =>

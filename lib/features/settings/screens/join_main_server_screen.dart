@@ -87,7 +87,9 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
       // Anything else the join throws, Errors included (before fhirant
       // #176 an unexpected refusal body threw a TypeError; review of #27):
       // still a way out, never "Joining..." for ever. What it was is in the
-      // log entry the session wrote.
+      // log entry the session wrote, except a refusal before the join
+      // starts (not allowed, or a join already under way), which is not
+      // logged; this screen brings about neither.
       error = l10n.joinUnreachable(invitation.mainServer);
     }
     if (!mounted) return;

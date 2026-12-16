@@ -42,8 +42,17 @@ class DeviceStore {
       await db.close();
       rethrow;
     }
+    if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
     return DeviceStore(db);
   }
+
+  /// How many stores are open now, and the most ever open at once: a test
+  /// checks a session never opens the store while the last session still
+  /// has it open (review of #27).
+  @visibleForTesting
+  static int openNow = 0;
+  @visibleForTesting
+  static int mostOpenAtOnce = 0;
 
   /// Private, so nothing outside this file reaches the database around the
   /// checks in [FhirStore] (ACCESS-ROLES "Enforced": "A test fails if any
@@ -176,7 +185,14 @@ class DeviceStore {
   Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
 
   /// Closes the database. Nothing can be read or written after.
-  Future<void> close() => _db.close();
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    openNow--;
+    await _db.close();
+  }
+
+  bool _closed = false;
 }
 
 /// [inner], with every request called off when [trigger] completes

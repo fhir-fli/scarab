@@ -3,10 +3,13 @@
 // Security Alert, Network Configuration (SignInAudit.joinedMainServer); no
 // one else on the phone is told of it, because no notice for it was
 // designed. Against a real fhirant main server in this process.
+import 'dart:io';
+
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 
@@ -240,4 +243,95 @@ void main() {
       expect((await _joins(c)).single.outcome?.valueString, '0');
     },
   );
+
+  // Review of #27, third round: the Logout and the open-session mark
+  // waited for the join, up to its deadline; an app stopped in the
+  // background meanwhile had its end logged only at the next sign-in.
+  test('a lock while a join waits: the Logout is written and the '
+      'open-session mark cleared at once; the join is logged after', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 3));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final lock = _ctl(c).lockInBackground();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(await rig.registry.readOpenSession(), isNull);
+    await join;
+    await lock;
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    final store = _unlocked(c).deviceStore;
+    final logouts = (await store.search(resourceType: 'AuditEvent'))
+        .cast<AuditEvent>()
+        .where(
+          (e) =>
+              e.subtype?.any((s) => s.code?.valueString == '110123') ?? false,
+        )
+        .toList();
+    expect(logouts, hasLength(1));
+    final joined = (await _joins(c)).single;
+    expect(joined.outcome?.valueString, '0');
+    expect(
+      logouts.single.recorded.valueDateTime!.isAfter(
+        joined.recorded.valueDateTime!,
+      ),
+      isFalse,
+    );
+  });
+
+  // Review of #27: an unlock must not open the store while the last
+  // session, waiting for its join, still has it open.
+  test('an unlock while the last store waits for a join: never two stores '
+      'open at once', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 3));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final before = DeviceStore.openNow;
+    DeviceStore.mostOpenAtOnce = before;
+    final lock = _ctl(c).lockInBackground();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(c.read(sessionProvider), isA<SessionUnlocked>());
+    await join;
+    await lock;
+    expect(DeviceStore.mostOpenAtOnce, before);
+    expect(await _ctl(c).mainServer(), road.base);
+  });
+
+  // Review of #27: a close that failed was thrown again by every later
+  // lock made while locked.
+  test('a close that fails is reported by its own lock only', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    // The account file made unreadable: the Logout cannot be written.
+    rig.accountsFile.deleteSync();
+    Directory(rig.accountsFile.path).createSync();
+    await expectLater(_ctl(c).lockInBackground(), throwsA(anything));
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await _ctl(c).lockInBackground();
+    await _ctl(c).lock();
+  });
 }
