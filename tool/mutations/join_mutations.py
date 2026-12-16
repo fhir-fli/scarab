@@ -131,18 +131,28 @@ MUTATIONS = [
     # No mutation for a lock that waits on the join inside _lockUnderWay
     # (the second review of #27). It changes nothing now: a later session
     # cannot lock before the last store has closed (unlock waits in
-    # _closed), and a lock made while locked, which would then join the old
-    # lock, reports nothing either way (lock: `first`). On 2026-12-15 no
-    # test failed under it.
+    # _closed), and a lock made while locked that joined the old lock would
+    # report nothing (lock: `first`). Not rerun since 5301acb, where no test
+    # failed under it.
     ('the Logout waits for the join', SESSION,
      """      await _logWrites;
       if (logout != null) {""",
      """      await _logWrites;
       await _joinUnderWay;
       if (logout != null) {"""),
-    ('a joined lock reports the close', SESSION,
-     """    if (first && startedClose) {""",
-     """    if (startedClose) {"""),
+    ('a joined lock reports the failure', SESSION,
+     """    if (!first || !locked.closing) {""",
+     """    if (!locked.closing) {"""),
+    ('a failed read reported before the store closes', SESSION,
+     """    Object? closeFailure;
+    StackTrace? closeTrace;
+    try {""",
+     """    if (locked.readFailure case final failure?) {
+      Error.throwWithStackTrace(failure, locked.readTrace!);
+    }
+    Object? closeFailure;
+    StackTrace? closeTrace;
+    try {"""),
     ('a failed Logout closes the store under the join', SESSION,
      """      }
     } finally {
@@ -171,12 +181,14 @@ MUTATIONS = [
     await _closed();""",
      """  Future<void> recover(String input) async {"""),
     ('a failed close thrown by every later lock', SESSION,
-     """    if (first && startedClose) {
-      await _closing;
-    } else {
+     """    if (!first || !locked.closing) {
       await _closed();
+      return;
     }""",
-     """    await _closing;"""),
+     """    if (!first) {
+      await _closed();
+      return;
+    }"""),
     ('a session opens before the last one is closed', SESSION,
      """  Future<void> unlock({required String accountId, required String pin}) async {
     await _closed();""",

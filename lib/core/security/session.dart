@@ -590,23 +590,40 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     // between: a lock already under way is the one lock, so the session
     // ends once and its store is closed once.
     final first = _lockUnderWay == null;
-    final startedClose = await (_lockUnderWay ??= _lock(
+    final locked = await (_lockUnderWay ??= _lock(
       message: message,
       ended: ended,
     ).whenComplete(() => _lockUnderWay = null));
-    // A close that failed is reported by the lock that started it, and
-    // only that one: not by a lock that joined it (hidden and paused), nor
-    // by any later lock made while locked (each trip to the background from
-    // the sign-in screen). Reviews of #27: both threw the error again.
-    if (first && startedClose) {
-      await _closing;
-    } else {
+    // What failed is reported once, by the lock that started it, after the
+    // store has closed: not by a lock that joined it (hidden and paused),
+    // nor by any later lock made while locked (each trip to the background
+    // from the sign-in screen). Reviews of #27: both threw the error again,
+    // and a close that failed after a failed read went unreported. An
+    // account list that could not be read is reported before the close it
+    // makes fail (the Logout needs the phone's id, kept in that list).
+    if (!first || !locked.closing) {
       await _closed();
+      return;
+    }
+    Object? closeFailure;
+    StackTrace? closeTrace;
+    try {
+      await _closing;
+    } on Object catch (e, t) {
+      closeFailure = e;
+      closeTrace = t;
+    }
+    if (locked.readFailure case final failure?) {
+      Error.throwWithStackTrace(failure, locked.readTrace!);
+    }
+    if (closeFailure != null) {
+      Error.throwWithStackTrace(closeFailure, closeTrace!);
     }
   }
 
-  /// The lock under way; true when it started a close of the store.
-  Future<bool>? _lockUnderWay;
+  /// The lock under way: whether it started a close of the store, and why
+  /// the account list could not be read, when it could not.
+  Future<_Locked>? _lockUnderWay;
 
   /// Locks the session at once, then closes its store in [_closing]
   /// ([_close]: the Logout, then a join of the main server under way, which
@@ -615,7 +632,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// never the old one; that session opens only once [_closing] is done
   /// ([_closed]). Review of #27: a lock that waited on the join inside
   /// [_lockUnderWay] made every later lock a no-op until the join ended.
-  Future<bool> _lock({SessionMessage? message, SessionEnd? ended}) async {
+  Future<_Locked> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final DeviceStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -624,7 +641,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         store = s;
         storeKey = k;
       default:
-        return false;
+        return const (closing: false, readFailure: null, readTrace: null);
     }
     _timer?.cancel();
     _lastActivity = null;
@@ -640,7 +657,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     // The session locks whether or not the account list can be read: one
     // that cannot left the session unlocked, its key zeroed, its records
     // still served and nothing logged (review of #27). The sign-in screen
-    // then lists no one; starting the app again reads the list again.
+    // then lists no one; starting the app again reads the list again. The
+    // Logout cannot be written then (it needs the phone's id, in that
+    // list): the open-session mark stays, and the next sign-in logs the
+    // session's end as not recorded ([_writePending]).
     var accounts = const <DeviceAccount>[];
     Object? readFailure;
     StackTrace? readTrace;
@@ -667,10 +687,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
             )
           : null,
     );
-    if (readFailure != null) {
-      Error.throwWithStackTrace(readFailure, readTrace!);
-    }
-    return true;
+    return (closing: true, readFailure: readFailure, readTrace: readTrace);
   }
 
   /// Writes what the session was still writing, then its Logout, with the
@@ -1915,3 +1932,7 @@ enum BiometricOffer {
   /// The phone has no strong fingerprint or face sensor.
   noSensor,
 }
+
+/// What [SessionController._lock] did: whether it started a close of the
+/// store, and why the account list could not be read, when it could not.
+typedef _Locked = ({bool closing, Object? readFailure, StackTrace? readTrace});

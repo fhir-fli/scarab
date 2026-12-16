@@ -370,7 +370,14 @@ void main() {
     final rig = await SessionRig.create();
     final c = await _withFirstAccount(rig);
     rig.accountsFile.writeAsStringSync('not an account list');
-    await expectLater(_ctl(c).lockInBackground(), throwsA(anything));
+    final before = DeviceStore.openNow;
+    // Hidden and paused together: the read's failure is reported once, by
+    // the first, and only after the store has closed.
+    final first = _ctl(c).lockInBackground();
+    final joined = _ctl(c).lockInBackground();
+    await expectLater(first, throwsFormatException);
+    expect(DeviceStore.openNow, before - 1);
+    await joined;
     expect(c.read(sessionProvider), isA<SessionLocked>());
   });
 
