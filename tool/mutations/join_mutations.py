@@ -143,6 +143,12 @@ MUTATIONS = [
     ('a joined lock reports the failure', SESSION,
      """    if (!first || !locked.closing) {""",
      """    if (!locked.closing) {"""),
+    ('the read failure never reported', SESSION,
+     """    if (locked.readFailure case final failure?) {
+      Error.throwWithStackTrace(failure, locked.readTrace!);
+    }
+    if (closeFailure != null) {""",
+     """    if (closeFailure != null) {"""),
     ('a failed read reported before the store closes', SESSION,
      """    Object? closeFailure;
     StackTrace? closeTrace;

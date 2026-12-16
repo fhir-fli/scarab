@@ -381,6 +381,30 @@ void main() {
     expect(c.read(sessionProvider), isA<SessionLocked>());
   });
 
+  // Review of #27, fourth round: in the test above the close fails too
+  // (the Logout needs the phone's id, kept in that list), so it would pass
+  // if the read's failure were never reported. A recovery session writes
+  // no Logout: its close goes well and the read's failure is all there is.
+  test('a recovery session locks and reports an account list that cannot '
+      'be read', () async {
+    final rig = await SessionRig.create();
+    final c = rig.container();
+    await _ctl(c).start();
+    await _ctl(
+      c,
+    ).createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
+    final code = _unlocked(c).recoveryCode!;
+    await _ctl(c).recoveryCodeRecorded();
+    await _ctl(c).lock();
+    await _ctl(c).recover(code);
+    expect(c.read(sessionProvider), isA<SessionRecovering>());
+    rig.accountsFile.writeAsStringSync('not an account list');
+    final before = DeviceStore.openNow;
+    await expectLater(_ctl(c).lock(), throwsFormatException);
+    expect(DeviceStore.openNow, before - 1);
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+  });
+
   for (final how in ['fingerprint', 'recovery code']) {
     test('a $how sign-in while the last store waits for a join: never two '
         'stores open at once', () async {

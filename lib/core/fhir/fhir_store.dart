@@ -189,8 +189,13 @@ class DeviceStore {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    openNow--;
-    await _db.close();
+    // Counted as open until its close returns, so a test that sees the
+    // count drop knows the close has finished (review of #27, fourth round).
+    try {
+      await _db.close();
+    } finally {
+      openNow--;
+    }
   }
 
   bool _closed = false;
