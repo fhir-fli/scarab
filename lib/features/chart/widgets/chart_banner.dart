@@ -3,6 +3,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -39,7 +40,13 @@ class ChartBanner extends StatelessWidget {
     final name = patient.mainName;
     final family = name?.family?.valueString ?? '';
     final given = (name?.given ?? []).map((g) => g.valueString).join(' ');
-    final birth = patient.birthDate?.valueDateTime;
+    // A birth date guessed from an estimated age is never shown as a date
+    // of birth: "about" and the age instead.
+    final estimated = isBirthDateEstimated(patient);
+    final birth = estimated ? null : patient.birthDate?.valueDateTime;
+    final about = estimated
+        ? PatientFacts.of(patient).ageOn(DateTime.now())
+        : null;
     final gender = genderIdentity(patient);
 
     final back = IconButton(
@@ -77,6 +84,8 @@ class ChartBanner extends StatelessWidget {
             // it a year uncertain.
             if (birth != null && patient.birthDate!.valueString!.length == 10)
               _Fact('', l.bannerAge(yearsOld(birth))),
+            if (about != null)
+              _Fact('', l.ptAbout(l.ptAge(about.count, about.unit.name))),
             if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
             if (gender != null) _Fact(l.bannerGender, gender),
             for (final id in patient.identifier ?? <Identifier>[])

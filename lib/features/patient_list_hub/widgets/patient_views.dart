@@ -31,18 +31,17 @@ const _tightSpacing = 16.0;
 const _leastName = 120.0;
 
 /// A patient's age in words: "42 years", "21 months", "about 30 years",
-/// "about 3 weeks"; a unit not known here as it was recorded.
+/// "about 4 months".
 String ageWords(AppLocalizations l, AgeShown a) {
-  final unit = a.unit;
-  final w = unit == null
-      ? [a.count, a.unitWords].nonNulls.join(' ')
-      : l.ptAge(a.count, unit.name);
+  final w = l.ptAge(a.count, a.unit.name);
   return a.estimated ? l.ptAbout(w) : w;
 }
 
 /// The date of birth as precise as it was written, with its four-digit
-/// year ([clinicalDay]).
+/// year ([clinicalDay]); null when there is none, or when it is a guess
+/// from an estimated age, which is shown as "about" and an age instead.
 String? birthDateWords(AppLocalizations l, PatientFacts p) {
+  if (p.birthDateEstimated) return null;
   final b = p.birthDate;
   final time = b?.valueDateTime;
   if (time == null) return null;

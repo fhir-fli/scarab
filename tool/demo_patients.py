@@ -10,8 +10,9 @@ is typed twice. What the prototype shows, and where it goes:
 - a temporary name (Heron): Patient.name, use temp (R4 NameUse "temp": "A
   temporary name"), no family name.
 - also known as: Patient.name, use nickname, as text.
-- date of birth: Patient.birthDate. With none, the estimated age:
-  bumblebee's estimated-age extension (an Age in years, UCUM "a").
+- date of birth: Patient.birthDate. With none, the estimated age, written
+  as the birth year it implies on the prototype's TODAY (2026-11-22), and
+  bumblebee's birth-date-estimated extension marking it a guess.
 - sex: Patient.gender.
 - where they live: Patient.address.text (as the chart's fake patient).
 - phone: Patient.telecom, system phone.
@@ -50,6 +51,9 @@ DEMO = {'url': BB + 'deployment-tag', 'valueIdentifier': {
 SEX = {'Female': 'female', 'Male': 'male', 'Other': 'other', 'Not known': 'unknown'}
 KEYS = {'id', 'given', 'family', 'temp', 'aka', 'dob', 'est', 'sex', 'where',
         'caregiver', 'phone', 'photo', 'twin'}
+# The prototype's TODAY (patients-v15: new Date('2026-11-22')): its
+# estimated ages are as of that day.
+TODAY_YEAR = 2026
 ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ*'
 
 
@@ -119,9 +123,8 @@ def patient(p):
         n, unit = p['est'].split(' ')
         if unit != 'years':
             sys.exit(f"{p['id']}: estimated age in {unit}")
-        ext.append({'url': BB + 'estimated-age', 'valueAge': {
-            'value': int(n), 'unit': 'years', 'system': 'http://unitsofmeasure.org',
-            'code': 'a'}})
+        body['birthDate'] = f'{TODAY_YEAR - int(n):04d}'
+        ext.append({'url': BB + 'birth-date-estimated', 'valueBoolean': True})
     if p['phone']:
         body['telecom'] = [{'system': 'phone', 'value': p['phone']}]
     if p['where']:

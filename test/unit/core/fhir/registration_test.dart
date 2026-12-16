@@ -360,9 +360,15 @@ void main() {
         recordsPregnancy: false,
       );
       expect(r.patient.gender, isNull);
+      expect(r.patient.birthDate?.valueString, '1996');
       expect(
         PatientFacts.of(r.patient).ageOn(today).toString(),
         'about 30 years',
+      );
+      // It grows older.
+      expect(
+        PatientFacts.of(r.patient).ageOn(DateTime(2031, 11, 22)).toString(),
+        'about 35 years',
       );
     });
 
@@ -410,16 +416,10 @@ void main() {
       ]);
       expect(p['gender'], 'unknown');
       expect(p['multipleBirthBoolean'], isTrue);
+      // Eight months before 2026-11-22: March 2026, marked as a guess.
+      expect(p['birthDate'], '2026-03');
       expect(p['extension'], [
-        {
-          'url': estimatedAgeUrl,
-          'valueAge': {
-            'value': 8,
-            'unit': 'months',
-            'system': 'http://unitsofmeasure.org',
-            'code': 'mo',
-          },
-        },
+        {'url': birthDateEstimatedUrl, 'valueBoolean': true},
       ]);
       final facts = PatientFacts.of(r.patient);
       expect(facts.name, 'Foxtrot Whiskey');

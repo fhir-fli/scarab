@@ -331,16 +331,13 @@ RegistrationRecords recordsOf(
   final child = f.isChild(today);
   final patient = Patient(
     meta: FhirMeta(profile: [FhirCanonical('${_bb}bumblebee-patient')]),
+    // An estimated age is written as the birth year it implies (year and
+    // month for months) and marked as a guess, so it grows older.
     extension_: [
       if (birth == null && estimate != null)
         FhirExtension(
-          url: FhirString(estimatedAgeUrl),
-          valueX: Age(
-            value: FhirDecimal(estimate),
-            unit: FhirString(f.ageUnit.name),
-            system: FhirUri('http://unitsofmeasure.org'),
-            code: FhirCode(f.ageUnit == AgeUnit.months ? 'mo' : 'a'),
-          ),
+          url: FhirString(birthDateEstimatedUrl),
+          valueX: FhirBoolean(true),
         ),
     ],
     identifier: [
@@ -366,7 +363,11 @@ RegistrationRecords recordsOf(
         (g) => g.valueString == sex.name,
       ),
     },
-    birthDate: birth == null ? null : FhirDate.fromDateTime(birth),
+    birthDate: birth != null
+        ? FhirDate.fromDateTime(birth)
+        : estimate != null
+        ? estimatedBirthDate(estimate, f.ageUnit, today)
+        : null,
     telecom: [
       if (text(f.phone) != null)
         ContactPoint(

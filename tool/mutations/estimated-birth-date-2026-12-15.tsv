@@ -1,0 +1,13 @@
+caught	registration writes a whole date
+caught	registration leaves out the flag
+caught	estimated year one too early
+caught	a small child written to the year only
+caught	estimated month one too late
+caught	a flag set false still counts
+caught	the flag with no birth date counts
+caught	an estimate in months never turns to years
+caught	search takes only the estimated year itself
+caught	the list shows the guessed year as a date
+caught	the banner shows the guessed year as a date of birth
+caught	the banner leaves out the estimated age
+caught	Demographics shows the guessed year as a date
