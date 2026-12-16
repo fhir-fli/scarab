@@ -297,11 +297,17 @@ class SearchHit {
 }
 
 /// The words of a search, with digit runs typed with spaces or dashes kept
-/// together ("3712 4410" is one phone number).
+/// together ("3712 4410" is one phone number), and a lone letter after
+/// seven or more digits kept with them: a record number's check
+/// character, as in "00 773 5052 B".
 List<String> queryWords(String query) =>
     asciiDigits(query)
         .trim()
         .replaceAllMapped(RegExp(r'(\d)[\s-]+(?=\d)'), (m) => m[1]!)
+        .replaceAllMapped(
+          RegExp(r'(?<!\S)(\d{7,})[\s-]+([A-Za-z])(?!\S)'),
+          (m) => '${m[1]}${m[2]}',
+        )
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();

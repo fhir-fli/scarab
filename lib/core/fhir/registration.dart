@@ -23,21 +23,55 @@ String checkCharacter(String s) {
   return alnum[(38 - p) % 37];
 }
 
-/// A new record number: seven random digits and their check character,
-/// "4827153-K". NHS Improvement Patient Safety Alert NHS/PSA/RE/2018/008
-/// (5 December 2018, read 2026-12-14): numbers "that differ sequentially
-/// by one digit" are error-prone; "prefix a randomly generated seven-digit
-/// number ... with the relevant standard NHS trust code", or, where that
-/// is not possible, "any randomly generated series of digits". Scarab has
-/// no clinic code yet (Grey 2026-12-14), so no prefix. Never one in
-/// [taken].
-String newRecordNumber(Random random, Set<String> taken) {
+/// The phone code of a phone not yet joined to a main server. One phone
+/// working alone cannot clash with itself (Grey 2026-12-14: "seems
+/// reasonable"); numbers two unjoined phones share are found by the main
+/// server's duplicate check at sync.
+const unjoinedPhoneCode = '00';
+
+/// A new record number: the phone's two-digit code, seven random digits,
+/// and a check character over all nine, printed in groups:
+/// "07-482-7153-K".
+///
+/// - Random, not counted: NHS Improvement Patient Safety Alert
+///   NHS/PSA/RE/2018/008 (5 December 2018, read 2026-12-14): numbers "that
+///   differ sequentially by one digit" are error-prone; "prefix a randomly
+///   generated seven-digit number ... with the relevant standard NHS trust
+///   code".
+/// - The phone code keeps phones that are offline at the same time from
+///   making the same number: a code per issuer (HL7 v2 CX assigning
+///   authority; FHIR Identifier.system), given by the main server when the
+///   phone joins (OpenEvidence 2026-12-14; Grey 2026-12-14 "sure").
+///   Digits, not letters: letters are misheard and misread as digits
+///   (same ruling).
+/// - Check character over the code too (same ruling); in groups of 3 to 4,
+///   as the NHS number is printed 3-3-4.
+///
+/// - Never a check character of O, I or `*`: O and I are misread as 0 and
+///   1, and `*` is not a letter or digit to say (same ruling: "MOD 37-2
+///   can itself output O, I, 0, 1 or an asterisk"). 0 and 1 stay: the
+///   number is digits. About 3 numbers in 37 are skipped.
+///
+/// Never one in [taken].
+String newRecordNumber(
+  Random random,
+  Set<String> taken, {
+  String phoneCode = unjoinedPhoneCode,
+}) {
+  if (!RegExp(r'^\d{2}$').hasMatch(phoneCode)) {
+    throw ArgumentError.value(phoneCode, 'phoneCode', 'not two digits');
+  }
   while (true) {
-    final digits = '${1000000 + random.nextInt(9000000)}';
-    final number = '$digits-${checkCharacter(digits)}';
-    if (!taken.contains(number)) return number;
+    final digits = random.nextInt(10000000).toString().padLeft(7, '0');
+    final check = checkCharacter('$phoneCode$digits');
+    final number =
+        '$phoneCode-${digits.substring(0, 3)}-${digits.substring(3)}-$check';
+    if (!_unsaid.contains(check) && !taken.contains(number)) return number;
   }
 }
+
+/// Check characters never issued: see [newRecordNumber].
+const _unsaid = {'O', 'I', '*'};
 
 /// The ICAO spelling alphabet (Annex 10 Vol II), from which the same alert
 /// makes the names of unknown patients: "randomly generate combinations of
