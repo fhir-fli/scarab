@@ -325,31 +325,41 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// or face enrolled on it, so it cannot tell two people apart (Grey
   /// agreed, 2026-11-29).
   Future<void> enableBiometric() async {
-    final current = _requireUnlocked();
-    if (await biometricOffer() != BiometricOffer.offered) {
-      throw StateError('Fingerprint or face sign-in is not available here');
+    final step = _stepStarted();
+    try {
+      final current = _requireUnlocked();
+      if (await biometricOffer() != BiometricOffer.offered) {
+        throw StateError('Fingerprint or face sign-in is not available here');
+      }
+      await _vault.put(
+        current.account.biometricVaultName,
+        current.storeKey,
+        gate: VaultGate.biometric,
+      );
+      final account = await _registry.update(
+        current.account.id,
+        (a) => a.copyWith(biometric: true, biometricFailures: 0),
+      );
+      await _recordChange(current, account, AccountChange.biometricOn);
+    } finally {
+      _stepEnded(step);
     }
-    await _vault.put(
-      current.account.biometricVaultName,
-      current.storeKey,
-      gate: VaultGate.biometric,
-    );
-    final account = await _registry.update(
-      current.account.id,
-      (a) => a.copyWith(biometric: true, biometricFailures: 0),
-    );
-    await _recordChange(current, account, AccountChange.biometricOn);
   }
 
   /// Turns fingerprint or face sign-in off for the person signed in.
   Future<void> disableBiometric() async {
-    final current = _requireUnlocked();
-    await _vault.remove(current.account.biometricVaultName);
-    final account = await _registry.update(
-      current.account.id,
-      (a) => a.copyWith(biometric: false, biometricFailures: 0),
-    );
-    await _recordChange(current, account, AccountChange.biometricOff);
+    final step = _stepStarted();
+    try {
+      final current = _requireUnlocked();
+      await _vault.remove(current.account.biometricVaultName);
+      final account = await _registry.update(
+        current.account.id,
+        (a) => a.copyWith(biometric: false, biometricFailures: 0),
+      );
+      await _recordChange(current, account, AccountChange.biometricOff);
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Signs in [accountId] with the phone's fingerprint or face.
@@ -491,8 +501,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// A second person on the phone: fingerprint or face sign-in goes off
   /// for everyone, because the phone cannot tell whose finger it is.
-  /// Recorded as changed by [by] when someone is signed in.
-  Future<void> _endBiometricsForSharing(SessionUnlocked? by) async {
+  /// Recorded as changed by the person signed in in [current], or as a
+  /// recovery change in a recovery session.
+  Future<void> _endBiometricsForSharing(SessionState current) async {
     for (final a in await _registry.read()) {
       if (!a.biometric) continue;
       await _vault.remove(a.biometricVaultName);
@@ -500,15 +511,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         a.id,
         (x) => x.copyWith(biometric: false, biometricFailures: 0),
       );
-      if (by != null) {
-        await _recordChange(
-          state as SessionUnlocked,
-          changed,
-          AccountChange.biometricOff,
-        );
-      } else {
-        final r = state as SessionRecovering;
-        await r._device.create(
+      if (current is SessionUnlocked) {
+        await _recordChange(current, changed, AccountChange.biometricOff);
+      } else if (current is SessionRecovering) {
+        await current._device.create(
           RecoveryAudit.changed(
             at: _now(),
             person: AuditPerson.of(changed),
@@ -653,7 +659,6 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       _closePage(current);
       _locking = true;
     }
-    storeKey.fillRange(0, storeKey.length, 0);
     // The session locks whether or not the account list can be read: one
     // that cannot left the session unlocked, its key zeroed, its records
     // still served and nothing logged (review of #27). The sign-in screen
@@ -674,6 +679,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _locking = false;
     _closing = _close(
       store,
+      storeKey,
       current is SessionUnlocked
           ? (deviceId) => SignInAudit.signOut(
               at: at,
@@ -692,20 +698,24 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Writes what the session was still writing, then its Logout, with the
   /// time it locked, and clears the open-session mark; only then waits for
-  /// a join under way to keep its main server and log itself, and closes
-  /// the store. The wait for the join comes before the close even when the
-  /// Logout fails: closing under the join left the phone registered at the
-  /// main server with no main server kept and nothing logged (review of
-  /// #27). The Logout does not wait for the join (up to its deadline,
-  /// joinMainServer): the app may be stopped in the background meanwhile,
+  /// the session's steps still running ([_steps]) and wipes the store key,
+  /// then waits for a join under way to keep its main server and log
+  /// itself, and closes the store. The wait for the join comes before the
+  /// close even when the Logout fails: closing under the join left the
+  /// phone registered at the main server with no main server kept and
+  /// nothing logged (review of #27). The Logout waits neither for the
+  /// steps nor for the join (up to its deadline, joinMainServer): the app
+  /// may be stopped in the background meanwhile,
   /// and the session's end would then be logged only at the next sign-in,
   /// as not recorded (review of #27). Each entry keeps its own time
   /// (AuditEvent.recorded), so a join that ends after the lock is logged
   /// after the Logout: what happened.
   Future<void> _close(
     DeviceStore store,
+    Uint8List storeKey,
     AuditEvent Function(String deviceId)? logout,
   ) async {
+    final stepsRan = _steps.isNotEmpty;
     try {
       await _logWrites;
       if (logout != null) {
@@ -713,6 +723,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         await _registry.writeOpenSession(null);
       }
     } finally {
+      await _stepsDone();
+      storeKey.fillRange(0, storeKey.length, 0);
+      // The sign-in screen lists the people as the lock read them; a step
+      // that ended since (a person added, fingerprint sign-in turned on)
+      // changed them, and signing in with the old list found no such
+      // person or no fingerprint (review of #27).
+      if (stepsRan) await _relist();
       await _joinUnderWay;
       await store.close();
     }
@@ -755,23 +772,28 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// The recovery notices have been read by the person signed in.
   Future<void> acknowledgeNotices() async {
-    final current = _requireUnlocked();
-    if (current.notices.isEmpty) return;
-    final account = await _registry.update(
-      current.account.id,
-      (a) => a.copyWith(
-        acknowledged: [
-          ...a.acknowledged,
-          for (final n in current.notices) n.id!.valueString!,
-        ],
-      ),
-    );
-    if (!_stillOpen(current)) return;
-    state = (state as SessionUnlocked).copyWith(
-      account: account,
-      notices: const [],
-    );
-    touch();
+    final step = _stepStarted();
+    try {
+      final current = _requireUnlocked();
+      if (current.notices.isEmpty) return;
+      final account = await _registry.update(
+        current.account.id,
+        (a) => a.copyWith(
+          acknowledged: [
+            ...a.acknowledged,
+            for (final n in current.notices) n.id!.valueString!,
+          ],
+        ),
+      );
+      if (!_stillOpen(current)) return;
+      state = (state as SessionUnlocked).copyWith(
+        account: account,
+        notices: const [],
+      );
+      touch();
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Issues a new recovery code in place of the old one, which stops
@@ -782,12 +804,17 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// its paper is kept by whoever wrote it down (Grey, 2026-11-25: those
   /// who add people hold the power to reset).
   Future<void> replaceRecoveryCode() async {
-    final current = _requireAddsPeople();
-    _issuingCode = true;
+    final step = _stepStarted();
     try {
-      await _replaceRecoveryCode(current);
+      final current = _requireAddsPeople();
+      _issuingCode = true;
+      try {
+        await _replaceRecoveryCode(current);
+      } finally {
+        _issuingCode = false;
+      }
     } finally {
-      _issuingCode = false;
+      _stepEnded(step);
     }
   }
 
@@ -808,7 +835,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         acknowledged: [...a.acknowledged, event.id!.valueString!],
       ),
     );
-    // Nothing can have locked it: a lock waits while a code is being made.
+    // A lock made while the code was being made (the Lock button) loses
+    // it: nobody saw it, and the people screen shows it not written down,
+    // for someone to make another.
+    if (!_stillOpen(current)) return;
     state = (state as SessionUnlocked).copyWith(
       account: account,
       recoveryCode: code,
@@ -908,26 +938,31 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required String newPin,
     SecretKind kind = SecretKind.pin,
   }) async {
-    final current = _requireRecovering();
-    _requireGoodPin(newPin, kind, _nameOf(current.accounts, accountId));
-    final account = await _setPin(
-      current.storeKey,
-      accountId,
-      newPin,
-      kind: kind,
-    );
-    await current._device.create(
-      RecoveryAudit.changed(
-        at: _now(),
-        person: AuditPerson.of(account),
-        deviceId: await _registry.deviceId(),
-        added: false,
-      ),
-    );
-    final accounts = await _registry.read();
-    if (!_stillOpen(current)) return;
-    state = (state as SessionRecovering).copyWith(accounts: accounts);
-    touch();
+    final step = _stepStarted();
+    try {
+      final current = _requireRecovering();
+      _requireGoodPin(newPin, kind, _nameOf(current.accounts, accountId));
+      final account = await _setPin(
+        current.storeKey,
+        accountId,
+        newPin,
+        kind: kind,
+      );
+      await current._device.create(
+        RecoveryAudit.changed(
+          at: _now(),
+          person: AuditPerson.of(account),
+          deviceId: await _registry.deviceId(),
+          added: false,
+        ),
+      );
+      final accounts = await _registry.read();
+      if (!_stillOpen(current)) return;
+      state = (state as SessionRecovering).copyWith(accounts: accounts);
+      touch();
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// In a recovery session: adds a person to this device.
@@ -938,35 +973,40 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
-    final current = _requireRecovering();
-    _requireGoodPin(pin, kind, name);
-    final id = _personIdOrNew(personId, await _registry.read());
-    // The holder of the recovery code holds the device (personal devices,
-    // Grey 2026-11-25), so whoever they add may run it.
-    final account = await _newAccount(
-      current._device,
-      current.storeKey,
-      name,
-      pin,
-      kind,
-      id,
-      Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
-    );
-    await _endBiometricsForSharing(null);
-    await _registry.write([...await _registry.read(), account]);
-    await current._device.create(
-      RecoveryAudit.changed(
-        at: _now(),
-        person: AuditPerson.of(account),
-        deviceId: await _registry.deviceId(),
-        added: true,
-      ),
-    );
-    await _seenAll(current._device, account);
-    final accounts = await _registry.read();
-    if (!_stillOpen(current)) return;
-    state = (state as SessionRecovering).copyWith(accounts: accounts);
-    touch();
+    final step = _stepStarted();
+    try {
+      final current = _requireRecovering();
+      _requireGoodPin(pin, kind, name);
+      final id = _personIdOrNew(personId, await _registry.read());
+      // The holder of the recovery code holds the device (personal devices,
+      // Grey 2026-11-25), so whoever they add may run it.
+      final account = await _newAccount(
+        current._device,
+        current.storeKey,
+        name,
+        pin,
+        kind,
+        id,
+        Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+      );
+      await _endBiometricsForSharing(current);
+      await _registry.write([...await _registry.read(), account]);
+      await current._device.create(
+        RecoveryAudit.changed(
+          at: _now(),
+          person: AuditPerson.of(account),
+          deviceId: await _registry.deviceId(),
+          added: true,
+        ),
+      );
+      await _seenAll(current._device, account);
+      final accounts = await _registry.read();
+      if (!_stillOpen(current)) return;
+      state = (state as SessionRecovering).copyWith(accounts: accounts);
+      touch();
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Adds a colleague to this device. Only someone who can add people can
@@ -980,27 +1020,28 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
-    final current = _requireAddsPeople();
-    if (!work.hasARole) throw ArgumentError.value(work, 'work', 'no role');
-    _requireGoodPin(pin, kind, name);
-    final id = _personIdOrNew(personId, await _registry.read());
-    final account = await _newAccount(
-      current._device,
-      current.storeKey,
-      name,
-      pin,
-      kind,
-      id,
-      work,
-    );
-    await _endBiometricsForSharing(current);
-    await _registry.write([...await _registry.read(), account]);
-    await _recordChange(
-      state as SessionUnlocked,
-      account,
-      AccountChange.added,
-    );
-    return account;
+    final step = _stepStarted();
+    try {
+      final current = _requireAddsPeople();
+      if (!work.hasARole) throw ArgumentError.value(work, 'work', 'no role');
+      _requireGoodPin(pin, kind, name);
+      final id = _personIdOrNew(personId, await _registry.read());
+      final account = await _newAccount(
+        current._device,
+        current.storeKey,
+        name,
+        pin,
+        kind,
+        id,
+        work,
+      );
+      await _endBiometricsForSharing(current);
+      await _registry.write([...await _registry.read(), account]);
+      await _recordChange(current, account, AccountChange.added);
+      return account;
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Gives [accountId] a new PIN and lets it sign in again. Only someone who
@@ -1015,21 +1056,26 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required String newPin,
     SecretKind kind = SecretKind.pin,
   }) async {
-    final current = _requireAddsPeople();
-    _requireGoodPin(newPin, kind, _nameOf(await _registry.read(), accountId));
-    final own = accountId == current.account.id;
-    final account = await _setPin(
-      current.storeKey,
-      accountId,
-      newPin,
-      mustChange: !own,
-      kind: kind,
-    );
-    await _recordChange(
-      current,
-      account,
-      own ? AccountChange.ownPin : AccountChange.pinReset,
-    );
+    final step = _stepStarted();
+    try {
+      final current = _requireAddsPeople();
+      _requireGoodPin(newPin, kind, _nameOf(await _registry.read(), accountId));
+      final own = accountId == current.account.id;
+      final account = await _setPin(
+        current.storeKey,
+        accountId,
+        newPin,
+        mustChange: !own,
+        kind: kind,
+      );
+      await _recordChange(
+        current,
+        account,
+        own ? AccountChange.ownPin : AccountChange.pinReset,
+      );
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// The person signed in chooses a new PIN for themselves. Clears a
@@ -1038,15 +1084,20 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     String newPin, {
     SecretKind kind = SecretKind.pin,
   }) async {
-    final current = _requireUnlocked();
-    _requireGoodPin(newPin, kind, current.account.name);
-    final account = await _setPin(
-      current.storeKey,
-      current.account.id,
-      newPin,
-      kind: kind,
-    );
-    await _recordChange(current, account, AccountChange.ownPin);
+    final step = _stepStarted();
+    try {
+      final current = _requireUnlocked();
+      _requireGoodPin(newPin, kind, current.account.name);
+      final account = await _setPin(
+        current.storeKey,
+        current.account.id,
+        newPin,
+        kind: kind,
+      );
+      await _recordChange(current, account, AccountChange.ownPin);
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Gives [accountId] exactly [roles], and the ability to add people or not
@@ -1060,38 +1111,49 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required Set<ScarabRole> roles,
     required bool addsPeople,
   }) async {
-    final current = _requireAddsPeople();
-    final accounts = await _registry.read();
-    final before = accounts.firstWhere((a) => a.id == accountId);
-    if (!addsPeople &&
-        before.addsPeople &&
-        !hasAnotherWhoAddsPeople(accounts, accountId)) {
-      throw const LastWhoAddsPeople();
+    final step = _stepStarted();
+    try {
+      final current = _requireAddsPeople();
+      final accounts = await _registry.read();
+      final before = accounts.firstWhere((a) => a.id == accountId);
+      if (!addsPeople &&
+          before.addsPeople &&
+          !hasAnotherWhoAddsPeople(accounts, accountId)) {
+        throw const LastWhoAddsPeople();
+      }
+      if (addsPeople == before.addsPeople &&
+          roles.length == before.roles.length &&
+          roles.containsAll(before.roles)) {
+        return;
+      }
+      final account = await _registry.update(
+        accountId,
+        (a) =>
+            a.copyWith(roles: Set.unmodifiable(roles), addsPeople: addsPeople),
+      );
+      await _recordChange(current, account, AccountChange.rolesChanged);
+    } finally {
+      _stepEnded(step);
     }
-    if (addsPeople == before.addsPeople &&
-        roles.length == before.roles.length &&
-        roles.containsAll(before.roles)) {
-      return;
-    }
-    final account = await _registry.update(
-      accountId,
-      (a) => a.copyWith(roles: Set.unmodifiable(roles), addsPeople: addsPeople),
-    );
-    await _recordChange(current, account, AccountChange.rolesChanged);
   }
 
   /// Changes [accountId]'s occupation. Only someone who can add people can.
   Future<void> setOccupation(String accountId, Occupation occupation) async {
-    final current = _requireAddsPeople();
-    final before = (await _registry.read()).firstWhere(
-      (a) => a.id == accountId,
-    );
-    if (before.occupation.sameAs(occupation)) return;
-    final account = await _registry.update(
-      accountId,
-      (a) => a.copyWith(occupation: occupation),
-    );
-    await _recordChange(current, account, AccountChange.occupationChanged);
+    final step = _stepStarted();
+    try {
+      final current = _requireAddsPeople();
+      final before = (await _registry.read()).firstWhere(
+        (a) => a.id == accountId,
+      );
+      if (before.occupation.sameAs(occupation)) return;
+      final account = await _registry.update(
+        accountId,
+        (a) => a.copyWith(occupation: occupation),
+      );
+      await _recordChange(current, account, AccountChange.occupationChanged);
+    } finally {
+      _stepEnded(step);
+    }
   }
 
   /// Joins this phone to the main server [invitation] names (SCREEN-JOIN):
@@ -1126,6 +1188,47 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// A join of the main server not yet finished, logged and kept.
   Future<void>? _joinUnderWay;
+
+  /// Steps of the open session still running: setting a PIN, adding a
+  /// person, turning on fingerprint sign-in, making a recovery code,
+  /// changing someone's work. A lock locks the screen at once, but its
+  /// close ([_close]) waits for them before it wipes the store key and
+  /// closes the store. Review of #27: the lock wiped the key in place at
+  /// once, so a PIN set in that moment was locked under a key of zeros and
+  /// could not open the store, and the step then wrote to a closed store.
+  /// A step finishing after a lock sets no state ([_stillOpen]).
+  final List<Completer<void>> _steps = [];
+
+  Completer<void> _stepStarted() {
+    final step = Completer<void>();
+    _steps.add(step);
+    return step;
+  }
+
+  void _stepEnded(Completer<void> step) {
+    _steps.remove(step);
+    step.complete();
+  }
+
+  /// The locked screen's list of people read again. Never fails: a list
+  /// that cannot be read leaves the one shown.
+  Future<void> _relist() async {
+    try {
+      final accounts = await _registry.read();
+      if (state case SessionLocked(:final message)) {
+        state = SessionLocked(accounts, message: message);
+      }
+    } on Object {
+      return;
+    }
+  }
+
+  /// Completes when no step of the session is running. Never fails.
+  Future<void> _stepsDone() async {
+    while (_steps.isNotEmpty) {
+      await _steps.first.future;
+    }
+  }
 
   Future<void> _join(
     SessionUnlocked current,
@@ -1181,6 +1284,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       ),
     );
     if (change == AccountChange.added) await _seenAll(current._device, target);
+    if (!_stillOpen(current)) return;
     state = (state as SessionUnlocked).copyWith(account: me);
     touch();
   }
@@ -1342,6 +1446,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// and when the app comes back to the foreground, since a timer does not
   /// run while the phone sleeps.
   Future<void> checkLimits() async {
+    // Not while a new recovery code is being made or on screen, as for
+    // [lockInBackground]: the old code is already cancelled. Writing it
+    // down ([recoveryCodeRecorded]) counts as activity and starts the
+    // timer again; a limit passed meanwhile then locks at once.
+    if (_codePending) return;
     final current = state;
     if (current is SessionRecovering) {
       final now = _now();

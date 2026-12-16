@@ -97,6 +97,24 @@ void main() {
     expect(back.map((x) => x.name), ['Achieng', 'Okello']);
   });
 
+  // Review of #27: each change read the file, then wrote it back; two at
+  // once both read the old file and the second write lost the first.
+  test('changes made at once are all kept', () async {
+    await registry.write([a]);
+    await Future.wait([
+      for (var i = 0; i < 5; i++)
+        registry.update('a1', (x) => x.copyWith(failures: x.failures + 1)),
+      registry.writeOpenSession(
+        OpenSession(accountId: 'a1', since: DateTime.utc(2026, 12, 16)),
+      ),
+      registry.deviceId(),
+    ]);
+    expect((await registry.read()).single.failures, 5);
+    expect((await registry.readOpenSession())?.accountId, 'a1');
+    final id = await registry.deviceId();
+    expect(id, isNotEmpty);
+  });
+
   test('leaves no temporary file behind', () async {
     await registry.write([a]);
     expect(dir.listSync().map((e) => e.uri.pathSegments.last), [

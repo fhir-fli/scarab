@@ -123,10 +123,10 @@ MUTATIONS = [
     # while one runs is refused with a StateError, but the screen starts
     # none), so no test of the screen can reach it.
     ('a lock closes the store under a join', SESSION,
-     """    } finally {
+     """      if (stepsRan) await _relist();
       await _joinUnderWay;
       await store.close();""",
-     """    } finally {
+     """      if (stepsRan) await _relist();
       await store.close();"""),
     # No mutation for a lock that waits on the join inside _lockUnderWay
     # (the second review of #27). It changes nothing now: a later session
@@ -160,16 +160,26 @@ MUTATIONS = [
     StackTrace? closeTrace;
     try {"""),
     ('a failed Logout closes the store under the join', SESSION,
-     """      }
+     """        await _registry.writeOpenSession(null);
+      }
     } finally {
+      await _stepsDone();
+      storeKey.fillRange(0, storeKey.length, 0);
+      // The sign-in screen lists the people as the lock read them; a step
+      // that ended since (a person added, fingerprint sign-in turned on)
+      // changed them, and signing in with the old list found no such
+      // person or no fingerprint (review of #27).
+      if (stepsRan) await _relist();
       await _joinUnderWay;
-      await store.close();
-    }""",
-     """      }
+      await store.close();""",
+     """        await _registry.writeOpenSession(null);
+      }
       await _joinUnderWay;
     } finally {
-      await store.close();
-    }"""),
+      await _stepsDone();
+      storeKey.fillRange(0, storeKey.length, 0);
+      if (stepsRan) await _relist();
+      await store.close();"""),
     ('an unreadable account list keeps the session open', SESSION,
      """    try {
       accounts = await _registry.read();

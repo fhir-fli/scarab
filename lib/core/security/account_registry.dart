@@ -22,27 +22,47 @@ class AccountRegistry {
 
   final File file;
 
+  /// Each read and change of the file waits for the one before. A change
+  /// reads the file, changes it and writes it back, and reading waits on
+  /// the disk: two at once both read the old file, and the second write
+  /// lost the first (a wrong-PIN count, say). Review of #27. One app has
+  /// one registry (accountRegistryProvider).
+  Future<void> _last = Future.value();
+
+  Future<T> _inTurn<T>(Future<T> Function() work) {
+    final run = _last.then((_) => work());
+    _last = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
   /// Every account, in the order they were made.
-  Future<List<DeviceAccount>> read() async => (await _readAll()).accounts;
+  Future<List<DeviceAccount>> read() =>
+      _inTurn(() async => (await _readAll()).accounts);
 
   /// The saved recovery code's record, or null when none was made (a
   /// device set up before recovery codes existed).
-  Future<RecoveryRecord?> readRecovery() async => (await _readAll()).recovery;
+  Future<RecoveryRecord?> readRecovery() =>
+      _inTurn(() async => (await _readAll()).recovery);
 
   /// Replaces the whole account list, keeping everything else.
-  Future<void> write(List<DeviceAccount> accounts) async =>
-      _writeDoc((await _readAll()).copyWith(accounts: accounts));
+  Future<void> write(List<DeviceAccount> accounts) => _inTurn(
+    () async => _writeDoc((await _readAll()).copyWith(accounts: accounts)),
+  );
 
   /// Replaces the recovery record, keeping everything else.
-  Future<void> writeRecovery(RecoveryRecord? recovery) async =>
-      _writeDoc((await _readAll()).copyWith(recovery: () => recovery));
+  Future<void> writeRecovery(RecoveryRecord? recovery) => _inTurn(
+    () async =>
+        _writeDoc((await _readAll()).copyWith(recovery: () => recovery)),
+  );
 
   /// Replaces the accounts and the recovery record in one write.
   Future<void> writeAll(
     List<DeviceAccount> accounts,
     RecoveryRecord? recovery,
-  ) async => _writeDoc(
-    (await _readAll()).copyWith(accounts: accounts, recovery: () => recovery),
+  ) => _inTurn(
+    () async => _writeDoc(
+      (await _readAll()).copyWith(accounts: accounts, recovery: () => recovery),
+    ),
   );
 
   /// Sign-in events that happened while the store was locked (a wrong PIN,
@@ -50,28 +70,31 @@ class AccountRegistry {
   /// store is open, and are then written to it as AuditEvents (HL7 EHR-S FM
   /// TI.2.1.2.2, TI.2.1.2.7: every logon attempt is audited). They hold no
   /// secret: what happened, to which account, when.
-  Future<List<PendingSignInEvent>> readPending() async =>
-      (await _readAll()).pending;
+  Future<List<PendingSignInEvent>> readPending() =>
+      _inTurn(() async => (await _readAll()).pending);
 
   /// Adds [event] to the waiting list.
-  Future<void> addPending(PendingSignInEvent event) async {
+  Future<void> addPending(PendingSignInEvent event) => _inTurn(() async {
     final doc = await _readAll();
     await _writeDoc(doc.copyWith(pending: [...doc.pending, event]));
-  }
+  });
 
   /// Empties the waiting list, once its events are in the store.
-  Future<void> clearPending() async =>
-      _writeDoc((await _readAll()).copyWith(pending: const []));
+  Future<void> clearPending() => _inTurn(
+    () async => _writeDoc((await _readAll()).copyWith(pending: const [])),
+  );
 
   /// The session that is open now, written at sign-in and cleared at
   /// sign-out. Still set at the next start means the app was closed or
   /// failed with someone signed in, so that session's end was never
   /// recorded (HL7 TI.2.1.2.5-08: how the session ended).
-  Future<OpenSession?> readOpenSession() async =>
-      (await _readAll()).openSession;
+  Future<OpenSession?> readOpenSession() =>
+      _inTurn(() async => (await _readAll()).openSession);
 
-  Future<void> writeOpenSession(OpenSession? session) async =>
-      _writeDoc((await _readAll()).copyWith(openSession: () => session));
+  Future<void> writeOpenSession(OpenSession? session) => _inTurn(
+    () async =>
+        _writeDoc((await _readAll()).copyWith(openSession: () => session)),
+  );
 
   /// This phone's own id, made the first time the account file is read and
   /// kept. Every log entry names the phone it was written on by it, in
@@ -83,14 +106,14 @@ class AccountRegistry {
   ///
   /// Made when first asked for, not when the file is first read, so a
   /// phone where setting up failed is left with no file at all.
-  Future<String> deviceId() async {
+  Future<String> deviceId() => _inTurn(() async {
     final doc = await _readAll();
     final kept = doc.deviceId;
     if (kept != null) return kept;
     final made = PersonId.generate();
     await _writeDoc(doc.copyWith(deviceId: made));
     return made;
-  }
+  });
 
   Future<_Doc> _readAll() async {
     if (!file.existsSync()) return const _Doc();
@@ -163,15 +186,16 @@ class AccountRegistry {
   Future<DeviceAccount> update(
     String id,
     DeviceAccount Function(DeviceAccount) change,
-  ) async {
-    final accounts = await read();
+  ) => _inTurn(() async {
+    final doc = await _readAll();
+    final accounts = [...doc.accounts];
     final i = accounts.indexWhere((a) => a.id == id);
     if (i < 0) throw StateError('No account $id');
     final changed = change(accounts[i]);
     accounts[i] = changed;
-    await write(accounts);
+    await _writeDoc(doc.copyWith(accounts: accounts));
     return changed;
-  }
+  });
 }
 
 /// One person who can sign in.
