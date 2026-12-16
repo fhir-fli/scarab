@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
@@ -276,5 +278,33 @@ void main() {
         throwsA(isA<AccessRefused>()),
       );
     }
+  });
+
+  // SessionController.mainServer is not waited for by a lock: it rests on
+  // these two. A read sent before the close finishes; one sent after is
+  // refused (the second shows the first is not passing by chance).
+  group('the store file on its own isolate', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('store'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('a read sent just before the close finishes', () async {
+      final store = await DeviceStore.openFile(
+        File('${dir.path}/s.db'),
+        'passphrase',
+      );
+      final reads = [for (var i = 0; i < 5; i++) store.mainServer()];
+      await store.close();
+      expect(await Future.wait(reads), everyElement(isNull));
+    });
+
+    test('a read sent after the close is refused', () async {
+      final store = await DeviceStore.openFile(
+        File('${dir.path}/s.db'),
+        'passphrase',
+      );
+      await store.close();
+      await expectLater(store.mainServer(), throwsStateError);
+    });
   });
 }

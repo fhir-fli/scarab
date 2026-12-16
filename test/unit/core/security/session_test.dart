@@ -424,6 +424,9 @@ void main() {
     test('locks after 15 minutes without a touch', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
+      // The first recovery code written down: no limit locks while it
+      // is on screen (checkLimits).
+      await _ctl(c).recoveryCodeRecorded();
       rig.clock.advance(const Duration(minutes: 14, seconds: 59));
       await _ctl(c).checkLimits();
       expect(_state(c), isA<SessionUnlocked>());
@@ -438,6 +441,9 @@ void main() {
     test('a touch restarts the 15 minutes', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
+      // The first recovery code written down: no limit locks while it
+      // is on screen (checkLimits).
+      await _ctl(c).recoveryCodeRecorded();
       rig.clock.advance(const Duration(minutes: 10));
       _ctl(c).touch();
       rig.clock.advance(const Duration(minutes: 10));
@@ -451,6 +457,9 @@ void main() {
     test('asks for the PIN again after 12 hours however busy', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
+      // The first recovery code written down: no limit locks while it
+      // is on screen (checkLimits).
+      await _ctl(c).recoveryCodeRecorded();
       for (var m = 10; m < 12 * 60; m += 10) {
         rig.clock.advance(const Duration(minutes: 10));
         _ctl(c).touch();

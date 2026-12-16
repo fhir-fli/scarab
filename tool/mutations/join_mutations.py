@@ -123,10 +123,10 @@ MUTATIONS = [
     # while one runs is refused with a StateError, but the screen starts
     # none), so no test of the screen can reach it.
     ('a lock closes the store under a join', SESSION,
-     """    } finally {
+     """      if (stepsRan) await _relist();
       await _joinUnderWay;
       await store.close();""",
-     """    } finally {
+     """      if (stepsRan) await _relist();
       await store.close();"""),
     # No mutation for a lock that waits on the join inside _lockUnderWay
     # (the second review of #27). It changes nothing now: a later session
@@ -160,16 +160,26 @@ MUTATIONS = [
     StackTrace? closeTrace;
     try {"""),
     ('a failed Logout closes the store under the join', SESSION,
-     """      }
+     """        await _registry.writeOpenSession(null);
+      }
     } finally {
+      await _stepsDone();
+      storeKey.fillRange(0, storeKey.length, 0);
+      // The sign-in screen lists the people as the lock read them; a step
+      // that ended since (a person added, fingerprint sign-in turned on)
+      // changed them, and signing in with the old list found no such
+      // person or no fingerprint (review of #27).
+      if (stepsRan) await _relist();
       await _joinUnderWay;
-      await store.close();
-    }""",
-     """      }
+      await store.close();""",
+     """        await _registry.writeOpenSession(null);
+      }
       await _joinUnderWay;
     } finally {
-      await store.close();
-    }"""),
+      await _stepsDone();
+      storeKey.fillRange(0, storeKey.length, 0);
+      if (stepsRan) await _relist();
+      await store.close();"""),
     ('an unreadable account list keeps the session open', SESSION,
      """    try {
       accounts = await _registry.read();
@@ -215,6 +225,11 @@ MUTATIONS = [
 ]
 
 
+# A whole run of the tests takes under 5 minutes here; three times that
+# is a hang.
+HUNG_AFTER = 15 * 60
+
+
 def main() -> None:
     out = open(sys.argv[1], 'w')
     env = dict(os.environ, TMPDIR=str(pathlib.Path.home() / '.cache/claude-tmp/scarab-tests'))
@@ -234,9 +249,15 @@ def main() -> None:
         assert original.count(old) == 1, name
         try:
             src.write_text(original.replace(old, new))
-            r = subprocess.run(['flutter', 'test', *TESTS],
-                               capture_output=True, text=True, env=env)
-            verdict = 'caught' if r.returncode != 0 else 'MISSED'
+            # A planted bug can leave a test waiting forever; the test then
+            # fails at its own time limit, but the test process may not exit.
+            try:
+                r = subprocess.run(['flutter', 'test', *TESTS],
+                                   capture_output=True, text=True, env=env,
+                                   timeout=HUNG_AFTER)
+                verdict = 'caught' if r.returncode != 0 else 'MISSED'
+            except subprocess.TimeoutExpired:
+                verdict = 'caught (tests hung)'
         finally:
             src.write_text(original)
         out.write(f'{verdict}\t{name}\n')
