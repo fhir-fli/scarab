@@ -126,10 +126,16 @@ void main() {
           const Duration(days: 1),
         )
       ) {
-        for (final n in [1, 2, 17, 30, 99]) {
+        for (final n in [1, 2, 5, 6, 17, 30, 99]) {
           final b = estimatedBirthDate(n, AgeUnit.years, d);
+          // To the month up to 5 years, to the year above.
+          expect(b.valueString, hasLength(n > 5 ? 4 : 7), reason: '$n');
           final p = est(b.valueString!);
-          expect(p.ageOn(d).toString(), 'about $n years', reason: '$d $b');
+          expect(
+            p.ageOn(d).toString(),
+            n == 1 ? 'about 12 months' : 'about $n years',
+            reason: '$d $b',
+          );
           final later = DateTime(d.year + 1, d.month, d.day);
           if (later.month == d.month) {
             expect(p.ageOn(later)!.count, n + 1, reason: '$d $b');
@@ -141,7 +147,28 @@ void main() {
           final p = est(b.valueString!);
           expect(p.ageOn(d).toString(), 'about $n months', reason: '$d $b');
         }
+        // From two years, months show as whole years, as a known birth
+        // date does.
+        final b30 = estimatedBirthDate(30, AgeUnit.months, d);
+        expect(est(b30.valueString!).ageOn(d).toString(), 'about 2 years');
       }
+    });
+
+    test('a child estimated on 31 December is no older on 1 January', () {
+      final b = estimatedBirthDate(4, AgeUnit.years, DateTime(2026, 12, 31));
+      expect(b.valueString, '2022-12');
+      expect(
+        est(b.valueString!).ageOn(DateTime(2027)).toString(),
+        'about 4 years',
+      );
+      // Above 5 the year alone is written, and 1 January adds one, as
+      // OpenMRS's year precision does.
+      final o = estimatedBirthDate(30, AgeUnit.years, DateTime(2026, 12, 31));
+      expect(o.valueString, '1996');
+      expect(
+        est(o.valueString!).ageOn(DateTime(2027)).toString(),
+        'about 31 years',
+      );
     });
 
     test('an estimated baby is found by the year, give or take five', () {

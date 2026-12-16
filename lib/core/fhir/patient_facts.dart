@@ -2,9 +2,10 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 
 /// bumblebee's birth-date-estimated extension: true when Patient.birthDate
-/// is a guess from an estimated age. The guess is written no more precisely
-/// than it was made, a year for an age in years, a year and month for one
-/// in months, as the base Patient.birthDate comment asks ("At least an
+/// is a guess from an estimated age. The guess is written to the month for
+/// an age of 5 years or under (or one estimated in months) and to the year
+/// above, as OpenMRS's FHIR module does (BirthDateTranslatorImpl, read
+/// 2026-12-15); the base Patient.birthDate comment asks ("At least an
 /// estimated year should be provided as a guess if the real DOB is
 /// unknown", R4 StructureDefinition-Patient.json, read 2026-12-15). Written
 /// that way, the age grows older by itself.
@@ -22,11 +23,13 @@ bool isBirthDateEstimated(Patient p) =>
     );
 
 /// The birth date to write for an age estimated as [count] [unit] on
-/// [today]: the year it implies for years, the year and month for months.
-/// Counted from the first day of that year or month, it gives back
-/// [count] on [today], and one more each year or month after.
+/// [today]: the year it implies for more than 5 years; the year and month
+/// otherwise, so a small child does not turn a year older on 1 January
+/// whatever day the age was estimated. Counted from the first day of that
+/// year or month, it gives back the same age on [today] (in months below
+/// two years, as [PatientFacts.ageOn] shows any age), and grows from there.
 FhirDate estimatedBirthDate(int count, AgeUnit unit, DateTime today) {
-  if (unit == AgeUnit.years) {
+  if (unit == AgeUnit.years && count > 5) {
     return FhirDate.fromString('${today.year - count}'.padLeft(4, '0'));
   }
   final months = switch (unit) {
@@ -68,8 +71,9 @@ enum AgeUnit {
 }
 
 /// An age as the Patients screen shows it: whole years from two years
-/// old, whole months below that (patients-v15 ageOf); an estimate in the
-/// unit it was made in (a year-only estimate always in years).
+/// old, whole months below that (patients-v15 ageOf), an estimate too: an
+/// estimate of 30 months shows as about 2 years, as a known birth date
+/// 30 months back does.
 class AgeShown {
   const AgeShown(this.count, this.unit, {this.estimated = false});
 
