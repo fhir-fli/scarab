@@ -589,15 +589,16 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     // Hidden and paused arrive back to back, and the timer may fire
     // between: a lock already under way is the one lock, so the session
     // ends once and its store is closed once.
+    final first = _lockUnderWay == null;
     final startedClose = await (_lockUnderWay ??= _lock(
       message: message,
       ended: ended,
     ).whenComplete(() => _lockUnderWay = null));
     // A close that failed is reported by the lock that started it, and
-    // only that one. Review of #27: every later lock, made while locked
-    // (each trip to the background from the sign-in screen), threw the
-    // old error again.
-    if (startedClose) {
+    // only that one: not by a lock that joined it (hidden and paused), nor
+    // by any later lock made while locked (each trip to the background from
+    // the sign-in screen). Reviews of #27: both threw the error again.
+    if (first && startedClose) {
       await _closing;
     } else {
       await _closed();
@@ -636,7 +637,20 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       _locking = true;
     }
     storeKey.fillRange(0, storeKey.length, 0);
-    state = SessionLocked(await _registry.read(), message: message);
+    // The session locks whether or not the account list can be read: one
+    // that cannot left the session unlocked, its key zeroed, its records
+    // still served and nothing logged (review of #27). The sign-in screen
+    // then lists no one; starting the app again reads the list again.
+    var accounts = const <DeviceAccount>[];
+    Object? readFailure;
+    StackTrace? readTrace;
+    try {
+      accounts = await _registry.read();
+    } on Object catch (e, t) {
+      readFailure = e;
+      readTrace = t;
+    }
+    state = SessionLocked(accounts, message: message);
     _locking = false;
     _closing = _close(
       store,
@@ -653,13 +667,19 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
             )
           : null,
     );
+    if (readFailure != null) {
+      Error.throwWithStackTrace(readFailure, readTrace!);
+    }
     return true;
   }
 
   /// Writes what the session was still writing, then its Logout, with the
   /// time it locked, and clears the open-session mark; only then waits for
   /// a join under way to keep its main server and log itself, and closes
-  /// the store. The Logout does not wait for the join (up to its deadline,
+  /// the store. The wait for the join comes before the close even when the
+  /// Logout fails: closing under the join left the phone registered at the
+  /// main server with no main server kept and nothing logged (review of
+  /// #27). The Logout does not wait for the join (up to its deadline,
   /// joinMainServer): the app may be stopped in the background meanwhile,
   /// and the session's end would then be logged only at the next sign-in,
   /// as not recorded (review of #27). Each entry keeps its own time
@@ -675,8 +695,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         await store.create(logout(await _registry.deviceId()));
         await _registry.writeOpenSession(null);
       }
-      await _joinUnderWay;
     } finally {
+      await _joinUnderWay;
       await store.close();
     }
   }
@@ -690,8 +710,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// is not written by both. The database's own close finishes a little
   /// after (drift 2.35.4: the close returns once its isolate takes the
   /// request, remote/client_impl.dart; the isolate closes SQLite after,
-  /// remote/server_impl.dart shutdown), which SQLite's file locks make
-  /// safe.
+  /// remote/server_impl.dart shutdown). Two connections to one file are
+  /// safe with one copy of SQLite in the app (sqlite.org/howtocorrupt.html
+  /// 2.2-2.3: sqlite3mc is the only one here); the WAL-reset race it names
+  /// (8.1) is in SQLite 3.7.0 through 3.51.2, and sqlite3 3.9.1 ships
+  /// 3.54.0 (its CHANGELOG, 3.7.1).
   Future<void> _closed() => _closing.then<void>((_) {}, onError: (Object _) {});
 
   Future<DeviceStore> _open(List<int> storeKey) =>

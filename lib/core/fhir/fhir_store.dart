@@ -27,7 +27,9 @@ export 'package:scarab/core/security/access.dart' show AccessRefused;
 /// history are the ones the fhirant server runs on, and the server can be
 /// switched on over the same file.
 class DeviceStore {
-  DeviceStore(FhirAntDb db) : _db = db;
+  DeviceStore(FhirAntDb db) : _db = db {
+    if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
+  }
 
   /// Opens the encrypted store [file] under [passphrase]: SQLCipher through
   /// sqlite3mc, opened by fhirant_db's `openStoreFile`, the one place a
@@ -42,7 +44,6 @@ class DeviceStore {
       await db.close();
       rethrow;
     }
-    if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
     return DeviceStore(db);
   }
 

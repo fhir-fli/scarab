@@ -123,24 +123,55 @@ MUTATIONS = [
     # while one runs is refused with a StateError, but the screen starts
     # none), so no test of the screen can reach it.
     ('a lock closes the store under a join', SESSION,
-     """      }
+     """    } finally {
       await _joinUnderWay;
-    } finally {""",
-     """      }
-    } finally {"""),
+      await store.close();""",
+     """    } finally {
+      await store.close();"""),
     # No mutation for a lock that waits on the join inside _lockUnderWay
-    # (the second review of #27): since 5301acb no later session can lock
-    # before the last store has closed (unlock waits in _closed), so that
-    # change no longer alters what the session does: on 2026-12-15 no test
-    # failed under it, as expected of a change with no effect.
+    # (the second review of #27). It changes nothing now: a later session
+    # cannot lock before the last store has closed (unlock waits in
+    # _closed), and a lock made while locked, which would then join the old
+    # lock, reports nothing either way (lock: `first`). On 2026-12-15 no
+    # test failed under it.
     ('the Logout waits for the join', SESSION,
      """      await _logWrites;
       if (logout != null) {""",
      """      await _logWrites;
       await _joinUnderWay;
       if (logout != null) {"""),
+    ('a joined lock reports the close', SESSION,
+     """    if (first && startedClose) {""",
+     """    if (startedClose) {"""),
+    ('a failed Logout closes the store under the join', SESSION,
+     """      }
+    } finally {
+      await _joinUnderWay;
+      await store.close();
+    }""",
+     """      }
+      await _joinUnderWay;
+    } finally {
+      await store.close();
+    }"""),
+    ('an unreadable account list keeps the session open', SESSION,
+     """    try {
+      accounts = await _registry.read();
+    } on Object catch (e, t) {
+      readFailure = e;
+      readTrace = t;
+    }""",
+     """    accounts = await _registry.read();"""),
+    ('a fingerprint session opens before the last one is closed', SESSION,
+     """  Future<void> unlockWithBiometric({required String accountId}) async {
+    await _closed();""",
+     """  Future<void> unlockWithBiometric({required String accountId}) async {"""),
+    ('a recovery session opens before the last one is closed', SESSION,
+     """  Future<void> recover(String input) async {
+    await _closed();""",
+     """  Future<void> recover(String input) async {"""),
     ('a failed close thrown by every later lock', SESSION,
-     """    if (startedClose) {
+     """    if (first && startedClose) {
       await _closing;
     } else {
       await _closed();

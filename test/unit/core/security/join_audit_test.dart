@@ -322,16 +322,105 @@ void main() {
   });
 
   // Review of #27: a close that failed was thrown again by every later
-  // lock made while locked.
+  // lock made while locked, and by a lock that joined it.
   test('a close that fails is reported by its own lock only', () async {
     final rig = await SessionRig.create();
     final c = await _withFirstAccount(rig);
-    // The account file made unreadable: the Logout cannot be written.
-    rig.accountsFile.deleteSync();
-    Directory(rig.accountsFile.path).createSync();
-    await expectLater(_ctl(c).lockInBackground(), throwsA(anything));
+    _accountWritesFail(rig);
+    final first = _ctl(c).lockInBackground();
+    final joined = _ctl(c).lockInBackground();
+    await expectLater(first, throwsA(anything));
+    await joined;
     expect(c.read(sessionProvider), isA<SessionLocked>());
     await _ctl(c).lockInBackground();
     await _ctl(c).lock();
   });
+
+  // Review of #27, third round: a Logout that failed skipped the wait for
+  // the join, and the store closed under it.
+  test('a lock whose Logout fails still waits for the join', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final road = await SlowRoad.start(main, const Duration(seconds: 3));
+    addTearDown(road.stop);
+    final made = await main.invitation();
+    final join = _ctl(c).joinMainServer(
+      DeviceInvitation(
+        mainServer: road.base,
+        code: made.code,
+        certificate: made.certificate,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final undo = _accountWritesFail(rig);
+    final lock = expectLater(_ctl(c).lockInBackground(), throwsA(anything));
+    await join;
+    await lock;
+    undo();
+    await _ctl(c).cameToForeground();
+    await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+    expect(await _ctl(c).mainServer(), road.base);
+    expect((await _joins(c)).single.outcome?.valueString, '0');
+  });
+
+  // Review of #27, third round: an account list that could not be read
+  // left the session unlocked, its key zeroed and nothing logged.
+  test('a lock locks even when the account list cannot be read', () async {
+    final rig = await SessionRig.create();
+    final c = await _withFirstAccount(rig);
+    rig.accountsFile.writeAsStringSync('not an account list');
+    await expectLater(_ctl(c).lockInBackground(), throwsA(anything));
+    expect(c.read(sessionProvider), isA<SessionLocked>());
+  });
+
+  for (final how in ['fingerprint', 'recovery code']) {
+    test('a $how sign-in while the last store waits for a join: never two '
+        'stores open at once', () async {
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(
+        c,
+      ).createFirstAccount(work: clinicianWork, name: 'Achieng', pin: goodPin);
+      final code = _unlocked(c).recoveryCode!;
+      await _ctl(c).recoveryCodeRecorded();
+      final achieng = _unlocked(c).account;
+      if (how == 'fingerprint') await _ctl(c).enableBiometric();
+      final road = await SlowRoad.start(main, const Duration(seconds: 3));
+      addTearDown(road.stop);
+      final made = await main.invitation();
+      final join = _ctl(c).joinMainServer(
+        DeviceInvitation(
+          mainServer: road.base,
+          code: made.code,
+          certificate: made.certificate,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final before = DeviceStore.openNow;
+      DeviceStore.mostOpenAtOnce = before;
+      final lock = _ctl(c).lockInBackground();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(c.read(sessionProvider), isA<SessionLocked>());
+      await _ctl(c).cameToForeground();
+      if (how == 'fingerprint') {
+        await _ctl(c).unlockWithBiometric(accountId: achieng.id);
+        expect(c.read(sessionProvider), isA<SessionUnlocked>());
+      } else {
+        await _ctl(c).recover(code);
+        expect(c.read(sessionProvider), isA<SessionRecovering>());
+      }
+      await join;
+      await lock;
+      expect(DeviceStore.mostOpenAtOnce, before);
+    });
+  }
+}
+
+/// Makes every write of the account file fail (its temporary file's path
+/// taken by a folder), reads still working; returns the undoing.
+void Function() _accountWritesFail(SessionRig rig) {
+  final blocker = Directory('${rig.accountsFile.path}.tmp')..createSync();
+  return blocker.deleteSync;
 }
