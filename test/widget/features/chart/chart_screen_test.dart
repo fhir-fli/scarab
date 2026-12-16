@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/chart_data.dart';
@@ -2924,13 +2925,13 @@ void main() {
             HumanName(use: NameUse.old, text: FhirString('Old Name')),
             HumanName(text: FhirString('El Techero')),
           ],
+          // About 40, estimated this year: the birth year it implies,
+          // marked as a guess.
+          birthDate: FhirDate.fromString('${DateTime.now().year - 40}'),
           extension_: [
             FhirExtension(
-              url: FhirString(
-                'http://fhir-fli.dev/bumblebee/StructureDefinition/'
-                'estimated-age',
-              ),
-              valueX: _age(40, 'a'),
+              url: FhirString(birthDateEstimatedUrl),
+              valueX: FhirBoolean(true),
             ),
           ],
           // None marked preferred: every language as recorded.
@@ -3062,7 +3063,18 @@ void main() {
     row(l.demGiven, on(find.text('Jefferson Andrés')));
     row(l.demFamily, on(find.text('Ramírez López')));
     row(l.demAka, on(find.text('Jeff Ramírez; El Techero')));
-    row(l.demDob, on(find.text(l.demAgeEstimated('40'))));
+    row(l.demDob, on(find.text(l.demAgeEstimated(l.ptAge(40, 'years')))));
+    // The guessed year is never shown as a date of birth, here or in the
+    // banner; the banner says "about" and the age.
+    expect(find.textContaining('${DateTime.now().year - 40}'), findsNothing);
+    expect(
+      find.textContaining('${l.bannerDob} ', findRichText: true),
+      findsNothing,
+    );
+    expect(
+      find.text(l.ptAbout(l.ptAge(40, 'years')), findRichText: true),
+      findsOneWidget,
+    );
     row(l.demSex, on(find.text(l.demNotRecorded)).at(0));
     row(l.demGender, on(find.text(l.demNotRecorded)).at(1));
     expect(on(find.text(l.demNotRecorded)), findsNWidgets(2));

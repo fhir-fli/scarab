@@ -73,40 +73,82 @@ void main() {
       );
     });
 
-    test('an estimate keeps the unit it was recorded in', () {
-      PatientFacts est(Map<String, dynamic> age) => PatientFacts.of(
+    PatientFacts est(String born, {bool flag = true}) => PatientFacts.of(
+      Patient.fromJson({
+        'resourceType': 'Patient',
+        'id': 'x',
+        'birthDate': born,
+        'extension': [
+          {'url': birthDateEstimatedUrl, 'valueBoolean': flag},
+        ],
+      }),
+    );
+
+    test('an estimated birth year is shown as about, and grows older', () {
+      final p = est('1996');
+      expect(p.birthDateEstimated, isTrue);
+      expect(p.ageOn(today).toString(), 'about 30 years');
+      expect(p.ageOn(DateTime(2031, 6)).toString(), 'about 35 years');
+    });
+
+    test('an estimate in months stays in months until two years', () {
+      final p = est('2026-07');
+      expect(p.ageOn(today).toString(), 'about 4 months');
+      expect(p.ageOn(DateTime(2028, 6, 30)).toString(), 'about 23 months');
+      expect(p.ageOn(DateTime(2028, 7)).toString(), 'about 2 years');
+    });
+
+    test('a partial birth date not marked as a guess shows no age', () {
+      expect(est('1996', flag: false).ageOn(today), isNull);
+      expect(est('1996', flag: false).birthDateEstimated, isFalse);
+    });
+
+    test('the flag with no birth date is no estimate', () {
+      final p = PatientFacts.of(
         Patient.fromJson({
           'resourceType': 'Patient',
           'id': 'x',
           'extension': [
-            {'url': estimatedAgeUrl, 'valueAge': age},
+            {'url': birthDateEstimatedUrl, 'valueBoolean': true},
           ],
         }),
       );
-      expect(
-        est({'value': 3, 'code': 'wk', 'system': 'http://unitsofmeasure.org'})
-            .ageOn(today)
-            .toString(),
-        'about 3 weeks',
-      );
-      expect(
-        est({'value': 10, 'code': 'd'}).ageOn(today).toString(),
-        'about 10 days',
-      );
-      expect(
-        est({'value': 5, 'unit': 'months'}).ageOn(today).toString(),
-        'about 5 months',
-      );
-      // A unit not known here is said as recorded, never as years.
-      expect(
-        est({'value': 6, 'unit': 'moons'}).ageOn(today).toString(),
-        'about 6 moons',
-      );
-      // Three weeks old: born this year, give or take five, never 2020
-      // (which three years, with the slack, would reach).
-      final baby = est({'value': 3, 'code': 'wk'});
+      expect(p.birthDateEstimated, isFalse);
+      expect(p.ageOn(today), isNull);
+    });
+
+    test('an estimate written on any day gives back the same age that day, '
+        'one more a year (or month) on', () {
+      for (
+        var d = DateTime(2026);
+        d.year < 2028;
+        d = d.add(
+          const Duration(days: 1),
+        )
+      ) {
+        for (final n in [1, 2, 17, 30, 99]) {
+          final b = estimatedBirthDate(n, AgeUnit.years, d);
+          final p = est(b.valueString!);
+          expect(p.ageOn(d).toString(), 'about $n years', reason: '$d $b');
+          final later = DateTime(d.year + 1, d.month, d.day);
+          if (later.month == d.month) {
+            expect(p.ageOn(later)!.count, n + 1, reason: '$d $b');
+          }
+        }
+        for (final n in [1, 4, 11, 23]) {
+          final b = estimatedBirthDate(n, AgeUnit.months, d);
+          expect(b.valueString, hasLength(7));
+          final p = est(b.valueString!);
+          expect(p.ageOn(d).toString(), 'about $n months', reason: '$d $b');
+        }
+      }
+    });
+
+    test('an estimated baby is found by the year, give or take five', () {
+      final baby = est('2026-10');
       expect(baby.match('2026', today), isNotNull);
       expect(baby.match('2020', today), isNull);
+      expect(baby.match('2021', today)!.estimated, isTrue);
     });
 
     test('a nickname listed first is not taken for the name', () {

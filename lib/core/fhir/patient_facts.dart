@@ -1,10 +1,48 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 
-/// bumblebee's estimated-age extension: an age, when the date of birth is
-/// not known.
-const estimatedAgeUrl =
-    'http://fhir-fli.dev/bumblebee/StructureDefinition/estimated-age';
+/// bumblebee's birth-date-estimated extension: true when Patient.birthDate
+/// is a guess from an estimated age. The guess is written no more precisely
+/// than it was made, a year for an age in years, a year and month for one
+/// in months, as the base Patient.birthDate comment asks ("At least an
+/// estimated year should be provided as a guess if the real DOB is
+/// unknown", R4 StructureDefinition-Patient.json, read 2026-12-15). Written
+/// that way, the age grows older by itself.
+const birthDateEstimatedUrl =
+    'http://fhir-fli.dev/bumblebee/StructureDefinition/birth-date-estimated';
+
+/// Whether [p]'s birth date is marked as a guess from an estimated age.
+bool isBirthDateEstimated(Patient p) =>
+    p.birthDate != null &&
+    (p.extension_ ?? <FhirExtension>[]).any(
+      (e) =>
+          e.url.valueString == birthDateEstimatedUrl &&
+          e.valueX is FhirBoolean &&
+          (e.valueX! as FhirBoolean).valueBoolean == true,
+    );
+
+/// The birth date to write for an age estimated as [count] [unit] on
+/// [today]: the year it implies for years, the year and month for months.
+/// Counted from the first day of that year or month, it gives back
+/// [count] on [today], and one more each year or month after.
+FhirDate estimatedBirthDate(int count, AgeUnit unit, DateTime today) {
+  if (unit == AgeUnit.years) {
+    return FhirDate.fromString('${today.year - count}'.padLeft(4, '0'));
+  }
+  final months = switch (unit) {
+    AgeUnit.months => count,
+    // The form asks in years or months only; a week or day count is
+    // taken to its month.
+    AgeUnit.weeks =>
+      (count * AgeUnit.weeks.inDays / AgeUnit.months.inDays).floor(),
+    AgeUnit.days => (count / AgeUnit.months.inDays).floor(),
+    AgeUnit.years => count * 12,
+  };
+  final total = today.year * 12 + today.month - 1 - months;
+  final y = '${total ~/ 12}'.padLeft(4, '0');
+  final m = '${total % 12 + 1}'.padLeft(2, '0');
+  return FhirDate.fromString('$y-$m');
+}
 
 /// bumblebee's deployment number (the record number said out loud).
 const mrnSystem = 'http://fhir-fli.dev/bumblebee/mrn';
@@ -25,47 +63,24 @@ enum AgeUnit {
 
   const AgeUnit(this.inDays);
 
-  /// Days in one of this unit, for matching a birth year.
+  /// Days in one of this unit.
   final double inDays;
-
-  /// The unit of an Age: its UCUM code (a, mo, wk, d), else its words;
-  /// null when it is neither.
-  static AgeUnit? of(Age a) {
-    final code = a.code?.valueString;
-    final word = a.unit?.valueString?.toLowerCase().trim();
-    return switch (code ?? word) {
-      'a' || 'yr' || 'year' || 'years' => AgeUnit.years,
-      'mo' || 'month' || 'months' => AgeUnit.months,
-      'wk' || 'week' || 'weeks' => AgeUnit.weeks,
-      'd' || 'day' || 'days' => AgeUnit.days,
-      _ => null,
-    };
-  }
 }
 
 /// An age as the Patients screen shows it: whole years from two years
 /// old, whole months below that (patients-v15 ageOf); an estimate in the
-/// unit it was recorded in.
+/// unit it was made in (a year-only estimate always in years).
 class AgeShown {
-  const AgeShown(
-    this.count,
-    this.unit, {
-    this.estimated = false,
-    this.unitWords,
-  });
+  const AgeShown(this.count, this.unit, {this.estimated = false});
 
   final int count;
-
-  /// Null for a unit not known here: [unitWords] says it as recorded.
-  final AgeUnit? unit;
-  final String? unitWords;
+  final AgeUnit unit;
 
   /// Recorded as an estimate: shown as "about".
   final bool estimated;
 
   @override
-  String toString() =>
-      '${estimated ? 'about ' : ''}$count ${unit?.name ?? unitWords}';
+  String toString() => '${estimated ? 'about ' : ''}$count ${unit.name}';
 }
 
 /// What the Patients screen shows of one patient, and what its search box
@@ -77,7 +92,7 @@ class PatientFacts {
     this.temporary = false,
     this.aka = const [],
     this.birthDate,
-    this.estimatedAge,
+    this.birthDateEstimated = false,
     this.sex,
     this.lives,
     this.phone,
@@ -100,12 +115,6 @@ class PatientFacts {
         current.where((n) => n.use == NameUse.official).firstOrNull ??
         current.where((n) => n.use != NameUse.nickname).firstOrNull ??
         p.mainName;
-    Age? estimate;
-    for (final e in p.extension_ ?? <FhirExtension>[]) {
-      if (e.url.valueString == estimatedAgeUrl && e.valueX is Age) {
-        estimate = e.valueX! as Age;
-      }
-    }
     final number =
         p.identifier
             ?.where((i) => i.system?.valueString == mrnSystem)
@@ -122,7 +131,7 @@ class PatientFacts {
           if (n.use == NameUse.nickname) ?_nameText(n),
       ],
       birthDate: p.birthDate,
-      estimatedAge: estimate,
+      birthDateEstimated: isBirthDateEstimated(p),
       sex: p.gender?.valueString,
       lives: p.address
           ?.map(_addressText)
@@ -162,8 +171,9 @@ class PatientFacts {
   final List<String> aka;
   final FhirDate? birthDate;
 
-  /// The estimated age, when there is no date of birth.
-  final Age? estimatedAge;
+  /// [birthDate] is a guess from an estimated age: shown as "about" and an
+  /// age, never as a date of birth.
+  final bool birthDateEstimated;
 
   /// The administrative gender code.
   final String? sex;
@@ -185,9 +195,12 @@ class PatientFacts {
     return b?.valueString?.length == 10 ? b!.valueDateTime : null;
   }
 
-  /// The age on [today]: from a whole date of birth, else the estimate as
-  /// recorded; null when neither is known.
+  /// The age on [today]: from a whole date of birth, or from an estimated
+  /// one counted from its first day; null when neither is known (a
+  /// partial date nobody marked as an estimate leaves the age a year
+  /// uncertain, so none is shown).
   AgeShown? ageOn(DateTime today) {
+    if (birthDateEstimated) return _estimatedAgeOn(today);
     final b = wholeBirthDate;
     if (b != null) {
       final had =
@@ -202,25 +215,28 @@ class PatientFacts {
           (today.day < b.day ? 1 : 0);
       return AgeShown(months, AgeUnit.months);
     }
-    final e = estimatedAge;
-    final n = e?.value?.valueNum;
-    if (e == null || n == null) return null;
-    // A unit not known here is shown as recorded, never as years.
-    return AgeShown(
-      n.round(),
-      AgeUnit.of(e),
-      estimated: true,
-      unitWords: e.unit?.valueString ?? e.code?.valueString,
-    );
+    return null;
   }
 
-  /// Age in years, as a fraction, for matching a birth year.
-  /// Only for a patient with no date of birth: the estimate.
-  double? _yearsOn(DateTime today) {
-    final a = ageOn(today);
-    final unit = a?.unit;
-    if (a == null || unit == null) return null;
-    return a.count * unit.inDays / AgeUnit.years.inDays;
+  /// An estimated birth date's age on [today], counted from the first day
+  /// of the year (or month) written: the same count the estimate was made
+  /// with, on the day it was made. Never below zero.
+  AgeShown? _estimatedAgeOn(DateTime today) {
+    final b = birthDate;
+    final year = b?.year;
+    if (b == null || year == null) return null;
+    final month = b.month;
+    if (month == null) {
+      final years = today.year - year;
+      return AgeShown(years < 0 ? 0 : years, AgeUnit.years, estimated: true);
+    }
+    final day = b.day ?? 1;
+    var months = (today.year - year) * 12 + today.month - month;
+    if (today.day < day) months -= 1;
+    if (months < 0) months = 0;
+    return months >= 24
+        ? AgeShown(months ~/ 12, AgeUnit.years, estimated: true)
+        : AgeShown(months, AgeUnit.months, estimated: true);
   }
 
   /// Whether every word of [query] matches something about this patient
@@ -248,12 +264,10 @@ class PatientFacts {
     // did not find 3712 4410.
     if (RegExp(r'^\d{4}$').hasMatch(w)) {
       final year = int.parse(w);
-      final b = birthDate?.valueDateTime;
-      if (b != null && b.year == year) return false;
-      if (b == null) {
-        final yrs = _yearsOn(today);
-        if (yrs != null &&
-            (today.year - yrs - year).abs() <= estimateSlackYears) {
+      final born = birthDate?.year;
+      if (born != null) {
+        if (!birthDateEstimated && born == year) return false;
+        if (birthDateEstimated && (born - year).abs() <= estimateSlackYears) {
           return true;
         }
       }

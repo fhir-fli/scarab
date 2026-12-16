@@ -81,13 +81,8 @@
     },
     "extension": [
      {
-      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/estimated-age",
-      "valueAge": {
-       "value": 62,
-       "unit": "years",
-       "system": "http://unitsofmeasure.org",
-       "code": "a"
-      }
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/birth-date-estimated",
+      "valueBoolean": true
      },
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -113,6 +108,7 @@
      }
     ],
     "gender": "female",
+    "birthDate": "1964",
     "address": [
      {
       "text": "Carrefour"
@@ -387,13 +383,8 @@
     },
     "extension": [
      {
-      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/estimated-age",
-      "valueAge": {
-       "value": 30,
-       "unit": "years",
-       "system": "http://unitsofmeasure.org",
-       "code": "a"
-      }
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/birth-date-estimated",
+      "valueBoolean": true
      },
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -417,7 +408,8 @@
       ]
      }
     ],
-    "gender": "male"
+    "gender": "male",
+    "birthDate": "1996"
    }
   },
   {
@@ -555,13 +547,8 @@
     },
     "extension": [
      {
-      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/estimated-age",
-      "valueAge": {
-       "value": 25,
-       "unit": "years",
-       "system": "http://unitsofmeasure.org",
-       "code": "a"
-      }
+      "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/birth-date-estimated",
+      "valueBoolean": true
      },
      {
       "url": "http://fhir-fli.dev/bumblebee/StructureDefinition/deployment-tag",
@@ -587,6 +574,7 @@
      }
     ],
     "gender": "female",
+    "birthDate": "2001",
     "address": [
      {
       "text": "Cité Soleil"

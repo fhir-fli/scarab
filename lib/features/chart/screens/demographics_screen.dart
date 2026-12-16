@@ -4,13 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
-
-const _estimatedAge =
-    'http://fhir-fli.dev/bumblebee/StructureDefinition/estimated-age';
 
 /// The Demographics & social needs page (the-tinkering visit-v42): who
 /// the patient is and how to reach them, then the five core domains of the
@@ -211,8 +209,15 @@ class _Demographics extends StatelessWidget {
       ], ' ');
 
   /// The date of birth as precise as it was written; with a whole date,
-  /// the age it gives. No date: the estimated age, if one was recorded.
+  /// the age it gives. A date guessed from an estimated age: "about" and
+  /// the age, never the date.
   static String? _born(AppLocalizations l, Patient p) {
+    if (isBirthDateEstimated(p)) {
+      final a = PatientFacts.of(p).ageOn(DateTime.now());
+      return a == null
+          ? null
+          : l.demAgeEstimated(l.ptAge(a.count, a.unit.name));
+    }
     final born = p.birthDate;
     final time = born?.valueDateTime;
     if (time != null) {
@@ -222,11 +227,6 @@ class _Demographics extends StatelessWidget {
         7 => DateFormat.yMMMM(f).format(time),
         _ => DateFormat.y(f).format(time),
       };
-    }
-    for (final e in p.extension_ ?? <FhirExtension>[]) {
-      if (e.url.valueString == _estimatedAge && e.valueX is Age) {
-        return l.demAgeEstimated(ageText(l, e.valueX! as Age));
-      }
     }
     return null;
   }
