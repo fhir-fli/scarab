@@ -556,11 +556,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Out of sight since the last [lockInBackground], not yet back.
   var _hidden = false;
 
-  /// A recovery code is being made, so is about to be on screen.
-  var _issuingCode = false;
+  /// How many recovery codes are being made, each about to be on screen.
+  /// A count, not a flag: two asked for at once (a double tap), the first
+  /// to fail would clear a flag while the second was still being made
+  /// (review of #29).
+  var _codesBeingMade = 0;
 
   bool get _codePending =>
-      _issuingCode ||
+      _codesBeingMade > 0 ||
       switch (state) {
         SessionUnlocked(:final recoveryCode) => recoveryCode != null,
         SessionRecovering(:final recoveryCode) => recoveryCode != null,
@@ -804,11 +807,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final step = _stepStarted();
     try {
       final current = _requireAddsPeople();
-      _issuingCode = true;
+      _codesBeingMade++;
       try {
         await _replaceRecoveryCode(current);
       } finally {
-        _issuingCode = false;
+        _codesBeingMade--;
         // A limit that came due while the code was being made found it
         // pending and set no timer (checkLimits): set it again, or a code
         // that failed to be made (the screen-lock prompt cancelled) left
@@ -908,11 +911,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
 
     final store = await _open(storeKey);
-    _issuingCode = true;
+    _codesBeingMade++;
     try {
       await _openRecovery(store, storeKey);
     } finally {
-      _issuingCode = false;
+      _codesBeingMade--;
     }
   }
 

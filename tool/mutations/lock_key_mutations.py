@@ -101,9 +101,9 @@ MUTATIONS = [
      '  Future<void> disableBiometric() async {\n    final step = _stepStarted();',
      '  Future<void> disableBiometric() async {\n    final step = Completer<void>();'),
     ('no timer after a code is made', SESSION,
-     """        _issuingCode = false;
+     """        _codesBeingMade--;
         // A limit that came due""",
-     """        _issuingCode = false;
+     """        _codesBeingMade--;
         return;
         // A limit that came due"""),
     ('a person added in two turns', SESSION,
@@ -131,6 +131,27 @@ MUTATIONS = [
     ('the account file has two writers', REGISTRY,
      """    final run = _last.then((_) => work());""",
      """    final run = work();"""),
+    ('codes being made kept as a flag', SESSION,
+     """        _codesBeingMade--;
+        // A limit that came due""",
+     """        _codesBeingMade = 0;
+        // A limit that came due"""),
+    ('a step that fails never ends', SESSION,
+     """        _schedule();
+      }
+    } finally {
+      _stepEnded(step);
+    }
+  }
+
+  Future<void> _replaceRecoveryCode""",
+     """        _schedule();
+      }
+      _stepEnded(step);
+    } finally {}
+  }
+
+  Future<void> _replaceRecoveryCode"""),
 ]
 
 

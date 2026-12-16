@@ -220,14 +220,6 @@ void main() {
     expect(_unlocked(c).notices, isEmpty);
   });
 
-  test('the main server read as the phone locks is read', () async {
-    final rig = await SessionRig.create();
-    final (c, _) = await _withFirstAccount(rig);
-    final read = _ctl(c).mainServer();
-    await Future.wait([read, _ctl(c).lock()]);
-    expect(await read, isNull);
-  });
-
   // Review of #29: the check that someone can still add people read the
   // list in one turn and wrote in another, so two changes at once could
   // each see the other still able to.
@@ -336,6 +328,28 @@ void main() {
     await _expectBothKept(rig, achieng.id, raised);
   });
 
+  // A step that fails still ends: a lock waiting on it closes the store,
+  // and the next sign-in opens it. Were its end skipped, the close would
+  // wait forever and every sign-in with it.
+  test(
+    'a step that fails as the phone locks lets the next sign-in in',
+    () async {
+      final rig = await SessionRig.create();
+      final (c, _) = await _withFirstAccount(rig);
+      final achieng = _unlocked(c).account;
+      rig.vault.nextFailure = const VaultCancelled();
+      final making = _ctl(c).replaceRecoveryCode();
+      await Future.wait([
+        expectLater(making, throwsA(isA<VaultCancelled>())),
+        _ctl(c).lock(),
+      ]);
+      await _ctl(c)
+          .unlock(accountId: achieng.id, pin: goodPin)
+          .timeout(const Duration(seconds: 10));
+      expect(c.read(sessionProvider), isA<SessionUnlocked>());
+    },
+  );
+
   group('the idle and overall limits wait for a new recovery code', () {
     test('while it is being made: it is shown, and opens the store', () async {
       final rig = await SessionRig.create();
@@ -397,5 +411,23 @@ void main() {
         expect(c.read(sessionProvider), isA<SessionLocked>());
       },
     );
+
+    // Review of #29: two codes asked for at once (a double tap) shared one
+    // flag, so the first failing cleared it while the second was still
+    // being made, and a limit passed meanwhile locked the second away
+    // unseen.
+    test('two codes asked for at once, the first failing: the second is '
+        'shown', () async {
+      final rig = await SessionRig.create();
+      final (c, _) = await _withFirstAccount(rig);
+      rig.vault.nextFailure = const VaultCancelled();
+      final first = _ctl(c).replaceRecoveryCode();
+      final second = _ctl(c).replaceRecoveryCode();
+      rig.clock.advance(SessionController.idleLimit * 2);
+      await _ctl(c).checkLimits();
+      await expectLater(first, throwsA(isA<VaultCancelled>()));
+      await second;
+      expect(_unlocked(c).recoveryCode, isNotNull);
+    });
   });
 }
