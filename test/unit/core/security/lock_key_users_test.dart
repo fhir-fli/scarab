@@ -40,6 +40,35 @@ Future<List<RecoveryNoticeKind>> _logged(ProviderContainer c) async => [
     RecoveryAudit.notice(e).kind,
 ];
 
+/// Raises [id]'s wrong-PIN count, one change at a time, until [adding]
+/// ends; returns how many times. The changes go through the session's own
+/// registry, whose turns they share: the rig's makes a new registry each
+/// time, with turns of its own.
+Future<int> _raiseFailuresUntil(
+  ProviderContainer c,
+  String id,
+  Future<Object?> adding,
+) async {
+  var done = false;
+  final finished = adding.whenComplete(() => done = true);
+  var raised = 0;
+  while (!done) {
+    await c
+        .read(accountRegistryProvider)
+        .update(id, (a) => a.copyWith(failures: a.failures + 1));
+    raised++;
+  }
+  await finished;
+  return raised;
+}
+
+Future<void> _expectBothKept(SessionRig rig, String id, int raised) async {
+  final accounts = await rig.registry.read();
+  expect(accounts.map((a) => a.name), contains('Okello'));
+  expect(raised, greaterThan(0));
+  expect(accounts.firstWhere((a) => a.id == id).failures, raised);
+}
+
 void main() {
   test('a PIN chosen as the phone locks opens the store', () async {
     final rig = await SessionRig.create();
@@ -271,6 +300,40 @@ void main() {
         hasLength(2),
       );
     });
+  });
+
+  // Each add writes the account file in one turn: read in one turn and
+  // written in another, a change made between the two was lost. Here the
+  // wrong-PIN count is raised over and over while the person is added;
+  // every raise must be kept.
+  test('a person added while the account file changes: both kept', () async {
+    final rig = await SessionRig.create();
+    final (c, _) = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    final raised = await _raiseFailuresUntil(
+      c,
+      achieng.id,
+      _ctl(c).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+    );
+    await _expectBothKept(rig, achieng.id, raised);
+  });
+
+  test('a person added in recovery while the account file changes: both '
+      'kept', () async {
+    final rig = await SessionRig.create();
+    final (c, code) = await _withFirstAccount(rig);
+    final achieng = _unlocked(c).account;
+    await _ctl(c).lock();
+    await _ctl(c).recover(code);
+    await _ctl(c).recoveryCodeRecorded();
+    final raised = await _raiseFailuresUntil(
+      c,
+      achieng.id,
+      _ctl(
+        c,
+      ).recoveryAddAccount(name: 'Okello', pin: otherPin, work: clinicianWork),
+    );
+    await _expectBothKept(rig, achieng.id, raised);
   });
 
   group('the idle and overall limits wait for a new recovery code', () {

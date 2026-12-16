@@ -771,29 +771,26 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   /// The recovery notices have been read by the person signed in.
+  /// Not a step ([_steps]): it uses neither the store key nor the store,
+  /// only the account file, whose changes go one at a time.
   Future<void> acknowledgeNotices() async {
-    final step = _stepStarted();
-    try {
-      final current = _requireUnlocked();
-      if (current.notices.isEmpty) return;
-      final account = await _registry.update(
-        current.account.id,
-        (a) => a.copyWith(
-          acknowledged: [
-            ...a.acknowledged,
-            for (final n in current.notices) n.id!.valueString!,
-          ],
-        ),
-      );
-      if (!_stillOpen(current)) return;
-      state = (state as SessionUnlocked).copyWith(
-        account: account,
-        notices: const [],
-      );
-      touch();
-    } finally {
-      _stepEnded(step);
-    }
+    final current = _requireUnlocked();
+    if (current.notices.isEmpty) return;
+    final account = await _registry.update(
+      current.account.id,
+      (a) => a.copyWith(
+        acknowledged: [
+          ...a.acknowledged,
+          for (final n in current.notices) n.id!.valueString!,
+        ],
+      ),
+    );
+    if (!_stillOpen(current)) return;
+    state = (state as SessionUnlocked).copyWith(
+      account: account,
+      notices: const [],
+    );
+    touch();
   }
 
   /// Issues a new recovery code in place of the old one, which stops
@@ -1274,15 +1271,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   /// The main server this phone has joined, or null.
-  /// A step ([_steps]): the store stays open until it has read.
-  Future<String?> mainServer() async {
-    final step = _stepStarted();
-    try {
-      return await _requireUnlocked()._device.mainServer();
-    } finally {
-      _stepEnded(step);
-    }
-  }
+  /// Not a step ([_steps]): it is one read, sent before the lock can close
+  /// the store, and the store finishes a read sent before its close
+  /// (fhir_store_test "a read sent just before the close finishes").
+  Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
 
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
   /// else on the device at their next sign-in; the one who made it needs
