@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
@@ -177,6 +178,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// leaves the session locked with the number of tries left; the tenth
   /// stops it.
   Future<void> unlock({required String accountId, required String pin}) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
@@ -352,6 +354,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Signs in [accountId] with the phone's fingerprint or face.
   Future<void> unlockWithBiometric({required String accountId}) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     var account = current.accounts.firstWhere((a) => a.id == accountId);
@@ -580,20 +583,56 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   };
 
   /// Ends the session, or a recovery session: closes the store and forgets
-  /// its key. [ended] says why, when [message] does not.
-  Future<void> lock({SessionMessage? message, SessionEnd? ended}) {
+  /// its key. [ended] says why, when [message] does not. Returns once the
+  /// store is closed; the session is locked before then ([_lock]).
+  Future<void> lock({SessionMessage? message, SessionEnd? ended}) async {
     // Hidden and paused arrive back to back, and the timer may fire
     // between: a lock already under way is the one lock, so the session
     // ends once and its store is closed once.
-    return _lockUnderWay ??= _lock(
+    final first = _lockUnderWay == null;
+    final locked = await (_lockUnderWay ??= _lock(
       message: message,
       ended: ended,
-    ).whenComplete(() => _lockUnderWay = null);
+    ).whenComplete(() => _lockUnderWay = null));
+    // What failed is reported once, by the lock that started it, after the
+    // store has closed: not by a lock that joined it (hidden and paused),
+    // nor by any later lock made while locked (each trip to the background
+    // from the sign-in screen). Reviews of #27: both threw the error again,
+    // and a close that failed after a failed read went unreported. An
+    // account list that could not be read is reported before the close it
+    // makes fail (the Logout needs the phone's id, kept in that list).
+    if (!first || !locked.closing) {
+      await _closed();
+      return;
+    }
+    Object? closeFailure;
+    StackTrace? closeTrace;
+    try {
+      await _closing;
+    } on Object catch (e, t) {
+      closeFailure = e;
+      closeTrace = t;
+    }
+    if (locked.readFailure case final failure?) {
+      Error.throwWithStackTrace(failure, locked.readTrace!);
+    }
+    if (closeFailure != null) {
+      Error.throwWithStackTrace(closeFailure, closeTrace!);
+    }
   }
 
-  Future<void>? _lockUnderWay;
+  /// The lock under way: whether it started a close of the store, and why
+  /// the account list could not be read, when it could not.
+  Future<_Locked>? _lockUnderWay;
 
-  Future<void> _lock({SessionMessage? message, SessionEnd? ended}) async {
+  /// Locks the session at once, then closes its store in [_closing]
+  /// ([_close]: the Logout, then a join of the main server under way, which
+  /// may take until its deadline, then the store closed).
+  /// [_lockUnderWay] ends with the locking, so a lock of a later session is
+  /// never the old one; that session opens only once [_closing] is done
+  /// ([_closed]). Review of #27: a lock that waited on the join inside
+  /// [_lockUnderWay] made every later lock a no-op until the join ended.
+  Future<_Locked> _lock({SessionMessage? message, SessionEnd? ended}) async {
     final DeviceStore store;
     final Uint8List storeKey;
     switch (state) {
@@ -602,36 +641,98 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         store = s;
         storeKey = k;
       default:
-        return;
+        return const (closing: false, readFailure: null, readTrace: null);
     }
     _timer?.cancel();
     _lastActivity = null;
     final current = state;
+    final at = _now();
     if (current is SessionUnlocked) {
       // The page on screen is closed, and from here nothing more is
-      // logged: the Logout is the session's last entry.
+      // logged.
       _closePage(current);
       _locking = true;
-      await _logWrites;
-      await store.create(
-        SignInAudit.signOut(
-          at: _now(),
-          person: AuditPerson.of(current.account),
-          deviceId: await _registry.deviceId(),
-          ended: switch (message) {
-            LockedIdle() => SessionEnd.idle,
-            SignedOutAfter() => SessionEnd.overall,
-            _ => ended ?? SessionEnd.signedOut,
-          },
-        ),
-      );
-      await _registry.writeOpenSession(null);
     }
     storeKey.fillRange(0, storeKey.length, 0);
-    state = SessionLocked(await _registry.read(), message: message);
+    // The session locks whether or not the account list can be read: one
+    // that cannot left the session unlocked, its key zeroed, its records
+    // still served and nothing logged (review of #27). The sign-in screen
+    // then lists no one; starting the app again reads the list again. The
+    // Logout cannot be written then (it needs the phone's id, in that
+    // list): the open-session mark stays, and the next sign-in logs the
+    // session's end as not recorded ([_writePending]).
+    var accounts = const <DeviceAccount>[];
+    Object? readFailure;
+    StackTrace? readTrace;
+    try {
+      accounts = await _registry.read();
+    } on Object catch (e, t) {
+      readFailure = e;
+      readTrace = t;
+    }
+    state = SessionLocked(accounts, message: message);
     _locking = false;
-    await store.close();
+    _closing = _close(
+      store,
+      current is SessionUnlocked
+          ? (deviceId) => SignInAudit.signOut(
+              at: at,
+              person: AuditPerson.of(current.account),
+              deviceId: deviceId,
+              ended: switch (message) {
+                LockedIdle() => SessionEnd.idle,
+                SignedOutAfter() => SessionEnd.overall,
+                _ => ended ?? SessionEnd.signedOut,
+              },
+            )
+          : null,
+    );
+    return (closing: true, readFailure: readFailure, readTrace: readTrace);
   }
+
+  /// Writes what the session was still writing, then its Logout, with the
+  /// time it locked, and clears the open-session mark; only then waits for
+  /// a join under way to keep its main server and log itself, and closes
+  /// the store. The wait for the join comes before the close even when the
+  /// Logout fails: closing under the join left the phone registered at the
+  /// main server with no main server kept and nothing logged (review of
+  /// #27). The Logout does not wait for the join (up to its deadline,
+  /// joinMainServer): the app may be stopped in the background meanwhile,
+  /// and the session's end would then be logged only at the next sign-in,
+  /// as not recorded (review of #27). Each entry keeps its own time
+  /// (AuditEvent.recorded), so a join that ends after the lock is logged
+  /// after the Logout: what happened.
+  Future<void> _close(
+    DeviceStore store,
+    AuditEvent Function(String deviceId)? logout,
+  ) async {
+    try {
+      await _logWrites;
+      if (logout != null) {
+        await store.create(logout(await _registry.deviceId()));
+        await _registry.writeOpenSession(null);
+      }
+    } finally {
+      await _joinUnderWay;
+      await store.close();
+    }
+  }
+
+  /// The closing of the last session's store, from [_lock].
+  Future<void> _closing = Future.value();
+
+  /// Waits until the last session's store is closed, whether or not that
+  /// went well: a session opens only after it, so this file never opens the
+  /// store while its last session still has it open, and the account file
+  /// is not written by both. The database's own close finishes a little
+  /// after (drift 2.35.4: the close returns once its isolate takes the
+  /// request, remote/client_impl.dart; the isolate closes SQLite after,
+  /// remote/server_impl.dart shutdown). Two connections to one file are
+  /// safe with one copy of SQLite in the app (sqlite.org/howtocorrupt.html
+  /// 2.2-2.3: sqlite3mc is the only one here); the WAL-reset race it names
+  /// (8.1) is in SQLite 3.7.0 through 3.51.2, and sqlite3 3.9.1 ships
+  /// 3.54.0 (its CHANGELOG, 3.7.1).
+  Future<void> _closed() => _closing.then<void>((_) {}, onError: (Object _) {});
 
   Future<DeviceStore> _open(List<int> storeKey) =>
       _opener.open(_passphrase(storeKey));
@@ -721,6 +822,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// 800-63B-4 §4.2.1.1: after use, the code is invalidated and a new one
   /// issued). Wrong codes are counted like wrong PINs.
   Future<void> recover(String input) async {
+    await _closed();
     final current = state;
     if (current is! SessionLocked) return;
     final code = RecoveryCode.normalize(input);
@@ -991,6 +1093,69 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     );
     await _recordChange(current, account, AccountChange.occupationChanged);
   }
+
+  /// Joins this phone to the main server [invitation] names (SCREEN-JOIN):
+  /// registers it there with the one-time code and keeps where. Only
+  /// someone who can add people can: joining gives the phone the main
+  /// server's records, which is setting the phone up (SCREEN-JOIN section 2).
+  /// Logged whether or not the main server takes the phone; rethrows what
+  /// the join throws. Each request is called off after
+  /// [joinDeadlineProvider] (DeviceStore.joinMainServer).
+  ///
+  /// A lock while it runs (the app sent to the background) does not cut it
+  /// off: the main server may already have taken the phone, so the store
+  /// stays open until the join has kept the main server and logged the try
+  /// ([_close] waits for [_joinUnderWay] before closing it). Review of #27:
+  /// closing it under the join left the phone registered there with no
+  /// main server kept and nothing logged. One join at a time: a second
+  /// while one runs is refused, so the wait covers every join.
+  Future<void> joinMainServer(DeviceInvitation invitation) async {
+    final current = _requireAddsPeople();
+    if (_joinUnderWay != null) {
+      throw StateError('A join of the main server is already under way');
+    }
+    final run = _join(current, invitation);
+    final settled = run.then<void>((_) {}, onError: (Object _) {});
+    _joinUnderWay = settled;
+    try {
+      await run;
+    } finally {
+      if (identical(_joinUnderWay, settled)) _joinUnderWay = null;
+    }
+  }
+
+  /// A join of the main server not yet finished, logged and kept.
+  Future<void>? _joinUnderWay;
+
+  Future<void> _join(
+    SessionUnlocked current,
+    DeviceInvitation invitation,
+  ) async {
+    Object? failure;
+    try {
+      await current._device.joinMainServer(
+        invitation,
+        deadline: ref.read(joinDeadlineProvider),
+      );
+    } catch (e) {
+      failure = e;
+      rethrow;
+    } finally {
+      await current._device.create(
+        SignInAudit.joinedMainServer(
+          at: _now(),
+          by: AuditPerson.of(current.account),
+          deviceId: await _registry.deviceId(),
+          mainServer: invitation.mainServer,
+          failure: failure?.toString(),
+        ),
+      );
+      touch();
+    }
+  }
+
+  /// The main server this phone has joined, or null.
+  Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
 
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
   /// else on the device at their next sign-in; the one who made it needs
@@ -1445,6 +1610,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return [
       for (final e in events.cast<AuditEvent>())
         if (!seen.contains(e.id!.valueString) &&
+            !SignInAudit.isJoin(e) &&
             RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownPin &&
             RecoveryAudit.notice(e).kind != RecoveryNoticeKind.ownSetting)
           e,
@@ -1724,6 +1890,12 @@ final kdfParamsProvider = Provider<KdfParams>(
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// How long each request of a join of the main server may take before it
+/// is called off (SessionController.joinMainServer). Shorter in tests.
+final joinDeadlineProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 30),
+);
+
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
@@ -1760,3 +1932,7 @@ enum BiometricOffer {
   /// The phone has no strong fingerprint or face sensor.
   noSensor,
 }
+
+/// What [SessionController._lock] did: whether it started a close of the
+/// store, and why the account list could not be read, when it could not.
+typedef _Locked = ({bool closing, Object? readFailure, StackTrace? readTrace});

@@ -41,6 +41,14 @@ import 'package:scarab/core/security/roles.dart';
 ///   role is an access-control change and is logged (ACCESS-ROLES "Roles",
 ///   PASS AC ACG-3).
 ///
+/// - joining this phone to a main server (SCREEN-JOIN): the same type,
+///   subtype 110128 "Network Configuration" ("Network configuration has
+///   been changed", `CodeSystem-dicom-dcim.json` in hl7.fhir.r4.examples
+///   4.0.1, read 2026-12-14): it changes where the phone's records and log
+///   go. Outcome 0 when the main server took the phone, 4 when it did not,
+///   so a join to a server answering with another certificate is on record.
+///   No one else on the phone is told: no notice for it was designed.
+///
 /// The person who acted carries their roles and occupation in
 /// `agent.role`, "The security role that the user was acting under" (R4B
 /// AuditEvent.agent.role, `profiles-resources.json`), as IHE BALP's example
@@ -178,6 +186,44 @@ abstract final class SignInAudit {
       ),
     ],
   );
+
+  /// [by] joined, or tried to join, the phone [deviceId] to the main server
+  /// at [mainServer]; [failure] is why it did not, when it did not.
+  static AuditEvent joinedMainServer({
+    required DateTime at,
+    required AuditPerson by,
+    required String deviceId,
+    required String mainServer,
+    String? failure,
+  }) => AuditEvent(
+    type: _dcm('110113', 'Security Alert'),
+    subtype: [_dcm(joinSubtype, 'Network Configuration')],
+    action: AuditEventAction.e,
+    recorded: FhirInstant.fromDateTime(at.toUtc()),
+    outcome: failure == null
+        ? AuditEventOutcome.value0
+        : AuditEventOutcome.value4,
+    outcomeDesc: failure == null ? null : FhirString(failure),
+    agent: [user(by)],
+    source: sourceOf(deviceId),
+    entity: [
+      AuditEventEntity(
+        name: FhirString(mainServer),
+        description: FhirString('The main server'),
+      ),
+    ],
+  );
+
+  /// The subtype of [joinedMainServer].
+  static const joinSubtype = '110128';
+
+  /// Whether [event] is a [joinedMainServer] entry.
+  static bool isJoin(AuditEvent event) =>
+      event.subtype?.any(
+        (c) =>
+            c.system?.valueString == dcm && c.code?.valueString == joinSubtype,
+      ) ??
+      false;
 
   /// `entity.detail.type` naming what changed: [AccountChange.name].
   static const changeDetailType = 'scarab-account-change';

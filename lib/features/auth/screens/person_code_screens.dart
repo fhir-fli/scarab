@@ -65,29 +65,40 @@ class PersonCodeScreen extends StatelessWidget {
   }
 }
 
-/// What reads a code with the camera: calls its argument with each code
-/// seen. The phone's camera in the app; a stand-in in tests, which have
-/// none.
-typedef CodeScannerBuilder = Widget Function(void Function(String) onCode);
+/// What reads a code with the camera: calls [onCode] with each code seen,
+/// and [onRefused], when given, if the person refused the camera. The
+/// phone's camera in the app; a stand-in in tests, which have none.
+typedef CodeScannerBuilder = Widget Function(
+  void Function(String) onCode, {
+  VoidCallback? onRefused,
+});
 
 final codeScannerProvider = Provider<CodeScannerBuilder>(
   (ref) =>
-      (onCode) => MobileScanner(
+      (onCode, {onRefused}) => MobileScanner(
         onDetect: (capture) {
           for (final b in capture.barcodes) {
             final v = b.rawValue;
             if (v != null) onCode(v);
           }
         },
-        errorBuilder: (context, error) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              context.l10n.personCodeCameraFailed(error.errorCode.name),
-              textAlign: TextAlign.center,
+        errorBuilder: (context, error) {
+          if (onRefused != null &&
+              error.errorCode == MobileScannerErrorCode.permissionDenied) {
+            // Said by the screen, not here: told after this frame.
+            WidgetsBinding.instance.addPostFrameCallback((_) => onRefused());
+            return const SizedBox.shrink();
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                context.l10n.personCodeCameraFailed(error.errorCode.name),
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
 );
 
