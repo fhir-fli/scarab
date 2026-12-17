@@ -134,6 +134,20 @@ MUTATIONS = [
     # _closed), and a lock made while locked that joined the old lock would
     # report nothing (lock: `first`). Not rerun since 5301acb, where no test
     # failed under it.
+    # Review of #33: the screen lock itself must not wait for the join
+    # (the store closes and the Logout is written at once; only the
+    # locked screen comes late).
+    ('the screen lock waits for the join', SESSION,
+     """      readTrace = t;
+    }
+    state = SessionLocked(accounts, message: message);""",
+     """      readTrace = t;
+    }
+    final lockedLater = SessionLocked(accounts, message: message);
+    unawaited(() async {
+      await _joinUnderWay;
+      state = lockedLater;
+    }());"""),
     ('the Logout waits for the join', SESSION,
      """      await _logWrites;
       if (logout != null) {""",

@@ -1,0 +1,28 @@
+baseline passes	(no mutation)
+caught	the lock wipes the key at once
+caught	a step is not counted
+caught	the close does not wait for the steps
+caught	a change logged after a lock sets the state
+caught	a code made after a lock sets the state
+caught	fingerprint off logged for the session now, not the one that added
+caught	fingerprint off in recovery logged for the session now
+caught	the limits lock while a code is pending
+caught	the sign-in list is not read again after the steps
+caught	replaceRecoveryCode not counted as a step
+caught	recoverySetPin not counted as a step
+caught	recoveryAddAccount not counted as a step
+caught	addAccount not counted as a step
+caught	resetPin not counted as a step
+caught	changeOwnPin not counted as a step
+caught	setRoles not counted as a step
+caught	setOccupation not counted as a step
+caught	enableBiometric not counted as a step
+caught	disableBiometric not counted as a step
+caught	no timer after a code is made
+caught	a person added in two turns
+caught	a person added in recovery in two turns
+caught	the registry adds in two turns
+caught	the last who adds people checked outside the write
+caught	the account file has two writers
+caught	codes being made kept as a flag
+caught	a step that fails never ends

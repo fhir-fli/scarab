@@ -407,8 +407,7 @@ void main() {
         await _ctl(c).checkLimits();
         expect(c.read(sessionProvider), isA<SessionUnlocked>());
         await expectLater(making, throwsA(isA<VaultCancelled>()));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        expect(c.read(sessionProvider), isA<SessionLocked>());
+        await eventually(() => c.read(sessionProvider) is SessionLocked);
       },
     );
 
