@@ -1509,7 +1509,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     String? recoveryCode,
     SignInMethod method = SignInMethod.pin,
   }) async {
-    await _writePending(store, savedBy: account.personId);
+    await _writePending(store);
     final now = _now();
     await store.create(
       SignInAudit.signIn(
@@ -1547,11 +1547,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Writes the sign-in events that waited in the account list, and the end
   /// of a session the app never closed, then empties the list.
-  ///
-  /// [savedBy] is the person signing in; null for the recovery code, when
-  /// each person's own record is saved as theirs.
-  Future<void> _writePending(DeviceStore store, {String? savedBy}) async {
-    await _stampPersonIds(store, savedBy);
+  Future<void> _writePending(DeviceStore store) async {
     final accounts = {for (final a in await _registry.read()) a.id: a};
     final open = await _registry.readOpenSession();
     if (open != null) {
@@ -1645,27 +1641,6 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         name: [HumanName(text: FhirString(name))],
       ),
     ) as Practitioner;
-  }
-
-  /// Gives each person's Practitioner record their person id when it has
-  /// none: people added before person ids existed (AccountRegistry gives
-  /// their account one when it is first read).
-  Future<void> _stampPersonIds(DeviceStore store, String? savedBy) async {
-    for (final a in await _registry.read()) {
-      final p = await store.read(
-        resourceType: 'Practitioner',
-        id: a.practitionerId,
-      );
-      if (p is! Practitioner || PersonId.find(p.identifier) != null) continue;
-      await store.savedBy(
-        savedBy ?? a.personId,
-        () => store.update(
-          p.copyWith(
-            identifier: [...?p.identifier, PersonId.identifier(a.personId)],
-          ),
-        ),
-      );
-    }
   }
 
   Future<DeviceAccount> _newAccount(

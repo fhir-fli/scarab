@@ -288,7 +288,7 @@ void main() {
       );
     });
 
-    test('a device set up before codes existed says it has none', () async {
+    test('a device with no recovery code record says it has none', () async {
       final rig = await SessionRig.create();
       final (c, code) = await _setUp(rig);
       await rig.registry.writeRecovery(null);

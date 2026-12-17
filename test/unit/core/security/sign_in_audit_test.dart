@@ -327,27 +327,6 @@ void main() {
         expect(_state(c), isA<SessionUnlocked>());
       },
     );
-
-    test(
-      'a device made before this ability existed: its first account can add '
-      'people',
-      () async {
-        final rig = await SessionRig.create();
-        final c = await _withFirstAccount(rig);
-        await _ctl(c)
-            .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-        await _ctl(c).lock();
-        final json = jsonDecode(
-          rig.accountsFile.readAsStringSync(),
-        ) as Map<String, dynamic>;
-        for (final a in json['accounts'] as List<dynamic>) {
-          (a as Map<String, dynamic>).remove('addsPeople');
-        }
-        rig.accountsFile.writeAsStringSync(jsonEncode(json));
-        final accounts = await rig.registry.read();
-        expect([for (final a in accounts) a.addsPeople], [true, false]);
-      },
-    );
   });
 
   group('roles and occupation (ACCESS-ROLES "Roles"; people-v1)', () {

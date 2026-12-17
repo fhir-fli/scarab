@@ -39,8 +39,7 @@ class AccountRegistry {
   Future<List<DeviceAccount>> read() =>
       _inTurn(() async => (await _readAll()).accounts);
 
-  /// The saved recovery code's record, or null when none was made (a
-  /// device set up before recovery codes existed).
+  /// The saved recovery code's record, or null when there is none.
   Future<RecoveryRecord?> readRecovery() =>
       _inTurn(() async => (await _readAll()).recovery);
 
@@ -128,24 +127,11 @@ class AccountRegistry {
     final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     final recovery = json['recovery'] as Map<String, dynamic>?;
     final open = json['openSession'] as Map<String, dynamic>?;
-    // A person from before person ids existed gets one now, written back
-    // at once so it never changes. The person's Practitioner
-    // record is given theirs the next time the store opens
-    // (SessionController).
-    var made = false;
-    final accounts = <DeviceAccount>[];
-    for (final raw in json['accounts'] as List<dynamic>) {
-      final a = raw as Map<String, dynamic>;
-      if (a['personId'] == null) made = true;
-      accounts.add(
-        DeviceAccount.fromJson({
-          ...a,
-          'personId': a['personId'] ?? PersonId.generate(),
-        }),
-      );
-    }
-    final doc = _Doc(
-      accounts: _withSomeoneWhoAddsPeople(accounts),
+    return _Doc(
+      accounts: [
+        for (final a in json['accounts'] as List<dynamic>)
+          DeviceAccount.fromJson(a as Map<String, dynamic>),
+      ],
       recovery: recovery == null ? null : RecoveryRecord.fromJson(recovery),
       pending: [
         for (final e in json['pending'] as List<dynamic>? ?? const [])
@@ -154,18 +140,7 @@ class AccountRegistry {
       openSession: open == null ? null : OpenSession.fromJson(open),
       deviceId: json['deviceId'] as String?,
     );
-    if (made) await _writeDoc(doc);
-    return doc;
   }
-
-  /// A device set up before this ability existed has nobody with it; its
-  /// first account, the one who set the device up, gets it (Grey,
-  /// 2026-11-25: whoever sets up the device can add people).
-  static List<DeviceAccount> _withSomeoneWhoAddsPeople(
-    List<DeviceAccount> accounts,
-  ) => accounts.isEmpty || accounts.any((a) => a.addsPeople)
-      ? accounts
-      : [accounts.first.copyWith(addsPeople: true), ...accounts.skip(1)];
 
   /// Written to a new file then renamed over the old, so a crash mid-write
   /// leaves the old list, never half of one; a wrong-PIN count must never
@@ -249,17 +224,13 @@ class DeviceAccount {
     failures: json['failures'] as int,
     disabled: json['disabled'] as bool,
     acknowledged: [
-      for (final id in json['acknowledged'] as List<dynamic>? ?? const [])
-        id as String,
+      for (final id in json['acknowledged'] as List<dynamic>) id as String,
     ],
-    addsPeople: json['addsPeople'] as bool? ?? false,
-    mustChangePin: json['mustChangePin'] as bool? ?? false,
-    // Accounts made before passwords and biometrics existed: a PIN, off.
-    secretKind: SecretKind.values.byName(
-      json['secretKind'] as String? ?? SecretKind.pin.name,
-    ),
-    biometric: json['biometric'] as bool? ?? false,
-    biometricFailures: json['biometricFailures'] as int? ?? 0,
+    addsPeople: json['addsPeople'] as bool,
+    mustChangePin: json['mustChangePin'] as bool,
+    secretKind: SecretKind.values.byName(json['secretKind'] as String),
+    biometric: json['biometric'] as bool,
+    biometricFailures: json['biometricFailures'] as int,
   );
 
   final String id;
