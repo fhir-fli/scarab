@@ -247,6 +247,10 @@ void main() {
       await _ctl(c).unlock(accountId: me.id, pin: goodPin);
       final after = await _practitioner(c, me.practitionerId);
       expect(PersonId.find(after.identifier), given);
+      // Saved by the person signing in, so sync sends it up as theirs.
+      final key = 'Practitioner/${me.practitionerId}';
+      final savers = (await _store(c).saversForTest([key]))[key]!;
+      expect(savers[after.meta!.versionId!.valueString], given);
     });
   });
 

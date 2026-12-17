@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
+import 'package:fhirant_db/fhirant_db.dart'
+    show FhirAntDb, openStoreFile, savedByZoneKey;
 import 'package:fhirant_server/fhirant_server.dart'
     show AuditForwarder, DeviceInvitation, MainServerSync;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -113,6 +114,23 @@ class DeviceStore {
     _refuseAudit(resourceType);
     return _db.deleteResource(_type(resourceType), id);
   }
+
+  /// Runs [write] as saved by the person [personId]: each version it saves
+  /// or deletes is recorded as theirs, in the same transaction
+  /// (fhirant `savedByZoneKey`, `FhirAntDb.versionSavers`). A phone's sync
+  /// sends each version up as the person who saved it
+  /// (`MainServerSync.startAsPeople`), and holds back one with no person:
+  /// "who saved it is not recorded on this phone". The fhirant server
+  /// records each request's writes the same way (auth_middleware.dart).
+  Future<T> savedBy<T>(String personId, Future<T> Function() write) =>
+      runZoned(write, zoneValues: {savedByZoneKey: personId});
+
+  /// The person recorded as saving each version of each of [resourceKeys]
+  /// (`Type/id`): key to version id to person id.
+  @visibleForTesting
+  Future<Map<String, Map<String, String>>> saversForTest(
+    List<String> resourceKeys,
+  ) => _db.versionSavers(resourceKeys);
 
   static void _refuseAudit(String resourceType) {
     if (resourceType == 'AuditEvent' ||
@@ -241,11 +259,16 @@ class _Deadline extends http.BaseClient {
 class FhirStore {
   FhirStore({
     required this._device,
+    required this.personId,
     required this.access,
     required this.onRefused,
   });
 
   final DeviceStore _device;
+
+  /// The person signed in (`DeviceAccount.personId`): every write here is
+  /// recorded as saved by them ([DeviceStore.savedBy]).
+  final String personId;
 
   /// What the person signed in may do. Set only where the store is made,
   /// by the session: a screen never holds the unchecked store to make
@@ -306,7 +329,7 @@ class FhirStore {
   /// [DeviceStore.create].
   Future<Resource> create(Resource resource) async {
     _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
-    return _device.create(resource);
+    return _device.savedBy(personId, () => _device.create(resource));
   }
 
   /// Stores new [records], each with its own id, all in one transaction:
@@ -319,14 +342,14 @@ class FhirStore {
       }
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
     }
-    return _device.addAllUnlessHeld(records);
+    return _device.savedBy(personId, () => _device.addAllUnlessHeld(records));
   }
 
   /// Stores [resource] as the next version of the record with its id. See
   /// [DeviceStore.update].
   Future<Resource> update(Resource resource) async {
     _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
-    return _device.update(resource);
+    return _device.savedBy(personId, () => _device.update(resource));
   }
 
   /// Deletes the record; its versions stay in history. False when there was
@@ -336,7 +359,10 @@ class FhirStore {
     required String id,
   }) async {
     _check(Interaction.delete, resourceType, id);
-    return _device.delete(resourceType: resourceType, id: id);
+    return _device.savedBy(
+      personId,
+      () => _device.delete(resourceType: resourceType, id: id),
+    );
   }
 
   /// Whether the person may [interaction] on [resourceType]: for a

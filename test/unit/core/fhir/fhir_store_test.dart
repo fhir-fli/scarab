@@ -183,6 +183,7 @@ void main() {
     addTearDown(device.close);
     final store = FhirStore(
       device: device,
+      personId: testPersonId,
       access: _registration,
       onRefused: (_) {},
     );
@@ -210,6 +211,7 @@ void main() {
     final refused = <AccessRefused>[];
     final store = FhirStore(
       device: device,
+      personId: testPersonId,
       access: _registration,
       onRefused: refused.add,
     );
