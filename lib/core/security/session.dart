@@ -157,6 +157,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         kind,
         id,
         Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+        // Nobody else is signed in: the new person saves their own record.
+        savedBy: id,
       );
       final (code, recovery) = await _lockUnderNewCode(storeKey);
       await _registry.writeAll([account], recovery);
@@ -994,6 +996,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         kind,
         id,
         Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+        // Nobody else is signed in: the new person saves their own record.
+        savedBy: id,
       );
       await _endBiometricsForSharing(current);
       await _registry.add(account);
@@ -1040,6 +1044,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         kind,
         id,
         work,
+        savedBy: current.account.personId,
       );
       await _endBiometricsForSharing(current);
       await _registry.add(account);
@@ -1504,7 +1509,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     String? recoveryCode,
     SignInMethod method = SignInMethod.pin,
   }) async {
-    await _writePending(store);
+    await _writePending(store, savedBy: account.personId);
     final now = _now();
     await store.create(
       SignInAudit.signIn(
@@ -1527,6 +1532,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       device: store,
       store: FhirStore(
         device: store,
+        personId: account.personId,
         access: Access.of(account.roles),
         onRefused: _refused,
       ),
@@ -1541,8 +1547,11 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Writes the sign-in events that waited in the account list, and the end
   /// of a session the app never closed, then empties the list.
-  Future<void> _writePending(DeviceStore store) async {
-    await _stampPersonIds(store);
+  ///
+  /// [savedBy] is the person signing in; null for the recovery code, when
+  /// each person's own record is saved as theirs.
+  Future<void> _writePending(DeviceStore store, {String? savedBy}) async {
+    await _stampPersonIds(store, savedBy);
     final accounts = {for (final a in await _registry.read()) a.id: a};
     final open = await _registry.readOpenSession();
     if (open != null) {
@@ -1641,16 +1650,19 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Gives each person's Practitioner record their person id when it has
   /// none: people added before person ids existed (AccountRegistry gives
   /// their account one when it is first read).
-  Future<void> _stampPersonIds(DeviceStore store) async {
+  Future<void> _stampPersonIds(DeviceStore store, String? savedBy) async {
     for (final a in await _registry.read()) {
       final p = await store.read(
         resourceType: 'Practitioner',
         id: a.practitionerId,
       );
       if (p is! Practitioner || PersonId.find(p.identifier) != null) continue;
-      await store.update(
-        p.copyWith(
-          identifier: [...?p.identifier, PersonId.identifier(a.personId)],
+      await store.savedBy(
+        savedBy ?? a.personId,
+        () => store.update(
+          p.copyWith(
+            identifier: [...?p.identifier, PersonId.identifier(a.personId)],
+          ),
         ),
       );
     }
@@ -1663,9 +1675,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     String pin,
     SecretKind kind,
     String personId,
-    Work work,
-  ) async {
-    final practitioner = await _practitionerFor(store, personId, name);
+    Work work, {
+    required String savedBy,
+  }) async {
+    final practitioner = await store.savedBy(
+      savedBy,
+      () => _practitionerFor(store, personId, name),
+    );
     final account = DeviceAccount(
       id: _uuid(),
       name: name,
@@ -1934,6 +1950,7 @@ class SessionUnlocked extends SessionState {
         ? store
         : FhirStore(
             device: _device,
+            personId: account.personId,
             access: Access.of(account.roles),
             onRefused: store.onRefused,
           ),
