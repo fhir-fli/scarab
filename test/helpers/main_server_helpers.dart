@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -218,10 +219,16 @@ class BrokenMainServer {
 /// back is held for [hold]. So the main server gets the request and acts on
 /// it, and its answer comes late (review of #27: holding the handshake too
 /// called the join off before anything was sent).
+///
+/// [held] completes when the first answer is held back: the phone's
+/// request is in and it is waiting. A test that needs a join in flight
+/// waits for it rather than for a fixed time, which a loaded machine can
+/// outlast (two tests failed once under `flutter test -j 4`, 2026-12-16).
 class SlowRoad {
-  SlowRoad._(this._server, this.base);
+  SlowRoad._(this._server, this.base, this._held);
 
   static Future<SlowRoad> start(MainServerRig main, Duration hold) async {
+    final held = Completer<void>();
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((phone) async {
       final to = await Socket.connect(
@@ -239,7 +246,10 @@ class SlowRoad {
       );
       to.listen(
         (bytes) async {
-          if (phoneWrites >= 2) await Future<void>.delayed(hold);
+          if (phoneWrites >= 2) {
+            if (!held.isCompleted) held.complete();
+            await Future<void>.delayed(hold);
+          }
           try {
             phone.add(bytes);
           } on Object {
@@ -250,10 +260,18 @@ class SlowRoad {
         onError: (_) => phone.destroy(),
       );
     });
-    return SlowRoad._(server, 'https://127.0.0.1:${server.port}');
+    return SlowRoad._(
+      server,
+      'https://127.0.0.1:${server.port}',
+      held,
+    );
   }
 
   final ServerSocket _server;
+  final Completer<void> _held;
+
+  /// Completes once the phone's request is in and its answer held.
+  Future<void> get held => _held.future;
 
   /// The address to give the phone instead of the main server's.
   final String base;

@@ -146,7 +146,7 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     await _ctl(c).lockInBackground();
     expect(c.read(sessionProvider), isA<SessionLocked>());
     await join;
@@ -175,10 +175,9 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     final firstLock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await eventually(() => c.read(sessionProvider) is SessionLocked);
     await _ctl(c).cameToForeground();
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
@@ -210,7 +209,7 @@ void main() {
     );
     // The lock returns once the join has failed and the store is closed.
     final failed = expectLater(join, throwsA(anything));
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     await _ctl(c).lockInBackground();
     await failed;
     await _ctl(c).cameToForeground();
@@ -262,10 +261,9 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     final lock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect(await rig.registry.readOpenSession(), isNull);
+    await eventually(() async => await rig.registry.readOpenSession() == null);
     await join;
     await lock;
     await _ctl(c).cameToForeground();
@@ -306,12 +304,11 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     final before = DeviceStore.openNow;
     DeviceStore.mostOpenAtOnce = before;
     final lock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await eventually(() => c.read(sessionProvider) is SessionLocked);
     await _ctl(c).cameToForeground();
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
@@ -352,7 +349,7 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     final undo = _accountWritesFail(rig);
     final lock = expectLater(_ctl(c).lockInBackground(), throwsA(anything));
     await join;
@@ -428,12 +425,11 @@ void main() {
           certificate: made.certificate,
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await road.held;
       final before = DeviceStore.openNow;
       DeviceStore.mostOpenAtOnce = before;
       final lock = _ctl(c).lockInBackground();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(c.read(sessionProvider), isA<SessionLocked>());
+      await eventually(() => c.read(sessionProvider) is SessionLocked);
       await _ctl(c).cameToForeground();
       if (how == 'fingerprint') {
         await _ctl(c).unlockWithBiometric(accountId: achieng.id);
