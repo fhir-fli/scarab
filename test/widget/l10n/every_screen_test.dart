@@ -520,6 +520,10 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _until(tester, find.text(l.rgPregnant));
   await t.at(RegisterScreen);
   await _tap(tester, find.byTooltip(l.rgClose));
+  // Something was typed: closing asks before throwing it away.
+  await _until(tester, find.text(l.rgDiscardTitle));
+  await t.at(RegisterScreen);
+  await _tap(tester, find.text(l.rgDiscard));
   await _until(tester, find.byType(RegisterScreen), gone: true);
   await t.at(PatientListHubScreen);
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,8 +51,13 @@ const _phoneField = 224.0;
 /// 2026-12-16): Age "Or" Date of birth on one row, whichever is typed in
 /// hiding the other; optional fields say so in their label (GOV.UK);
 /// choices of three or more stacked (GOV.UK and NHS radios: stacked on
-/// small screens; OpenMRS 3 sex field); Save pinned under the form. Left
-/// out until designed: the photo (Grey 2026-12-14).
+/// small screens; OpenMRS 3 sex field); Save pinned under the form. What
+/// widely used apps agree on (UI-EVIDENCE §14, read 2026-12-17): rarely
+/// used fields behind "Add ..." buttons (Google and Samsung Contacts,
+/// Baymard); an error shown on leaving its box (Apple HIG, Google Open
+/// Health Stack); closing with something typed asks first (Material 3
+/// full-screen dialog, Apple HIG modality). Left out until designed: the
+/// photo (Grey 2026-12-14).
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({required this.form, required this.all, super.key});
 
@@ -116,6 +122,111 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
   final Map<RegisterError, FocusNode> _focus = {
     for (final e in RegisterError.values) e: FocusNode(),
   };
+  final _monthFocus = FocusNode();
+  final _yearFocus = FocusNode();
+  final _akaFocus = FocusNode();
+  final _livesFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+
+  /// Rarely used fields wait behind an "Add ..." button until tapped,
+  /// unless the form opens with something in them.
+  late bool _showAka = _f.aka.trim().isNotEmpty;
+  late bool _showLives = _f.lives.trim().isNotEmpty;
+  late bool _showPhone = _f.phone.trim().isNotEmpty;
+
+  /// Every answer, to tell whether anything was typed or picked since
+  /// the form opened.
+  List<Object?> _answers() => [
+    _f.given, _f.family, _f.temporaryName, _f.aka, _f.day, _f.month, //
+    _f.year, _f.age, _f.ageUnit, _f.sex, _f.pregnant, //
+    _f.askPregnancyAnyway, _f.caregiver, _f.multipleBirth, _f.lives, //
+    _f.phone,
+  ];
+
+  late final List<Object?> _opened;
+
+  bool get _changed => !listEquals(_answers(), _opened);
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = _answers();
+    for (final n in _dateFocus) {
+      n.addListener(_leftDate);
+    }
+    _focus[RegisterError.age]!.addListener(_leftAge);
+  }
+
+  List<FocusNode> get _dateFocus => [
+    _focus[RegisterError.birthDateMissing]!,
+    _monthFocus,
+    _yearFocus,
+  ];
+
+  /// A date is checked once the cursor leaves all three of its boxes,
+  /// not while moving between them.
+  void _leftDate() {
+    if (_dateFocus.any((n) => n.hasFocus)) return;
+    if (<String>[_f.day, _f.month, _f.year].every((x) => x.trim().isEmpty)) {
+      return;
+    }
+    // Something typed answers an earlier "missing" from Save; validate
+    // never gives both, so recheck the two together.
+    _checkNow(const [
+      RegisterError.birthDateMissing,
+      RegisterError.birthDateWrong,
+    ]);
+  }
+
+  void _leftAge() {
+    if (_focus[RegisterError.age]!.hasFocus) return;
+    _checkNow(const [RegisterError.age]);
+  }
+
+  /// Shows or clears [kinds] as Save would find them now. Only errors
+  /// about something typed: a box left empty is said at Save.
+  void _checkNow(List<RegisterError> kinds) {
+    if (!mounted) return;
+    final now = validate(_f, _today).where(kinds.contains).toList();
+    setState(() {
+      _errors = [
+        for (final e in _errors)
+          if (!kinds.contains(e)) e,
+        ...now,
+      ];
+    });
+  }
+
+  void _open(void Function() show, FocusNode focus) {
+    setState(show);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) focus.requestFocus();
+    });
+  }
+
+  /// Closing with something typed asks first (Material 3 full-screen
+  /// dialog; Apple HIG modality).
+  Future<void> _askToDiscard() async {
+    final l = context.l10n;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l.rgDiscardTitle),
+        content: Text(l.rgDiscardBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l.rgKeepEditing),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l.rgDiscard),
+          ),
+        ],
+      ),
+    );
+    if ((discard ?? false) && mounted) Navigator.pop(context);
+  }
 
   TextEditingController _controller(String text, void Function(String) set) {
     final c = TextEditingController(text: text);
@@ -152,7 +263,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     ]) {
       c.dispose();
     }
-    for (final f in _focus.values) {
+    for (final f in [
+      ..._focus.values, _monthFocus, _yearFocus, _akaFocus, //
+      _livesFocus, _phoneFocus,
+    ]) {
       f.dispose();
     }
     super.dispose();
@@ -326,10 +440,11 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       bool showError = true,
       bool marked = false,
       bool optional = false,
+      FocusNode? focus,
     }) {
       final box = TextField(
         controller: c,
-        focusNode: error == null ? null : _focus[error],
+        focusNode: focus ?? (error == null ? null : _focus[error]),
         keyboardType: numeric ? TextInputType.number : keyboard,
         inputFormatters: [
           if (numeric) FilteringTextInputFormatter.digitsOnly,
@@ -435,6 +550,16 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             ),
     );
 
+    // Google Contacts' full-width tonal "Add email" buttons.
+    Widget add(String label, IconData icon, VoidCallback onPressed) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: FilledButton.tonalIcon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+
     Widget check(String label, bool value, void Function(bool) onChanged) =>
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -516,10 +641,17 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           ),
         ),
       check(l.rgNoName, temp != null, _noName),
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: field(_aka, l.rgAka, optional: true),
-      ),
+      if (_showAka)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: field(_aka, l.rgAka, optional: true, focus: _akaFocus),
+        )
+      else
+        add(
+          l.rgAddAka,
+          Icons.badge_outlined,
+          () => _open(() => _showAka = true, _akaFocus),
+        ),
       group(
         l.rgDob,
         key: _where[RegisterError.birthDateMissing],
@@ -569,6 +701,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
                     field(
                       _month,
                       l.rgMonth,
+                      focus: _monthFocus,
                       width: _shortField,
                       numeric: true,
                       maxLength: 2,
@@ -577,6 +710,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
                     field(
                       _year,
                       l.rgYear,
+                      focus: _yearFocus,
                       width: _yearField,
                       numeric: true,
                       maxLength: 4,
@@ -669,13 +803,13 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           ),
         ]),
       ],
-      Padding(
-        padding: const EdgeInsets.only(top: _gap),
-        child: Wrap(
-          spacing: 16,
-          runSpacing: _gap,
-          children: [
-            ConstrainedBox(
+      const SizedBox(height: 12),
+      if (_showLives)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 224),
               child: IntrinsicWidth(
                 child: field(
@@ -683,32 +817,55 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
                   l.rgLives,
                   help: l.rgLivesHelp,
                   optional: true,
+                  focus: _livesFocus,
                 ),
               ),
             ),
-            field(
+          ),
+        )
+      else
+        add(
+          l.rgAddLives,
+          Icons.place_outlined,
+          () => _open(() => _showLives = true, _livesFocus),
+        ),
+      if (_showPhone)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: field(
               _phone,
               l.rgPhone,
               optional: true,
               width: _phoneField,
               keyboard: TextInputType.phone,
+              focus: _phoneFocus,
             ),
-          ],
+          ),
+        )
+      else
+        add(
+          l.rgAddPhone,
+          Icons.phone_outlined,
+          () => _open(() => _showPhone = true, _phoneFocus),
         ),
-      ),
       const SizedBox(height: 32),
     ];
 
     // Not closed while saving: the result is what the Patients screen
     // needs to show the new patient and their number.
     return PopScope(
-      canPop: !_saving,
+      canPop: !_saving && !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_saving) unawaited(_askToDiscard());
+      },
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             tooltip: l.rgClose,
             icon: const Icon(Icons.close),
-            onPressed: _saving ? null : () => Navigator.pop(context),
+            onPressed: _saving ? null : () => Navigator.maybePop(context),
           ),
           title: Text(l.rgTitle),
         ),

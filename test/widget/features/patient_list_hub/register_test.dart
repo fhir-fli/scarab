@@ -127,6 +127,16 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
   await tester.pump();
 }
 
+/// Opens a rarely used field from its "Add ..." button (Google Contacts,
+/// Samsung Contacts; UI-EVIDENCE §14).
+Future<void> _add(WidgetTester tester, String button) async {
+  final f = find.text(button);
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, 200, scrollable: _form);
+  }
+  await _tap(tester, f);
+}
+
 Future<void> _search(WidgetTester tester, String q) async {
   await tester.enterText(find.byType(TextField).first, q);
   await _settle(tester);
@@ -199,6 +209,7 @@ void main() {
     expect(find.text(_en.rgAgeIs('36 years')), findsOneWidget);
     // A clinician registering is asked; a woman of 36 is asked.
     await _tap(tester, find.text(_en.rgYes));
+    await _add(tester, _en.rgAddLives);
     await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Petion-Ville');
     await _tap(tester, find.text(_en.rgSave));
 
@@ -274,6 +285,7 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(360, 640));
     await _tap(tester, find.text(_en.ptNewPatient));
+    await _add(tester, _en.rgAddPhone);
     await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
     await _tap(tester, find.text(_en.rgSave));
     expect(
@@ -294,7 +306,9 @@ void main() {
     await _enter(tester, _en.rgYear, '2020');
     // Typing the year alone brings the caregiver question.
     await _enter(tester, _en.rgCaregiver, 'Lucie Toussaint');
+    await _add(tester, _en.rgAddPhone);
     await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
+    await _add(tester, _en.rgAddLives);
     await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Camp 4');
     await tester.drag(_form, const Offset(0, -3000));
     await tester.pumpAndSettle();
@@ -562,5 +576,116 @@ void main() {
     await _enter(tester, _en.rgAge, '6');
     await _tap(tester, find.text(_en.rgMonths));
     expect(find.textContaining('6 months'), findsOneWidget);
+  });
+
+  testWidgets('rarely used fields wait behind "Add ..." buttons; a button '
+      'opens its field with the cursor in it', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    for (final (button, label) in [
+      (_en.rgAddAka, _en.rgAka),
+      (_en.rgAddLives, _en.rgLives),
+      (_en.rgAddPhone, _en.rgPhone),
+    ]) {
+      expect(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(label)),
+        findsNothing,
+        reason: label,
+      );
+      await _add(tester, button);
+      expect(find.text(button), findsNothing, reason: button);
+      final box = tester.widget<TextField>(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(label)),
+      );
+      expect(box.focusNode!.hasFocus, isTrue, reason: label);
+    }
+  });
+
+  testWidgets('a wrong date says so on leaving the date, not while moving '
+      'between its boxes', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgDay, '30');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2001');
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsOneWidget);
+    // Put right and left again: the error goes.
+    await _enter(tester, _en.rgDay, '28');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+  });
+
+  testWidgets('an age of 0 says so on leaving the box', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '0');
+    expect(find.text(_en.rgErrAge), findsNothing);
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+  });
+
+  testWidgets('closing after typing asks first; closing untouched does not', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.byType(RegisterScreen), findsNothing);
+
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Ana');
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
+    await _tap(tester, find.text(_en.rgKeepEditing));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Ana'), findsOneWidget);
+
+    // The phone's own Back asks the same.
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
+    await _tap(tester, find.text(_en.rgDiscard));
+    expect(find.byType(RegisterScreen), findsNothing);
+  });
+
+  testWidgets('after an empty Save, a wrong date typed and left says it '
+      'is wrong, not missing; put right, both go', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrDobMissing), findsOneWidget);
+    await _enter(tester, _en.rgDay, '30');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2001');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+    expect(find.text(_en.rgErrDobWrong), findsOneWidget);
+    await _enter(tester, _en.rgDay, '28');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+  });
+
+  testWidgets('an age put right and left clears its error', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '0');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+    await _enter(tester, _en.rgAge, '30');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsNothing);
+  });
+
+  testWidgets('closing after only a choice was picked asks too', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.text(_en.rgMale));
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
   });
 }
