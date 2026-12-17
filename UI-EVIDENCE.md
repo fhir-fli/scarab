@@ -695,3 +695,49 @@ doi:10.1145/1851600.1851619.** Read from uni-ulm.de. [MODERATE]
 foot. That makes about 9.5–10 mm the working floor for routine controls,
 not the platform minimum of 7–8 mm (1.2), and more for gloves (3).
 
+
+---
+
+## 14. Add a person and find a person: what widely used apps do
+
+Grey, 2026-12-17: learn from apps used millions of times, not from one
+example. Read 2026-12-17. App observations are **[WEAK]** (what a team
+shipped, not a measured result); guides are **[NORMATIVE]**; Baymard and
+NN/g are **[MODERATE]** (usability testing, participant counts not stated).
+
+Sources:
+- **Google Contacts** 4.93 list (Pixel 7) and 4.62 "Create contact" form
+  (Android 36 emulator), read with uiautomator; 4.93's form not opened
+  because it first asks which account to sync to.
+- **Simple** (simpledotorg/simple-android, `screen_manual_patient_entry.xml`)
+  and **OpenMRS 3** (esm-patient-registration-app), source read 2026-12-16.
+- **DHIS2 Android Capture**: docs.dhis2.org/en/use/android-app/program-features.html
+  and the Tracker learner's guide.
+- **Community Health Toolkit**: docs.communityhealthtoolkit.org/design/best-practices/
+  and /design/interface/components/ (form text read via a summary; check
+  wording before quoting).
+- **Google Open Health Stack**, "Design guidelines for data capture":
+  developers.google.com/open-health-stack/design/data-capture-guideline
+  (read in full).
+- **Material 3** (material-components-android docs: Dialog.md, TextField.md,
+  List.md, Search.md). The m3.material.io and Apple HIG pages render with
+  script and could not be read.
+- **Baymard**: required-optional-form-fields, avoid-multi-column-forms,
+  address-line-2, mobile-form-usability-single-input-fields.
+- **NN/g**: web-form-design (cites Seckler 2014, see 8.1), form-design-placeholders.
+- Not read: iPhone Contacts (Apple's guide says only "Enter details ... tap
+  Done"), Samsung Contacts and WhatsApp (help pages unreachable), CommCare
+  (fetch refused). *gap*
+
+| Question | What they do | Majority |
+|---|---|---|
+| Search before adding | DHIS2: "you first must search to see if they exist"; search button turns into Add. Simple and OpenMRS search first. Google Contacts: search bar on top, add button separate. | Search first; offer "add" from a search that found nothing (scarab does this: patients-v15). |
+| Fields shown at first | Google Contacts: first, last, company, phone; email, birthday, address, label behind full-width "Add ..." buttons. Baymard: hiding a rarely used field behind a link tested well, and the link alone told users it was optional. NN/g: at most 1–2 optional fields, labelled. | Show what is needed; put rarely used optional fields behind "Add ..." buttons. |
+| One column | Baymard: two-column forms "never recommended"; 2–3 boxes on one line only for one value (date, name). OHS, CHT, NN/g agree. | One column; day/month/year may share a line. |
+| Labels | M3: outlined field is the default, label inside that moves up when typing. OHS: label "moves from the middle of the text field to the top". Google Contacts the same. NN/g: floating labels beat placeholders, but labels above the box are best if there is room. CHT: no hint text inside boxes. | Label inside the box that floats up (Android platform default); never hint text as the only label. |
+| Optional vs required | Baymard: mark both; marking only optional caused 32% to hit an error. CHT and OHS: mark optional when most are required. | Mark optional fields "(optional)"; say "required" in the error. |
+| Few choices | CHT: stack radio buttons in one column; dropdown only from 7 options. OHS: radios, dropdown above ~10. OpenMRS: 4 sex radios stacked. | Stacked radios for 3–6 options (scarab's sex choice). |
+| Birth date | OHS: type the date, no calendar for birth dates; an "unknown birth date" checkbox. Simple: age OR date on one line. OpenMRS: "Date of birth known?" then estimated years/months. | Typed date; an age when the date is unknown. |
+| Errors | OHS: show an error right after the field, not first at submit; colour, icon and words. DHIS2: on save, lists missing fields and marks their sections. | Say what is wrong at the field, and on Save bring the first one into view. |
+| Save | Google Contacts: filled "Save" in the top bar, X to close. OHS: Back/Next/Submit "anchored at the bottom". DHIS2: save icon bottom right. Simple: bottom. CHT: Submit at the bottom. M3: full-screen dialog has close icon and a text button in the header. | Bottom, always visible (4 health apps and the OHS guide); the top bar is the consumer-contacts outlier. |
+| List rows | Google Contacts: round picture 40 dp, name, 56 dp rows; search bar top; add button bottom right; tabs at bottom. DHIS2: card per person, first three chosen attributes, sync and status labels. CHT tasks/reports: bold name first, detail under it, date top right. | Name first in bold, 1–2 identifying facts under it, status on the right. |
