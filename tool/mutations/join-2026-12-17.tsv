@@ -18,6 +18,7 @@ caught	a joined phone offered the scan again
 caught	a dropped connection not caught
 caught	every handshake failure read as the certificate
 caught	a lock closes the store under a join
+caught	the screen lock waits for the join
 caught	the Logout waits for the join
 caught	a joined lock reports the failure
 caught	the read failure never reported
