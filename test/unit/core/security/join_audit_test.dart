@@ -3,6 +3,7 @@
 // Security Alert, Network Configuration (SignInAudit.joinedMainServer); no
 // one else on the phone is told of it, because no notice for it was
 // designed. Against a real fhirant main server in this process.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -261,9 +262,17 @@ void main() {
         certificate: made.certificate,
       ),
     );
+    var joinEnded = false;
+    unawaited(
+      join
+          .then<void>((_) {}, onError: (Object _) {})
+          .whenComplete(() => joinEnded = true),
+    );
     await road.held;
     final lock = _ctl(c).lockInBackground();
     await eventually(() async => await rig.registry.readOpenSession() == null);
+    // Cleared while the main server still holds the join's answer.
+    expect(joinEnded, isFalse, reason: 'the mark waited for the join');
     await join;
     await lock;
     await _ctl(c).cameToForeground();
