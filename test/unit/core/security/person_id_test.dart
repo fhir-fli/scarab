@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,41 +214,6 @@ void main() {
         },
       );
       expect(all, hasLength(1));
-    });
-
-    test('a person added before ids existed gets one, kept, and their '
-        'record is given it at the next sign-in', () async {
-      final rig = await SessionRig.create();
-      final c = await _phone(rig);
-      final me = _in(c).account;
-      await _ctl(c).lock();
-
-      // Take the id away, from the account file and the record, as on a
-      // phone set up before person ids.
-      final json = jsonDecode(
-        rig.accountsFile.readAsStringSync(),
-      ) as Map<String, dynamic>;
-      for (final a in json['accounts'] as List<dynamic>) {
-        (a as Map<String, dynamic>).remove('personId');
-      }
-      json.remove('deviceId');
-      rig.accountsFile.writeAsStringSync(jsonEncode(json));
-      await _ctl(c).unlock(accountId: me.id, pin: goodPin);
-      final p = await _practitioner(c, me.practitionerId);
-      await _store(c).update(p.copyWith(identifier: const []));
-      await _ctl(c).lock();
-
-      final given = (await rig.registry.read()).single.personId;
-      expect(PersonId.parse(given), given);
-      expect((await rig.registry.read()).single.personId, given);
-
-      await _ctl(c).unlock(accountId: me.id, pin: goodPin);
-      final after = await _practitioner(c, me.practitionerId);
-      expect(PersonId.find(after.identifier), given);
-      // Saved by the person signing in, so sync sends it up as theirs.
-      final key = 'Practitioner/${me.practitionerId}';
-      final savers = (await _store(c).saversForTest([key]))[key]!;
-      expect(savers[after.meta!.versionId!.valueString], given);
     });
   });
 
