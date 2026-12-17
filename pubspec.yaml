@@ -11,7 +11,7 @@ dependencies:
   cryptography: ^2.9.0
   # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
   cupertino_ui: ^1.1.7
-  fhir_r4: ^0.15.0
+  fhir_r4: ^0.16.0
   # The device's own FHIR store: the same encrypted SQLite store, schema and
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
@@ -24,12 +24,12 @@ dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
-      ref: 05224c9424c80da80f66518dbc47eda346d511bd
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_server
-      ref: 05224c9424c80da80f66518dbc47eda346d511bd
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -56,7 +56,7 @@ dev_dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_crypto
-      ref: 05224c9424c80da80f66518dbc47eda346d511bd
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4
