@@ -17,25 +17,57 @@ import androidx.fragment.app.FragmentActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
+import javax.crypto.IllegalBlockSizeException
+import java.nio.ByteBuffer
+import java.security.Key
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.PublicKey
+import java.security.SecureRandom
+import java.security.spec.MGF1ParameterSpec
+import java.security.spec.X509EncodedKeySpec
 import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.OAEPParameterSpec
+import javax.crypto.spec.PSource
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * The app's vault (Dart: lib/core/security/key_vault.dart).
  *
- * One AES-256-GCM key in the Android Keystore, held in StrongBox where the
+ * One RSA-2048 key pair in the Android Keystore, held in StrongBox where the
  * phone has it and in the TEE otherwise; a phone with neither is refused.
- * The key can be used only right after the person confirms the phone's
- * screen lock, every time: setUserAuthenticationParameters(0,
+ * The private key can be used only right after the person confirms the
+ * phone's screen lock, every time: setUserAuthenticationParameters(0,
  * AUTH_DEVICE_CREDENTIAL). "0" means each use needs its own confirmation,
  * the strongest setting MASTG-TEST-0330 names; the confirmation is bound to
  * the one operation through BiometricPrompt's CryptoObject, which Android
  * allows for the device credential from API 30 (the app's minSdk).
+ *
+ * Storing asks nothing; reading asks every time. Each secret is sealed
+ * with a fresh AES-256-GCM key, and that key with the public key
+ * (RSA-OAEP): "This authorization applies only to secret key and private
+ * key operations. Public key operations are not restricted."
+ * (KeyGenParameterSpec.Builder.setUserAuthenticationRequired, read
+ * 2026-12-16). Only the private key can open what was sealed, so every
+ * read still needs the screen lock. The iPhone vault works the same way
+ * (ios/Runner/KeyVault.swift: Secure Enclave public key to seal, private
+ * key behind the passcode to open). Grey, 2026-12-16: first setup should
+ * not ask for the screen lock twice; with a key that needs the screen
+ * lock to seal, it asked once per secret stored.
+ *
+ * So storing needs no screen lock: anything that can write the vault
+ * folder could put a file there, as it could delete one. It cannot read
+ * one, and a file it puts opens to nothing without the store key, which
+ * only a sign-in yields.
  *
  * A second key, for fingerprint or face sign-in (Grey, 2026-11-29), can be
  * used only right after a strong (Class 3) biometric match, every time:
@@ -61,23 +93,74 @@ class KeyVault(
 ) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL = "scarab/key_vault"
-        private const val ALIAS = "scarab_vault_key"
+        private const val ALIAS = "scarab_vault_pair"
         private const val BIOMETRIC_ALIAS = "scarab_biometric_key"
         private const val PROBE = "scarab_vault_probe"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
+        private const val WRAP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
+        /**
+         * SHA-256 for OAEP, SHA-1 for its MGF1: a Keystore RSA key allows
+         * only SHA-1 for MGF1 unless setMgf1Digests names others
+         * (KeyGenParameterSpec.Builder.setMgf1Digests: "The default digest
+         * for MGF1 is SHA-1"), and that method is not in API 30. Stated on
+         * both sides so no provider default decides it.
+         */
+        private val OAEP = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
+        /** First byte of a screen-lock file: sealed under the key pair. */
+        private const val FORMAT_PAIR: Int = 2
+        private const val AES_KEY_BYTES = 32
         private val NAME = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 
     private val keyStore: KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    /**
+     * Where key pairs are made and secrets sealed, off the main thread: an
+     * RSA-2048 pair is made in the security hardware, and StrongBox is
+     * "slower" (developer.android.com/privacy-and-security/keystore); its
+     * time on a StrongBox phone is unmeasured. One thread, so stores and
+     * status checks run in the order they were asked.
+     */
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Runs [work] on [worker] and answers [result] on the main thread. */
+    private fun offMain(result: MethodChannel.Result, work: () -> Any?) {
+        worker.execute {
+            val answer = try {
+                Result.success(work())
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            main.post {
+                answer.fold(result::success) { e ->
+                    when (e) {
+                        is KeyPermanentlyInvalidatedException -> result.error("invalidated", e.message, null)
+                        else -> result.error("failure", "${e.javaClass.simpleName}: ${e.message}", null)
+                    }
+                }
+            }
+        }
+    }
     private val dir: File get() = File(activity.noBackupFilesDir, "vault").apply { mkdirs() }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
-                "status" -> result.success(status())
-                "put" -> put(call.argument<String>("name")!!, call.argument<ByteArray>("secret")!!, Prompt.from(call), result)
-                "get" -> get(call.argument<String>("name")!!, Prompt.from(call), result)
+                "status" -> offMain(result) { status() }
+                "put" -> {
+                    val prompt = Prompt.from(call)
+                    val name = call.argument<String>("name")!!
+                    val secret = call.argument<ByteArray>("secret")!!
+                    if (prompt.biometric) putBiometric(name, secret, prompt, result)
+                    else offMain(result) { putSealed(name, secret) }
+                }
+                "get" -> {
+                    val prompt = Prompt.from(call)
+                    val name = call.argument<String>("name")!!
+                    if (prompt.biometric) getBiometric(name, prompt, result) else getSealed(name, prompt, result)
+                }
                 "remove" -> {
                     file(call.argument<String>("name")!!).delete()
                     result.success(null)
@@ -100,9 +183,9 @@ class KeyVault(
         // key here would hide that an earlier one was destroyed.
         val level = when {
             !lockSet -> "none"
-            keyStore.containsAlias(ALIAS) -> securityLevel(keyStore.getKey(ALIAS, null) as SecretKey)
+            keyStore.getKey(ALIAS, null) != null -> securityLevel(keyStore.getKey(ALIAS, null)!!)
             else -> try {
-                securityLevel(generateEither(PROBE))
+                securityLevel(generatePairEither(PROBE))
             } finally {
                 keyStore.deleteEntry(PROBE)
             }
@@ -158,13 +241,133 @@ class KeyVault(
         }
     }
 
-    private fun put(name: String, secret: ByteArray, prompt: Prompt, result: MethodChannel.Result) {
+    /**
+     * Seals [secret] under the screen-lock key pair and stores it under
+     * [name]. Asks nothing: only the public key is used.
+     *
+     * File: FORMAT_PAIR, the wrapped key's length (2 bytes), the AES key
+     * wrapped by the public key, the iv length, the iv, then the secret
+     * under the AES key with its tag.
+     */
+    private fun putSealed(name: String, secret: ByteArray): Any? {
+        val sealKey = publicKeyForWriting()
+        val aesKey = ByteArray(AES_KEY_BYTES).also { SecureRandom().nextBytes(it) }
+        try {
+            val wrapped = Cipher.getInstance(WRAP).run {
+                init(Cipher.ENCRYPT_MODE, sealKey, OAEP)
+                doFinal(aesKey)
+            }
+            val aes = Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(aesKey, "AES"))
+            }
+            val sealed = aes.doFinal(secret)
+            val iv = aes.iv
+            writeAtomically(name) { out ->
+                out.write(FORMAT_PAIR)
+                out.write(ByteBuffer.allocate(2).putShort(wrapped.size.toShort()).array())
+                out.write(wrapped)
+                out.write(iv.size)
+                out.write(iv)
+                out.write(sealed)
+            }
+        } finally {
+            // SecretKeySpec keeps its own copy, which cannot be cleared;
+            // it is unreachable once this returns.
+            aesKey.fill(0)
+        }
+        return null
+    }
+
+    /**
+     * The public key to seal with, made with its pair the first time. A pair
+     * whose private key Android has invalidated is refused here, as a store
+     * would otherwise succeed and every later read fail: sealing alone never
+     * touches the private key, so it is checked by starting a read, which
+     * needs no confirmation until the operation is used.
+     */
+    private fun publicKeyForWriting(): PublicKey {
+        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        if (privateKey == null) {
+            // A stale certificate entry without its key is replaced.
+            keyStore.deleteEntry(ALIAS)
+            generatePairEither(ALIAS)
+        } else {
+            Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+        }
+        // Encrypted by the default provider, outside the Keystore: the
+        // public key is not secret, and a plain copy keeps any Keystore
+        // check off the path.
+        val encoded = keyStore.getCertificate(ALIAS).publicKey.encoded
+        return KeyFactory.getInstance(KeyProperties.KEY_ALGORITHM_RSA).generatePublic(X509EncodedKeySpec(encoded))
+    }
+
+    private fun getSealed(name: String, prompt: Prompt, result: MethodChannel.Result) {
+        val f = file(name)
+        if (!f.exists()) {
+            result.success(null)
+            return
+        }
+        val bytes = ByteBuffer.wrap(f.readBytes())
+        if (bytes.get().toInt() != FORMAT_PAIR) {
+            result.error("failure", "$name is not in the key-pair format", null)
+            return
+        }
+        val wrapped = ByteArray(bytes.short.toInt() and 0xffff).also { bytes.get(it) }
+        val iv = ByteArray(bytes.get().toInt() and 0xff).also { bytes.get(it) }
+        val sealed = ByteArray(bytes.remaining()).also { bytes.get(it) }
+        // Something was stored but the key that sealed it is gone: Android
+        // deletes a screen-lock-bound key when the screen lock is removed.
+        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        if (privateKey == null) {
+            result.error(prompt.invalidated, "vault key missing", null)
+            return
+        }
+        fun reader() = Cipher.getInstance(WRAP).apply { init(Cipher.DECRYPT_MODE, privateKey, OAEP) }
+        try {
+            reader()
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            result.error(prompt.invalidated, e.message, null)
+            return
+        }
+        confirm(::reader, prompt, result) { c ->
+            val aesKey = try {
+                c.doFinal(wrapped)
+            } catch (e: Exception) {
+                // A dropped operation goes to the retry in [confirm].
+                if (dropped(e)) throw e
+                // Sealed by an earlier pair under the same alias. A failed
+                // OAEP unwrap can surface as either exception: Android makes
+                // BadPaddingException only of KM_ERROR_INVALID_ARGUMENT and
+                // IllegalBlockSizeException of other errors
+                // (AndroidKeyStoreCipherSpiBase), and AOSP's KeyMint returns
+                // KM_ERROR_UNKNOWN_ERROR for it (review 2026-12-16).
+                if (e is BadPaddingException || e is IllegalBlockSizeException) {
+                    throw KeyPermanentlyInvalidatedException("sealed by a destroyed key")
+                }
+                throw e
+            }
+            try {
+                Cipher.getInstance(TRANSFORMATION).run {
+                    init(Cipher.DECRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(TAG_BITS, iv))
+                    doFinal(sealed)
+                }
+            } finally {
+                aesKey.fill(0)
+            }
+        }
+    }
+
+    /**
+     * Stores [secret] under the fingerprint-or-face key. Asks for a match:
+     * that key is symmetric, so sealing uses it too. Turning fingerprint or
+     * face on is the one store that asks.
+     */
+    private fun putBiometric(name: String, secret: ByteArray, prompt: Prompt, result: MethodChannel.Result) {
         fun writer(): Cipher {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             try {
-                cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(prompt.alias))
+                cipher.init(Cipher.ENCRYPT_MODE, keyForWriting(BIOMETRIC_ALIAS))
             } catch (e: KeyPermanentlyInvalidatedException) {
-                if (!prompt.biometric) throw e
                 // The fingerprints changed since the biometric key was made: it
                 // can never be used again, so a new one replaces it.
                 keyStore.deleteEntry(BIOMETRIC_ALIAS)
@@ -176,19 +379,26 @@ class KeyVault(
             val sealed = c.doFinal(secret)
             // iv length, iv, ciphertext with tag.
             val iv = c.iv
-            val tmp = File(dir, "$name.tmp")
-            tmp.outputStream().use { out ->
+            writeAtomically(name) { out ->
                 out.write(iv.size)
                 out.write(iv)
                 out.write(sealed)
-                out.fd.sync()
             }
-            if (!tmp.renameTo(file(name))) throw IllegalStateException("could not store $name")
             null
         }
     }
 
-    private fun get(name: String, prompt: Prompt, result: MethodChannel.Result) {
+    private fun writeAtomically(name: String, body: (java.io.OutputStream) -> Unit) {
+        val target = file(name)
+        val tmp = File(dir, "$name.tmp")
+        tmp.outputStream().use { out ->
+            body(out)
+            out.fd.sync()
+        }
+        if (!tmp.renameTo(target)) throw IllegalStateException("could not store $name")
+    }
+
+    private fun getBiometric(name: String, prompt: Prompt, result: MethodChannel.Result) {
         val f = file(name)
         if (!f.exists()) {
             result.success(null)
@@ -198,8 +408,7 @@ class KeyVault(
         val ivLen = bytes[0].toInt()
         val iv = bytes.copyOfRange(1, 1 + ivLen)
         val sealed = bytes.copyOfRange(1 + ivLen, bytes.size)
-        // Something was stored but the key that sealed it is gone: Android
-        // deletes a screen-lock-bound key when the screen lock is removed.
+        // Something was stored but the key that sealed it is gone.
         val key = keyStore.getKey(prompt.alias, null) as SecretKey?
         if (key == null) {
             result.error(prompt.invalidated, "vault key missing", null)
@@ -348,8 +557,8 @@ class KeyVault(
         generate(alias, strongBox = false)
     }
 
+    /** The fingerprint-or-face key: AES-256-GCM, a strong match for every use. */
     private fun generate(alias: String, strongBox: Boolean): SecretKey {
-        val biometric = alias == BIOMETRIC_ALIAS
         val spec = KeyGenParameterSpec.Builder(
             alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
@@ -358,27 +567,64 @@ class KeyVault(
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .setUserAuthenticationRequired(true)
-            .setUserAuthenticationParameters(
-                0,
-                if (biometric) KeyProperties.AUTH_BIOMETRIC_STRONG else KeyProperties.AUTH_DEVICE_CREDENTIAL,
-            )
-            .setInvalidatedByBiometricEnrollment(biometric)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+            .setInvalidatedByBiometricEnrollment(true)
             .setIsStrongBoxBacked(strongBox)
-            .apply {
-                // Unusable while the phone is locked. Available from API 28,
-                // but used from API 35: reported broken on Android 12-14 and
-                // fixed in 15 (secondary source; unmeasured here).
-                if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
-            }
+            .apply { lockedPhoneRefused() }
             .build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
             .apply { init(spec) }
             .generateKey()
     }
 
-    private fun securityLevel(key: SecretKey): String {
-        val info = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
-            .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+    private fun generatePairEither(alias: String): PrivateKey = try {
+        generatePair(alias, strongBox = true)
+    } catch (e: StrongBoxUnavailableException) {
+        generatePair(alias, strongBox = false)
+    }
+
+    /**
+     * The screen-lock key pair: RSA-2048 with OAEP (SHA-256), the private
+     * key needing the screen lock for every use. StrongBox supports
+     * "RSA 2048" (developer.android.com/privacy-and-security/keystore,
+     * StrongBox section, read 2026-12-16), and is "slower": time to make
+     * the pair on a StrongBox phone is unmeasured.
+     */
+    private fun generatePair(alias: String, strongBox: Boolean): PrivateKey {
+        val spec = KeyGenParameterSpec.Builder(
+            alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setKeySize(2048)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
+            .setIsStrongBoxBacked(strongBox)
+            .apply { lockedPhoneRefused() }
+            .build()
+        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore")
+            .apply { initialize(spec) }
+            .generateKeyPair()
+            .private
+    }
+
+    /**
+     * Unusable while the phone is locked. Available from API 28, but used
+     * from API 35: reported broken on Android 12-14 and fixed in 15
+     * (secondary source; unmeasured here). Public key operations are not
+     * restricted by it (setUnlockedDeviceRequired), so it holds back reads
+     * only.
+     */
+    private fun KeyGenParameterSpec.Builder.lockedPhoneRefused() {
+        if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
+    }
+
+    private fun securityLevel(key: Key): String {
+        val info = when (key) {
+            is SecretKey -> SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
+            else -> KeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
+        } as KeyInfo
         if (Build.VERSION.SDK_INT >= 31) {
             return when (info.securityLevel) {
                 KeyProperties.SECURITY_LEVEL_STRONGBOX -> "strongbox"

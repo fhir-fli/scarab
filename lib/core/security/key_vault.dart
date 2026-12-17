@@ -26,8 +26,11 @@ abstract interface class KeyVault {
   Future<VaultStatus> status();
 
   /// Stores [secret] under [name], encrypted by the hardware key for
-  /// [gate]. Asks the person to confirm the phone's screen lock, or their
-  /// fingerprint or face.
+  /// [gate]. Under the screen lock it asks nothing: the secret is sealed
+  /// with the public half of a key pair and only the private half, behind
+  /// the screen lock, opens it (Grey, 2026-12-16: first setup should not
+  /// ask twice). Under [VaultGate.biometric] it asks for the fingerprint or
+  /// face, as that key is symmetric.
   Future<void> put(
     String name,
     Uint8List secret, {
