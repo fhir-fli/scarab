@@ -188,7 +188,9 @@ void main() {
     );
     expect(
       tester
-          .widget<TextField>(find.widgetWithText(TextField, _en.rgFamily))
+          .widget<TextField>(
+            find.widgetWithText(TextField, _en.rgOptionalLabel(_en.rgFamily)),
+          )
           .controller!
           .text,
       'Dorvil',
@@ -197,7 +199,7 @@ void main() {
     expect(find.text(_en.rgAgeIs('36 years')), findsOneWidget);
     // A clinician registering is asked; a woman of 36 is asked.
     await _tap(tester, find.text(_en.rgYes));
-    await _enter(tester, _en.rgLives, 'Petion-Ville');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Petion-Ville');
     await _tap(tester, find.text(_en.rgSave));
 
     expect(find.byType(RegisterScreen), findsNothing);
@@ -272,7 +274,7 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(360, 640));
     await _tap(tester, find.text(_en.ptNewPatient));
-    await _enter(tester, _en.rgPhone, '3712');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
     await _tap(tester, find.text(_en.rgSave));
     expect(
       find.widgetWithText(TextField, _en.rgGiven).hitTestable(),
@@ -292,8 +294,8 @@ void main() {
     await _enter(tester, _en.rgYear, '2020');
     // Typing the year alone brings the caregiver question.
     await _enter(tester, _en.rgCaregiver, 'Lucie Toussaint');
-    await _enter(tester, _en.rgPhone, '3712');
-    await _enter(tester, _en.rgLives, 'Camp 4');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Camp 4');
     await tester.drag(_form, const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.text(_en.rgFemale).hitTestable(), findsNothing);
@@ -371,7 +373,6 @@ void main() {
         .singleWhere((t) => t.startsWith('They will be registered as '));
     final temp = RegExp('as (.+), a temporary').firstMatch(note)!.group(1)!;
     expect(phoneticWords, containsAll(temp.split(' ')));
-    await _tap(tester, find.text(_en.rgDobUnknown));
     await _enter(tester, _en.rgAge, '30');
     expect(find.text(_en.rgAgeIs('about 30 years')), findsOneWidget);
     await _tap(tester, find.text(_en.rgMale));
@@ -396,8 +397,7 @@ void main() {
     final store = (await _pump(tester)).all;
     await _tap(tester, find.text(_en.ptNewPatient));
     await _enter(tester, _en.rgGiven, 'Marie');
-    await _enter(tester, _en.rgFamily, 'Jean Baptiste');
-    await _tap(tester, find.text(_en.rgDobUnknown));
+    await _enter(tester, _en.rgOptionalLabel(_en.rgFamily), 'Jean Baptiste');
     await _enter(tester, _en.rgAge, '40');
     await _tap(tester, find.text(_en.rgFemale));
     await _tap(tester, find.text(_en.rgSave));
@@ -421,7 +421,7 @@ void main() {
     final store = (await _pump(tester)).all;
     await _tap(tester, find.text(_en.ptNewPatient));
     await _enter(tester, _en.rgGiven, 'Marie');
-    await _enter(tester, _en.rgFamily, 'Jean Baptiste');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgFamily), 'Jean Baptiste');
     await _fillAdult(tester);
     await _tap(tester, find.text(_en.rgSave));
     await _tap(tester, find.text(_en.rgDupNew));
@@ -441,23 +441,126 @@ void main() {
     ('phone', const Size(390, 844)),
     ('laptop', const Size(1440, 900)),
   ]) {
-    testWidgets('$label: the form fits, Save in the top bar, no wider '
+    testWidgets('$label: the form fits, Save pinned under it, no wider '
         'than $formMaxWidth', (tester) async {
       await _pump(tester, size: size);
       await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
       await _tap(tester, find.text(_en.rgSave));
       expect(tester.takeException(), isNull);
       expect(
-        tester.getSize(find.byType(ListView).last).width,
+        tester.getSize(find.byType(SingleChildScrollView).last).width,
         lessThanOrEqualTo(formMaxWidth),
       );
+      // Save is outside the scrolling form, so always on screen.
       expect(
         find.descendant(
-          of: find.byType(AppBar),
+          of: find.byType(SingleChildScrollView).last,
           matching: find.text(_en.rgSave),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        tester.getRect(find.text(_en.rgSave)).bottom,
+        lessThanOrEqualTo(size.height),
+      );
+      expect(
+        tester.getRect(find.text(_en.rgSave)).top,
+        greaterThan(
+          tester.getRect(find.byType(SingleChildScrollView).last).bottom - 1,
+        ),
       );
     });
   }
+
+  testWidgets('age or date of birth: both boxes until one is typed in, '
+      'which hides the other (Simple)', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    Finder box(String label) => find.widgetWithText(TextField, label);
+    // Pixel 7 width: Age, Or, Day, Month and Year on one row.
+    final row = [
+      box(_en.rgAge),
+      find.text(_en.rgOr),
+      box(_en.rgDay),
+      box(_en.rgMonth),
+      box(_en.rgYear),
+    ];
+    final mid = tester.getCenter(row.first).dy;
+    for (final f in row) {
+      expect(tester.getCenter(f).dy, closeTo(mid, 1), reason: '$f');
+    }
+    expect(find.text(_en.rgYears), findsNothing);
+
+    await _enter(tester, _en.rgAge, '30');
+    expect(box(_en.rgDay), findsNothing);
+    expect(box(_en.rgYear), findsNothing);
+    expect(find.text(_en.rgOr), findsNothing);
+    expect(find.text(_en.rgYears), findsOneWidget);
+    expect(find.text(_en.rgAgeIs('about 30 years')), findsOneWidget);
+
+    await _enter(tester, _en.rgAge, '');
+    expect(box(_en.rgDay), findsOneWidget);
+    await _enter(tester, _en.rgYear, '1990');
+    expect(box(_en.rgAge), findsNothing);
+    expect(find.text(_en.rgOr), findsNothing);
+    await _enter(tester, _en.rgYear, '');
+    expect(box(_en.rgAge), findsOneWidget);
+  });
+
+  testWidgets('sex: four choices stacked, one under the other', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    final labels = [_en.rgFemale, _en.rgMale, _en.rgOther, _en.rgNotKnown];
+    await tester.scrollUntilVisible(
+      find.text(_en.rgNotKnown),
+      200,
+      scrollable: _form,
+    );
+    final rects = [for (final t in labels) tester.getRect(find.text(t))];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].left, rects[0].left);
+      expect(rects[i].top, greaterThan(rects[i - 1].bottom));
+    }
+    await _tap(tester, find.text(_en.rgMale));
+    final group = tester.widget<RadioGroup<SexAnswer>>(
+      find.byType(RadioGroup<SexAnswer>),
+    );
+    expect(group.groupValue, SexAnswer.male);
+  });
+
+  testWidgets('an age of 0: its own error; switching to a date clears '
+      'it, and the red marks with it', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    InputDecoration deco(String label) => tester
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .decoration!;
+    await _enter(tester, _en.rgAge, '0');
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+    expect(deco(_en.rgAge).errorText, isNotNull);
+
+    await _enter(tester, _en.rgAge, '');
+    expect(find.text(_en.rgErrAge), findsNothing);
+    expect(deco(_en.rgAge).errorText, isNull);
+    expect(deco(_en.rgDay).errorText, isNull);
+
+    // Save with neither: both kinds marked; typing an age unmarks it.
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrDobMissing), findsOneWidget);
+    expect(deco(_en.rgAge).errorText, isNotNull);
+    await _enter(tester, _en.rgAge, '30');
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+    expect(deco(_en.rgAge).errorText, isNull);
+  });
+
+  testWidgets('an age in months', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '6');
+    await _tap(tester, find.text(_en.rgMonths));
+    expect(find.textContaining('6 months'), findsOneWidget);
+  });
 }

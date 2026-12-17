@@ -1660,7 +1660,14 @@
   "rgSave": "Save",
   "rgGiven": "Given names",
   "rgFamily": "Family name",
-  "rgOptional": "Optional",
+  "rgOptionalLabel": "{label} (optional)",
+  "@rgOptionalLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "rgNoName": "They cannot give a name",
   "rgTempNote": "They will be registered as {name}, a temporary name. It is replaced when the real name is known, and the records are joined.",
   "@rgTempNote": {
@@ -1672,11 +1679,12 @@
     }
   },
   "rgAka": "Also known as",
-  "rgDob": "Date of birth",
+  "rgDob": "Age or date of birth",
   "rgDay": "Day",
   "rgMonth": "Month",
   "rgYear": "Year",
   "rgAge": "Age",
+  "rgOr": "Or",
   "rgYears": "Years",
   "rgMonths": "Months",
   "rgAgeIs": "Age: {age}",
@@ -1687,7 +1695,6 @@
       }
     }
   },
-  "rgDobUnknown": "Date of birth not known: enter an age",
   "rgSex": "Sex",
   "rgFemale": "Female",
   "rgMale": "Male",
@@ -1702,10 +1709,10 @@
   "rgTwinTwin": "Twin",
   "rgTriplet": "Triplet or more",
   "rgLives": "Where they live",
-  "rgLivesHelp": "Optional. Area, street or camp",
+  "rgLivesHelp": "Area, street or camp",
   "rgPhone": "Phone",
   "rgErrName": "Enter their given name, or tick that they cannot give a name",
-  "rgErrDobMissing": "Enter their date of birth, or tick that it is not known",
+  "rgErrDobMissing": "Enter their date of birth or their age",
   "rgErrDobWrong": "Date of birth must be a real date in the past",
   "rgErrAge": "Enter their age, even a rough one",
   "rgErrSex": "Choose their sex. Not known is an answer",

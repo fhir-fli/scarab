@@ -35,13 +35,23 @@ class AlreadyHere extends RegisterOutcome {
 /// The form is as wide as patients-v15's (45rem).
 const formMaxWidth = 720.0;
 const _gap = 24.0;
-const _shortField = 88.0;
-const _yearField = 112.0;
+
+/// Age, Or, Day, Month and Year fit one row of a 411-wide phone (Pixel 7)
+/// with 16 either side: 72 + "Or" + 72 + 72 + 88 + 4 gaps of 8. Narrower,
+/// the three date boxes move to the next row together.
+const _ageField = 72.0;
+const _shortField = 72.0;
+const _yearField = 88.0;
 const _phoneField = 224.0;
 
 /// Registering a patient (the-tinkering patients-v15 formPage, accepted
-/// 2026-12-13): a full-screen dialog (Material 3), Close and Save in the
-/// top bar. Left out until designed: the photo (Grey 2026-12-14).
+/// 2026-12-13), laid out as Simple's patient entry
+/// (simpledotorg/simple-android screen_manual_patient_entry.xml, read
+/// 2026-12-16): Age "Or" Date of birth on one row, whichever is typed in
+/// hiding the other; optional fields say so in their label (GOV.UK);
+/// choices of three or more stacked (GOV.UK and NHS radios: stacked on
+/// small screens; OpenMRS 3 sex field); Save pinned under the form. Left
+/// out until designed: the photo (Grey 2026-12-14).
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({required this.form, required this.all, super.key});
 
@@ -109,7 +119,28 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 
   TextEditingController _controller(String text, void Function(String) set) {
     final c = TextEditingController(text: text);
-    c.addListener(() => set(c.text));
+    c.addListener(() {
+      set(c.text);
+      // An age typed with no date of birth is the estimate; anything in
+      // the date boxes makes it a date of birth (Simple: never both).
+      final unknown =
+          _f.age.trim().isNotEmpty &&
+          <String>[_f.day, _f.month, _f.year].every((x) => x.trim().isEmpty);
+      if (unknown != _f.birthDateUnknown) {
+        _f.birthDateUnknown = unknown;
+        // Switching between age and date answers the old errors of
+        // both, as the tick box it replaces did.
+        _errors = [
+          for (final e in _errors)
+            if (!const [
+              RegisterError.birthDateMissing,
+              RegisterError.birthDateWrong,
+              RegisterError.age,
+            ].contains(e))
+              e,
+        ];
+      }
+    });
     return c;
   }
 
@@ -294,6 +325,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       bool words = false,
       bool showError = true,
       bool marked = false,
+      bool optional = false,
     }) {
       final box = TextField(
         controller: c,
@@ -313,7 +345,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
-          labelText: label,
+          labelText: optional ? l.rgOptionalLabel(label) : label,
           helperText: help,
           errorMaxLines: 3,
           helperMaxLines: 3,
@@ -367,21 +399,40 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       FocusNode? focus,
     }) => Focus(
       focusNode: focus,
-      child: Wrap(
-        children: [
-          SegmentedButton<T>(
-            emptySelectionAllowed: true,
-            segments: [
-              for (final (v, label) in options)
-                ButtonSegment(value: v, label: Text(label)),
-            ],
-            selected: {?value},
-            onSelectionChanged: (s) {
-              if (s.isNotEmpty) onPick(s.first);
-            },
-          ),
-        ],
-      ),
+      // GOV.UK and NHS radios: side by side only for two short options;
+      // otherwise stacked, as they are on a phone.
+      child: options.length > 2
+          ? RadioGroup<T>(
+              groupValue: value,
+              onChanged: (v) {
+                if (v != null) onPick(v);
+              },
+              child: Column(
+                children: [
+                  for (final (v, label) in options)
+                    RadioListTile<T>(
+                      contentPadding: EdgeInsets.zero,
+                      value: v,
+                      title: Text(label),
+                    ),
+                ],
+              ),
+            )
+          : Wrap(
+              children: [
+                SegmentedButton<T>(
+                  emptySelectionAllowed: true,
+                  segments: [
+                    for (final (v, label) in options)
+                      ButtonSegment(value: v, label: Text(label)),
+                  ],
+                  selected: {?value},
+                  onSelectionChanged: (s) {
+                    if (s.isNotEmpty) onPick(s.first);
+                  },
+                ),
+              ],
+            ),
     );
 
     Widget check(String label, bool value, void Function(bool) onChanged) =>
@@ -413,6 +464,12 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     final dobError =
         err(RegisterError.birthDateMissing) ??
         err(RegisterError.birthDateWrong);
+    final ageEmpty = _f.age.trim().isEmpty;
+    final dateEmpty = <String>[
+      _f.day,
+      _f.month,
+      _f.year,
+    ].every((x) => x.trim().isEmpty);
 
     final form = <Widget>[
       if (temp != null)
@@ -450,7 +507,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
                   child: field(
                     _family,
                     l.rgFamily,
-                    help: l.rgOptional,
+                    optional: true,
                     words: true,
                   ),
                 ),
@@ -461,71 +518,74 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       check(l.rgNoName, temp != null, _noName),
       Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: field(_aka, l.rgAka, help: l.rgOptional),
+        child: field(_aka, l.rgAka, optional: true),
       ),
       group(
         l.rgDob,
         key: _where[RegisterError.birthDateMissing],
         error: _f.birthDateUnknown ? null : dobError,
         [
-          if (_f.birthDateUnknown)
-            Wrap(
-              spacing: 16,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (dateEmpty)
                 KeyedSubtree(
                   key: _where[RegisterError.age],
                   child: field(
                     _age,
                     l.rgAge,
                     error: RegisterError.age,
-                    width: _shortField,
+                    width: _ageField,
                     numeric: true,
                     maxLength: 3,
                     showError: false,
+                    marked: dobError != null,
                   ),
                 ),
+              if (dateEmpty && ageEmpty) Text(l.rgOr, style: text.bodyLarge),
+              if (_f.birthDateUnknown)
                 choice(
                   [(AgeUnit.years, l.rgYears), (AgeUnit.months, l.rgMonths)],
                   _f.ageUnit,
                   (u) => _set(() => _f.ageUnit = u),
                 ),
-              ],
-            )
-          else
-            Wrap(
-              spacing: 16,
-              runSpacing: 8,
-              children: [
-                field(
-                  _day,
-                  l.rgDay,
-                  error: RegisterError.birthDateMissing,
-                  width: _shortField,
-                  numeric: true,
-                  maxLength: 2,
-                  showError: false,
-                  marked: dobError != null,
+              if (ageEmpty)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    field(
+                      _day,
+                      l.rgDay,
+                      error: RegisterError.birthDateMissing,
+                      width: _shortField,
+                      numeric: true,
+                      maxLength: 2,
+                      showError: false,
+                      marked: dobError != null,
+                    ),
+                    field(
+                      _month,
+                      l.rgMonth,
+                      width: _shortField,
+                      numeric: true,
+                      maxLength: 2,
+                      marked: dobError != null,
+                    ),
+                    field(
+                      _year,
+                      l.rgYear,
+                      width: _yearField,
+                      numeric: true,
+                      maxLength: 4,
+                      marked: dobError != null,
+                    ),
+                  ],
                 ),
-                field(
-                  _month,
-                  l.rgMonth,
-                  width: _shortField,
-                  numeric: true,
-                  maxLength: 2,
-                  marked: dobError != null,
-                ),
-                field(
-                  _year,
-                  l.rgYear,
-                  width: _yearField,
-                  numeric: true,
-                  maxLength: 4,
-                  marked: dobError != null,
-                ),
-              ],
-            ),
+            ],
+          ),
           if (_f.birthDateUnknown && _has(RegisterError.age))
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -544,15 +604,6 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
                 ),
               ),
             ),
-          check(
-            l.rgDobUnknown,
-            _f.birthDateUnknown,
-            (v) => _set(() => _f.birthDateUnknown = v, const [
-              RegisterError.birthDateMissing,
-              RegisterError.birthDateWrong,
-              RegisterError.age,
-            ]),
-          ),
         ],
       ),
       group(
@@ -627,13 +678,18 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 224),
               child: IntrinsicWidth(
-                child: field(_lives, l.rgLives, help: l.rgLivesHelp),
+                child: field(
+                  _lives,
+                  l.rgLives,
+                  help: l.rgLivesHelp,
+                  optional: true,
+                ),
               ),
             ),
             field(
               _phone,
               l.rgPhone,
-              help: l.rgOptional,
+              optional: true,
               width: _phoneField,
               keyboard: TextInputType.phone,
             ),
@@ -655,24 +711,38 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             onPressed: _saving ? null : () => Navigator.pop(context),
           ),
           title: Text(l.rgTitle),
-          actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilledButton(
-                onPressed: _saving ? null : () => unawaited(_save()),
-                child: Text(l.rgSave),
-              ),
-            ),
-          ],
         ),
         body: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: formMaxWidth),
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: form,
+              child: Column(
+                children: [
+                  // Every question built at once, not a lazy list: Save
+                  // scrolls to the first wrong answer, which a lazy list
+                  // may have dropped once the form is longer than the
+                  // screen above the pinned Save.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: form,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _saving ? null : () => unawaited(_save()),
+                        child: Text(l.rgSave),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
