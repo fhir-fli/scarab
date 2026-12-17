@@ -16,10 +16,12 @@ dependencies:
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
   # so it comes from the fhirant repository.
   #
-  # fhirant_server gives the phone its sync with the main server
-  # (MainServerSync: the one-scan join, field stamps, whole-record merge) and
-  # its device identity (SYNC-PLAN S1). Both packages are pinned to one fhirant commit, because
-  # the server's copy of the store must be the same code as the app's.
+  # fhirant_server gives the phone its one-scan join, its device identity and
+  # its sync with the main server (MainServerSync.startAsPeople: each saved
+  # version goes up as the person who saved it; the main server, the level
+  # above, decides any clash). Both packages are pinned to one fhirant
+  # commit, because the server's copy of the store must be the same code as
+  # the app's.
   fhirant_db:
     git:
       url: https://github.com/fhir-fli/fhirant.git
