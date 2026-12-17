@@ -814,7 +814,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         _codesBeingMade--;
         // A limit that came due while the code was being made found it
         // pending and set no timer (checkLimits): set it again, or a code
-        // that failed to be made (the screen-lock prompt cancelled) left
+        // that failed to be made (the store refused it) left
         // the session open with no timer (review of #29). A limit already
         // passed then locks at once; a code on screen still holds it off.
         _schedule();

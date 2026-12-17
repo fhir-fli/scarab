@@ -6,8 +6,8 @@ A="${ADB:-adb} -s ${SERIAL:-emulator-5554}"
 D=${SCARAB_UI_DIR:-/tmp/claude-$(id -u)/scarab-ui}; mkdir -p "$D"
 case "$1" in
 dump)
-  $A shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  $A pull /sdcard/u.xml "$D/$2.xml" >/dev/null 2>&1
+  $A shell uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1
+  $A pull /data/local/tmp/u.xml "$D/$2.xml" >/dev/null 2>&1
   python3 -I - "$D/$2.xml" <<'PY'
 import sys,re
 s=open(sys.argv[1]).read()
@@ -19,8 +19,8 @@ for m in re.finditer(r'<node [^>]*>', s):
 PY
   ;;
 tap)
-  $A shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  $A pull /sdcard/u.xml "$D/_tap.xml" >/dev/null 2>&1
+  $A shell uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1
+  $A pull /data/local/tmp/u.xml "$D/_tap.xml" >/dev/null 2>&1
   xy=$(python3 -I - "$D/_tap.xml" "$2" <<'PY'
 import sys,re
 s=open(sys.argv[1]).read(); want=sys.argv[2]

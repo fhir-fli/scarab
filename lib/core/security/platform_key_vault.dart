@@ -44,10 +44,13 @@ class PlatformKeyVault implements KeyVault {
     'name': name,
     'secret': secret,
     'gate': gate.name,
-    // Turning fingerprint or face on is not a sign-in, but its prompt is
-    // held to the same five (NIST SP 800-63B-4 §3.2.3, read 2026-11-29).
-    if (gate == VaultGate.biometric) 'allowed': 5,
-    ...words.toArgs(gate),
+    // Only the fingerprint-or-face store shows a prompt. Turning fingerprint
+    // or face on is not a sign-in, but its prompt is held to the same five
+    // (NIST SP 800-63B-4 §3.2.3, read 2026-11-29).
+    if (gate == VaultGate.biometric) ...{
+      'allowed': 5,
+      ...words.toArgs(gate),
+    },
   });
 
   @override

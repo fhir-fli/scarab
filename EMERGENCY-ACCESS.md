@@ -78,7 +78,7 @@ one rule removed each, all caught (`tool/mutations/`).
 
 Checked on an Android 16 emulator (screen lock 1357): setup shows the
 code after two screen-lock prompts (one for the PIN's copy, one for the
-code's); ten wrong PINs stop the account; a wrong code says 9 tries left;
+code's; since 2026-12-16, none: storing no longer asks); ten wrong PINs stop the account; a wrong code says 9 tries left;
 the paper code typed in lower case with dashes opens recovery after two
 prompts and shows a new code; a new PIN set there signs in; both notices
 show at that sign-in; a code made on the People screen voids the one
@@ -90,8 +90,10 @@ Known limits:
   screen then says "Never written down. Make a new one."
 - Making a code from the People screen returns to the patient list
   afterwards, not to People.
-- Each use of the vault asks for the phone's screen lock, so setup and
-  recovery each ask twice.
+- Each read from the vault asks for the phone's screen lock; storing asks
+  nothing (2026-12-16, `KeyVault.kt`). Setup asks no times and recovery
+  once. Measured on an Android 16 emulator, 2026-12-16: setup 2 prompts
+  before, 0 after; sign-in 1; recovery 1.
 
 ## Not covered
 

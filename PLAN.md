@@ -148,8 +148,10 @@ and the OpenSRP, CommCare and DHIS2 sources; Grey chose the strongest
 option (2026-11-09).
 - [x] Refuses to run without a phone screen lock, or with the key held in
       software only (`SessionUnavailable`)
-- [x] The store key is locked twice: by a hardware Keystore key that needs
-      the phone's screen lock for every use (Android, `KeyVault.kt`), and
+- [x] The store key is locked twice: by a hardware Keystore key pair whose
+      private key needs the phone's screen lock for every use, so every
+      read asks and storing does not (Android, `KeyVault.kt`, since
+      2026-12-16), and
       by each person's PIN (Argon2id 19 MiB/2/1 → AES-256-GCM, `PinWrap`)
 - [x] One account per person (`accounts.json`, outside the store because it
       is read before the store opens); 6–12 digit PIN; the 2,035 most
@@ -178,7 +180,7 @@ Tested 2026-11-09 on an Android 16 (API 36) emulator, driven by
 refused (the emulator's; a debug build with
 `--dart-define=SCARAB_EMULATOR_KEYSTORE=true` accepts it to test the rest);
 first account; common PIN refused; the system screen-lock prompt at each
-vault use; wrong PIN counted (9 left), dismissed prompt not counted; ten
+vault use (since 2026-12-16, at each read only); wrong PIN counted (9 left), dismissed prompt not counted; ten
 wrong → stopped, vault entry deleted; a colleague added, signs in, sets a
 new PIN, the stopped person signs in with it; screen lock removed → refused,
 then re-set → "key is gone"; FLAG_SECURE on the window; store file header
