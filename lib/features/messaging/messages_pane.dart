@@ -47,15 +47,16 @@ class ConversationList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final all = ref.watch(conversationsProvider);
-    final patients = {
-      for (final p in ref.watch(allPatientsProvider).value ?? <PatientFacts>[])
-        p.id: p,
-    };
+    final patients =
+        ref.watch(allPatientsProvider).value ?? const <PatientFacts>[];
     final today = ref.watch(clockProvider)();
     final q = fold(query.trim());
+    final rows = [
+      for (final c in ordered(all)) (c, ConversationPatient.of(c, patients)),
+    ];
     final shown = [
-      for (final c in ordered(all))
-        if (q.isEmpty || _matches(c, patients[c.patientId], q)) c,
+      for (final r in rows)
+        if (q.isEmpty || _matches(r.$1, r.$2, q)) r,
     ];
     return CustomScrollView(
       key: const ValueKey('conversation-list'),
@@ -82,19 +83,10 @@ class ConversationList extends ConsumerWidget {
           itemCount: shown.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {
-            final c = shown[i];
-            final p = patients[c.patientId];
+            final (c, p) = shown[i];
             return ConversationRow(
               conversation: c,
               patient: p,
-              similar:
-                  p?.name != null &&
-                  patients.values.any(
-                    (o) =>
-                        o.id != p!.id &&
-                        o.name != null &&
-                        similarNames(o.name!, p.name!),
-                  ),
               today: today,
               selected: c.id == openId,
               onTap: () => onOpen(c.id),
@@ -106,8 +98,102 @@ class ConversationList extends ConsumerWidget {
     );
   }
 
-  static bool _matches(ConversationSummary c, PatientFacts? p, String q) =>
-      [c.who, c.last, ?p?.name, ?p?.number].any((s) => fold(s).contains(q));
+  static bool _matches(
+    ConversationSummary c,
+    ConversationPatient? p,
+    String q,
+  ) => [
+    c.who,
+    c.last,
+    ?p?.name,
+    ?p?.number,
+  ].any((s) => fold(s).contains(q));
+}
+
+/// The patient a conversation is about, as its row shows them: the name
+/// and second identifier from this phone's record, else as the
+/// conversation carries them (tremulator PATIENT-LINK: a tied conversation
+/// "shows the patient's name and a second identifier"; one outside the
+/// group "sees the name and second identifier carried in the encrypted
+/// message"), so a row about a patient never shows less.
+class ConversationPatient {
+  const ConversationPatient({
+    required this.name,
+    this.number,
+    this.born,
+    this.similar = false,
+  });
+
+  final String name;
+
+  /// The record number; when there is none, [born] is the second
+  /// identifier.
+  final String? number;
+  final DateTime? born;
+
+  /// The name is like another patient's on this phone (patients-v15).
+  final bool similar;
+
+  static ConversationPatient? of(
+    ConversationSummary c,
+    List<PatientFacts> onPhone,
+  ) {
+    if (c.patientId == null) return null;
+    final here = onPhone.where((p) => p.id == c.patientId).firstOrNull;
+    final name = here?.name ?? c.patientName!;
+    final number = here?.number ?? c.patientNumber;
+    // Compared with every other patient on this phone, by name, as the
+    // Patients screen marks them (similarAmong); the patient may not be on
+    // this phone, so the name is the one the row shows.
+    final similar = onPhone.any(
+      (o) =>
+          o.id != c.patientId && o.name != null && similarNames(o.name!, name),
+    );
+    return ConversationPatient(
+      name: name,
+      number: number,
+      born: number == null ? c.patientBorn ?? _born(here) : null,
+      similar: similar,
+    );
+  }
+
+  static DateTime? _born(PatientFacts? p) {
+    final b = p?.birthDate?.valueDateTime;
+    return b == null ? null : DateTime(b.year, b.month, b.day);
+  }
+
+  /// What a screen reader hears for the patient.
+  String spoken(AppLocalizations l) => number != null
+      ? l.msgAbout(name, number!)
+      : l.msgAboutBorn(name, born == null ? '' : clinicalDay(l).format(born!));
+
+  /// The patient line: name · number (never split across lines), or name ·
+  /// date of birth; then Similar name.
+  InlineSpan line(BuildContext context, {bool marked = true}) {
+    final l = context.l10n;
+    final text = Theme.of(context).textTheme;
+    return TextSpan(
+      children: [
+        TextSpan(text: name),
+        const TextSpan(text: ' · '),
+        if (number != null)
+          TextSpan(
+            text: number!.replaceAll('-', '‑'),
+            style: numberStyle(text.bodyMedium),
+          )
+        else if (born != null)
+          TextSpan(text: clinicalDay(l).format(born!)),
+        if (marked && similar) ...[
+          const TextSpan(text: ' '),
+          // Kept whole on one line.
+          TextSpan(
+            text: l.ptSimilar.replaceAll(' ', ' '),
+            style: text.labelSmall,
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// One conversation (SCREEN-MESSAGING.md §4): who and when; the patient,
@@ -118,17 +204,13 @@ class ConversationRow extends StatelessWidget {
     super.key,
     required this.conversation,
     required this.patient,
-    required this.similar,
     required this.today,
     required this.onTap,
     this.selected = false,
   });
 
   final ConversationSummary conversation;
-  final PatientFacts? patient;
-
-  /// The patient's name is like another's on this phone (patients-v15).
-  final bool similar;
+  final ConversationPatient? patient;
   final DateTime today;
   final VoidCallback onTap;
   final bool selected;
@@ -148,11 +230,47 @@ class ConversationRow extends StatelessWidget {
       if (c.consultRequest) l.msgConsultRequest,
       if (c.pinned) l.msgPinned,
       if (unread) l.msgUnread(c.unread),
-      if (p != null) l.msgAbout(p.name ?? '', p.number ?? ''),
-      if (similar) l.ptSimilar,
+      if (p != null) p.spoken(l),
+      if (p?.similar ?? false) l.ptSimilar,
       c.last,
       when,
     ].join(', ');
+    final tag = c.consultRequest
+        ? Text(
+            l.msgConsultRequest,
+            style: text.labelSmall?.copyWith(
+              color: theme.colorScheme.onErrorContainer,
+              backgroundColor: theme.colorScheme.errorContainer,
+            ),
+          )
+        : null;
+    final mark = unread
+        // Badge's own offset would sit it left of the time above; drawn as
+        // a badge, aligned to the end.
+        ? Container(
+            constraints: const BoxConstraints(minWidth: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.error,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              c.unread > 999 ? '999+' : '${c.unread}',
+              textAlign: TextAlign.center,
+              style: text.labelSmall?.copyWith(
+                color: theme.colorScheme.onError,
+              ),
+            ),
+          )
+        : c.pinned
+        ? const Icon(Icons.push_pin_outlined, size: 18)
+        : null;
+    final last = Text(
+      c.last,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: bold,
+    );
     return KeyedSubtree(
       key: const ValueKey('conversation-row'),
       child: Semantics(
@@ -184,82 +302,62 @@ class ConversationRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (p != null)
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: p.name ?? ''),
-                      if (p.number != null) ...[
-                        const TextSpan(text: ' · '),
-                        TextSpan(
-                          // A record number never splits across lines.
-                          text: p.number!.replaceAll('-', '\u2011'),
-                          style: numberStyle(text.bodyMedium),
-                        ),
-                      ],
-                      if (similar) ...[
-                        const TextSpan(text: ' '),
-                        // Kept whole on one line.
-                        TextSpan(
-                          text: l.ptSimilar.replaceAll(' ', '\u00a0'),
-                          style: text.labelSmall,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              // The last message on one line, cut; then the consult label
-              // and the unread count or pin, which wrap rather than cut.
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      c.last,
+              if (p != null) Text.rich(p.line(context)),
+              // The last message on one line, cut; the consult label and the
+              // count or pin after it. When those would leave the message
+              // less than half the line (large text), they move onto a line
+              // of their own (the-tinkering messages-v1 wraps them).
+              LayoutBuilder(
+                builder: (context, box) {
+                  final after = [
+                    ?tag,
+                    ?mark,
+                  ];
+                  if (after.isEmpty) return last;
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final style = text.labelSmall;
+                  double width(String s) {
+                    final tp = TextPainter(
+                      text: TextSpan(text: s, style: style),
+                      textScaler: scaler,
+                      textDirection: Directionality.of(context),
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: bold,
-                    ),
-                  ),
-                  if (c.consultRequest)
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 8),
-                        child: Text(
-                          l.msgConsultRequest,
-                          style: text.labelSmall?.copyWith(
-                            color: theme.colorScheme.onErrorContainer,
-                            backgroundColor: theme.colorScheme.errorContainer,
+                    )..layout();
+                    final w = tp.width;
+                    tp.dispose();
+                    return w;
+                  }
+
+                  final need =
+                      (c.consultRequest ? width(l.msgConsultRequest) + 8 : 0) +
+                      (mark != null ? width('${c.unread}') + 16 : 0);
+                  if (need <= box.maxWidth / 2) {
+                    return Row(
+                      children: [
+                        Expanded(child: last),
+                        for (final w in after)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 8,
+                            ),
+                            child: w,
                           ),
-                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      last,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: after,
                       ),
-                    ),
-                  if (unread)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 8),
-                      // Badge's own offset would sit it left of the time
-                      // above; drawn as a badge, aligned to the end.
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 16),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: ShapeDecoration(
-                          color: theme.colorScheme.error,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          c.unread > 999 ? '999+' : '${c.unread}',
-                          textAlign: TextAlign.center,
-                          style: text.labelSmall?.copyWith(
-                            color: theme.colorScheme.onError,
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (c.pinned)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(start: 8),
-                      child: Icon(Icons.push_pin_outlined, size: 18),
-                    ),
-                ],
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -290,8 +388,9 @@ String whenText(BuildContext context, DateTime at, DateTime today) {
 }
 
 /// The open conversation (SCREEN-MESSAGING.md §4): who, and the patient
-/// with their number. What goes under it, the messages and the box to
-/// write, is the next screen to design (the-tinkering, then Miami screens).
+/// with their second identifier. What goes under it, the messages and the
+/// box to write, is the next screen to design (the-tinkering, then Miami
+/// screens).
 class ConversationPane extends ConsumerWidget {
   const ConversationPane({super.key, required this.conversationId, this.back});
 
@@ -306,9 +405,10 @@ class ConversationPane extends ConsumerWidget {
         .where((x) => x.id == conversationId)
         .firstOrNull;
     if (c == null) return const SizedBox.shrink();
-    final p = (ref.watch(allPatientsProvider).value ?? <PatientFacts>[])
-        .where((x) => x.id == c.patientId)
-        .firstOrNull;
+    final p = ConversationPatient.of(
+      c,
+      ref.watch(allPatientsProvider).value ?? const <PatientFacts>[],
+    );
     return Column(
       key: const ValueKey('conversation-pane'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,21 +424,7 @@ class ConversationPane extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(c.who, style: text.titleMedium),
-                    if (p != null)
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: p.name ?? ''),
-                            if (p.number != null) ...[
-                              const TextSpan(text: ' · '),
-                              TextSpan(
-                                text: p.number!.replaceAll('-', '‑'),
-                                style: numberStyle(text.bodyMedium),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                    if (p != null) Text.rich(p.line(context)),
                   ],
                 ),
               ),

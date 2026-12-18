@@ -168,10 +168,23 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
         ),
     ];
     final messagesOpen = _tab == _Tab.messages && _convoId != null;
+    final messagesPlace = _mayMessage
+        ? MaterialLocalizations.of(context).tabLabel(
+            tabIndex: tabs.indexOf(_Tab.messages) + 1,
+            tabCount: tabs.length,
+          )
+        : '';
     if (!medium) {
       if (messagesOpen) {
-        // A phone: the conversation fills the screen, with back.
-        return Scaffold(body: SafeArea(child: pane));
+        // A phone: the conversation fills the screen, with back; the
+        // phone's own back goes back to the list too.
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _convoId = null);
+          },
+          child: Scaffold(body: SafeArea(child: pane)),
+        );
       }
       return Scaffold(
         body: SafeArea(child: pane),
@@ -181,17 +194,35 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
           onDestinationSelected: go,
           destinations: [
             for (final (icon, selected, label, spoken) in destinations)
-              if (label == l.msgMessages)
+              if (label == l.msgMessages && spoken != null)
+                // NavigationDestination's label is plain text, so with a
+                // count the whole destination is said as the rail says it:
+                // "Messages, 4 unread", then its place among the tabs.
                 Semantics(
-                  label: spoken,
-                  child: NavigationDestination(
-                    icon: messagesIcon(
-                      icon,
-                      key: const ValueKey('open-messaging'),
+                  container: true,
+                  button: true,
+                  selected: false,
+                  label: [spoken, messagesPlace].join('\n'),
+                  onTap: () => go(tabs.indexOf(_Tab.messages)),
+                  child: ExcludeSemantics(
+                    child: NavigationDestination(
+                      icon: messagesIcon(
+                        icon,
+                        key: const ValueKey('open-messaging'),
+                      ),
+                      selectedIcon: messagesIcon(selected),
+                      label: label,
                     ),
-                    selectedIcon: messagesIcon(selected),
-                    label: label,
                   ),
+                )
+              else if (label == l.msgMessages)
+                NavigationDestination(
+                  icon: messagesIcon(
+                    icon,
+                    key: const ValueKey('open-messaging'),
+                  ),
+                  selectedIcon: messagesIcon(selected),
+                  label: label,
                 )
               else
                 NavigationDestination(

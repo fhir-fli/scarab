@@ -531,5 +531,6 @@
   "msgConsultRequest": "Demann konsiltasyon",
   "msgPinned": "Epengle",
   "msgYesterday": "Yè",
-  "msgAbout": "sou {patient}, nimewo {number}"
+  "msgAbout": "sou {patient}, nimewo {number}",
+  "msgAboutBorn": "sou {patient}, fèt {born}"
 }

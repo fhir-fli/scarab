@@ -523,13 +523,14 @@
   "msgMessages": "Messages",
   "msgTabUnread": "{count, plural, =1{Messages, 1 non lu} other{Messages, {count} non lus}}",
   "msgUnread": "{count, plural, =1{1 non lu} other{{count} non lus}}",
-  "msgSearchHint": "Rechercher personnes, patients, messages",
-  "msgSearchLabel": "Rechercher dans les conversations",
+  "msgSearchHint": "Chercher personnes, patients, messages",
+  "msgSearchLabel": "Chercher dans les conversations",
   "msgNoneYet": "Aucune conversation pour l'instant",
   "msgNoneFound": "Aucune conversation ne correspond à « {query} »",
   "msgPick": "Choisissez une conversation",
   "msgConsultRequest": "Demande d'avis",
   "msgPinned": "Épinglée",
   "msgYesterday": "Hier",
-  "msgAbout": "au sujet de {patient}, numéro {number}"
+  "msgAbout": "au sujet de {patient}, numéro {number}",
+  "msgAboutBorn": "au sujet de {patient}, né le {born}"
 }

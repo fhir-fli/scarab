@@ -12,10 +12,19 @@ class ConversationSummary {
     required this.at,
     this.group = false,
     this.patientId,
+    this.patientName,
+    this.patientNumber,
+    this.patientBorn,
     this.unread = 0,
     this.pinned = false,
     this.consultRequest = false,
-  });
+  }) : assert(
+         patientId == null ||
+             (patientName != null &&
+                 (patientNumber != null || patientBorn != null)),
+         'A conversation about a patient carries their name and a second '
+         'identifier (tremulator PATIENT-LINK.md)',
+       );
 
   final String id;
 
@@ -27,6 +36,14 @@ class ConversationSummary {
 
   /// The patient the conversation is about, when it is about one.
   final String? patientId;
+
+  /// The patient's name and second identifier (record number, else date
+  /// of birth) as the conversation carries them (tremulator PATIENT-LINK:
+  /// "the name and second identifier carried in the encrypted message"):
+  /// shown when the patient is not on this phone.
+  final String? patientName;
+  final String? patientNumber;
+  final DateTime? patientBorn;
 
   /// The last message, as one line.
   final String last;

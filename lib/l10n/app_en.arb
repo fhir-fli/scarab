@@ -1946,5 +1946,17 @@
         "type": "String"
       }
     }
+  },
+  "msgAboutBorn": "about {patient}, born {born}",
+  "@msgAboutBorn": {
+    "description": "The patient a conversation is about, with their date of birth when they have no record number, as a screen reader says it.",
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      },
+      "born": {
+        "type": "String"
+      }
+    }
   }
 }

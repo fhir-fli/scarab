@@ -531,5 +531,6 @@
   "msgConsultRequest": "Richiesta di consulenza",
   "msgPinned": "Fissata",
   "msgYesterday": "Ieri",
-  "msgAbout": "su {patient}, numero {number}"
+  "msgAbout": "su {patient}, numero {number}",
+  "msgAboutBorn": "su {patient}, nato il {born}"
 }

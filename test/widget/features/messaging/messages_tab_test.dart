@@ -52,6 +52,8 @@ final _convos = [
     who: 'Cardiology consults',
     group: true,
     patientId: _esther,
+    patientName: 'Esther Louis',
+    patientNumber: '00-173-8015-1',
     last: 'Chest pain since last night, troponin pending',
     at: DateTime(2026, 11, 22, 8, 18),
     unread: 1,
@@ -69,6 +71,8 @@ final _convos = [
     id: 'c3',
     who: 'Paul Etienne',
     patientId: _marie,
+    patientName: 'Marie Jean-Baptiste',
+    patientNumber: '00-731-9689-8',
     last: 'Potassium 6.1 this morning. Repeat sample sent.',
     at: DateTime(2026, 11, 22, 8, 26),
     unread: 2,
@@ -77,6 +81,8 @@ final _convos = [
     id: 'c4',
     who: 'Sarah Kim',
     patientId: _samuel,
+    patientName: 'Samuel Joseph',
+    patientNumber: '00-979-6614-T',
     last: 'You: Weight 6.2 kg today, feeding well',
     at: DateTime(2026, 11, 22, 7, 38),
   ),
@@ -92,6 +98,8 @@ final _convos = [
     id: 'c6',
     who: 'Paul Etienne',
     patientId: _mari,
+    patientName: 'Mari Jean Baptiste',
+    patientNumber: '00-301-5522-8',
     last: 'You: Seen, BP 150/95, restarted amlodipine',
     at: DateTime(2026, 11, 21, 16),
   ),
@@ -305,8 +313,9 @@ void main() {
       ) async {
         final handle = tester.ensureSemantics();
         await _pump(tester, size: size);
+        // Said once, then its place: not "Messages" twice.
         expect(
-          find.bySemanticsLabel(RegExp('^Messages, 4 unread')),
+          find.bySemanticsLabel('Messages, 4 unread\nTab 3 of 3'),
           findsOneWidget,
         );
         handle.dispose();
@@ -328,6 +337,8 @@ void main() {
               at: c.at,
               group: c.group,
               patientId: c.patientId,
+              patientName: c.patientName,
+              patientNumber: c.patientNumber,
               pinned: c.pinned,
             ),
         ],
@@ -361,7 +372,7 @@ void main() {
       expect(
         find.descendant(
           of: _row('c3'),
-          matching: find.textContaining(RegExp('00.731.9689.8')),
+          matching: find.textContaining('00\u2011731\u20119689\u20118'),
         ),
         findsOneWidget,
       );
@@ -546,7 +557,7 @@ void main() {
       expect(
         find.descendant(
           of: pane,
-          matching: find.textContaining(RegExp('00.731.9689.8')),
+          matching: find.textContaining('00\u2011731\u20119689\u20118'),
         ),
         findsOneWidget,
       );
@@ -592,7 +603,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        if (size == _laptop) {
+        if (size == _tablet) {
+          await tester.tap(find.byType(BackButton));
+          await _settle(tester);
+        }
+        {
           expect(
             tester
                 .widget<TextField>(
@@ -608,5 +623,188 @@ void main() {
         }
       });
     }
+  });
+
+  group('a patient not on this phone, or with no number', () {
+    testWidgets('the row shows the name and number the conversation '
+        'carries', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        convos: [
+          ConversationSummary(
+            id: 'x1',
+            who: 'Paul Etienne',
+            patientId: 'not-on-this-phone',
+            patientName: 'Rose Dorvil',
+            patientNumber: '00-555-1234-5',
+            last: 'K 6.1',
+            at: DateTime(2026, 11, 22, 8),
+          ),
+        ],
+      );
+      await _openMessages(tester);
+      expect(
+        find.descendant(
+          of: _row('x1'),
+          matching: find.textContaining(
+            'Rose Dorvil · 00‑555‑1234‑5',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(await _height(tester, 'x1'), 88);
+      expect(_rowLabel(tester, 'x1'), contains('00-555-1234-5'));
+      handle.dispose();
+    });
+
+    testWidgets('no record number: the date of birth, with its year', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        convos: [
+          ConversationSummary(
+            id: 'x2',
+            who: 'Paul Etienne',
+            patientId: 'not-on-this-phone',
+            patientName: 'Rose Dorvil',
+            patientBorn: DateTime(1988, 3, 4),
+            last: 'Seen',
+            at: DateTime(2026, 11, 22, 8),
+          ),
+        ],
+      );
+      await _openMessages(tester);
+      expect(
+        find.descendant(
+          of: _row('x2'),
+          matching: find.textContaining(
+            'Rose Dorvil · Mar 4, 1988',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(_rowLabel(tester, 'x2'), contains('born Mar 4, 1988'));
+      handle.dispose();
+    });
+
+    test('a conversation about a patient without a second identifier is '
+        'refused', () {
+      expect(
+        () => ConversationSummary(
+          id: 'x3',
+          who: 'A',
+          patientId: 'p',
+          patientName: 'Rose Dorvil',
+          last: '',
+          at: DateTime(2026),
+        ),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+  });
+
+  group('layout and navigation', () {
+    testWidgets('839 wide: one pane, the list only', (tester) async {
+      await _pump(tester, size: const Size(839, 900));
+      await _openMessages(tester);
+      expect(find.text('Pick a conversation'), findsNothing);
+      expect(find.byKey(const ValueKey('conversation-list')), findsOneWidget);
+    });
+
+    testWidgets('840 wide: a 360 list beside the conversation', (
+      tester,
+    ) async {
+      await _pump(tester, size: const Size(840, 900));
+      await _openMessages(tester);
+      expect(find.text('Pick a conversation'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('conversation-list'))).width,
+        360,
+      );
+    });
+
+    testWidgets('tapping Messages while on it scrolls to the top', (
+      tester,
+    ) async {
+      await _pump(tester, size: _small);
+      await _openMessages(tester);
+      ScrollPosition pos() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byKey(const ValueKey('conversation-list')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      await tester.drag(
+        find.byKey(const ValueKey('conversation-list')),
+        const Offset(0, -300),
+      );
+      await _settle(tester);
+      expect(pos().pixels, greaterThan(0));
+      await tester.tap(find.text('Messages'));
+      await _settle(tester);
+      expect(pos().pixels, 0);
+    });
+
+    testWidgets("phone: the phone's own back closes the conversation", (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _openMessages(tester);
+      await tester.tap(_row('c3'));
+      await _settle(tester);
+      expect(_rows, findsNothing);
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(_rows, findsNWidgets(7));
+    });
+
+    testWidgets('360 at 200% text: the consult label and count move under '
+        'the last message', (tester) async {
+      await _pump(tester, size: _small, textScale: 2);
+      tester.takeException();
+      await _openMessages(tester);
+      final last = tester.getRect(
+        find.descendant(
+          of: _row('c1'),
+          matching: find.textContaining('Chest pain'),
+        ),
+      );
+      final tag = tester.getRect(
+        find.descendant(
+          of: _row('c1'),
+          matching: find.text('Consult request'),
+        ),
+      );
+      expect(tag.top, greaterThanOrEqualTo(last.bottom));
+    });
+
+    testWidgets('412 at normal text: they sit after the last message', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _openMessages(tester);
+      final last = tester.getRect(
+        find.descendant(
+          of: _row('c1'),
+          matching: find.textContaining('Chest pain'),
+        ),
+      );
+      final tag = tester.getRect(
+        find.descendant(
+          of: _row('c1'),
+          matching: find.text('Consult request'),
+        ),
+      );
+      expect(tag.left, greaterThan(last.right));
+    });
   });
 }

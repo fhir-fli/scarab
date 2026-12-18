@@ -531,5 +531,6 @@
   "msgConsultRequest": "طلب استشارة",
   "msgPinned": "مثبّتة",
   "msgYesterday": "أمس",
-  "msgAbout": "بشأن {patient}، الرقم {number}"
+  "msgAbout": "بشأن {patient}، الرقم {number}",
+  "msgAboutBorn": "بشأن {patient}، مولود في {born}"
 }

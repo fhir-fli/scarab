@@ -531,5 +531,6 @@
   "msgConsultRequest": "Pedido de parecer",
   "msgPinned": "Fixada",
   "msgYesterday": "Ontem",
-  "msgAbout": "sobre {patient}, número {number}"
+  "msgAbout": "sobre {patient}, número {number}",
+  "msgAboutBorn": "sobre {patient}, nascido em {born}"
 }

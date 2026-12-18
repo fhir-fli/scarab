@@ -531,5 +531,6 @@
   "msgConsultRequest": "Solicitud de interconsulta",
   "msgPinned": "Fijada",
   "msgYesterday": "Ayer",
-  "msgAbout": "sobre {patient}, número {number}"
+  "msgAbout": "sobre {patient}, número {number}",
+  "msgAboutBorn": "sobre {patient}, nacido el {born}"
 }
