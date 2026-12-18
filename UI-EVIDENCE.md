@@ -751,3 +751,52 @@ Sources:
 | Label of the save button | M3: say what happens, "like Send or Create"; avoid "Done, OK, or Close"; "Don't disable the confirmation button". | A verb for the result; never disabled. |
 | Closing with entries typed | M3: closing unsaved "a basic dialog should appear to confirm that they want to discard". Apple: "getting confirmation before closing a modal view" if content would be lost. | Ask before throwing entries away. |
 | List rows | Google Contacts: round picture 40 dp, name, 56 dp rows; search bar top; add button bottom right; tabs at bottom. DHIS2: card per person, first three chosen attributes, sync and status labels. CHT tasks/reports: bold name first, detail under it, date top right. | Name first in bold, 1–2 identifying facts under it, status on the right. |
+
+## 16. Sync status: what widely used apps show
+
+(§15 is Messages, on scarab branch messaging-screen.) Read 2026-12-18, for
+Scarab's Sync screen (SYNC-PLAN, branch sync-plan: sending is automatic,
+straight after each save, with no timer). App observations are **[WEAK]**:
+what a team shipped, not a measured result. No usability study of sync
+status screens was looked for; *gap*.
+
+Sources, each read first-hand from source code, string files or the
+publisher's help page:
+- **Simple** (simpledotorg/simple-android master): `sync/indicator/`
+  (SyncIndicatorView, SyncIndicatorUpdate, SyncIndicatorConfig),
+  `res/layout/screen_patients.xml` line 82, `res/values/strings.xml`
+  lines 426-434.
+- **Community Health Toolkit** (CHT): medic/cht-docs
+  `content/en/building/navigation.md` "Sync Status" and its pictures;
+  medic/cht-core `api/resources/translations/messages-en.properties`
+  lines 1250-1257.
+- **DHIS2 Android Capture**: dhis2/dhis2-android-docs
+  `content/capture-app/android-specific-features.md` "Sync Information"
+  and "Error Navigation", `settings.md`, pictures image340, image89,
+  image217.
+- **ODK Collect**: getodk/docs `docs/collect-forms.rst` "Sending finalized
+  forms"; getodk/collect `strings.xml` and `ReadyToSendBanner.kt`.
+- **CommCare**: dimagi/commcare-android
+  `app/assets/locales/android_translatable_strings.txt` lines 63-137 and
+  715-725, `SyncDetailCalculations.java`.
+- **SORMAS**: SORMAS-Foundation/SORMAS-Project `sormas-app` strings.xml,
+  `fragment_settings_layout.xml`, `menu/*_action_menu.xml`.
+- **Google Photos**: support.google.com/photos/answer/6193313 (Android).
+- **WhatsApp**: faq.whatsapp.com/665923838265756 and /5155925751185676,
+  read through a search summary (the page itself is script-rendered).
+- Gmail's Outbox: only community threads found, no Google help page; left
+  out.
+
+| Question | What they do | Majority |
+|---|---|---|
+| Is sending automatic | Simple, CHT (on login, every 5 min, on reconnect), ODK (as soon as a form is finalized), CommCare, Photos, WhatsApp: yes. DHIS2: every 24 h by default, user may pick manual. | Automatic. |
+| A manual "sync now" too | Simple: tap the status. CHT: "Sync now" row above the status. DHIS2: refresh icon in the home top bar; per record "SEND". CommCare: "Sync with Server" tile. SORMAS: "Sync" in the top bar. ODK: send from Ready to send. Photos: "Back up now". WhatsApp: none. | 7 of 8 offer one, alongside automatic sending (SORMAS's automatic sending not read). |
+| Where the status sits | On the main screen: Simple (small block on the home Patients tab), CommCare (under the Sync tile), Photos (top of the library), ODK (badge on "Ready to send", banner only while something waits). In a menu or settings: CHT (bottom of the main menu), DHIS2 (Settings, first row "Sync configuration"). Per item: DHIS2, Photos, WhatsApp. | Split: 4 on the main screen, 2 in a menu. |
+| What the status says | Last time: Simple "Synced 5 min ago", CHT "Last sync 09:40", CommCare "You last synced with the server: …", DHIS2 "Last sync on: …", ODK "Last form sent: N minutes ago". Waiting: CommCare "Unsent Forms: N", ODK "N forms ready to send", Photos items remaining; Simple "Sync pending" and CHT "Reports to sync" give no number. | Time last reached, plus whether anything waits (3 of 5 give the count). |
+| When it warns | Simple: "Sync failed" only after 12 h with no success. CommCare: warning colour past 5 waiting forms or 5 days. CHT: red as soon as anything waits. | A warning when the phone has been out of touch, not on every blip. |
+| A failure | Plain words and what to do. CommCare: "Couldn't contact server. Please make sure an internet connection is available or try again later."; Simple: "Make sure you have a working internet connection…", or servers down, "get in touch with your supervisor"; CHT snackbar "Sync failed. Unable to connect." RETRY. | Name the cause in plain words; offer retry. |
+| A record the server refused | CommCare: "quarantined", own filter on Saved forms, can put back on the unsent queue. ODK: per form "Sending failed on <date> at <time>". DHIS2: error list; tapping one opens the field that caused it; red icon on the record; error log "prepared to be shared with admins". SORMAS: "Some entries could not be synchronized." | A list of refused records, each with its reason and a way to retry or fix. |
+| Waiting records, one by one | ODK: "Ready to send" list, empty text "Nothing ready to send". DHIS2: grey arrows on each record, sheet "This data is stored in your device only, it is not synced with the server." Photos: per-thumbnail icon. WhatsApp: clock on the message. CommCare: filter "Only Unsent Forms". | Each waiting record can be seen; 4 also mark it where it is shown. |
+| Clashes between two devices | SORMAS only: "Synchronization conflicts" in Settings, "Server:" against "Yours:". No other app shows them. | Not shown (1 of 8). |
+| Before losing unsent work | SORMAS: "There are unsynchronized changes on your device. If you proceed, they will be lost". DHIS2 "Delete local data": "Data which is not synced to the server will be lost." | Warn before sign-out or removal throws away unsent changes. |
+| People waiting for approval | Not covered by any page read here. | *gap* |
