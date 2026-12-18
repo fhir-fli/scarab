@@ -811,3 +811,15 @@ publisher's help page:
 | Clashes between two devices | SORMAS only: "Synchronization conflicts" in Settings, "Server:" against "Yours:". No other app shows them. | Not shown (1 of 8). |
 | Before losing unsent work | SORMAS: "There are unsynchronized changes on your device…"; to go on the person types LOGOUT or SYNC. DHIS2 "Delete local data": "Data which is not synced to the server will be lost." | Warn before sign-out or removal throws away unsent changes (2 apps). |
 | Waiting for approval | Simple, on the home Patients screen beside the sync status: "Waiting for approval", "Once approved, you will have access to patient records from your clinic.", then "You've been approved!" with "Got it"; it syncs on approval. This is the person waiting; how a manager approves others was not read. | One app: say it on the main screen, and say when it is done. |
+
+**What Scarab takes from it** (Grey, 2026-12-18; drawn as the-tinkering
+prototypes/sync-v1.html). The status is words only ("Synced 08:26", "Not synced,
+last synced 07:15", "Sending" right after a save), with no count. It sits beside
+the patient count at the top of the Patients list and scrolls away with it, as
+Simple's line sits above its patient list. No alert for being out of reach: with
+a live connection, a phone in range is synced. The only alert is a change the
+main server refused, shown as a banner on Patients, Lists and Messages. Tapping
+the words opens a Sync page with the reason it is not connected, Sync now,
+refused changes (reason, Open patient, Try again) and each waiting change. Left
+out: a stale-data warning (no agreement: 12 h, 5 days or 5 forms, anything
+waiting) and a list of clashes (a marker on the chart instead).
