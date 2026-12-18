@@ -1,0 +1,152 @@
+# Screen: Messages, the conversation list (deep dive)
+
+Tremulator feature F01's first screen (tremulator docs/features.json).
+Started 2026-12-18. Every line names its source; "unknown" means unknown.
+The conversation itself and the staff picker are their own deep dives,
+next.
+
+## 1. What this screen has to do
+
+1. Get from the patient list to messages in one tap, and see from anywhere
+   in the hub that something is unread.
+2. Show every conversation: who it is with, the patient if it is about one,
+   the last message, when, and how many are unread.
+3. Start a chat with one person or several (picked from the staff list).
+4. Find a conversation by name or word.
+5. On a wide screen, keep the list in view while a conversation is open.
+
+Settled elsewhere and not reopened here (tremulator docs/SPEC.md):
+messaging opens to this list; rows show who, the patient's name and a
+second identifier, the last message, its time and an unread count;
+consult requests not yet accepted sit at the top; pin and archive; any new
+message brings a chat back from the archive; notifications say only "New
+message".
+
+## 2. Who uses it, where
+
+Clinicians in the group, and specialists the group adds (SPEC.md, "Who").
+Messages shows only to a person who may read Communication. Today that is
+the clinician role: lib/core/security/access.dart lists Communication and
+CommunicationRequest among the clinical types, and registration gets only
+Patient, RelatedPerson and List (Grey 2026-12-14, ACCESS-ROLES). Roles add
+up (roles.dart), so a person who is both sees Messages. Decide from the
+permission, never from the role's name (Miami screens, 2026-12-18). Field clinicians
+on phones; the command center "is usually on a computer. But could be on a
+phone or tablet in theory" (Grey, 2026-12-16; SPEC.md line 41 paraphrases
+it).
+
+## 3. Evidence
+
+UI-EVIDENCE.md §15 (this change). In short:
+
+- Where messaging sits, in apps whose main job is something else, read
+  first-hand: **an icon at the top** in 5 (LinkedIn, Pinterest, Strava,
+  Doximity, Epic Rover's top banner); **the bottom bar** in 2 (Instagram,
+  moved there in 2025 "for easier access"; Nextdoor). The two clinical
+  apps (Doximity, Epic Rover) use the icon at the top.
+- Material 3: a navigation bar holds 3 to 5 destinations and should not be
+  used for fewer than 3. Scarab's hub has 2.
+- Unread: a **count badge** on the way in (TigerConnect, Material 3, Apple;
+  LinkedIn on desktop); Material 3 hides it while that destination is open.
+- New chat: **top right** in 5 apps (Instagram, Pinterest, Strava,
+  Doximity, TigerConnect on iPhone); bottom right in TigerConnect on
+  Android, which is where Material 3 puts its floating action button on
+  phones.
+- Rows: round avatar, name, supporting text up to three lines, time and
+  unread count at the end, unread in bold (Epic, TigerConnect, Material 3
+  lists). Three-line rows are 88 dp (Flutter ListTile).
+- Wide screens: Material 3's list-detail layout, whose first example is
+  "a series of conversations and a text message".
+
+## 4. Proposed layout (prototype: the-tinkering messages-v1)
+
+| Width | Navigation | Panes | New chat |
+|---|---|---|---|
+| under 600 dp | Bottom bar: Patients · Lists · **Messages**, count badge on Messages | The list | "Start chat" button, bottom right (in place of "New patient" on this tab). Most apps put "new" at the top right; this follows Material 3 on Android (TigerConnect's Android app does the same) and Scarab's New patient button. |
+| 600–839 dp | Rail, same three | The list; a conversation replaces it, with back | At the top of the rail |
+| 840 dp and wider | Rail | List on the left, the open conversation on the right; "Pick a conversation" when none is open | At the top of the rail |
+
+The list, top to bottom, as patients-v15's list: a search box (no visible
+title; the selected destination says where you are); consult requests not
+yet accepted (SPEC.md: they "sit at the top"); pinned conversations; then
+newest first.
+
+A row (88 dp, three lines; 72 dp when it is not about a patient):
+
+- Left: round avatar with initials (a group shows a group icon).
+- Line 1: who (or the group's name), bold when unread; time on the right.
+- Line 2: the patient, name then record number (never split across
+  lines), when the conversation is
+  about one (the patient rule, tremulator PATIENT-LINK.md: similar names
+  are marked).
+- Line 3: the last message on one line, cut with "…"; the unread count on
+  the right. A pin icon on the right for pinned rows.
+- Switching tabs keeps Messages as it was: the open conversation and the
+  search survive a trip to Patients and back; tapping Messages while on it
+  scrolls to the top. Material 3 navigation bar: "an app that requires
+  frequent switching between sections should preserve each section's
+  state"; "Re-selecting the currently active destination should reset the
+  scroll position to the top of the page." (The hub today clears the open
+  item when the tab changes; that stays as it is for Patients and Lists.)
+- What a screen reader hears on the tab: "Messages, 2 unread". Flutter's
+  NavigationDestination merges its icon's semantics (MergeSemantics,
+  navigation_bar.dart line 303), and Badge adds no words of its own, so the
+  build sets the label explicitly and a widget test reads it back.
+- When the text is large, names and the patient line wrap between words
+  rather than cut off; the time, the consult tag, the count and the pin
+  move onto lines of their own.
+
+Empty: "No conversations yet" and the Start chat button.
+
+Measured on the prototype (the-tinkering messages-v1) with Flutter's own
+Roboto files: at 412x915 all 7 sample conversations fit above the
+navigation bar, 169 px blank below; at 360x640, 5 whole rows, and the Start
+chat button covers the right end of 2. Rows 72 px without a patient, 88
+with one, 108 when "Similar name" needs its own line. At 200% text nothing
+is cut off, but rows grow to 216-374 px at 412x915 (1 whole row on screen)
+and 216-462 px at 360x640 (none whole). A screen reader hears everything
+the row shows, the number and "Similar name" included. Flow check 232/232
+at 360x640, 412x915, 640x360, 820x1180, 1440x900, and 412x915 and 360x640
+at 200% text; each of 15 deliberately broken copies fails it
+(tool/break-messages-v1.py).
+
+Found on the way, not this screen: patients-v15's table, which the hub is
+built from, scrolls sideways on a phone turned sideways (640x360, page
+795 px wide).
+
+## 5. Hazards
+
+- Wrong patient: a row about a patient always shows a second identifier.
+- Someone reads over a shoulder: the list shows message text, as every chat
+  app surveyed does; it is behind Scarab's sign-in and its 15-minute lock.
+  The notification says only "New message" (SPEC.md).
+- An unread message lost in the archive: any new message brings the chat
+  back (our rule; WhatsApp's default is the opposite, UI-EVIDENCE §15).
+
+## 6. Decision owed
+
+Where Messages goes. **Decided: A** (Grey, 2026-12-18: "I think bottom is ok"). Miami
+screens agreed the layout 2026-12-18. The
+options as they were put to him:
+
+- **A. A third destination** in the bottom bar and rail, after Patients and
+  Lists, with a count badge (drawn: messages-v1). For: Instagram and
+  Nextdoor do it; it brings the bar to Material 3's 3 to 5 destinations.
+  My reading, not a source: talking to colleagues is a main use here, and
+  Instagram moved messaging to its bar once messaging became its main use.
+  Against: the less common pattern (2 of 7).
+- **B. An icon at the top**, beside the account button on the search bar,
+  with a count badge (not drawn). For: the commoner pattern (5 of 7),
+  including both clinical apps counted (Doximity, Epic Rover). Against: the
+  hub keeps 2 destinations, below Material 3's minimum of 3 (as today).
+  My reading: a top icon is out of a one-handed thumb's easy reach (Le
+  2018, §2.2: the far top corner could not be reached without a change of
+  grip), though Hoober (§2.1) found the top-corner back button is often
+  the most-used control.
+
+Recommended: A, on Material 3's rule and on my reading above; the count
+of apps favours B. Either way this changes F01's first step, which says
+"opens Messaging from Scarab's menu".
+
+Known gap in messages-v1: on a wide screen, searching hides the open
+conversation's row while the right pane still shows it.
