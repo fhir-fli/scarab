@@ -177,6 +177,9 @@ class SessionRig {
   /// Each join request's deadline (joinDeadlineProvider).
   Duration joinDeadline = const Duration(seconds: 30);
 
+  /// Each records sync request's limit (syncRequestLimitProvider).
+  Duration syncRequestLimit = const Duration(seconds: 60);
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -195,6 +198,7 @@ class SessionRig {
     kdfParamsProvider.overrideWithValue(fastKdf),
     clockProvider.overrideWithValue(() => clock.now),
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
+    syncRequestLimitProvider.overrideWith((ref) => syncRequestLimit),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

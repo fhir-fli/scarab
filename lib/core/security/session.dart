@@ -4,8 +4,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:fhirant_server/fhirant_server.dart'
+    show DeviceInvitation, PhonePerson;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/access.dart';
@@ -20,6 +22,7 @@ import 'package:scarab/core/security/recovery_code.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session_message.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
+import 'package:scarab/core/sync/records_sync.dart';
 
 export 'package:scarab/core/security/session_message.dart';
 
@@ -682,9 +685,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
     state = SessionLocked(accounts, message: message);
     _locking = false;
+    // The session has ended, so its sync stops now: its requests are
+    // called off at once, and the store closes once it has ended.
+    final sync = _sync;
+    _sync = null;
     _closing = _close(
       store,
       storeKey,
+      sync?.stop() ?? Future.value(),
       current is SessionUnlocked
           ? (deviceId) => SignInAudit.signOut(
               at: at,
@@ -718,6 +726,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void> _close(
     DeviceStore store,
     Uint8List storeKey,
+    Future<void> syncStopped,
     AuditEvent Function(String deviceId)? logout,
   ) async {
     final stepsRan = _steps.isNotEmpty;
@@ -736,6 +745,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       // person or no fingerprint (review of #27).
       if (stepsRan) await _relist();
       await _joinUnderWay;
+      await syncStopped;
       await store.close();
     }
   }
@@ -1205,6 +1215,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     } finally {
       if (identical(_joinUnderWay, settled)) _joinUnderWay = null;
     }
+    // Joined: the records go up now. Null once the session locked.
+    _sync?.request();
   }
 
   /// A join of the main server not yet finished, logged and kept.
@@ -1527,6 +1539,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     _method = method;
     _page = null;
     _locking = false;
+    final sync = _sync = _recordsSync(store, account);
     state = SessionUnlocked(
       account: account,
       device: store,
@@ -1535,15 +1548,56 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         personId: account.personId,
         access: Access.of(account.roles),
         onRefused: _refused,
+        afterWrite: sync.request,
       ),
       storeKey: storeKey,
       signedInAt: now,
       recoveryCode: recoveryCode,
       notices: await _unseenNotices(store, account),
     );
+    sync.request();
     _schedule();
     await _lockIfHidden();
   }
+
+  /// The records sync of the session [account] opens on [store]: with the
+  /// main server this phone joined, as every person on the phone, the one
+  /// signed in first (`DeviceStore.syncWithMainServer`). It runs now, after
+  /// each save and after a join; the lock ends it ([_lock]).
+  RecordsSync _recordsSync(DeviceStore store, DeviceAccount account) {
+    final limit = ref.read(syncRequestLimitProvider);
+    return RecordsSync(
+      state: store.syncState,
+      people: () async {
+        final all = await _registry.read();
+        return [
+          for (final a in [
+            account,
+            ...all.where((a) => a.id != account.id),
+          ])
+            PhonePerson(id: a.personId, name: a.name),
+        ];
+      },
+      start: (people, callOff) => store.syncWithMainServer(
+        people: people,
+        callOff: callOff,
+        requestLimit: limit,
+      ),
+      record: store.recordSync,
+    );
+  }
+
+  /// The records sync of the open session, or null when none is open.
+  RecordsSync? _sync;
+
+  /// Where this session's records stand with the main server, for the Sync
+  /// screen; null when no session is open.
+  ValueListenable<SyncStatus>? get syncStatus => _sync?.status;
+
+  /// Completes once the open session's records sync has nothing running or
+  /// due.
+  @visibleForTesting
+  Future<void> syncIdle() async => _sync?.idle;
 
   /// Writes the sign-in events that waited in the account list, and the end
   /// of a session the app never closed, then empties the list.
@@ -1928,6 +1982,7 @@ class SessionUnlocked extends SessionState {
             personId: account.personId,
             access: Access.of(account.roles),
             onRefused: store.onRefused,
+            afterWrite: store.afterWrite,
           ),
     storeKey: storeKey,
     signedInAt: signedInAt,
@@ -2016,6 +2071,14 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 /// is called off (SessionController.joinMainServer). Shorter in tests.
 final joinDeadlineProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 30),
+);
+
+/// How long one request of the records sync may run, sending and
+/// answer together, before it is called off and the sync ends with that
+/// reason (DeviceStore.syncWithMainServer). Unmeasured: chosen so a page of
+/// records on a slow link has room, and a stalled one gives up.
+final syncRequestLimitProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 60),
 );
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
