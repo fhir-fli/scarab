@@ -10,6 +10,8 @@ import 'package:scarab/core/fhir/registration.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/messaging/conversations.dart';
+import 'package:scarab/features/messaging/messages_pane.dart';
 import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
@@ -27,6 +29,10 @@ import 'package:scarab/shared/providers/store_provider.dart';
 ///
 /// Lists: the person's own lists. For a clinician, a patient on a list
 /// opens their chart; for others, it opens in place.
+///
+/// Messages (the-tinkering messages-v1; Grey chose a third destination
+/// 2026-12-18; scarab SCREEN-MESSAGING.md), for whoever may read
+/// Communication: the conversations, with the unread count on the tab.
 @RoutePage()
 class PatientListHubScreen extends ConsumerStatefulWidget {
   const PatientListHubScreen({super.key});
@@ -35,7 +41,7 @@ class PatientListHubScreen extends ConsumerStatefulWidget {
   ConsumerState<PatientListHubScreen> createState() => _HubState();
 }
 
-enum _Tab { patients, lists }
+enum _Tab { patients, lists, messages }
 
 class _HubState extends ConsumerState<PatientListHubScreen> {
   _Tab _tab = _Tab.patients;
@@ -52,6 +58,13 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   final _search = TextEditingController();
   final _addSearch = TextEditingController();
 
+  /// Messages keeps its open conversation and search when the tab
+  /// changes (Material 3 navigation bar: "an app that requires frequent
+  /// switching between sections should preserve each section's state").
+  String? _convoId;
+  final _msgSearch = TextEditingController();
+  final _msgScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +75,8 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   void dispose() {
     _search.dispose();
     _addSearch.dispose();
+    _msgSearch.dispose();
+    _msgScroll.dispose();
     super.dispose();
   }
 
@@ -93,37 +108,97 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     final l = context.l10n;
     final width = MediaQuery.sizeOf(context).width;
     final medium = width >= tableWidth;
+    final wide = width >= listDetailWidth;
+    final tabs = [_Tab.patients, _Tab.lists, if (_mayMessage) _Tab.messages];
+    // Someone who may not read Communication never sees Messages.
+    if (!tabs.contains(_tab)) _tab = _Tab.patients;
     final pane = switch (_tab) {
+      _Tab.messages => _messagesPane(context, wide: wide),
       _Tab.patients => _patientsPane(context),
       _Tab.lists when _listId != null && _adding => _addPane(context),
       _Tab.lists when _listId != null => _onePane(context),
       _Tab.lists => _listsPane(context),
     };
     final fab = _fab(context, extended: !medium);
-    void go(int i) => setState(() {
-      _tab = _Tab.values[i];
-      _listId = null;
-      _adding = false;
-      _openId = null;
-    });
+    void go(int i) {
+      final to = tabs[i];
+      // Material 3: "Re-selecting the currently active destination should
+      // reset the scroll position to the top of the page."
+      if (to == _Tab.messages && _tab == _Tab.messages) {
+        if (_msgScroll.hasClients) {
+          _msgScroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+        return;
+      }
+      setState(() {
+        _tab = to;
+        _listId = null;
+        _adding = false;
+        _openId = null;
+      });
+    }
+
+    final unread = _mayMessage
+        ? unreadTotal(ref.watch(conversationsProvider))
+        : 0;
+    // The count shows until Messages is open (Material 3 badges: "hide the
+    // badge once the destination has been selected").
+    final counted = unread > 0 && _tab != _Tab.messages;
+    Widget messagesIcon(IconData icon, {Key? key}) => ExcludeSemantics(
+      key: key,
+      child: Badge.count(
+        count: unread,
+        isLabelVisible: counted,
+        child: Icon(icon),
+      ),
+    );
     final destinations = [
-      (Icons.person_outline, Icons.person, l.ptPatients),
-      (Icons.list, Icons.list, l.ptLists),
+      (Icons.person_outline, Icons.person, l.ptPatients, null),
+      (Icons.list, Icons.list, l.ptLists, null),
+      if (_mayMessage)
+        (
+          Icons.chat_outlined,
+          Icons.chat,
+          l.msgMessages,
+          counted ? l.msgTabUnread(unread) : null,
+        ),
     ];
+    final messagesOpen = _tab == _Tab.messages && _convoId != null;
     if (!medium) {
+      if (messagesOpen) {
+        // A phone: the conversation fills the screen, with back.
+        return Scaffold(body: SafeArea(child: pane));
+      }
       return Scaffold(
         body: SafeArea(child: pane),
         floatingActionButton: fab,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab.index,
+          selectedIndex: tabs.indexOf(_tab),
           onDestinationSelected: go,
           destinations: [
-            for (final (icon, selected, label) in destinations)
-              NavigationDestination(
-                icon: Icon(icon),
-                selectedIcon: Icon(selected),
-                label: label,
-              ),
+            for (final (icon, selected, label, spoken) in destinations)
+              if (label == l.msgMessages)
+                Semantics(
+                  label: spoken,
+                  child: NavigationDestination(
+                    icon: messagesIcon(
+                      icon,
+                      key: const ValueKey('open-messaging'),
+                    ),
+                    selectedIcon: messagesIcon(selected),
+                    label: label,
+                  ),
+                )
+              else
+                NavigationDestination(
+                  icon: Icon(icon),
+                  selectedIcon: Icon(selected),
+                  label: label,
+                ),
           ],
         ),
       );
@@ -133,17 +208,27 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
         child: Row(
           children: [
             NavigationRail(
-              selectedIndex: _tab.index,
+              selectedIndex: tabs.indexOf(_tab),
               onDestinationSelected: go,
               labelType: NavigationRailLabelType.all,
               leading: fab,
               destinations: [
-                for (final (icon, selected, label) in destinations)
-                  NavigationRailDestination(
-                    icon: Icon(icon),
-                    selectedIcon: Icon(selected),
-                    label: Text(label),
-                  ),
+                for (final (icon, selected, label, spoken) in destinations)
+                  if (label == l.msgMessages)
+                    NavigationRailDestination(
+                      icon: messagesIcon(
+                        icon,
+                        key: const ValueKey('open-messaging'),
+                      ),
+                      selectedIcon: messagesIcon(selected),
+                      label: Text(label, semanticsLabel: spoken),
+                    )
+                  else
+                    NavigationRailDestination(
+                      icon: Icon(icon),
+                      selectedIcon: Icon(selected),
+                      label: Text(label),
+                    ),
               ],
             ),
             Expanded(child: pane),
@@ -158,6 +243,8 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   /// Lists tab; Add patients on a list.
   Widget? _fab(BuildContext context, {required bool extended}) {
     final l = context.l10n;
+    // Start chat comes with the screen for picking people, designed next.
+    if (_tab == _Tab.messages) return null;
     if (_adding) return null;
     if (_tab == _Tab.patients && !_mayRegister) return null;
     final (icon, label, onPressed) = _tab == _Tab.patients
@@ -324,6 +411,53 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     } else {
       unawaited(context.router.push(ChartRoute(patientId: patientId)));
     }
+  }
+
+  /// Whether the person may read Communication: who sees Messages
+  /// (access.dart; Miami screens 2026-12-18: decide by the permission,
+  /// not the role's name).
+  bool get _mayMessage =>
+      ref.read(fhirStoreProvider).allows(Interaction.read, 'Communication');
+
+  // ---- Messages ----
+
+  Widget _messagesPane(BuildContext context, {required bool wide}) {
+    final l = context.l10n;
+    final list = ConversationList(
+      controller: _msgScroll,
+      query: _msgSearch.text,
+      openId: wide ? _convoId : null,
+      onOpen: (id) => setState(() => _convoId = id),
+      header: _SearchBox(
+        key: const ValueKey('conversation-search'),
+        controller: _msgSearch,
+        hint: l.msgSearchHint,
+        label: l.msgSearchLabel,
+        onChanged: (_) => setState(() {}),
+        trailing: [_AccountButton(onSettings: _settings)],
+      ),
+    );
+    if (wide) {
+      // Material 3 list-detail: the list beside the open conversation.
+      return Row(
+        children: [
+          SizedBox(width: listPaneWidth, child: list),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: _convoId == null
+                ? Center(child: Text(l.msgPick))
+                : ConversationPane(conversationId: _convoId!),
+          ),
+        ],
+      );
+    }
+    if (_convoId != null) {
+      return ConversationPane(
+        conversationId: _convoId!,
+        back: BackButton(onPressed: () => setState(() => _convoId = null)),
+      );
+    }
+    return list;
   }
 
   /// Whether the person's roles let them register a patient.
@@ -704,6 +838,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
 /// A Material 3 search bar.
 class _SearchBox extends StatelessWidget {
   const _SearchBox({
+    super.key,
     required this.controller,
     required this.hint,
     required this.label,

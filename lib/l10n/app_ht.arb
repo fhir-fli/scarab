@@ -519,5 +519,17 @@
   "joinCertificate": "Sèvè prensipal la reponn ak yon lòt sètifika. Pa konekte; di administratè li.",
   "joinUnreachable": "Nou pa t ka jwenn {address}. Verifye de telefòn yo sou menm rezo a.",
   "joinTaken": "Telefòn sa a deja anrejistre la. Retire l nan onglè Apps sèvè prensipal la, apre sa eskane yon nouvo kòd.",
-  "joinRefused": "Sèvè prensipal la refize telefòn sa a ({status}). Di administratè li."
+  "joinRefused": "Sèvè prensipal la refize telefòn sa a ({status}). Di administratè li.",
+  "msgMessages": "Mesaj",
+  "msgTabUnread": "{count, plural, =1{Mesaj, 1 pa li} other{Mesaj, {count} pa li}}",
+  "msgUnread": "{count, plural, =1{1 pa li} other{{count} pa li}}",
+  "msgSearchHint": "Chèche moun, pasyan, mesaj",
+  "msgSearchLabel": "Chèche nan konvèsasyon yo",
+  "msgNoneYet": "Poko gen konvèsasyon",
+  "msgNoneFound": "Pa gen konvèsasyon ki koresponn ak “{query}”",
+  "msgPick": "Chwazi yon konvèsasyon",
+  "msgConsultRequest": "Demann konsiltasyon",
+  "msgPinned": "Epengle",
+  "msgYesterday": "Yè",
+  "msgAbout": "sou {patient}, nimewo {number}"
 }
