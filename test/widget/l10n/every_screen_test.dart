@@ -505,7 +505,11 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   );
   await tester.pumpAndSettle();
   await _tap(tester, find.text(l.rgNoName));
-  await _tap(tester, find.text(l.rgDobUnknown));
+  // An age instead: the date boxes emptied, so the age box shows.
+  for (final label in [l.rgDay, l.rgMonth, l.rgYear]) {
+    await tester.enterText(find.widgetWithText(TextField, label), '');
+  }
+  await tester.pump();
   await tester.enterText(find.widgetWithText(TextField, l.rgAge), '30');
   await tester.pump();
   await _tap(tester, find.text(l.rgFemale));
@@ -516,6 +520,10 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _until(tester, find.text(l.rgPregnant));
   await t.at(RegisterScreen);
   await _tap(tester, find.byTooltip(l.rgClose));
+  // Something was typed: closing asks before throwing it away.
+  await _until(tester, find.text(l.rgDiscardTitle));
+  await t.at(RegisterScreen);
+  await _tap(tester, find.text(l.rgDiscard));
   await _until(tester, find.byType(RegisterScreen), gone: true);
   await t.at(PatientListHubScreen);
 

@@ -195,6 +195,10 @@ class RegisterForm {
   /// Set when they cannot give a name: the name they are registered by.
   String? temporaryName;
   String aka;
+
+  /// An age is given instead of a date of birth (the form shows the age
+  /// box or the date boxes, whichever was typed in: Simple's patient
+  /// entry).
   bool birthDateUnknown;
   String day;
   String month;
@@ -273,13 +277,13 @@ enum RegisterError {
   /// No given name and not ticked as unable to give one.
   name,
 
-  /// No date of birth and not ticked as unknown.
+  /// Neither a date of birth nor an age.
   birthDateMissing,
 
   /// Not a real date, or in the future.
   birthDateWrong,
 
-  /// Ticked as unknown, and no age.
+  /// An age that is not a whole number from 1 to the oldest age.
   age,
 
   /// No answer to Sex.

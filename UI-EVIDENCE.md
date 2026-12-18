@@ -695,3 +695,59 @@ doi:10.1145/1851600.1851619.** Read from uni-ulm.de. [MODERATE]
 foot. That makes about 9.5–10 mm the working floor for routine controls,
 not the platform minimum of 7–8 mm (1.2), and more for gloves (3).
 
+
+---
+
+## 14. Add a person and find a person: what widely used apps do
+
+Grey, 2026-12-17: learn from apps used millions of times, not from one
+example. Read 2026-12-17. App observations are **[WEAK]** (what a team
+shipped, not a measured result); guides are **[NORMATIVE]**; Baymard and
+NN/g are **[MODERATE]** (usability testing, participant counts not stated).
+
+Sources:
+- **Google Contacts** 4.93 list (Pixel 7) and 4.62 "Create contact" form
+  (Android 36 emulator), read with uiautomator; 4.93's form not opened
+  because it first asks which account to sync to.
+- **Simple** (simpledotorg/simple-android, `screen_manual_patient_entry.xml`)
+  and **OpenMRS 3** (esm-patient-registration-app), source read 2026-12-16.
+- **DHIS2 Android Capture**: docs.dhis2.org/en/use/android-app/program-features.html
+  and the Tracker learner's guide.
+- **Community Health Toolkit**: docs.communityhealthtoolkit.org/design/best-practices/
+  and /design/interface/components/ (form text read via a summary; check
+  wording before quoting).
+- **Google Open Health Stack**, "Design guidelines for data capture":
+  developers.google.com/open-health-stack/design/data-capture-guideline
+  (read in full).
+- **Material 3**: m3.material.io components/text-fields, dialogs (full-screen
+  dialog), lists and search guidelines, rendered in headless Brave and read.
+- **Apple HIG**: text-fields, entering-data, modality, lists-and-tables,
+  searching, rendered the same way.
+- **Samsung Contacts**: samsung.com/us/support/answer/ANS00080368 ("Add a new
+  contact", "Edit a contact").
+- **iPhone Contacts**: support.apple.com/guide/iphone/iph3e0ca2db (iOS 27).
+- **WhatsApp**: faq.whatsapp.com/5472030609512325 (Android).
+- **CommCare**: dimagi.atlassian.net/wiki/x/binKfw ("Registration From the
+  Case List").
+- **Baymard**: required-optional-form-fields, avoid-multi-column-forms,
+  address-line-2, mobile-form-usability-single-input-fields.
+- **NN/g**: web-form-design (cites Seckler 2014, see 8.1), form-design-placeholders.
+- The help pages of iPhone Contacts and WhatsApp say only "enter details,
+  tap Done/Save"; how their forms are laid out is not written down. *gap*,
+  needs screenshots of the apps.
+
+| Question | What they do | Majority |
+|---|---|---|
+| Search before adding | DHIS2: "you first must search to see if they exist"; search button turns into Add. CommCare: a link to the registration form "will always appear in the case list", also under a search. Simple and OpenMRS search first. Google Contacts: search bar on top, add button separate. M3: search bar "at the top of the content". iPhone Contacts (iOS 27): search field at the bottom of the list. | Search first; offer "add" from a search that found nothing (scarab does this: patients-v15). |
+| Fields shown at first | Google Contacts: first, last, company, phone; email, birthday, address, label behind full-width "Add ..." buttons. Samsung: "Add phone number", "Add email"; "View more" for "dates, groups, relationships". Apple: "Present a text field only when necessary". Baymard: hiding a rarely used field behind a link tested well, and the link alone told users it was optional. NN/g: at most 1–2 optional fields, labelled. | Show what is needed; put rarely used optional fields behind "Add ..." buttons. |
+| One column | Baymard: two-column forms "never recommended"; 2–3 boxes on one line only for one value (date, name). OHS, CHT, NN/g agree. | One column; day/month/year may share a line. |
+| Box width on a phone | Google Contacts: every box from x 132 to 948 px (297 dp at 440 dpi), and the "Add email/birthday/address/label" buttons on the same two edges; "Add phone" is a short text link under the phone box (emulator, 2026-12-17). Simple: every box `match_parent`; age and birth date share one row by weight 0.6 : 1, filling it. OpenMRS 3: sex and birth blocks full width on a phone, half width only on desktop (`halfWidthInDesktopView` in the sex and birth components). M3 text fields: "For compact breakpoints, text fields can span the full width of the display"; not on large screens. Apple: "match the size of a text field to the quantity of anticipated text" but "use consistent widths to create a more organized layout". GOV.UK sizes each box to its answer (what Scarab copied first: names 224, phone 224, date boxes 72/88), which left four different right edges. | Every box and button shares the form's edges on a phone; boxes on one row split it evenly. |
+| Labels | M3: "Every text field should have a label"; it "moves from the middle of the text field to the top" when selected; outlined fields suit forms with many fields. Apple: placeholder disappears, so a separate label helps. OHS: label "moves from the middle of the text field to the top". Google Contacts the same. NN/g: floating labels beat placeholders, but labels above the box are best if there is room. CHT: no hint text inside boxes. | Label inside the box that floats up (Android platform default); never hint text as the only label. |
+| Optional vs required | Baymard: mark both; marking only optional caused 32% to hit an error. CHT and OHS: mark optional when most are required. M3: asterisk on required fields, explained once at the top. | Mark optional fields "(optional)"; say "required" in the error. |
+| Few choices | CHT: stack radio buttons in one column; dropdown only from 7 options. OHS: radios, dropdown above ~10. OpenMRS: 4 sex radios stacked. | Stacked radios for 3–6 options (scarab's sex choice). |
+| Birth date | OHS: type the date, no calendar for birth dates; an "unknown birth date" checkbox. Simple: age OR date on one line. OpenMRS: "Date of birth known?" then estimated years/months. | Typed date; an age when the date is unknown. |
+| Errors | OHS: show an error right after the field, not first at submit; colour, icon and words. Apple: "verify values as soon as people enter them". M3 full-screen dialog: errors "inline where they occur"; "Show all errors on the page at once"; error icon "strongly recommended". DHIS2: on save, lists missing fields and marks their sections. | Say what is wrong at the field, and on Save bring the first one into view. |
+| Save | Top: Google Contacts (filled "Save" in the top bar, X to close); M3 full-screen dialog ("To save ... use Save", close X the only navigation in the app bar; full-screen dialogs "for compact breakpoints only"); Apple (dismiss button "in the top toolbar"). Bottom: OHS (Back/Next/Submit "anchored at the bottom"), DHIS2 (save icon bottom right), Simple, CHT (Submit at the bottom of the summary). Samsung, iPhone, WhatsApp: position not stated. | **Split by kind of app**: platform guides and phone contacts put it at the top; health data-entry apps at the bottom. |
+| Label of the save button | M3: say what happens, "like Send or Create"; avoid "Done, OK, or Close"; "Don't disable the confirmation button". | A verb for the result; never disabled. |
+| Closing with entries typed | M3: closing unsaved "a basic dialog should appear to confirm that they want to discard". Apple: "getting confirmation before closing a modal view" if content would be lost. | Ask before throwing entries away. |
+| List rows | Google Contacts: round picture 40 dp, name, 56 dp rows; search bar top; add button bottom right; tabs at bottom. DHIS2: card per person, first three chosen attributes, sync and status labels. CHT tasks/reports: bold name first, detail under it, date top right. | Name first in bold, 1–2 identifying facts under it, status on the right. |

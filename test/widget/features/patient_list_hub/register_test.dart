@@ -127,6 +127,16 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
   await tester.pump();
 }
 
+/// Opens a rarely used field from its "Add ..." button (Google Contacts,
+/// Samsung Contacts; UI-EVIDENCE §14).
+Future<void> _add(WidgetTester tester, String button) async {
+  final f = find.text(button);
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, 200, scrollable: _form);
+  }
+  await _tap(tester, f);
+}
+
 Future<void> _search(WidgetTester tester, String q) async {
   await tester.enterText(find.byType(TextField).first, q);
   await _settle(tester);
@@ -188,7 +198,9 @@ void main() {
     );
     expect(
       tester
-          .widget<TextField>(find.widgetWithText(TextField, _en.rgFamily))
+          .widget<TextField>(
+            find.widgetWithText(TextField, _en.rgOptionalLabel(_en.rgFamily)),
+          )
           .controller!
           .text,
       'Dorvil',
@@ -197,7 +209,8 @@ void main() {
     expect(find.text(_en.rgAgeIs('36 years')), findsOneWidget);
     // A clinician registering is asked; a woman of 36 is asked.
     await _tap(tester, find.text(_en.rgYes));
-    await _enter(tester, _en.rgLives, 'Petion-Ville');
+    await _add(tester, _en.rgAddLives);
+    await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Petion-Ville');
     await _tap(tester, find.text(_en.rgSave));
 
     expect(find.byType(RegisterScreen), findsNothing);
@@ -272,7 +285,8 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(360, 640));
     await _tap(tester, find.text(_en.ptNewPatient));
-    await _enter(tester, _en.rgPhone, '3712');
+    await _add(tester, _en.rgAddPhone);
+    await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
     await _tap(tester, find.text(_en.rgSave));
     expect(
       find.widgetWithText(TextField, _en.rgGiven).hitTestable(),
@@ -292,8 +306,10 @@ void main() {
     await _enter(tester, _en.rgYear, '2020');
     // Typing the year alone brings the caregiver question.
     await _enter(tester, _en.rgCaregiver, 'Lucie Toussaint');
-    await _enter(tester, _en.rgPhone, '3712');
-    await _enter(tester, _en.rgLives, 'Camp 4');
+    await _add(tester, _en.rgAddPhone);
+    await _enter(tester, _en.rgOptionalLabel(_en.rgPhone), '3712');
+    await _add(tester, _en.rgAddLives);
+    await _enter(tester, _en.rgOptionalLabel(_en.rgLives), 'Camp 4');
     await tester.drag(_form, const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.text(_en.rgFemale).hitTestable(), findsNothing);
@@ -371,7 +387,6 @@ void main() {
         .singleWhere((t) => t.startsWith('They will be registered as '));
     final temp = RegExp('as (.+), a temporary').firstMatch(note)!.group(1)!;
     expect(phoneticWords, containsAll(temp.split(' ')));
-    await _tap(tester, find.text(_en.rgDobUnknown));
     await _enter(tester, _en.rgAge, '30');
     expect(find.text(_en.rgAgeIs('about 30 years')), findsOneWidget);
     await _tap(tester, find.text(_en.rgMale));
@@ -396,8 +411,7 @@ void main() {
     final store = (await _pump(tester)).all;
     await _tap(tester, find.text(_en.ptNewPatient));
     await _enter(tester, _en.rgGiven, 'Marie');
-    await _enter(tester, _en.rgFamily, 'Jean Baptiste');
-    await _tap(tester, find.text(_en.rgDobUnknown));
+    await _enter(tester, _en.rgOptionalLabel(_en.rgFamily), 'Jean Baptiste');
     await _enter(tester, _en.rgAge, '40');
     await _tap(tester, find.text(_en.rgFemale));
     await _tap(tester, find.text(_en.rgSave));
@@ -421,7 +435,7 @@ void main() {
     final store = (await _pump(tester)).all;
     await _tap(tester, find.text(_en.ptNewPatient));
     await _enter(tester, _en.rgGiven, 'Marie');
-    await _enter(tester, _en.rgFamily, 'Jean Baptiste');
+    await _enter(tester, _en.rgOptionalLabel(_en.rgFamily), 'Jean Baptiste');
     await _fillAdult(tester);
     await _tap(tester, find.text(_en.rgSave));
     await _tap(tester, find.text(_en.rgDupNew));
@@ -441,23 +455,322 @@ void main() {
     ('phone', const Size(390, 844)),
     ('laptop', const Size(1440, 900)),
   ]) {
-    testWidgets('$label: the form fits, Save in the top bar, no wider '
+    testWidgets('$label: the form fits, Save pinned under it, no wider '
         'than $formMaxWidth', (tester) async {
       await _pump(tester, size: size);
       await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
       await _tap(tester, find.text(_en.rgSave));
       expect(tester.takeException(), isNull);
       expect(
-        tester.getSize(find.byType(ListView).last).width,
+        tester.getSize(find.byType(SingleChildScrollView).last).width,
         lessThanOrEqualTo(formMaxWidth),
       );
+      // Save is outside the scrolling form, so always on screen.
       expect(
         find.descendant(
-          of: find.byType(AppBar),
+          of: find.byType(SingleChildScrollView).last,
           matching: find.text(_en.rgSave),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        tester.getRect(find.text(_en.rgSave)).bottom,
+        lessThanOrEqualTo(size.height),
+      );
+      expect(
+        tester.getRect(find.text(_en.rgSave)).top,
+        greaterThan(
+          tester.getRect(find.byType(SingleChildScrollView).last).bottom - 1,
+        ),
       );
     });
   }
+
+  testWidgets('age or date of birth: both boxes until one is typed in, '
+      'which hides the other (Simple)', (tester) async {
+    // The test font draws every letter a full em wide, so "Month" needs
+    // 80 here against about 48 in Roboto: 600 holds what a Pixel 7 holds.
+    await _pump(tester, size: const Size(600, 914));
+    await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
+    Finder box(String label) => find.widgetWithText(TextField, label);
+    // Wide enough here for the two name boxes side by side.
+    final edge = tester.getRect(box(_en.rgOptionalLabel(_en.rgFamily))).right;
+    final row = [
+      box(_en.rgAge),
+      find.text(_en.rgOr),
+      box(_en.rgDay),
+      box(_en.rgMonth),
+      box(_en.rgYear),
+    ];
+    final mid = tester.getCenter(row.first).dy;
+    for (final f in row) {
+      expect(tester.getCenter(f).dy, closeTo(mid, 1), reason: '$f');
+    }
+    // One width each, and the row ends where the family name box ends.
+    final wide = tester.getSize(box(_en.rgAge)).width;
+    for (final l in [_en.rgDay, _en.rgMonth, _en.rgYear]) {
+      expect(tester.getSize(box(l)).width, closeTo(wide, 1), reason: l);
+    }
+    expect(tester.getRect(box(_en.rgYear)).right, closeTo(edge, 1));
+    expect(find.text(_en.rgYears), findsNothing);
+
+    await _enter(tester, _en.rgAge, '30');
+    expect(box(_en.rgDay), findsNothing);
+    expect(box(_en.rgYear), findsNothing);
+    expect(find.text(_en.rgOr), findsNothing);
+    expect(find.text(_en.rgYears), findsOneWidget);
+    expect(find.text(_en.rgAgeIs('about 30 years')), findsOneWidget);
+
+    await _enter(tester, _en.rgAge, '');
+    expect(box(_en.rgDay), findsOneWidget);
+    await _enter(tester, _en.rgYear, '1990');
+    expect(box(_en.rgAge), findsNothing);
+    expect(find.text(_en.rgOr), findsNothing);
+    await _enter(tester, _en.rgYear, '');
+    expect(box(_en.rgAge), findsOneWidget);
+  });
+
+  testWidgets('age above the date when a row cannot show every label, '
+      "both rows ending at the name boxes' edge", (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    Finder box(String label) => find.widgetWithText(TextField, label);
+    final edge = tester.getRect(box(_en.rgGiven)).right;
+    final age = tester.getRect(box(_en.rgAge));
+    final day = tester.getRect(box(_en.rgDay));
+    expect(day.top, greaterThan(age.bottom));
+    expect(tester.getCenter(find.text(_en.rgOr)).dy, closeTo(age.center.dy, 1));
+    expect(
+      tester.getRect(find.text(_en.rgOr)).right,
+      lessThanOrEqualTo(edge + 1),
+    );
+    expect(tester.getRect(box(_en.rgYear)).right, closeTo(edge, 1));
+    for (final l in [_en.rgMonth, _en.rgYear]) {
+      expect(tester.getRect(box(l)).top, closeTo(day.top, 1), reason: l);
+      expect(tester.getSize(box(l)).width, closeTo(day.width, 1), reason: l);
+    }
+  });
+
+  // Typing in Day hides Age and "Or"; on a narrow row it also joins the
+  // date to Age's row. A rebuilt text field drops the keyboard and the
+  // next digit. Under the test font 411 gives two rows, 600 one.
+  for (final width in [411.0, 600.0]) {
+    testWidgets('$width wide: Day keeps its text field, and with it the '
+        'keyboard, as Age comes and goes', (tester) async {
+      await _pump(tester, size: Size(width, 914));
+      await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
+      EditableTextState day() => tester.state(
+        find.descendant(
+          of: find.widgetWithText(TextField, _en.rgDay),
+          matching: find.byType(EditableText),
+        ),
+      );
+      final before = day();
+      await tester.enterText(find.widgetWithText(TextField, _en.rgDay), '1');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, _en.rgAge), findsNothing);
+      expect(identical(day(), before), isTrue);
+      await tester.enterText(find.widgetWithText(TextField, _en.rgDay), '');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, _en.rgAge), findsOneWidget);
+      expect(identical(day(), before), isTrue);
+    });
+  }
+
+  testWidgets('every box and button on a phone spans the form', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    final edge = tester.getRect(find.widgetWithText(TextField, _en.rgGiven));
+    for (final f in [
+      find.widgetWithText(TextField, _en.rgOptionalLabel(_en.rgFamily)),
+      find.widgetWithText(FilledButton, _en.rgAddAka),
+      find.widgetWithText(FilledButton, _en.rgAddLives),
+      find.widgetWithText(FilledButton, _en.rgAddPhone),
+    ]) {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      final r = tester.getRect(f);
+      expect(r.left, closeTo(edge.left, 1), reason: '$f');
+      expect(r.right, closeTo(edge.right, 1), reason: '$f');
+    }
+    await _add(tester, _en.rgAddLives);
+    await _add(tester, _en.rgAddPhone);
+    for (final l in [_en.rgLives, _en.rgPhone]) {
+      final r = tester.getRect(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(l)),
+      );
+      expect(r.left, closeTo(edge.left, 1), reason: l);
+      expect(r.right, closeTo(edge.right, 1), reason: l);
+    }
+  });
+
+  testWidgets('sex: four choices stacked, one under the other', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    final labels = [_en.rgFemale, _en.rgMale, _en.rgOther, _en.rgNotKnown];
+    await tester.scrollUntilVisible(
+      find.text(_en.rgNotKnown),
+      200,
+      scrollable: _form,
+    );
+    final rects = [for (final t in labels) tester.getRect(find.text(t))];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].left, rects[0].left);
+      expect(rects[i].top, greaterThan(rects[i - 1].bottom));
+    }
+    await _tap(tester, find.text(_en.rgMale));
+    final group = tester.widget<RadioGroup<SexAnswer>>(
+      find.byType(RadioGroup<SexAnswer>),
+    );
+    expect(group.groupValue, SexAnswer.male);
+  });
+
+  testWidgets('an age of 0: its own error; switching to a date clears '
+      'it, and the red marks with it', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    InputDecoration deco(String label) => tester
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .decoration!;
+    await _enter(tester, _en.rgAge, '0');
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+    expect(deco(_en.rgAge).errorText, isNotNull);
+
+    await _enter(tester, _en.rgAge, '');
+    expect(find.text(_en.rgErrAge), findsNothing);
+    expect(deco(_en.rgAge).errorText, isNull);
+    expect(deco(_en.rgDay).errorText, isNull);
+
+    // Save with neither: both kinds marked; typing an age unmarks it.
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrDobMissing), findsOneWidget);
+    expect(deco(_en.rgAge).errorText, isNotNull);
+    await _enter(tester, _en.rgAge, '30');
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+    expect(deco(_en.rgAge).errorText, isNull);
+  });
+
+  testWidgets('an age in months', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '6');
+    await _tap(tester, find.text(_en.rgMonths));
+    expect(find.textContaining('6 months'), findsOneWidget);
+  });
+
+  testWidgets('rarely used fields wait behind "Add ..." buttons; a button '
+      'opens its field with the cursor in it', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    for (final (button, label) in [
+      (_en.rgAddAka, _en.rgAka),
+      (_en.rgAddLives, _en.rgLives),
+      (_en.rgAddPhone, _en.rgPhone),
+    ]) {
+      expect(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(label)),
+        findsNothing,
+        reason: label,
+      );
+      await _add(tester, button);
+      expect(find.text(button), findsNothing, reason: button);
+      final box = tester.widget<TextField>(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(label)),
+      );
+      expect(box.focusNode!.hasFocus, isTrue, reason: label);
+    }
+  });
+
+  testWidgets('a wrong date says so on leaving the date, not while moving '
+      'between its boxes', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgDay, '30');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2001');
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsOneWidget);
+    // Put right and left again: the error goes.
+    await _enter(tester, _en.rgDay, '28');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+  });
+
+  testWidgets('an age of 0 says so on leaving the box', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '0');
+    expect(find.text(_en.rgErrAge), findsNothing);
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+  });
+
+  testWidgets('closing after typing asks first; closing untouched does not', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.byType(RegisterScreen), findsNothing);
+
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgGiven, 'Ana');
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
+    await _tap(tester, find.text(_en.rgKeepEditing));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Ana'), findsOneWidget);
+
+    // The phone's own Back asks the same.
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
+    await _tap(tester, find.text(_en.rgDiscard));
+    expect(find.byType(RegisterScreen), findsNothing);
+  });
+
+  testWidgets('after an empty Save, a wrong date typed and left says it '
+      'is wrong, not missing; put right, both go', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.text(_en.rgErrDobMissing), findsOneWidget);
+    await _enter(tester, _en.rgDay, '30');
+    await _enter(tester, _en.rgMonth, '2');
+    await _enter(tester, _en.rgYear, '2001');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+    expect(find.text(_en.rgErrDobWrong), findsOneWidget);
+    await _enter(tester, _en.rgDay, '28');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrDobWrong), findsNothing);
+    expect(find.text(_en.rgErrDobMissing), findsNothing);
+  });
+
+  testWidgets('an age put right and left clears its error', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _enter(tester, _en.rgAge, '0');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsOneWidget);
+    await _enter(tester, _en.rgAge, '30');
+    await _tap(tester, find.widgetWithText(TextField, _en.rgGiven));
+    expect(find.text(_en.rgErrAge), findsNothing);
+  });
+
+  testWidgets('closing after only a choice was picked asks too', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    await _tap(tester, find.text(_en.rgMale));
+    await _tap(tester, find.byTooltip(_en.rgClose));
+    expect(find.text(_en.rgDiscardTitle), findsOneWidget);
+  });
 }
