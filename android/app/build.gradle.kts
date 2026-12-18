@@ -54,6 +54,10 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The device tests (integration_test/, run by
+        // tool/device_tests/run_pair.sh): androidx's runner, as read in the
+        // Flutter SDK's packages/integration_test/README.md (Flutter 3.47.0).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -109,4 +113,11 @@ flutter {
 
 dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
+    // The device tests' runner, as the Flutter SDK's
+    // packages/integration_test/README.md asks, with the version ranges its
+    // own android/build.gradle uses (Flutter 3.47.0), which the app's debug
+    // build already resolves: a different version is refused.
+    androidTestImplementation("androidx.test:runner:1.2+")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.3+")
 }
+
