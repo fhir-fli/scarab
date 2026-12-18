@@ -1,5 +1,9 @@
 #!/bin/bash
-# run_pair.sh OUTDIR SERIAL_A SERIAL_B [TEST]
+# PHONE_A=SERIAL PHONE_B=SERIAL run_pair.sh OUTDIR [TEST]
+#
+# The phones come in the environment, not the arguments: the OnePlus's
+# "is anyone else using it" check counts every laptop process whose command
+# line names its serial, and would count this script.
 #
 # The device tests of the Tremulator feature list (tremulator
 # docs/features.json, F00 onward). Builds Scarab and its device test once,
@@ -22,7 +26,7 @@
 # Needs: TREMULATOR (default ../tremulator next to the fhir checkout) with
 # packages/tremulator_test_server, and adb.
 set -u
-OUT=$1; SA=$2; SB=$3; TEST=${4:-integration_test/f00_harness_test.dart}
+OUT=$1; SA=$PHONE_A; SB=$PHONE_B; TEST=${2:-integration_test/f00_harness_test.dart}
 mkdir -p "$OUT"
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -71,8 +75,9 @@ step server laptop "listening $PORT pid $SERVER"
 prepare() {
   local s=$1 role=$2 a="adb -s $1"
   if [ "$s" = 3C15B1003EJ00000 ]; then
-    "${WAIT_PHONE_FREE:-/home/grey/dev/fhir/fhirant/tool/device_checks/wait_phone_free.sh}" "$s" \
-      > "$OUT/$role.wait.txt" 2>&1 || { step free "$s" "not free"; return 1; }
+    # Its arguments: the log it writes, then hours to wait (here 2).
+    "${WAIT_PHONE_FREE:-/home/grey/dev/fhir/fhirant/tool/device_checks/wait_phone_free.sh}" \
+      "$OUT/$role.wait.txt" 2 || { step free "$s" "not free in 2 hours"; return 1; }
   fi
   # An emulator is unlocked with its test PIN (1357, set by
   # `locksettings set-pin`); a real phone must already be unlocked by its
@@ -116,18 +121,37 @@ run() {
 run "$SA" A & PA=$!
 run "$SB" B & PB=$!
 wait $PA; wait $PB
+# A pass is JUnit's "OK (N tests)" with N at least 1: a Dart failure outside
+# testWidgets reports no test at all, and then "OK (0 tests)".
+passed() { grep -qE '^OK \([1-9][0-9]* tests?\)' "$1"; }
 ok=0
 for r in A B; do
   s=$SA; [ $r = B ] && s=$SB
-  if grep -q '^OK (' "$OUT/$r.instrument.txt"; then step test "$s" pass
+  if passed "$OUT/$r.instrument.txt"; then step test "$s" pass
   else step test "$s" fail; ok=1; fi
 done
 
 # 5. What the app cannot see itself.
 for r in A B; do
   s=$SA; [ $r = B ] && s=$SB
-  "$HERE/read_notifications.sh" "$s" $PKG > "$OUT/$r.notifications.tsv" 2>&1
-  step notifications "$s" "$(wc -l < "$OUT/$r.notifications.tsv") rows"
+  if "$HERE/read_notifications.sh" "$s" $PKG > "$OUT/$r.notifications.tsv" 2> "$OUT/$r.notifications.err"; then
+    step notifications "$s" "$(grep -c . "$OUT/$r.notifications.tsv") rows"
+  else
+    step notifications "$s" "reader failed: $(head -1 "$OUT/$r.notifications.err")"; ok=1
+  fi
+  # The reader's known positive, on an emulator only (never a notice on a
+  # person's phone): one the shell posts must be read, title and text.
+  case "$s" in emulator-*)
+    tag=device-test-control-$$
+    adb -s "$s" shell "cmd notification post -t 'Control title' $tag 'Control text'" > /dev/null
+    if "$HERE/read_notifications.sh" "$s" com.android.shell 2>/dev/null \
+        | grep -qxF "com.android.shell	Control title	Control text"; then
+      step notification-control "$s" read
+    else
+      step notification-control "$s" failed; ok=1
+    fi ;;
+  *) step notification-control "$s" "not run on a person's phone" ;;
+  esac
   since=$(cat "$OUT/$r.start.txt")
   "$HERE/count_gallery.sh" "$s" $PKG "$since" > "$OUT/$r.gallery.txt" 2>&1 \
     || { step gallery "$s" "reader failed: $(head -1 "$OUT/$r.gallery.txt")"; ok=1; continue; }
@@ -137,17 +161,22 @@ for r in A B; do
   control() {
     adb -s "$s" shell am instrument -w -r -e class "$PKG.GalleryControl#$1" \
       $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/$r.control-$1.txt" 2>&1
-    grep -q '^OK (' "$OUT/$r.control-$1.txt"
+    passed "$OUT/$r.control-$1.txt"
   }
-  if control add && [ "$("$HERE/count_gallery.sh" "$s" $PKG "$since")" = $((n + 1)) ] \
-     && control remove && [ "$("$HERE/count_gallery.sh" "$s" $PKG "$since")" = "$n" ]; then
+  # One finished item and one left pending must both count; remove runs
+  # whatever happened before it, so nothing is left in the gallery.
+  added=0; control add && control addPending && added=1
+  c1=$("$HERE/count_gallery.sh" "$s" $PKG "$since" 2>&1)
+  control remove; removed=$?
+  c2=$("$HERE/count_gallery.sh" "$s" $PKG "$since" 2>&1)
+  if [ $added = 1 ] && [ "$c1" = $((n + 2)) ] && [ $removed = 0 ] && [ "$c2" = "$n" ]; then
     step gallery-control "$s" "counted and removed"
   else
-    step gallery-control "$s" failed; ok=1
+    step gallery-control "$s" "failed: added=$added counted=$c1 (want $((n + 2))) removed=$removed after=$c2"; ok=1
   fi
 done
 BASE=http://127.0.0.1:$PORT
-"$HERE/read_server.sh" "$BASE" > "$OUT/server_rows.tsv" 2>&1 \
+python3 -I "$HERE/read_server.py" "$BASE" > "$OUT/server_rows.tsv" 2>&1 \
   || { step server-rows laptop "reader failed: $(head -1 "$OUT/server_rows.tsv")"; ok=1; }
 step server-rows laptop "$(wc -l < "$OUT/server_rows.tsv") rows"
 # The server reader's known positive: a row the laptop writes must be read,
@@ -155,9 +184,12 @@ step server-rows laptop "$(wc -l < "$OUT/server_rows.tsv") rows"
 cid=$(curl -s -m 10 -X POST -H 'Content-Type: application/fhir+json' "$BASE/Communication" \
   -d '{"resourceType":"Communication","status":"in-progress","category":[{"coding":[{"system":"urn:device-test","code":"control"}]}]}' \
   | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-if [ -n "$cid" ] && "$HERE/read_server.sh" "$BASE" | grep -q "^Communication	$cid	" \
-   && curl -s -m 10 -o /dev/null -w '%{http_code}' -X DELETE "$BASE/Communication/$cid" | grep -q '^2' \
-   && ! "$HERE/read_server.sh" "$BASE" | grep -q "	$cid	"; then
+# Each read goes to a file and its exit code is checked: a failed read must
+# not pass for a row that is gone.
+read_rows() { python3 -I "$HERE/read_server.py" "$BASE" > "$OUT/$1" 2>&1; }
+if [ -n "$cid" ] && read_rows server_control_1.tsv && grep -q "^Communication	$cid	" "$OUT/server_control_1.tsv" \
+   && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X DELETE "$BASE/Communication/$cid")" -lt 300 ] \
+   && read_rows server_control_2.tsv && ! grep -q "	$cid	" "$OUT/server_control_2.tsv"; then
   step server-control laptop "read and removed"
 else
   step server-control laptop failed; ok=1

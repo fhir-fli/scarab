@@ -3,11 +3,24 @@
 #
 # Prints one line per notification PACKAGE has on the phone now: tab-separated
 # package, title, text. The filtering runs on the phone, so no other app's
-# notification leaves it (the OnePlus is a person's own phone).
+# notification leaves it (the OnePlus is a person's own phone). Exits 1 when
+# adb fails or the phone's answer is not the notification service's dump (a
+# failed read must not read as no notifications).
 set -u
-adb -s "$1" shell "dumpsys notification --noredact | awk -v want='pkg=$2' '
-  /NotificationRecord\\(/ { inrec = (index(\$0, want\" \") > 0); title=\"\"; text=\"\"; next }
-  inrec && /android.title=/ { sub(/.*android.title=[A-Za-z]* \\(/, \"\"); sub(/\\)\$/, \"\"); title=\$0 }
-  inrec && /android.text=/ { sub(/.*android.text=[A-Za-z]* \\(/, \"\"); sub(/\\)\$/, \"\"); text=\$0;
-    print \"$2\" \"\\t\" title \"\\t\" text; fflush(); inrec=0 }
-'"
+# One line, no tabs or quotes of its own: it is quoted for the phone's shell
+# with printf %q.
+prog='function emit() { if (inrec) { print want "\t" title "\t" text; n++ } inrec=0; title=""; text="" }'
+prog+=' /Current Notification Manager state/ { dump=1 }'
+prog+=' /NotificationRecord\(/ { emit(); inrec = (index($0, "pkg=" want " ") > 0); next }'
+prog+=' inrec && /android.title=/ && title == "" { t=$0; sub(/.*android.title=[A-Za-z]* \(/, "", t); sub(/\)$/, "", t); title=t }'
+prog+=' inrec && /android.text=/ && text == "" { t=$0; sub(/.*android.text=[A-Za-z]* \(/, "", t); sub(/\)$/, "", t); text=t }'
+prog+=' END { emit(); print "#dump" dump " rows" n+0 }'
+out=$(adb -s "$1" shell "dumpsys notification --noredact | awk -v want=$(printf %q "$2") $(printf %q "$prog")" 2>&1)
+rc=$?
+last=$(printf '%s\n' "$out" | tail -1)
+if [ $rc -ne 0 ] || ! printf '%s\n' "$last" | grep -q '^#dump1 rows[0-9]*$'; then
+  echo "ERROR reading notifications: $(printf '%s\n' "$out" | tail -2 | tr '\n' ' ')" >&2
+  exit 1
+fi
+printf '%s\n' "$out" | sed '$d' | grep -v '^$'
+exit 0
