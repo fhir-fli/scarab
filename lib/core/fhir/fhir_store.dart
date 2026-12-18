@@ -246,14 +246,18 @@ class DeviceStore {
   ///
   /// Every request to the main server is called off when [callOff]
   /// completes (the phone locked: the session the sync runs for has ended,
-  /// NIST SP 800-63B-4 session management, "the session SHALL be
-  /// terminated") or once it has run [requestLimit], so a stalled network
-  /// holds neither the sync nor the lock. A request called off ends the
-  /// run; what it wrote stays written, and the next run carries on.
+  /// NIST SP 800-63B-4 section 5, "When either timeout expires, the session
+  /// SHALL be terminated"), and when it stalls for [stall]. A request called
+  /// off ends the run; what it wrote stays written, and the next run carries
+  /// on. The worst case from the call-off to the run's end: a
+  /// connection still opening, which only fhirant's 20 s connection limit
+  /// ends (measured 2026-12-17: it covers the TLS handshake too); and a
+  /// 429 from the main server, after which fhirant waits 5 s before trying
+  /// again whatever the call-off (sync_endpoint.dart, read, not run).
   Future<SyncJob?> syncWithMainServer({
     required List<PhonePerson> people,
     required Future<void> callOff,
-    required Duration requestLimit,
+    required Duration stall,
   }) async {
     final joined = await _db.auditForwarding();
     if (joined == null) {
@@ -266,7 +270,7 @@ class DeviceStore {
       client: (certificate) => _CalledOff(
         AuditForwarder.pinnedClient(certificate),
         callOff,
-        requestLimit,
+        stall,
       ),
     ).startAsPeople(
       mainServer: joined.receiver,
@@ -334,30 +338,78 @@ class _Deadline extends http.BaseClient {
   void close() => inner.close();
 }
 
-/// [inner], with each request called off when [callOff] completes or once
-/// it has run [limit], whichever comes first, while it is sent or its
-/// answer read (package:http's AbortableRequest: the IO client aborts the
-/// connection, and the answer's body too once it has begun, and throws
-/// `RequestAbortedException`, a `ClientException`).
+/// [inner], with each request called off when [callOff] completes, or when
+/// it stalls: no answer within [stall] plus the time its body takes at
+/// [_slowest] bytes a second, or no more of the answer for [stall] once it
+/// has begun (package:http's AbortableRequest: the IO client aborts the
+/// connection, and the answer's body too once it has begun). A request
+/// made after the call-off is refused before it opens a connection. A
+/// stalled request fails saying so; one called off, with
+/// `RequestAbortedException`. Both are `ClientException`s.
+///
+/// The call-off reaches a request only once its connection is open
+/// (io_client.dart); opening one, TLS handshake included, has fhirant's
+/// 20 s limit (AuditForwarder.pinnedClient).
 class _CalledOff extends http.BaseClient {
-  _CalledOff(this.inner, this.callOff, this.limit);
+  _CalledOff(this.inner, Future<void> callOff, this.stall) {
+    unawaited(
+      callOff.then((_) {
+        _calledOff = true;
+        for (final end in [..._open]) {
+          end();
+        }
+      }),
+    );
+  }
 
   final http.Client inner;
-  final Future<void> callOff;
-  final Duration limit;
+  final Duration stall;
+
+  /// The slowest link a body is given time for: 2 KB a second (16 kbit/s).
+  /// Unmeasured: the field's links have not been measured.
+  static const _slowest = 2000;
+
+  var _calledOff = false;
+  final _open = <void Function()>{};
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request is! http.Request) {
       throw ArgumentError.value(request, 'request', 'only whole requests');
     }
+    if (_calledOff) throw http.RequestAbortedException(request.url);
     final abort = Completer<void>();
+    var stalled = false;
+    Timer? timer;
     void end() {
+      timer?.cancel();
       if (!abort.isCompleted) abort.complete();
     }
 
-    final timer = Timer(limit, end);
-    unawaited(callOff.then((_) => end()));
+    void waitAtMost(Duration d) {
+      timer?.cancel();
+      timer = Timer(d, () {
+        stalled = true;
+        end();
+      });
+    }
+
+    void finish() {
+      timer?.cancel();
+      _open.remove(end);
+    }
+
+    Object why(Object e) => stalled && e is http.RequestAbortedException
+        ? http.ClientException(
+            'The main server stopped answering (nothing for '
+            '${stall.inSeconds} s)',
+            request.url,
+          )
+        : e;
+
+    _open.add(end);
+    final body = request.bodyBytes;
+    waitAtMost(stall + Duration(milliseconds: body.length * 1000 ~/ _slowest));
     final http.StreamedResponse response;
     try {
       response = await inner.send(
@@ -368,22 +420,26 @@ class _CalledOff extends http.BaseClient {
           )
           ..headers.addAll(request.headers)
           ..followRedirects = request.followRedirects
-          ..bodyBytes = request.bodyBytes,
+          ..bodyBytes = body,
       );
-    } catch (_) {
-      timer.cancel();
-      rethrow;
+    } catch (e, t) {
+      finish();
+      Error.throwWithStackTrace(why(e), t);
     }
-    // The limit holds until the whole answer is read.
+    waitAtMost(stall);
     return http.StreamedResponse(
       response.stream.transform(
         StreamTransformer.fromHandlers(
+          handleData: (data, sink) {
+            waitAtMost(stall);
+            sink.add(data);
+          },
           handleError: (error, trace, sink) {
-            timer.cancel();
-            sink.addError(error, trace);
+            finish();
+            sink.addError(why(error), trace);
           },
           handleDone: (sink) {
-            timer.cancel();
+            finish();
             sink.close();
           },
         ),

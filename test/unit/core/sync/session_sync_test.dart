@@ -170,13 +170,16 @@ void main() {
     final achieng = _in(c).account;
     await _join(c, main);
     await main.approve(achieng.personId);
+    final triedBefore = _ctl(c).syncStatus!.value.lastTried!;
     await main.stop();
+    // The store keeps whole seconds.
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
     await _in(c).store.create(_patient('p1'));
     await _ctl(c).syncIdle();
     final status = _ctl(c).syncStatus!.value;
     expect(status.problem, isNotNull);
     expect(status.lastReached, isNull);
-    expect(status.lastTried, isNotNull);
+    expect(status.lastTried!.isAfter(triedBefore), isTrue);
     expect(
       await _in(c).store.read(resourceType: 'Patient', id: 'p1'),
       isNotNull,
@@ -226,7 +229,7 @@ void main() {
 
   test(
     'a lock while the sync is still connecting closes the store only '
-    'once the connection gives up, and nothing is sent after the lock',
+    'once the connection gives up',
     () async {
       // package:http can call a request off only once its connection is open
       // (io_client.dart); opening one, TLS handshake included, has fhirant's
@@ -260,9 +263,10 @@ void main() {
     },
   );
 
-  test('a request past its limit ends the sync, which says why', () async {
+  test('a main server that stops answering: the request is called off, '
+      'and the sync says why', () async {
     final rig = await SessionRig.create()
-      ..syncRequestLimit = const Duration(seconds: 2);
+      ..syncStall = const Duration(seconds: 2);
     final c = await _phone(rig);
     final achieng = _in(c).account;
     var holding = false;
@@ -283,7 +287,10 @@ void main() {
     await _in(c).store.create(_patient('p1'));
     await _ctl(c).syncIdle().timeout(const Duration(seconds: 15));
     expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
-    expect(_ctl(c).syncStatus!.value.problem, contains('aborted'));
+    expect(
+      _ctl(c).syncStatus!.value.problem,
+      contains('The main server stopped answering (nothing for 2 s)'),
+    );
     expect(await _above(main, 'p1'), isNull);
   });
 }

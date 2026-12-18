@@ -49,12 +49,21 @@ MUTATIONS = [
      """    if (_stopped) return;
     if (_running != null) {""",
      """    if (_running != null) {"""),
-    ('requests have no time limit', STORE,
-     """    final timer = Timer(limit, end);""",
-     """    final timer = Timer(const Duration(days: 1), end);"""),
+    ('a stalled request is not called off', STORE,
+     """        stalled = true;
+        end();""",
+     """        stalled = true;"""),
     ('the call-off does not reach the requests', STORE,
-     """    unawaited(callOff.then((_) => end()));""",
-     """    // call-off ignored"""),
+     """        for (final end in [..._open]) {
+          end();
+        }""",
+     """        // call-off ignored"""),
+    ('a stalled request not told as one', STORE,
+     """    Object why(Object e) => stalled && e is http.RequestAbortedException""",
+     """    Object why(Object e) => false && e is http.RequestAbortedException"""),
+    ('a run that failed on a fault is not recorded', SYNC,
+     """    } on Object catch (e, s) {""",
+     """    } on Exception catch (e, s) {"""),
     ('last reached not read back', SYNC,
      """      lastReached: after.lastReached,""",
      """      lastReached: before.lastReached,"""),

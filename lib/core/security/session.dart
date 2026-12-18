@@ -686,7 +686,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     state = SessionLocked(accounts, message: message);
     _locking = false;
     // The session has ended, so its sync stops now: its requests are
-    // called off at once, and the store closes once it has ended.
+    // called off (DeviceStore.syncWithMainServer says how soon), and the
+    // store closes once it has ended.
     final sync = _sync;
     _sync = null;
     _closing = _close(
@@ -1565,7 +1566,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// signed in first (`DeviceStore.syncWithMainServer`). It runs now, after
   /// each save and after a join; the lock ends it ([_lock]).
   RecordsSync _recordsSync(DeviceStore store, DeviceAccount account) {
-    final limit = ref.read(syncRequestLimitProvider);
+    final stall = ref.read(syncStallProvider);
     return RecordsSync(
       state: store.syncState,
       people: () async {
@@ -1581,7 +1582,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       start: (people, callOff) => store.syncWithMainServer(
         people: people,
         callOff: callOff,
-        requestLimit: limit,
+        stall: stall,
       ),
       record: store.recordSync,
     );
@@ -2073,12 +2074,14 @@ final joinDeadlineProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 30),
 );
 
-/// How long one request of the records sync may run, sending and
-/// answer together, before it is called off and the sync ends with that
-/// reason (DeviceStore.syncWithMainServer). Unmeasured: chosen so a page of
-/// records on a slow link has room, and a stalled one gives up.
-final syncRequestLimitProvider = Provider<Duration>(
-  (ref) => const Duration(seconds: 60),
+/// How long the records sync waits on the main server with nothing
+/// coming before it calls the request off, ending the sync with that
+/// reason (DeviceStore.syncWithMainServer). A body is given more time as
+/// it is longer. Unmeasured: OkHttp's read and write timeouts, the same
+/// kind of limit, are 10 s each by default (OkHttpClient.Builder); a
+/// field link may be slower.
+final syncStallProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 30),
 );
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(

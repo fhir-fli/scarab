@@ -14,7 +14,8 @@ typedef MainServerSyncState = ({
   String? lastError,
 });
 
-/// What the Sync screen reads (Scarab SYNC-PLAN.md S5; the Settings line
+/// What the Sync screen reads (Scarab SYNC-PLAN.md S5, on branch
+/// sync-plan; the Settings line
 /// "Last reached <time> · N changes waiting to be sent", Miami screens'
 /// join-v2 draft).
 @immutable
@@ -162,8 +163,19 @@ class RecordsSync {
       }
     } on PersonSignInFailure catch (e) {
       problem = e.message;
-    } on Exception catch (e) {
+    } on Object catch (e, s) {
+      // A run that failed is recorded whatever failed it; one that failed
+      // on a fault in the code is also reported as one.
       problem = '$e';
+      if (e is Error) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: s,
+            library: 'scarab records sync',
+          ),
+        );
+      }
     }
     if (_stopped && problem != null) {
       problem = 'Stopped when the phone locked: $problem';

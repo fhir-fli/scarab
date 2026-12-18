@@ -26,7 +26,7 @@ class _Fake {
   int starts = 0;
   final List<String?> recorded = [];
   Completer<void> release = Completer<void>();
-  Exception? throwOnStart;
+  Object? throwOnStart;
 
   RecordsSync sync() => RecordsSync(
     state: () async => joined == null
@@ -40,6 +40,7 @@ class _Fake {
     people: () async => const [_person],
     start: (people, callOff) async {
       starts++;
+      // ignore: only_throw_errors
       if (throwOnStart case final e?) throw e;
       await Future.any([release.future, callOff]);
       return null as SyncJob?;
@@ -115,6 +116,16 @@ void main() {
       expect(f.recorded, ['Nobody on this phone can sync']);
     },
   );
+
+  test('a run that failed on a fault in the code is still recorded, and '
+      'ends', () async {
+    final f = _Fake()..throwOnStart = StateError('a fault');
+    final s = f.sync()..request();
+    await s.idle;
+    expect(s.status.value.running, isFalse);
+    expect(s.status.value.problem, contains('a fault'));
+    expect(f.recorded, [contains('a fault')]);
+  });
 
   test('it shows itself running while it runs', () async {
     final f = _Fake();
