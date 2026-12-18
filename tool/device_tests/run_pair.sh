@@ -150,7 +150,9 @@ for r in A B; do
     else
       step notification-control "$s" failed; ok=1
     fi ;;
-  *) step notification-control "$s" "not run on a person's phone" ;;
+  # Unproven there until Scarab may post notifications (F04): then a control
+  # posts and cancels one of Scarab's own from the test package.
+  *) step notification-control "$s" "not run on a person's phone: reader unproven there" ;;
   esac
   since=$(cat "$OUT/$r.start.txt")
   "$HERE/count_gallery.sh" "$s" $PKG "$since" > "$OUT/$r.gallery.txt" 2>&1 \
@@ -176,9 +178,11 @@ for r in A B; do
   fi
 done
 BASE=http://127.0.0.1:$PORT
-python3 -I "$HERE/read_server.py" "$BASE" > "$OUT/server_rows.tsv" 2>&1 \
-  || { step server-rows laptop "reader failed: $(head -1 "$OUT/server_rows.tsv")"; ok=1; }
-step server-rows laptop "$(wc -l < "$OUT/server_rows.tsv") rows"
+if python3 -I "$HERE/read_server.py" "$BASE" > "$OUT/server_rows.tsv" 2>&1; then
+  step server-rows laptop "$(grep -c . "$OUT/server_rows.tsv") rows"
+else
+  step server-rows laptop "reader failed: $(head -1 "$OUT/server_rows.tsv")"; ok=1
+fi
 # The server reader's known positive: a row the laptop writes must be read,
 # and gone once deleted.
 cid=$(curl -s -m 10 -X POST -H 'Content-Type: application/fhir+json' "$BASE/Communication" \

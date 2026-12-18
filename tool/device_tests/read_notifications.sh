@@ -11,6 +11,11 @@ set -u
 # with printf %q.
 prog='function emit() { if (inrec) { print want "\t" title "\t" text; n++ } inrec=0; title=""; text="" }'
 prog+=' /Current Notification Manager state/ { dump=1 }'
+# A record is its NotificationRecord line (indented 4) and the lines indented
+# deeper below it; the first line at 4 or less ends it, so a later section of
+# the dump can never be read as Scarab's (the dump's layout, read on an
+# Android 16 emulator 2026-12-17).
+prog+=' inrec && NF > 0 && match($0, /^ */) && RLENGTH <= 4 && $0 !~ /NotificationRecord\(/ { emit() }'
 prog+=' /NotificationRecord\(/ { emit(); inrec = (index($0, "pkg=" want " ") > 0); next }'
 prog+=' inrec && /android.title=/ && title == "" { t=$0; sub(/.*android.title=[A-Za-z]* \(/, "", t); sub(/\)$/, "", t); title=t }'
 prog+=' inrec && /android.text=/ && text == "" { t=$0; sub(/.*android.text=[A-Za-z]* \(/, "", t); sub(/\)$/, "", t); text=t }'
