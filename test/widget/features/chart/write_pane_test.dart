@@ -607,7 +607,11 @@ void main() {
 /// A store whose writes all fail, as a full disk would.
 class _FailingStore extends FhirStore {
   _FailingStore({required super.device})
-    : super(access: clinicianAccess, onRefused: (_) {});
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
 
   @override
   Future<Resource> create(Resource resource) =>

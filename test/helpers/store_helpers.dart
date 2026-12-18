@@ -6,6 +6,10 @@ import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 
+/// The person signed in to a test store: every write it makes is saved
+/// as theirs (`FhirStore.personId`).
+const testPersonId = 'urn:uuid:00000000-0000-4000-8000-000000000001';
+
 /// A real store in memory, the same `FhirAntDb` the app opens on the
 /// device, with no checks: what the session itself writes through. Closed
 /// in tearDown.
@@ -31,6 +35,7 @@ Future<FhirStore> memoryStore({
   Access? access,
   List<AccessRefused>? refusals,
   DeviceStore? device,
+  String personId = testPersonId,
 }) async {
   final d = device ?? await memoryDevice();
   for (final resource in seed) {
@@ -38,6 +43,7 @@ Future<FhirStore> memoryStore({
   }
   return FhirStore(
     device: d,
+    personId: personId,
     access: access ?? clinicianAccess,
     onRefused: refusals?.add ?? (_) {},
   );
@@ -46,7 +52,11 @@ Future<FhirStore> memoryStore({
 /// A store that counts its reads, for tests of caching.
 class CountingStore extends FhirStore {
   CountingStore({required super.device})
-    : super(access: clinicianAccess, onRefused: (_) {});
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
 
   final List<String> reads = [];
 
@@ -64,7 +74,11 @@ class CountingStore extends FhirStore {
 /// read does.
 class FailingStore extends FhirStore {
   FailingStore({required super.device})
-    : super(access: clinicianAccess, onRefused: (_) {});
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
 
   @override
   Future<Resource?> read({

@@ -30,7 +30,7 @@ class RecoveryCodeMalformed extends SessionMessage {
   final int length;
 }
 
-/// The device was set up before recovery codes, or none was made.
+/// No recovery code record is kept on this device.
 class NoRecoveryCode extends SessionMessage {
   const NoRecoveryCode();
 }

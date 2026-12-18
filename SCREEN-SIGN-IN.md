@@ -127,7 +127,7 @@ rules above for what it does; its layout was never designed (CLAUDE.md).
 | Audit of adding a person, resetting a PIN, giving someone the ability to add people | HL7 TI.1.2-02 | built 2026-11-25 |
 | Reset PIN: the person must choose a new one at next sign-in | HL7 TI.1.1-09 | built 2026-11-25 (`ChangePinScreen`) |
 | Reset PIN: the person is told, with who did it | NIST §4.2.3 (recovery notice), by analogy | built 2026-11-25 |
-| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08; Grey 2026-11-25 | built 2026-11-25 (as "leads"; no title since 2026-12-14, decision 1). A device made before this has its first account able to add people |
+| Roles: who may add people and reset PINs | HL7 TI.1.2-03, TI.1.1-08; Grey 2026-11-25 | built 2026-11-25 (as "leads"; no title since 2026-12-14, decision 1) |
 | Who is signed in, visible on every screen | Koppel, Fontaine, Heckle | not designed |
 | Quick switch to another person | same | not designed; time unmeasured |
 | Audit entries never changed or deleted | HL7 TI.2.2.1 | built 2026-11-25: the store refuses update and delete of an AuditEvent |

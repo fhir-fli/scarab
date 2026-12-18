@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -230,5 +231,22 @@ class SessionRig {
       c.dispose();
     });
     return c;
+  }
+}
+
+/// Waits until [condition] holds, checking every 10 ms, and fails the test
+/// if it does not within [within]. For a change the code makes soon but
+/// not at once (a lock sets its state after reading the limits); a fixed
+/// short wait can be outlasted on a loaded machine (two tests failed once
+/// under `flutter test -j 4`, 2026-12-16).
+Future<void> eventually(
+  FutureOr<bool> Function() condition, {
+  Duration within = const Duration(seconds: 10),
+  String reason = 'condition never held',
+}) async {
+  final end = DateTime.now().add(within);
+  while (!await condition()) {
+    if (DateTime.now().isAfter(end)) fail(reason);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
   }
 }

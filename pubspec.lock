@@ -150,7 +150,7 @@ packages:
     description:
       path: cicada
       ref: main
-      resolved-ref: ad88b99b4d58199a931a6dbc9cdbec905a8ca899
+      resolved-ref: "2b59f1ff717b925888218d03383004069ebe2274"
       url: "https://github.com/fhir-fli/cicada.git"
     source: git
     version: "0.0.1"
@@ -318,88 +318,88 @@ packages:
     dependency: transitive
     description:
       name: fhir_node
-      sha256: bd5995322cec96a7048e90389c0c1505b734e1016d36e24cb60b658a75fd8a2f
+      sha256: "31f89ac6c9118d8dfbfc1fc14a2a44184cd2a8108321a4602150dd1b872b2f93"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.2"
+    version: "0.6.3"
   fhir_path:
     dependency: transitive
     description:
       name: fhir_path
-      sha256: ff6180e3908da8ea515ef73c299543bfbcd5cd4b11c20a13521a1020003b04db
+      sha256: e6e1813964385de5428c17a44da833afa29cc4e1819b156b6356c71de44e53f8
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.3"
+    version: "0.15.18"
   fhir_r4:
     dependency: "direct main"
     description:
       name: fhir_r4
-      sha256: c1a05bf1ad3bac4f2110c8c9a856b1087fa92524f6f1f19f12575f016d1eec8c
+      sha256: "93ea2a191f0350ec7b14a49af939c95e4394a06c57627e5912a650bf93d94cae"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_bulk:
     dependency: transitive
     description:
       name: fhir_r4_bulk
-      sha256: "195374853b280fdf1f38975b3192d57118ad799fec3e24151015a5bf634c3f47"
+      sha256: "779ef20b3f935f2da7f787ed8ff25113ffdb01427b80a3ffa93c10e120359c93"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_cql:
     dependency: transitive
     description:
       name: fhir_r4_cql
-      sha256: "32b18a1066286b51e0503a5b6e423d172b8c941939db3a8e85b330f93b5007ce"
+      sha256: "7ad683776458a00815627e82e4068955b9e94e90f6f3b34bfb577068371d6395"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_db:
     dependency: transitive
     description:
       name: fhir_r4_db
-      sha256: dc234f0739e9a040db9d22d00af883a6088ff39c73b150f62a0cc388ca789de2
+      sha256: "040ff180c664f12cb5cb1eed72544baad7357d9a1e19d1facd40401c9555b053"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_mapping:
     dependency: transitive
     description:
       name: fhir_r4_mapping
-      sha256: "4906424fba7cc828682786acb015edaeb35238ffe390781b7be062d5ea6e0687"
+      sha256: "38d18817dae763929e144a4064d81bae6d7d770eabb6ac12e1fd5f880c96c164"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_path:
     dependency: transitive
     description:
       name: fhir_r4_path
-      sha256: cb2b165dff77a20dac978c858c744c28e9ae8a98b8616d6f88a0b466f4205cbd
+      sha256: "79f9a26fd3d67eaf0adc69c9161e5e252f60f18632adb39eacf9908dcefb7f3e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_r4_validation:
     dependency: transitive
     description:
       name: fhir_r4_validation
-      sha256: "2305bd344465e0449f4b374a7b54cd81792cb901d4349103ab9587a7a78eb821"
+      sha256: c8b64b4667884d64ffb8b93b81908449ff8547bb6d8db803d2653b06e087bd96
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.0"
+    version: "0.16.0"
   fhir_validation:
     dependency: transitive
     description:
       name: fhir_validation
-      sha256: "2659e763b40524f84aa9c18957a6456ee12987ad8cec05e72dbc9622ac41f17b"
+      sha256: "9de67630c4ba46d00e4e9b52b1a7dac7d9cbef17abecfdb48098c7e6b6da199b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.3"
+    version: "0.13.29"
   fhirant_crypto:
     dependency: "direct dev"
     description:
       path: "packages/fhirant_crypto"
-      ref: "05224c9424c80da80f66518dbc47eda346d511bd"
-      resolved-ref: "05224c9424c80da80f66518dbc47eda346d511bd"
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -407,8 +407,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: "05224c9424c80da80f66518dbc47eda346d511bd"
-      resolved-ref: "05224c9424c80da80f66518dbc47eda346d511bd"
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -416,8 +416,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/fhirant_logging"
-      ref: "05224c9424c80da80f66518dbc47eda346d511bd"
-      resolved-ref: "05224c9424c80da80f66518dbc47eda346d511bd"
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -425,8 +425,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_server"
-      ref: "05224c9424c80da80f66518dbc47eda346d511bd"
-      resolved-ref: "05224c9424c80da80f66518dbc47eda346d511bd"
+      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -448,6 +448,11 @@ packages:
     version: "1.1.1"
   flutter:
     dependency: "direct main"
+    description: flutter
+    source: sdk
+    version: "0.0.0"
+  flutter_driver:
+    dependency: transitive
     description: flutter
     source: sdk
     version: "0.0.0"
@@ -490,6 +495,11 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.0"
+  fuchsia_remote_debug_protocol:
+    dependency: transitive
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   glob:
     dependency: transitive
     description:
@@ -506,14 +516,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.2"
-  hlc_dart:
-    dependency: transitive
-    description:
-      name: hlc_dart
-      sha256: b6e18073f3a1b55d65e49e3a03d9f4fe260b462b10cd7ee215ea70cf279cf297
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0+1"
   hooks:
     dependency: transitive
     description:
@@ -534,10 +536,10 @@ packages:
     dependency: "direct main"
     description:
       name: http
-      sha256: "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"
+      sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.0"
+    version: "1.7.0"
   http_methods:
     dependency: transitive
     description:
@@ -558,10 +560,10 @@ packages:
     dependency: transitive
     description:
       name: http_parser
-      sha256: "178d74305e7866013777bab2c3d8726205dc5a4dd935297175b19a23a2e66571"
+      sha256: "4cd9cbf928bc9317e66a752acb5a2bc04b35a69d3297526d6e754eca29b672be"
       url: "https://pub.dev"
     source: hosted
-    version: "4.1.2"
+    version: "4.1.3"
   image:
     dependency: transitive
     description:
@@ -570,6 +572,11 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.13.1"
+  integration_test:
+    dependency: "direct dev"
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   intl:
     dependency: "direct main"
     description:
@@ -1063,6 +1070,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  sync_http:
+    dependency: transitive
+    description:
+      name: sync_http
+      sha256: c98e5af8b82c620279a77463f3559eddd61017cc1c6502b57b62a07fff84b221
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.2"
   term_glyph:
     dependency: transitive
     description:
@@ -1171,10 +1186,10 @@ packages:
     dependency: transitive
     description:
       name: web
-      sha256: "868d88a33d8a87b18ffc05f9f030ba328ffefba92d6c127917a2ba740f9cfe4a"
+      sha256: e119e82ac4795c7925103b7cf3768191f33941b99e7ccffbd6c645201d9f606b
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.1"
+    version: "1.1.2"
   web_socket:
     dependency: transitive
     description:
@@ -1191,6 +1206,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.3"
+  webdriver:
+    dependency: transitive
+    description:
+      name: webdriver
+      sha256: "28b82ec894fed45dd71c23ba62d1af973ed97dd59a4f5790a4d38b0b13e5657e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.0"
   webkit_inspection_protocol:
     dependency: transitive
     description:

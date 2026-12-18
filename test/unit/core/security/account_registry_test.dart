@@ -63,18 +63,6 @@ void main() {
     },
   );
 
-  test('an account written before passwords and biometrics is a PIN, '
-      'fingerprint off', () async {
-    final old = a.toJson()
-      ..remove('secretKind')
-      ..remove('biometric')
-      ..remove('biometricFailures');
-    final back = DeviceAccount.fromJson(old);
-    expect(back.secretKind, SecretKind.pin);
-    expect(back.biometric, isFalse);
-    expect(back.biometricFailures, 0);
-  });
-
   test('the biometric copy of the key has its own vault name', () {
     expect(a.biometricVaultName, isNot(a.vaultName));
   });

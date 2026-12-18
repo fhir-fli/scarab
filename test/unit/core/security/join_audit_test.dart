@@ -3,6 +3,7 @@
 // Security Alert, Network Configuration (SignInAudit.joinedMainServer); no
 // one else on the phone is told of it, because no notice for it was
 // designed. Against a real fhirant main server in this process.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -146,7 +147,7 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     await _ctl(c).lockInBackground();
     expect(c.read(sessionProvider), isA<SessionLocked>());
     await join;
@@ -175,10 +176,12 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final joinEnded = _endedFlag(join);
+    await road.held;
     final firstLock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await eventually(() => c.read(sessionProvider) is SessionLocked);
+    // Locked while the main server still holds the join's answer.
+    expect(joinEnded(), isFalse, reason: 'the lock waited for the join');
     await _ctl(c).cameToForeground();
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
@@ -210,7 +213,7 @@ void main() {
     );
     // The lock returns once the join has failed and the store is closed.
     final failed = expectLater(join, throwsA(anything));
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     await _ctl(c).lockInBackground();
     await failed;
     await _ctl(c).cameToForeground();
@@ -262,10 +265,12 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final joinEnded = _endedFlag(join);
+    await road.held;
     final lock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect(await rig.registry.readOpenSession(), isNull);
+    await eventually(() async => await rig.registry.readOpenSession() == null);
+    // Cleared while the main server still holds the join's answer.
+    expect(joinEnded(), isFalse, reason: 'the mark waited for the join');
     await join;
     await lock;
     await _ctl(c).cameToForeground();
@@ -306,12 +311,14 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final joinEnded = _endedFlag(join);
+    await road.held;
     final before = DeviceStore.openNow;
     DeviceStore.mostOpenAtOnce = before;
     final lock = _ctl(c).lockInBackground();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(c.read(sessionProvider), isA<SessionLocked>());
+    await eventually(() => c.read(sessionProvider) is SessionLocked);
+    // Locked while the main server still holds the join's answer.
+    expect(joinEnded(), isFalse, reason: 'the lock waited for the join');
     await _ctl(c).cameToForeground();
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
@@ -352,7 +359,7 @@ void main() {
         certificate: made.certificate,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await road.held;
     final undo = _accountWritesFail(rig);
     final lock = expectLater(_ctl(c).lockInBackground(), throwsA(anything));
     await join;
@@ -428,12 +435,14 @@ void main() {
           certificate: made.certificate,
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final joinEnded = _endedFlag(join);
+      await road.held;
       final before = DeviceStore.openNow;
       DeviceStore.mostOpenAtOnce = before;
       final lock = _ctl(c).lockInBackground();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(c.read(sessionProvider), isA<SessionLocked>());
+      await eventually(() => c.read(sessionProvider) is SessionLocked);
+      // Locked while the main server still holds the join's answer.
+      expect(joinEnded(), isFalse, reason: 'the lock waited for the join');
       await _ctl(c).cameToForeground();
       if (how == 'fingerprint') {
         await _ctl(c).unlockWithBiometric(accountId: achieng.id);
@@ -454,4 +463,15 @@ void main() {
 void Function() _accountWritesFail(SessionRig rig) {
   final blocker = Directory('${rig.accountsFile.path}.tmp')..createSync();
   return blocker.deleteSync;
+}
+
+/// Reads, at any moment, whether [join] has ended (either way).
+bool Function() _endedFlag(Future<void> join) {
+  var ended = false;
+  unawaited(
+    join
+        .then<void>((_) {}, onError: (Object _) {})
+        .whenComplete(() => ended = true),
+  );
+  return () => ended;
 }
