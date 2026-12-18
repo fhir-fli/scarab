@@ -757,15 +757,22 @@ Sources:
 (§15 is Messages, on scarab branch messaging-screen.) Read 2026-12-18, for
 Scarab's Sync screen (SYNC-PLAN, branch sync-plan: sending is automatic,
 straight after each save, with no timer). App observations are **[WEAK]**:
-what a team shipped, not a measured result. No usability study of sync
-status screens was looked for; *gap*.
+what a team shipped, not a measured result. Checked by a second reader
+against the same files, 2026-12-18; corrections applied.
+
+No study was found that compares ways of showing sync status. PubMed,
+2026-12-18: three searches on sync or offline, mobile health and usability
+(36, 0 and 5 hits); all 39 titles read, and the abstracts of 42263381
+(scoping review of 30 community health worker apps: 25 offline-first),
+42691010 and 42691872. None tests how sync status is shown. *gap*
 
 Sources, each read first-hand from source code, string files or the
 publisher's help page:
 - **Simple** (simpledotorg/simple-android master): `sync/indicator/`
-  (SyncIndicatorView, SyncIndicatorUpdate, SyncIndicatorConfig),
-  `res/layout/screen_patients.xml` line 82, `res/values/strings.xml`
-  lines 426-434.
+  (SyncIndicatorView, SyncIndicatorUpdate, SyncIndicatorConfig,
+  SyncIndicatorFailureDialog), `SyncConfigModule.kt`, `SyncSetup.kt`,
+  `res/layout/screen_patients.xml` lines 82 and 133-138,
+  `res/values/strings.xml` lines 151-157 and 426-434.
 - **Community Health Toolkit** (CHT): medic/cht-docs
   `content/en/building/navigation.md` "Sync Status" and its pictures;
   medic/cht-core `api/resources/translations/messages-en.properties`
@@ -775,28 +782,32 @@ publisher's help page:
   and "Error Navigation", `settings.md`, pictures image340, image89,
   image217.
 - **ODK Collect**: getodk/docs `docs/collect-forms.rst` "Sending finalized
-  forms"; getodk/collect `strings.xml` and `ReadyToSendBanner.kt`.
+  forms"; getodk/collect `strings.xml`, `ReadyToSendBanner.kt`,
+  `instance_uploader_list.xml` line 15.
 - **CommCare**: dimagi/commcare-android
   `app/assets/locales/android_translatable_strings.txt` lines 63-137 and
-  715-725, `SyncDetailCalculations.java`.
+  215-238, 715-725; `SyncDetailCalculations.java`;
+  `HomeActivityCoordinator.kt` line 180.
 - **SORMAS**: SORMAS-Foundation/SORMAS-Project `sormas-app` strings.xml,
-  `fragment_settings_layout.xml`, `menu/*_action_menu.xml`.
+  strings_format.xml line 30, `fragment_settings_layout.xml`,
+  `SettingsFragment.java` lines 188 and 292, `TaskNotificationService.java`
+  lines 238-245, `menu/*_action_menu.xml`.
 - **Google Photos**: support.google.com/photos/answer/6193313 (Android).
 - **WhatsApp**: faq.whatsapp.com/665923838265756 and /5155925751185676,
-  read through a search summary (the page itself is script-rendered).
+  read only through a search summary (the page is script-rendered).
 - Gmail's Outbox: only community threads found, no Google help page; left
   out.
 
 | Question | What they do | Majority |
 |---|---|---|
-| Is sending automatic | Simple, CHT (on login, every 5 min, on reconnect), ODK (as soon as a form is finalized), CommCare, Photos, WhatsApp: yes. DHIS2: every 24 h by default, user may pick manual. | Automatic. |
-| A manual "sync now" too | Simple: tap the status. CHT: "Sync now" row above the status. DHIS2: refresh icon in the home top bar; per record "SEND". CommCare: "Sync with Server" tile. SORMAS: "Sync" in the top bar. ODK: send from Ready to send. Photos: "Back up now". WhatsApp: none. | 7 of 8 offer one, alongside automatic sending (SORMAS's automatic sending not read). |
-| Where the status sits | On the main screen: Simple (small block on the home Patients tab), CommCare (under the Sync tile), Photos (top of the library), ODK (badge on "Ready to send", banner only while something waits). In a menu or settings: CHT (bottom of the main menu), DHIS2 (Settings, first row "Sync configuration"). Per item: DHIS2, Photos, WhatsApp. | Split: 4 on the main screen, 2 in a menu. |
-| What the status says | Last time: Simple "Synced 5 min ago", CHT "Last sync 09:40", CommCare "You last synced with the server: …", DHIS2 "Last sync on: …", ODK "Last form sent: N minutes ago". Waiting: CommCare "Unsent Forms: N", ODK "N forms ready to send", Photos items remaining; Simple "Sync pending" and CHT "Reports to sync" give no number. | Time last reached, plus whether anything waits (3 of 5 give the count). |
-| When it warns | Simple: "Sync failed" only after 12 h with no success. CommCare: warning colour past 5 waiting forms or 5 days. CHT: red as soon as anything waits. | A warning when the phone has been out of touch, not on every blip. |
-| A failure | Plain words and what to do. CommCare: "Couldn't contact server. Please make sure an internet connection is available or try again later."; Simple: "Make sure you have a working internet connection…", or servers down, "get in touch with your supervisor"; CHT snackbar "Sync failed. Unable to connect." RETRY. | Name the cause in plain words; offer retry. |
-| A record the server refused | CommCare: "quarantined", own filter on Saved forms, can put back on the unsent queue. ODK: per form "Sending failed on <date> at <time>". DHIS2: error list; tapping one opens the field that caused it; red icon on the record; error log "prepared to be shared with admins". SORMAS: "Some entries could not be synchronized." | A list of refused records, each with its reason and a way to retry or fix. |
-| Waiting records, one by one | ODK: "Ready to send" list, empty text "Nothing ready to send". DHIS2: grey arrows on each record, sheet "This data is stored in your device only, it is not synced with the server." Photos: per-thumbnail icon. WhatsApp: clock on the message. CommCare: filter "Only Unsent Forms". | Each waiting record can be seen; 4 also mark it where it is shown. |
+| When it sends | Straight after the work is done: ODK (as soon as a form is finalized), CommCare (`startUnsentFormsTask` when a form is completed), Photos, WhatsApp. On a timer: Simple every 16 min, CHT every 5 min (and on login and on reconnect), SORMAS every 10 min (skipped while the person is editing), DHIS2 every 24 h by default (the person may pick manual). | All 8 send on their own; of the record-keeping apps only ODK and CommCare send straight after a save, as Scarab will. |
+| A manual "sync now" too | Simple: tap the status. CHT: "Sync now" row above the status. DHIS2: refresh icon in the home top bar; per record "SEND". CommCare: "Sync with Server" tile. SORMAS: "Sync" in the top bar. ODK: send from Ready to send. Photos: "Back up now". WhatsApp: none. | 7 of 8 offer one, alongside sending on their own. |
+| Where the status sits | On the main screen: Simple (small block on the home Patients tab), CommCare (under the Sync tile), Photos (top of the library), ODK (count badge on the main menu's "Ready to send" button). On a screen of its own or in a menu: CHT (bottom of the main menu), DHIS2 (Settings, first row "Sync configuration"), ODK's "Ready to send" screen (banner there). Marked on each item: DHIS2, Photos, WhatsApp. | Split: 4 on the main screen, 2 in a menu or settings. |
+| What the status says | Last time: Simple "Synced 5 min ago", CHT "Last sync 09:40", CommCare "You last synced with the server: …", DHIS2 "Last sync on: …", ODK "Last form sent: N minutes ago" (on the Ready to send screen, once a form has been sent). Waiting: CommCare "Unsent Forms: N", ODK "N forms ready to send" and the badge count, Photos items remaining; Simple "Sync pending" and CHT "Reports to sync" give no number. | Time last reached, plus whether anything waits (3 of 5 give the count). |
+| When it warns | Simple: "Sync failed" only after 12 h with no success. CommCare: warning colour when more than 5 forms wait or the last sync is over 5 days old. CHT: red as soon as anything waits. | No agreement: 1 warns on time alone, 1 on time or a count, 1 on anything waiting. |
+| A failure | Plain words and what to do. CommCare: "Couldn't contact server. Please make sure an internet connection is available or try again later." (no button); Simple: "Make sure you have a working internet connection…", or servers down, "get in touch with your supervisor" (button "okay" only); CHT snackbar "Sync failed. Unable to connect." with RETRY. | Name the cause in plain words (3 of 3); a retry button in 1 of 3. |
+| A record the server refused | CommCare: "quarantined", own filter on Saved forms, "View Full Reason for Quarantine", can put it back on the unsent queue. DHIS2: error list; tapping one opens the field that caused it; error log "prepared to be shared with admins". ODK: per form "Sending failed on <date> at <time>", no reason. SORMAS: one message, "Some entries could not be synchronized.", no list. | A list of refused records in 3 of 4; a reason and a way to fix or retry in 2 of 4 (CommCare, DHIS2). |
+| Waiting records, one by one | ODK: "Ready to send" list, empty text "Nothing ready to send". CommCare: filter "Only Unsent Forms". DHIS2: grey arrows on each record, sheet "This data is stored in your device only, it is not synced with the server." Photos: icon on each thumbnail. WhatsApp: clock on the message. | Each waiting record can be seen in 5 of 8; 3 mark it in place, 2 list it. |
 | Clashes between two devices | SORMAS only: "Synchronization conflicts" in Settings, "Server:" against "Yours:". No other app shows them. | Not shown (1 of 8). |
-| Before losing unsent work | SORMAS: "There are unsynchronized changes on your device. If you proceed, they will be lost". DHIS2 "Delete local data": "Data which is not synced to the server will be lost." | Warn before sign-out or removal throws away unsent changes. |
-| People waiting for approval | Not covered by any page read here. | *gap* |
+| Before losing unsent work | SORMAS: "There are unsynchronized changes on your device…"; to go on the person types LOGOUT or SYNC. DHIS2 "Delete local data": "Data which is not synced to the server will be lost." | Warn before sign-out or removal throws away unsent changes (2 apps). |
+| Waiting for approval | Simple, on the home Patients screen beside the sync status: "Waiting for approval", "Once approved, you will have access to patient records from your clinic.", then "You've been approved!" with "Got it"; it syncs on approval. This is the person waiting; how a manager approves others was not read. | One app: say it on the main screen, and say when it is done. |
