@@ -488,10 +488,13 @@ void main() {
 
   testWidgets('age or date of birth: both boxes until one is typed in, '
       'which hides the other (Simple)', (tester) async {
-    await _pump(tester, size: const Size(411, 914));
-    await _tap(tester, find.text(_en.ptNewPatient));
+    // The test font draws every letter a full em wide, so "Month" needs
+    // 80 here against about 48 in Roboto: 600 holds what a Pixel 7 holds.
+    await _pump(tester, size: const Size(600, 914));
+    await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
     Finder box(String label) => find.widgetWithText(TextField, label);
-    // Pixel 7 width: Age, Or, Day, Month and Year on one row.
+    // Wide enough here for the two name boxes side by side.
+    final edge = tester.getRect(box(_en.rgOptionalLabel(_en.rgFamily))).right;
     final row = [
       box(_en.rgAge),
       find.text(_en.rgOr),
@@ -503,6 +506,12 @@ void main() {
     for (final f in row) {
       expect(tester.getCenter(f).dy, closeTo(mid, 1), reason: '$f');
     }
+    // One width each, and the row ends where the family name box ends.
+    final wide = tester.getSize(box(_en.rgAge)).width;
+    for (final l in [_en.rgDay, _en.rgMonth, _en.rgYear]) {
+      expect(tester.getSize(box(l)).width, closeTo(wide, 1), reason: l);
+    }
+    expect(tester.getRect(box(_en.rgYear)).right, closeTo(edge, 1));
     expect(find.text(_en.rgYears), findsNothing);
 
     await _enter(tester, _en.rgAge, '30');
@@ -519,6 +528,82 @@ void main() {
     expect(find.text(_en.rgOr), findsNothing);
     await _enter(tester, _en.rgYear, '');
     expect(box(_en.rgAge), findsOneWidget);
+  });
+
+  testWidgets('age above the date when a row cannot show every label, '
+      "both rows ending at the name boxes' edge", (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    Finder box(String label) => find.widgetWithText(TextField, label);
+    final edge = tester.getRect(box(_en.rgGiven)).right;
+    final age = tester.getRect(box(_en.rgAge));
+    final day = tester.getRect(box(_en.rgDay));
+    expect(day.top, greaterThan(age.bottom));
+    expect(tester.getCenter(find.text(_en.rgOr)).dy, closeTo(age.center.dy, 1));
+    expect(
+      tester.getRect(find.text(_en.rgOr)).right,
+      lessThanOrEqualTo(edge + 1),
+    );
+    expect(tester.getRect(box(_en.rgYear)).right, closeTo(edge, 1));
+    for (final l in [_en.rgMonth, _en.rgYear]) {
+      expect(tester.getRect(box(l)).top, closeTo(day.top, 1), reason: l);
+      expect(tester.getSize(box(l)).width, closeTo(day.width, 1), reason: l);
+    }
+  });
+
+  // Typing in Day hides Age and "Or"; on a narrow row it also joins the
+  // date to Age's row. A rebuilt text field drops the keyboard and the
+  // next digit. Under the test font 411 gives two rows, 600 one.
+  for (final width in [411.0, 600.0]) {
+    testWidgets('$width wide: Day keeps its text field, and with it the '
+        'keyboard, as Age comes and goes', (tester) async {
+      await _pump(tester, size: Size(width, 914));
+      await _tap(tester, find.byIcon(Icons.person_add_alt_1).first);
+      EditableTextState day() => tester.state(
+        find.descendant(
+          of: find.widgetWithText(TextField, _en.rgDay),
+          matching: find.byType(EditableText),
+        ),
+      );
+      final before = day();
+      await tester.enterText(find.widgetWithText(TextField, _en.rgDay), '1');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, _en.rgAge), findsNothing);
+      expect(identical(day(), before), isTrue);
+      await tester.enterText(find.widgetWithText(TextField, _en.rgDay), '');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, _en.rgAge), findsOneWidget);
+      expect(identical(day(), before), isTrue);
+    });
+  }
+
+  testWidgets('every box and button on a phone spans the form', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(411, 914));
+    await _tap(tester, find.text(_en.ptNewPatient));
+    final edge = tester.getRect(find.widgetWithText(TextField, _en.rgGiven));
+    for (final f in [
+      find.widgetWithText(TextField, _en.rgOptionalLabel(_en.rgFamily)),
+      find.widgetWithText(FilledButton, _en.rgAddAka),
+      find.widgetWithText(FilledButton, _en.rgAddLives),
+      find.widgetWithText(FilledButton, _en.rgAddPhone),
+    ]) {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      final r = tester.getRect(f);
+      expect(r.left, closeTo(edge.left, 1), reason: '$f');
+      expect(r.right, closeTo(edge.right, 1), reason: '$f');
+    }
+    await _add(tester, _en.rgAddLives);
+    await _add(tester, _en.rgAddPhone);
+    for (final l in [_en.rgLives, _en.rgPhone]) {
+      final r = tester.getRect(
+        find.widgetWithText(TextField, _en.rgOptionalLabel(l)),
+      );
+      expect(r.left, closeTo(edge.left, 1), reason: l);
+      expect(r.right, closeTo(edge.right, 1), reason: l);
+    }
   });
 
   testWidgets('sex: four choices stacked, one under the other', (

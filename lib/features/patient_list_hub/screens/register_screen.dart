@@ -37,13 +37,17 @@ class AlreadyHere extends RegisterOutcome {
 const formMaxWidth = 720.0;
 const _gap = 24.0;
 
-/// Age, Or, Day, Month and Year fit one row of a 411-wide phone (Pixel 7)
-/// with 16 either side: 72 + "Or" + 72 + 72 + 88 + 4 gaps of 8. Narrower,
-/// the three date boxes move to the next row together.
-const _ageField = 72.0;
-const _shortField = 72.0;
-const _yearField = 88.0;
-const _phoneField = 224.0;
+/// Every box and button shares the form's left and right edges, as in
+/// Google Contacts, Simple and OpenMRS on a phone; Material 3 lets text
+/// fields span a compact screen (UI-EVIDENCE §14). Boxes that share a row
+/// split it, as Simple's age and birth date do.
+///
+/// Given and family names sit side by side only when each gets this much.
+const _nameMin = 224.0;
+
+/// Room either side of a box's label: drawn with Scarab's theme on a
+/// Pixel 7, the label starts 16 in from the border.
+const double _labelRoom = 2 * 16.0;
 
 /// Registering a patient (the-tinkering patients-v15 formPage, accepted
 /// 2026-12-13), laid out as Simple's patient entry
@@ -123,6 +127,14 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     for (final e in RegisterError.values) e: FocusNode(),
   };
   final _monthFocus = FocusNode();
+
+  /// Boxes that move between rows (narrow screen, Age shown or hidden,
+  /// names side by side or stacked) keep their text field, and with it
+  /// the keyboard, only under a key of their own.
+  final GlobalKey _familyKey = GlobalKey();
+  final GlobalKey _dayKey = GlobalKey();
+  final GlobalKey _monthKey = GlobalKey();
+  final GlobalKey _yearKey = GlobalKey();
   final _yearFocus = FocusNode();
   final _akaFocus = FocusNode();
   final _livesFocus = FocusNode();
@@ -432,7 +444,6 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       String label, {
       RegisterError? error,
       String? help,
-      double? width,
       bool numeric = false,
       int? maxLength,
       TextInputType? keyboard,
@@ -469,7 +480,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
               : null,
         ),
       );
-      return width == null ? box : SizedBox(width: width, child: box);
+      return box;
     }
 
     Widget group(
@@ -610,34 +621,41 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       else
         Padding(
           padding: const EdgeInsets.only(top: _gap),
-          child: Wrap(
-            spacing: 16,
-            runSpacing: _gap,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 224),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final given = KeyedSubtree(
                 key: _where[RegisterError.name],
-                child: IntrinsicWidth(
-                  child: field(
-                    _given,
-                    l.rgGiven,
-                    error: RegisterError.name,
-                    words: true,
-                  ),
+                child: field(
+                  _given,
+                  l.rgGiven,
+                  error: RegisterError.name,
+                  words: true,
                 ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 224),
-                child: IntrinsicWidth(
-                  child: field(
-                    _family,
-                    l.rgFamily,
-                    optional: true,
-                    words: true,
-                  ),
+              );
+              final family = KeyedSubtree(
+                key: _familyKey,
+                child: field(
+                  _family,
+                  l.rgFamily,
+                  optional: true,
+                  words: true,
                 ),
-              ),
-            ],
+              );
+              return box.maxWidth >= 2 * _nameMin + 16
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 16,
+                      children: [
+                        Expanded(child: given),
+                        Expanded(child: family),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [given, family],
+                    );
+            },
           ),
         ),
       check(l.rgNoName, temp != null, _noName),
@@ -657,68 +675,115 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         key: _where[RegisterError.birthDateMissing],
         error: _f.birthDateUnknown ? null : dobError,
         [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (dateEmpty)
-                KeyedSubtree(
-                  key: _where[RegisterError.age],
-                  child: field(
-                    _age,
-                    l.rgAge,
-                    error: RegisterError.age,
-                    width: _ageField,
-                    numeric: true,
-                    maxLength: 3,
-                    showError: false,
-                    marked: dobError != null,
-                  ),
-                ),
-              if (dateEmpty && ageEmpty) Text(l.rgOr, style: text.bodyLarge),
-              if (_f.birthDateUnknown)
-                choice(
-                  [(AgeUnit.years, l.rgYears), (AgeUnit.months, l.rgMonths)],
-                  _f.ageUnit,
-                  (u) => _set(() => _f.ageUnit = u),
-                ),
-              if (ageEmpty)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+          LayoutBuilder(
+            builder: (context, box) {
+              final age = dateEmpty
+                  ? Expanded(
+                      child: KeyedSubtree(
+                        key: _where[RegisterError.age],
+                        child: field(
+                          _age,
+                          l.rgAge,
+                          error: RegisterError.age,
+                          numeric: true,
+                          maxLength: 3,
+                          showError: false,
+                          marked: dobError != null,
+                        ),
+                      ),
+                    )
+                  : null;
+              final or = dateEmpty && ageEmpty
+                  ? Text(l.rgOr, style: text.bodyLarge)
+                  : null;
+              final date = ageEmpty
+                  ? [
+                      Expanded(
+                        child: KeyedSubtree(
+                          key: _dayKey,
+                          child: field(
+                            _day,
+                            l.rgDay,
+                            error: RegisterError.birthDateMissing,
+                            numeric: true,
+                            maxLength: 2,
+                            showError: false,
+                            marked: dobError != null,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: KeyedSubtree(
+                          key: _monthKey,
+                          child: field(
+                            _month,
+                            l.rgMonth,
+                            focus: _monthFocus,
+                            numeric: true,
+                            maxLength: 2,
+                            marked: dobError != null,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: KeyedSubtree(
+                          key: _yearKey,
+                          child: field(
+                            _year,
+                            l.rgYear,
+                            focus: _yearFocus,
+                            numeric: true,
+                            maxLength: 4,
+                            marked: dobError != null,
+                          ),
+                        ),
+                      ),
+                    ]
+                  : null;
+              Widget row(List<Widget> children) =>
+                  Row(spacing: 8, children: children);
+              // Age and the date share one row, each box as wide as the
+              // others, when every box can show its whole label in this
+              // language and text size; otherwise Age sits above the date.
+              double wide(String s) => (TextPainter(
+                text: TextSpan(text: s, style: text.bodyLarge),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout()).width;
+              final label = [
+                l.rgAge,
+                l.rgDay,
+                l.rgMonth,
+                l.rgYear,
+              ].map(wide).reduce(max);
+              if (age != null &&
+                  date != null &&
+                  4 * (label + _labelRoom) + wide(l.rgOr) + 4 * 8 >
+                      box.maxWidth) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
                   children: [
-                    field(
-                      _day,
-                      l.rgDay,
-                      error: RegisterError.birthDateMissing,
-                      width: _shortField,
-                      numeric: true,
-                      maxLength: 2,
-                      showError: false,
-                      marked: dobError != null,
-                    ),
-                    field(
-                      _month,
-                      l.rgMonth,
-                      focus: _monthFocus,
-                      width: _shortField,
-                      numeric: true,
-                      maxLength: 2,
-                      marked: dobError != null,
-                    ),
-                    field(
-                      _year,
-                      l.rgYear,
-                      focus: _yearFocus,
-                      width: _yearField,
-                      numeric: true,
-                      maxLength: 4,
-                      marked: dobError != null,
-                    ),
+                    row([age, ?or]),
+                    row(date),
                   ],
-                ),
-            ],
+                );
+              }
+              return row([
+                ?age,
+                ?or,
+                if (_f.birthDateUnknown)
+                  choice(
+                    [
+                      (AgeUnit.years, l.rgYears),
+                      (AgeUnit.months, l.rgMonths),
+                    ],
+                    _f.ageUnit,
+                    (u) => _set(() => _f.ageUnit = u),
+                  ),
+                ...?date,
+              ]);
+            },
           ),
           if (_f.birthDateUnknown && _has(RegisterError.age))
             Padding(
@@ -807,20 +872,12 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       if (_showLives)
         Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 224),
-              child: IntrinsicWidth(
-                child: field(
-                  _lives,
-                  l.rgLives,
-                  help: l.rgLivesHelp,
-                  optional: true,
-                  focus: _livesFocus,
-                ),
-              ),
-            ),
+          child: field(
+            _lives,
+            l.rgLives,
+            help: l.rgLivesHelp,
+            optional: true,
+            focus: _livesFocus,
           ),
         )
       else
@@ -832,16 +889,12 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       if (_showPhone)
         Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: field(
-              _phone,
-              l.rgPhone,
-              optional: true,
-              width: _phoneField,
-              keyboard: TextInputType.phone,
-              focus: _phoneFocus,
-            ),
+          child: field(
+            _phone,
+            l.rgPhone,
+            optional: true,
+            keyboard: TextInputType.phone,
+            focus: _phoneFocus,
           ),
         )
       else
