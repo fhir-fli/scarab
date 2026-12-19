@@ -1,10 +1,14 @@
 # Screen 2: find a patient (deep dive)
 
-Roadmap stage 1, screen 2. Started 2026-11-29. Every line names its source;
-"unknown" means unknown. The design to react to already exists: Tinkering
-`prototypes/patients-v1.html` (2026-11-22, built from Grey's react to
-register-v1, awaiting his react). This file adds what was found since and
-what the build needs.
+Roadmap stage 1, screen 2. Started 2026-11-29; brought up to date
+2026-12-18. Every line names its source; "unknown" means unknown.
+
+**Status 2026-12-18.** The screen is built. Grey accepted Tinkering
+`prototypes/patients-v15.html` on 2026-12-13 ("Yeah, that's probably ok"),
+and `lib/features/patient_list_hub/` builds it. Sections 1–3 are the
+evidence the design rests on and stay as written on 2026-11-29. Section 4
+is what main (35f5f7e) does today against each need; section 6 is what is
+still open.
 
 ## 1. What this screen has to do
 
@@ -99,34 +103,27 @@ From `tool/ehrsfm/systems.tsv` sources, read 2026-11-29:
 | OpenMRS Android client | patient name | last viewed patients | similar-patient warning at registration |
 | Bahmni Flutter prototype | one box, "Name or Identifier" | patient lists | — |
 
-## 4. What exists, and what is missing
+## 4. What exists, and what is missing (main 35f5f7e, 2026-12-18)
 
-Existing code (`lib/features/patient_list_hub/`): one box, name only, 2+
-letters, up to 50 results, rows with name, birth date, sex, number, phone.
-Scaffolding (CLAUDE.md), not designed.
-
-The store (`fhir_db` 0.15.2, `normalize.dart`, `search_indexer.dart`): name
-search ignores case and accents, treats punctuation as a space, and matches
-the start of any word of the name. It does not match names that sound alike
-or are spelled differently: the `phonetic` parameter is indexed as plain
-text.
+Read from `lib/core/fhir/patient_facts.dart` (`searchPatients`,
+`similarNames`), `lib/features/patient_list_hub/` and
+`lib/core/security/chart_audit.dart`.
 
 | Need | Source | Now |
 |---|---|---|
-| Recent patients before typing | five systems, section 3 | missing |
-| Name, also-known-as, caregiver, number in one box | patients-v1; ICRC adds phone | name only |
-| Where they live, birth date parts, age range, sex, phone | ONC 2014 p. 6; Grey 2026-11-22 | missing |
-| Every field filled must match | ONC 2014 p. 24 | n/a |
-| Estimated ages found by birth year (±5 years, marked) | patients-v1 (5 is Claude's, unmeasured) | missing |
-| Similar names marked in results | SAFER 1.2, 1.6; Sopan | missing |
-| Photo in each row | SAFER 2.5; Salmasian 2020; Rzewnicki 2024 | missing (photo comes with registration) |
-| Full name never cut off; works at 200% text | Sopan; UI-EVIDENCE rule 9 | unknown |
-| "Register a new patient" only after a search, carrying the text | SAFER 2.1; patients-v1 | missing |
-| "Only patients on this device" said on the screen | stage 3 sync | missing |
-| Deceased shown | SAFER 2.6 | missing |
-| Names that sound alike or are spelled differently | Mutemaringa 2023 | missing; matcher unknown |
-| Every search is recorded (who looked for whom) | HL7 RI.1.1.5 (views); sign-in audit | missing; opening a record is the view, search itself unknown |
-| Speed with a full device | bumblebee day: ~1,000 visits | unmeasured; test with 10,000 patients on the Pixel 7 |
+| Patients listed before typing | five systems, section 3 | done differently: everyone on the phone is listed, in name order (patients-v15). No "recent" order. |
+| Name, also-known-as, caregiver, number, phone in one box | patients-v1; ICRC adds phone | done: one box; each row shows what matched |
+| Where they live, birth date, sex | ONC 2014 p. 6; Grey 2026-11-22 | done in the same box (patients-v15 has no separate fields) |
+| Every word typed must match | ONC 2014 p. 24 | done |
+| Estimated ages found by birth year (±5 years, marked) | patients-v1 (5 is unmeasured) | done; the 5 is still unmeasured |
+| Similar names marked in results | SAFER 1.2, 1.6; Sopan | done: "Similar name" on the row |
+| Photo in each row | SAFER 2.5; Salmasian 2020; Rzewnicki 2024 | **partly**: the row has the place, but `PatientPhoto.build` (patient_views.dart) draws only initials, with no image branch, and registration writes no `Patient.photo` (grep, 2026-12-18). Grey decided 2026-12-10 that Scarab takes and stores photos. |
+| Full name never cut off; works at 200% text | Sopan; UI-EVIDENCE rule 9 | done in the prototype check (200% text, four widths) |
+| "New patient" carrying what was typed | SAFER 2.1; patients-v1 | done |
+| Deceased shown | SAFER 2.6 (medium) | **missing**, in patients-v15 too. `Patient.deceased[x]` is not read on this screen. |
+| Names that sound alike or are spelled differently | Mutemaringa 2023 | **stand-in only**: two words match if equal or if their consonants after the first letter are the same. Not tested against Kreyòl, French, Spanish, Arabic or East African names. |
+| Every search is recorded (who looked for whom) | ACCESS-ROLES "The log of who looked" | done: DICOM PS3.15 A.5.3.10 Query AuditEvent (`chart_audit.dart`) |
+| Speed with a full phone | bumblebee day: ~1,000 visits | **unmeasured**: no test with 10,000 patients |
 
 ## 5. Hazards (for the hazard log)
 
@@ -137,15 +134,20 @@ text.
 | Patient not found when they are here | spelling variant; estimated age outside the range | also-known-as; sounds-alike; estimated ages marked |
 | Record exposed to someone looking over a shoulder | results list on screen in a crowded clinic | unknown; ask |
 
-## 6. Decisions and research owed
+## 6. Still open
 
-Research for this screen, before the build:
-1. **Name matcher** for Kreyòl, French, Spanish, Arabic and East African
-   names. Deadline 2026-12-02; past it, ship prefix matching plus
-   also-known-as and record what would change it (shipping rule 5).
+Decided, and no longer open:
+- Grey's react to the design: patients-v15 accepted 2026-12-13.
+- A patient seen on another phone: the records sync (SYNC-PLAN, approved
+  2026-12-06) brings them once both phones have reached the main server.
+  Out of range, they are not on this phone until then.
 
-Decisions, asked one at a time:
-1. Grey's react to `patients-v1.html`.
-2. A patient seen on another device, before sync exists: register again
-   (a duplicate to merge later) or ICRC's "identify later" (a temporary
-   record with a note). Asked after decision 1.
+Open, one at a time:
+1. **Deceased.** SAFER 2.6 asks for it; neither the prototype nor the app
+   shows it. Needs a design (row and patient page) before it is built.
+2. **Name matcher.** The research owed for 2026-12-02 was not done. Today's
+   rule is the stand-in above. Needed: a test set of real spelling variants
+   in the languages served, and the matcher's misses and false matches on
+   it.
+3. **Speed** with 10,000 patients on the Pixel 7.
+4. **Photos**: taking and storing them (Grey 2026-12-10), and drawing them in the row.
