@@ -586,7 +586,7 @@
   "syncKindNote": "Nòt",
   "syncKindPerson": "Kont yon moun ki pa sou telefòn sa a ankò",
   "syncKindOther": "Lòt dosye",
-  "syncRow": "{kind}, {patient}",
+  "syncRow": "{kind} · Pasyan: {patient}",
   "syncSomeone": "yon moun ki pa sou telefòn sa a ankò",
   "syncWhyForbiddenYou": "Sèvè prensipal la pa kite ou fè chanjman sa a.",
   "syncKindYourAccount": "Kont ou",

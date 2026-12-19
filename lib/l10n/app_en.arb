@@ -2273,9 +2273,9 @@
   "@syncKindOther": {
     "description": "Kind of change: any other record."
   },
-  "syncRow": "{kind}, {patient}",
+  "syncRow": "{kind} · Patient: {patient}",
   "@syncRow": {
-    "description": "A change: its kind, then the patient's name.",
+    "description": "A change: its kind, then the patient's name labelled as the patient, so it is never read as who saved it (Grey 2026-12-19, the-tinkering messages-v4: \"Patient: <name>\" wherever it stands near staff names).",
     "placeholders": {
       "kind": {
         "type": "String"

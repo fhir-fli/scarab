@@ -139,7 +139,7 @@ void main() {
     await tester.pump();
     await _until(tester, find.byType(SyncScreen));
     await _settle(tester);
-    await _until(tester, find.text('Registration, Akello'));
+    await _until(tester, find.text('Registration · Patient: Akello'));
     expect(
       find.textContaining('The main server has not approved you yet.'),
       findsOneWidget,
@@ -171,11 +171,14 @@ void main() {
     );
     expect(card, findsOneWidget);
     expect(
-      find.descendant(of: card, matching: find.text('Registration, Akello')),
+      find.descendant(
+        of: card,
+        matching: find.text('Registration · Patient: Akello'),
+      ),
       findsOneWidget,
     );
     // Listed once, as refused: not again among the waiting.
-    expect(find.text('Registration, Akello'), findsOneWidget);
+    expect(find.text('Registration · Patient: Akello'), findsOneWidget);
     // A readonly person writing: the main server answers 403
     // (fhirant's scope check), told as hers.
     expect(refusal.status, 403);
