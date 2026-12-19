@@ -15,7 +15,8 @@ import 'package:fhirant_server/fhirant_server.dart'
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
-import 'package:scarab/core/sync/records_sync.dart' show WaitingChange;
+import 'package:scarab/core/sync/records_sync.dart'
+    show RefusedChange, WaitingChange;
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
 
@@ -279,6 +280,7 @@ class DeviceStore {
     // this (startAsPeople makes the client before it takes the lease), so
     // a second caller would need its own guard (review 2026-12-18).
     _runLimits = (callOff: callOff, stall: stall);
+    _runClient = null;
     return _sync.startAsPeople(
       mainServer: joined.receiver,
       certificate: joined.receiverCertificate,
@@ -306,10 +308,40 @@ class DeviceStore {
     ];
   }
 
+  /// The changes of this phone the main server refused, kept here until
+  /// they go through (fhirant `MainServerSync.refusedChanges`, #185: read
+  /// from this store alone, so it answers offline). Empty when the phone
+  /// has joined none.
+  Future<List<RefusedChange>> refusedChanges() async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return const [];
+    return [
+      for (final r in await _sync.refusedChanges(mainServer: joined.receiver))
+        (
+          key: r.key,
+          versionId: r.versionId,
+          savedBy: r.savedBy,
+          status: r.status,
+          answer: r.answer,
+          since: r.since,
+          last: r.last,
+        ),
+    ];
+  }
+
   /// This store's one sync with its main server, kept for as long as the
   /// store is open: it keeps each person's sign-in there between runs,
   /// which a new one for each run would not (fhirant #183).
   bool get _syncMade => _runLimits != null;
+
+  /// The HTTP client of the last run started, made by fhirant when it
+  /// starts one.
+  _CalledOff? _runClient;
+
+  /// Whether the last run started could not reach the main server: a
+  /// request failed before any answer, or stalled. fhirant reports that
+  /// only as the job's error text once a run is under way.
+  bool get lastSyncUnreached => _runClient?.unreached ?? false;
 
   late final MainServerSync _sync = MainServerSync(
     _db,
@@ -317,7 +349,7 @@ class DeviceStore {
     localBase: Uri.parse('http://127.0.0.1'),
     client: (certificate) {
       final limits = _runLimits!;
-      return _CalledOff(
+      return _runClient = _CalledOff(
         AuditForwarder.pinnedClient(certificate),
         limits.callOff,
         limits.stall,
@@ -426,6 +458,12 @@ class _CalledOff extends http.BaseClient {
   var _calledOff = false;
   final _open = <void Function()>{};
 
+  /// Whether a request of this run failed before the main server answered
+  /// it, or stalled with no more of its answer, other than by the call-off:
+  /// the main server could not be reached (Lock's "The main server is not
+  /// answering").
+  bool unreached = false;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request is! http.Request) {
@@ -478,6 +516,7 @@ class _CalledOff extends http.BaseClient {
       );
     } catch (e, t) {
       finish();
+      if (!_calledOff || stalled) unreached = true;
       Error.throwWithStackTrace(why(e), t);
     }
     waitAtMost(stall);
@@ -490,6 +529,7 @@ class _CalledOff extends http.BaseClient {
           },
           handleError: (error, trace, sink) {
             finish();
+            if (stalled) unreached = true;
             sink.addError(why(error), trace);
           },
           handleDone: (sink) {

@@ -531,5 +531,20 @@
   "msgPinned": "Fixada",
   "msgYesterday": "Ontem",
   "msgAbout": "sobre {patient}, número {number}",
-  "msgAboutBorn": "sobre {patient}, nascido em {born}"
+  "msgAboutBorn": "sobre {patient}, nascido em {born}",
+  "lockNotSentYet": "{count, plural, =1{1 alteração ainda não enviada} other{{count} alterações ainda não enviadas}}",
+  "lockStopsSending": "Bloquear agora interrompe o envio.",
+  "lockStayOnPhone": "{count, plural, =1{Ela fica neste telefone e é enviada na próxima vez que você entrar.} other{Elas ficam neste telefone e são enviadas na próxima vez que você entrar.}}",
+  "lockNoNetwork": "Este telefone não tem rede.",
+  "lockNotAnswering": "O servidor principal não responde.",
+  "lockRefused": "O servidor principal recusou uma alteração.",
+  "lockNow": "Bloquear agora",
+  "lockSendThenLock": "Enviar e bloquear",
+  "lockSending": "{count, plural, =1{Enviando 1 alteração} other{Enviando {count} alterações}}",
+  "lockWhenTheyReach": "{count, plural, =1{O Scarab bloqueia quando ela chegar ao servidor principal.} other{O Scarab bloqueia quando elas chegarem ao servidor principal.}}",
+  "lockNotSent": "{count, plural, =1{Não enviada} other{Não enviadas}}",
+  "lockSomeNotSent": "{left} de {count} não enviadas",
+  "lockTryAgain": "Tentar de novo",
+  "lockNotApproved": "O servidor principal ainda não aprovou você. Peça a alguém que possa adicionar pessoas.",
+  "lockNotTaken": "O servidor principal não as aceitou."
 }

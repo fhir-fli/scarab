@@ -531,5 +531,20 @@
   "msgPinned": "Epengle",
   "msgYesterday": "Yè",
   "msgAbout": "sou {patient}, nimewo {number}",
-  "msgAboutBorn": "sou {patient}, fèt {born}"
+  "msgAboutBorn": "sou {patient}, fèt {born}",
+  "lockNotSentYet": "{count, plural, =1{1 chanjman poko voye} other{{count} chanjman poko voye}}",
+  "lockStopsSending": "Si ou fèmen kounye a, voye a ap kanpe.",
+  "lockStayOnPhone": "{count, plural, =1{Li rete sou telefòn sa a epi y ap voye l pwochen fwa ou konekte.} other{Yo rete sou telefòn sa a epi yo voye yo pwochen fwa ou konekte.}}",
+  "lockNoNetwork": "Telefòn sa a pa gen rezo.",
+  "lockNotAnswering": "Sèvè prensipal la pa reponn.",
+  "lockRefused": "Sèvè prensipal la refize yon chanjman.",
+  "lockNow": "Fèmen kounye a",
+  "lockSendThenLock": "Voye, apre fèmen",
+  "lockSending": "{count, plural, =1{Ap voye 1 chanjman} other{Ap voye {count} chanjman}}",
+  "lockWhenTheyReach": "{count, plural, =1{Scarab ap fèmen lè li rive sou sèvè prensipal la.} other{Scarab ap fèmen lè yo rive sou sèvè prensipal la.}}",
+  "lockNotSent": "{count, plural, =1{Pa voye} other{Pa voye}}",
+  "lockSomeNotSent": "{left} sou {count} pa voye",
+  "lockTryAgain": "Eseye ankò",
+  "lockNotApproved": "Sèvè prensipal la poko apwouve w. Mande yon moun ki ka ajoute moun.",
+  "lockNotTaken": "Sèvè prensipal la pa pran yo."
 }

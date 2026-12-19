@@ -22,6 +22,7 @@ import 'package:scarab/core/security/recovery_code.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session_message.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
+import 'package:scarab/core/sync/network.dart';
 import 'package:scarab/core/sync/records_sync.dart';
 
 export 'package:scarab/core/security/session_message.dart';
@@ -633,6 +634,66 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     if (closeFailure != null) {
       Error.throwWithStackTrace(closeFailure, closeTrace!);
     }
+  }
+
+  /// How many of the signed-in person's changes are waiting and could
+  /// still go to the main server; 0 when no session is open, the phone has
+  /// joined none, or all theirs went. Lock asks first when it is not 0
+  /// (Grey 2026-12-18).
+  Future<int> changesToSendBeforeLock() async =>
+      await _sync?.stillToSend() ?? 0;
+
+  /// Whether "Send, then lock" can be offered now: whenever the phone has
+  /// a network (Miami screens, 2026-12-18). Not from the last sync's
+  /// answer, which goes stale after an outage until the next save; a main
+  /// server still not answering ends the send as "Not sent" with why.
+  /// Never fails: a network that cannot be read counts as there, so the
+  /// send is tried.
+  Future<SendReach> reachBeforeLock() async {
+    try {
+      if (!await ref.read(networkUpProvider)()) return SendReach.noNetwork;
+    } on Object {
+      return SendReach.connected;
+    }
+    return SendReach.connected;
+  }
+
+  /// Sends the signed-in person's waiting changes, then locks (Grey
+  /// 2026-12-18). The session stays open while they go, its limits still
+  /// running: the idle limit locks it as at any time, stopping the send.
+  /// A [lock] meanwhile ("Lock now") stops it too. Locks only when all of
+  /// them reached the main server: one it refused in this send did not
+  /// (review of the Lock dialog: it locked as if sent). Returns null once
+  /// locked; otherwise how many of theirs did not go (still waiting, or
+  /// refused in this send), whether any was refused in it, and the sync's
+  /// status, the session left open for "Try again" or "Lock now".
+  Future<({int left, bool refused, SyncStatus status})?> sendThenLock() async {
+    final open = state;
+    final sync = _sync;
+    if (open is! SessionUnlocked || sync == null) {
+      await lock();
+      return null;
+    }
+    final int left;
+    final int refused;
+    final SyncStatus status;
+    try {
+      final before = await sync.refusedOfMine();
+      status = await sync.sendNow();
+      if (!_stillOpen(open)) return null;
+      left = await sync.stillToSend();
+      refused = (await sync.refusedOfMine()).difference(before).length;
+    } on Object {
+      // Locked while it read, the store closing under it: nothing to say.
+      if (!_stillOpen(open)) return null;
+      rethrow;
+    }
+    if (!_stillOpen(open)) return null;
+    if (left == 0 && refused == 0) {
+      await lock();
+      return null;
+    }
+    return (left: left + refused, refused: refused > 0, status: status);
   }
 
   /// The lock under way: whether it started a close of the store, and why
@@ -1579,6 +1640,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       ),
       record: store.recordSync,
       toSend: store.waitingToSend,
+      refusedChanges: store.refusedChanges,
+      unreached: () => store.lastSyncUnreached,
     );
   }
 
@@ -2067,6 +2130,17 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final joinDeadlineProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 30),
 );
+
+/// Whether the signed-in person's waiting changes can be sent before
+/// Lock, which picks the words and buttons of its question (Miami screens'
+/// Lock dialog, 2026-12-18).
+enum SendReach {
+  /// "Send, then lock" is offered.
+  connected,
+
+  /// The phone has no network.
+  noNetwork,
+}
 
 /// How long the records sync waits on the main server with nothing
 /// coming before it calls the request off, ending the sync with that
