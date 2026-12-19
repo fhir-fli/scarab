@@ -131,13 +131,14 @@ void main() {
   });
 
   test(
-    'a person not yet approved is not "not answering"',
+    'a person not yet approved is told by code, not as "not answering"',
     () async {
       final (c, _) = await _phone(main);
       await _in(c).store.create(_patient('p1'));
       await _ctl(c).syncIdle();
       expect(_ctl(c).syncStatus!.value.problem, isNotNull);
       expect(_ctl(c).syncStatus!.value.unreached, isFalse);
+      expect(_ctl(c).syncStatus!.value.awaitingApproval, isTrue);
     },
   );
 

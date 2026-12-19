@@ -75,9 +75,8 @@ class LockDialog extends ConsumerStatefulWidget {
 /// The steps of Lock's question.
 enum LockStep { ask, sending, failed }
 
-/// Why they were not sent (Miami screens, 2026-12-18). "Not approved yet"
-/// waits on fhirant telling that refusal apart by code, not by its words.
-enum LockWhy { refused, noNetwork, notAnswering, notTaken }
+/// Why they were not sent (Miami screens, 2026-12-18).
+enum LockWhy { refused, noNetwork, notAnswering, notApproved, notTaken }
 
 class _LockDialogState extends ConsumerState<LockDialog> {
   late LockStep _step = widget.step;
@@ -126,14 +125,16 @@ class _LockDialogState extends ConsumerState<LockDialog> {
 
   /// Why they were not sent, in the Sync page's words (Miami screens,
   /// 2026-12-18): one of the person's changes refused by this send, no
-  /// network, the main server not answering, or else not taken. fhirant's
-  /// own text goes to the log only.
+  /// network, the main server not answering, the person not yet approved
+  /// there (fhirant's reason code, fhirant #187), or else not taken.
+  /// fhirant's own text goes to the log only.
   Future<LockWhy> _reason(bool refused, SyncStatus status) async {
     if (refused) return LockWhy.refused;
     if (status.unreached) {
       final up = await ref.read(networkUpProvider)().catchError((_) => true);
       return up ? LockWhy.notAnswering : LockWhy.noNetwork;
     }
+    if (status.awaitingApproval) return LockWhy.notApproved;
     return LockWhy.notTaken;
   }
 
@@ -189,6 +190,7 @@ class _LockDialogState extends ConsumerState<LockDialog> {
             LockWhy.refused => l.lockRefused,
             LockWhy.noNetwork => l.lockNoNetwork,
             LockWhy.notAnswering => l.lockNotAnswering,
+            LockWhy.notApproved => l.lockNotApproved,
             LockWhy.notTaken => l.lockNotTaken,
           }),
           // The ones still on the phone, which after a refusal may be

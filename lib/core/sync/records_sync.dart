@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io' show SocketException, TlsException;
 
 import 'package:fhirant_server/fhirant_server.dart'
-    show PersonSignInFailure, PhonePerson, SyncJob;
+    show PersonSignInFailure, PersonSignInReason, PhonePerson, SyncJob;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 
@@ -56,6 +56,7 @@ class SyncStatus {
     this.lastTried,
     this.problem,
     this.unreached = false,
+    this.awaitingApproval = false,
     this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
@@ -84,6 +85,11 @@ class SyncStatus {
   /// time, before it said anything. Not a refusal, nor a sign-in it
   /// turned down.
   final bool unreached;
+
+  /// Whether the main server has not yet let the signed-in person in:
+  /// someone who can add people there has still to approve them on this
+  /// phone (fhirant's PersonSignInReason.waiting, by code, not by words).
+  final bool awaitingApproval;
 
   /// Every change saved on this phone not yet at the main server, whoever
   /// saved it, read from the store after each sync, the first at sign-in:
@@ -244,6 +250,7 @@ class RecordsSync {
     final mine = _mine(waitingBefore);
     String? problem;
     var unreached = false;
+    var awaitingApproval = false;
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
@@ -256,6 +263,9 @@ class RecordsSync {
       }
     } on PersonSignInFailure catch (e) {
       problem = e.message;
+      awaitingApproval =
+          (e.people[_person.id]?.reason ?? e.reason) ==
+          PersonSignInReason.waiting;
     } on Object catch (e, s) {
       // Before the main server said anything: package:http's IO client
       // throws ClientException for a connection that fails or is called
@@ -298,6 +308,7 @@ class RecordsSync {
       lastTried: after.lastTried,
       problem: problem,
       unreached: (unreached || (problem != null && _unreached())) && !_stopped,
+      awaitingApproval: awaitingApproval,
 
       toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
       refused: List.unmodifiable(refused),
@@ -390,6 +401,7 @@ class RecordsSync {
     lastTried: s.lastTried,
     problem: s.lastError,
     unreached: last.unreached,
+    awaitingApproval: last.awaitingApproval,
 
     toSend: last.toSend,
     refused: last.refused,

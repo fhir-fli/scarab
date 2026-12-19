@@ -146,6 +146,7 @@ List<(String, LockDialog, _Words, List<_Words>, List<_Words>)> _cases(
     (LockWhy.refused, (l) => l.lockRefused),
     (LockWhy.noNetwork, (l) => l.lockNoNetwork),
     (LockWhy.notAnswering, (l) => l.lockNotAnswering),
+    (LockWhy.notApproved, (l) => l.lockNotApproved),
     (LockWhy.notTaken, (l) => l.lockNotTaken),
   ]) ...[
     (

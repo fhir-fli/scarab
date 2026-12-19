@@ -7,7 +7,7 @@
 import 'dart:async';
 
 import 'package:fhirant_server/fhirant_server.dart'
-    show PersonSignInFailure, PhonePerson, SyncJob;
+    show PersonSignInFailure, PersonSignInReason, PhonePerson, SyncJob;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/sync/records_sync.dart';
 
@@ -158,6 +158,59 @@ void main() {
       expect(s.status.value.running, isFalse);
       expect(s.status.value.problem, 'Nobody on this phone can sync');
       expect(f.recorded, ['Nobody on this phone can sync']);
+    },
+  );
+
+  test(
+    'waiting for approval there is told by the code fhirant gives, for her or '
+    'for all; any other refusal is not; and it clears with the next run',
+    () async {
+      Future<bool> waitingAfter(PersonSignInFailure failure) async {
+        final f = _Fake()..throwOnStart = failure;
+        final s = f.sync()..request();
+        await s.idle;
+        return s.status.value.awaitingApproval;
+      }
+
+      PersonSignInFailure refusal(PersonSignInReason reason) =>
+          PersonSignInFailure('refused', reason: reason);
+      expect(await waitingAfter(refusal(PersonSignInReason.waiting)), isTrue);
+      for (final other in PersonSignInReason.values) {
+        if (other == PersonSignInReason.waiting) continue;
+        expect(await waitingAfter(refusal(other)), isFalse, reason: '$other');
+      }
+      // Hers, in the failure's list of people, is the one that counts.
+      expect(
+        await waitingAfter(
+          // The whole refusal's own reason: "other", fhirant's default.
+          PersonSignInFailure(
+            'refused',
+            people: {_person.id: refusal(PersonSignInReason.waiting)},
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        await waitingAfter(
+          PersonSignInFailure(
+            'refused',
+            reason: PersonSignInReason.waiting,
+            people: {_person.id: refusal(PersonSignInReason.refused)},
+          ),
+        ),
+        isFalse,
+      );
+      // Approved meanwhile: the next run clears it.
+      final f = _Fake()..throwOnStart = refusal(PersonSignInReason.waiting);
+      final s = f.sync()..request();
+      await s.idle;
+      expect(s.status.value.awaitingApproval, isTrue);
+      f
+        ..throwOnStart = null
+        ..release.complete();
+      s.request();
+      await s.idle;
+      expect(s.status.value.awaitingApproval, isFalse);
     },
   );
 

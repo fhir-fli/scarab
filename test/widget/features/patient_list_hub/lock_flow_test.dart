@@ -187,10 +187,12 @@ void main() {
     expect(find.byType(LockDialog), findsOneWidget);
 
     await _until(tester, find.text('Not sent'));
-    // Not approved there yet: fhirant tells that only in words, so it is
-    // "did not take them" until it tells it by a code; never its words.
+    // Not approved there yet, told by fhirant's code; never its words.
     expect(
-      find.textContaining('The main server did not take them.'),
+      find.textContaining(
+        'The main server has not approved you yet. Ask someone who can add '
+        'people.',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('sync'), findsNothing);
