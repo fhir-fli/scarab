@@ -33,7 +33,6 @@
   "setupTitle": "Configurar este dispositivo",
   "setupBody": "Você será a primeira pessoa a usá-lo. Depois pode adicionar colegas.",
   "setupYourName": "Seu nome",
-  "screenLockTryAgain": "O bloqueio de tela do telefone não foi confirmado. Tente de novo.",
   "setupFailed": "Não foi possível criar a conta: {detail}",
   "signInWhoAreYou": "Quem é você?",
   "signInNotYou": "Não é você? Escolha outra pessoa",

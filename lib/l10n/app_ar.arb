@@ -33,7 +33,6 @@
   "setupTitle": "إعداد هذا الجهاز",
   "setupBody": "ستكون أول مستخدم له. يمكنك إضافة زملاء لاحقًا.",
   "setupYourName": "اسمك",
-  "screenLockTryAgain": "لم يتم تأكيد قفل شاشة الهاتف. حاول مرة أخرى.",
   "setupFailed": "تعذّر إنشاء الحساب: {detail}",
   "signInWhoAreYou": "من أنت؟",
   "signInNotYou": "لست أنت؟ اختر شخصًا آخر",

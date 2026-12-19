@@ -33,7 +33,6 @@
   "setupTitle": "Configurer cet appareil",
   "setupBody": "Vous serez la première personne à l'utiliser. Vous pourrez ajouter des collègues ensuite.",
   "setupYourName": "Votre nom",
-  "screenLockTryAgain": "Le verrouillage de l'écran du téléphone n'a pas été confirmé. Réessayez.",
   "setupFailed": "Impossible de créer le compte : {detail}",
   "signInWhoAreYou": "Qui êtes-vous ?",
   "signInNotYou": "Ce n'est pas vous ? Choisissez une autre personne",

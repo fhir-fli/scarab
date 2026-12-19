@@ -135,9 +135,7 @@ class _FirstAccountState extends ConsumerState<FirstAccountScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e is VaultCancelled
-              ? l10n.screenLockTryAgain
-              : l10n.setupFailed('$e');
+          _error = l10n.setupFailed('$e');
         });
       }
     }
@@ -384,15 +382,7 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
   });
 
   Future<void> _newCode() async {
-    try {
-      await ref.read(sessionProvider.notifier).replaceRecoveryCode();
-    } on VaultCancelled {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.msgScreenLockNotConfirmed)),
-        );
-      }
-    }
+    await ref.read(sessionProvider.notifier).replaceRecoveryCode();
     _reload();
   }
 
@@ -958,9 +948,7 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e is VaultCancelled
-              ? l10n.screenLockTryAgain
-              : l10n.changePinFailed('$e');
+          _error = l10n.changePinFailed('$e');
         });
       }
     }
@@ -1038,7 +1026,6 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
         setState(() {
           _busy = false;
           _error = switch (e) {
-            VaultCancelled() => l10n.screenLockTryAgain,
             PersonAlreadyHere(:final name) => l10n.personAlreadyHere(name),
             _ => l10n.addPersonFailed('$e'),
           };
@@ -1110,9 +1097,7 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e is VaultCancelled
-              ? l10n.screenLockTryAgain
-              : l10n.resetPinFailed('$e');
+          _error = l10n.resetPinFailed('$e');
         });
       }
     }
