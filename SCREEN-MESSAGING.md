@@ -273,8 +273,10 @@ Top to bottom:
   end, only in a chat with one other person (hiding them in groups is
   ours). With large text on a narrow screen the call buttons go under the
   name.
-- **The patient**, when there is one: name, number (never broken across
-  lines), Similar name, "Open chart". One tap opens the chart.
+- **The patient**, when there is one: "About" and the name, then the
+  number on its own line with Similar name beside it, as on the patient
+  rows (Miami screens review: no dot left hanging), and "Open chart". The
+  number is never broken across lines. One tap opens the chart.
 - **The consult**, when it is one: its specialty, its state in words
   (Ordered, not yet accepted; Ordered, accepted by …; Following; Signed
   off) and the three steps marked. The consulting team sees one button,
@@ -295,7 +297,8 @@ Top to bottom:
   a consult, the sender's name sits over the first of each run.
   - Under each message: its time and the days it has left ("06:30 · 9
     days left": TigerConnect shows "30 days left" on each message, Signal
-    a countdown).
+    a countdown). "9 days left" and the status never break inside; at
+    large text they go to the next line whole.
   - Under mine also Sending, Sent, Delivered or Seen. All 6 apps put a
     mark on your own message. I use words, as Apple and TigerConnect do,
     because they need no colour or key.
@@ -335,9 +338,15 @@ chat's box rule.
 - First choice: the top bar, the patient and the box.
 - Next: the top bar scrolls away; the patient and the box stay.
 - Last: nothing is pinned. The chat is one page, with the box at the end
-  and the newest message directly above it. A line over the box names the
-  patient, with number and Similar name, or names who it goes to when
-  there is no patient. Which patient it is stays next to where you write.
+  and the newest message directly above it. Over the box: "To Paul
+  Etienne", then the patient with number and Similar name (Miami screens
+  review: sending to the wrong colleague is the error this screen can
+  cause, so who it goes to stays next to where you write, as well as which
+  patient). The back arrow scrolls away with the top bar; the phone's own
+  back (Android back button or gesture, iOS swipe) still works.
+- The box's side padding is 12 dp, so "Message" fits beside camera and
+  Send at 200% text on a turned phone and the lines over it fit on the
+  screen with it.
 
 Measured (Flutter's Roboto files; tool/flow-messages-v3.mjs):
 - Room for messages between what is pinned, in a chat about a patient:
@@ -349,9 +358,9 @@ Measured (Flutter's Roboto files; tool/flow-messages-v3.mjs):
 - A group chat of 4 messages shows all 4 whole at 360x640 and wider, and
   1 at 640x360.
 - Nothing is cut off, covered or scrolls sideways.
-- Flow check 798/798 at eight sizes.
-- New chat's checks on v3's data: 674/674 (tool/flow-messages-v3-newchat.mjs).
-- Each of 55 broken copies fails a check (tool/break-messages-v3.py).
+- Flow check 822/822 at eight sizes.
+- New chat's checks on v3's data: 682/682 (tool/flow-messages-v3-newchat.mjs).
+- Each of 58 broken copies fails a check (tool/break-messages-v3.py).
 
 Hazards:
 - The wrong patient. The patient line stays on screen while writing. When
