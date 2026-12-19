@@ -152,9 +152,12 @@ void main() {
   });
 
   test('a save the main server will not take from the person: the sync '
-      'says so, and never reads as synced', () async {
+      'says so, and never reads as synced, while the time it last heard '
+      'from the main server still moves', () async {
     // fhirant holds back a version whose saver's role may not write it at
-    // the main server (its 403), and that run ends with no error.
+    // the main server (its 403), and that run completes (fhirant #193):
+    // the refusal is listed, and "Last synced" is when the phone last
+    // heard from the main server (Grey 2026-12-19).
     final rig = await SessionRig.create();
     final c = await _phone(rig);
     final achieng = _in(c).account;
@@ -168,8 +171,20 @@ void main() {
       status.problem,
       allOf(contains('did not go through'), contains('Patient/p1')),
     );
-    expect(status.lastReached, isNull);
+    expect(status.synced, isFalse);
     expect([for (final w in status.toSend) w.key], contains('Patient/p1'));
+    // Her own account's record is refused too (readonly).
+    expect([for (final r in status.refused) r.key], contains('Patient/p1'));
+    final first = status.lastReached;
+    expect(first, isNotNull);
+    // fhirant keeps whole seconds: the next sync is in a later one.
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await _ctl(c).syncNow();
+    await _ctl(c).syncIdle();
+    final again = _ctl(c).syncStatus!.value;
+    expect(again.lastReached!.isAfter(first!), isTrue);
+    expect(again.synced, isFalse);
+    expect([for (final r in again.refused) r.key], contains('Patient/p1'));
   });
 
   test('a phone saving often signs nobody in again for each sync', () async {

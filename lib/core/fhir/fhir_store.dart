@@ -211,11 +211,15 @@ class DeviceStore {
   /// The main server this phone has joined, or null when none.
   Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
 
-  /// When this phone's records last went through to its main server, when
-  /// a sync was last tried, and why that try failed; null when it has
-  /// joined none. Kept in the store, where fhirant keeps the same for a
-  /// ground server's upload to its cloud server (`recordRecordsUpload`),
-  /// so it outlasts the session and the app.
+  /// When a sync with this phone's main server last completed, when a
+  /// sync was last tried, and why that try failed; null when it has joined
+  /// none. All kept in the store, so they outlast the session and the app.
+  /// The first is fhirant's own (`MainServerSync.lastCompleted`, #193:
+  /// the run's cursor moved, an idle run included): a change the main
+  /// server refused does not hold it back, so it says when the phone last
+  /// heard from the main server while the refusal is listed beside it
+  /// (Grey 2026-12-19). The other two are kept as fhirant keeps them for a
+  /// ground server's upload to its cloud server (`recordRecordsUpload`).
   Future<
     ({
       String mainServer,
@@ -229,7 +233,7 @@ class DeviceStore {
     if (joined == null) return null;
     return (
       mainServer: joined.receiver,
-      lastReached: joined.recordsLastSuccess,
+      lastReached: await _sync.lastCompleted(mainServer: joined.receiver),
       lastTried: joined.recordsLastAttempt,
       lastError: joined.recordsLastError,
     );
