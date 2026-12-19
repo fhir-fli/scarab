@@ -177,8 +177,19 @@ Top to bottom:
   with, newest first), then **Everyone**, A to Z. Typing narrows to names or
   occupations that match, accents and case ignored, without the headings.
   Nobody matches: "No one on the staff list matches "…"."
-- A row: initials, name, occupation (ISCO-08 title, as on the people
-  screen), 72 dp. Tapping chooses (the initials turn to a tick, a screen
+- A row, as patients' rows are (Grey, 2026-12-18: "Probably similar
+  things to patients. Should/could have a picture of the provider, I think
+  a similar name warning is helpful ... We could also put specialty"): the
+  person's photo (initials when there is none), name, occupation (ISCO-08
+  title, as on the people screen) then specialty where there is one, and
+  "Similar name" when another person on the staff list has a similar name
+  (the patients' own name check). 72 dp; 88-112 dp when the line wraps or
+  carries "Similar name". Specialty is FHIR PractitionerRole.specialty,
+  preferred binding the Practice Setting Code Value Set (SNOMED CT; R4B
+  4.3.0 package, read 2026-12-18); photo is Practitioner.photo. Typing
+  searches the specialty too. A chosen person with a similar name shows
+  the specialty (or occupation) in their chip: "Paul Etienne (General
+  medicine)". Tapping chooses (the initials turn to a tick, a screen
   reader hears "chosen") or un-chooses; the typed text clears and the
   cursor goes back to To. Chosen with the keyboard from the full list, the
   focus stays on the row, to choose the next. Yourself and people who
@@ -207,28 +218,31 @@ what was written; Start chat brings it back (Google keeps a draft on Back).
 Emptied, nothing is kept.
 
 Measured (Flutter's Roboto files; tool/flow-messages-v2.mjs): before
-scrolling, 4 people whole at 360x640, 8 at 412x915, 12 at 820x1180, 8 at
-1440x900, 1 at 640x360 (phone turned). At 200% text rows are 144-312 px: 2
-people whole at 412x915, none at 360x640 or 640x360; on the turned phone the
-box sits under To. Nothing is cut off or covered. Flow check 594/594 at
-eight sizes (five, plus three at 200% text); each of 33 broken copies fails
+scrolling, 4 people whole at 360x640, 7 at 412x915, 11 at 820x1180, 8 at
+1440x900, 1 at 640x360 (phone turned). At 200% text rows are 144-392 px: 1
+person whole at 412x915, none at 360x640 or 640x360; on the turned phone the
+box sits under To. Nothing is cut off or covered. Flow check 634/634 at
+eight sizes (five, plus three at 200% text); each of 38 broken copies fails
 it (tool/break-messages-v2.py).
 
 Hazards:
 - The wrong person. The first message is written on this screen and goes
   as soon as Send is pressed, before the chat's title is seen; what guards
   it is the To field, with each person's full name, kept above the box
-  while writing. Rows show the occupation, so two people with the same
-  name can be told apart in the list; the chip shows the name only.
-  Staff with similar names are not marked "Similar name" the way patients
-  are: no source asks for it (none of the 9 apps; Miami screens searched
-  PubMed six ways on 2026-12-18 and found no study of picking the wrong
-  staff member, while a known-positive search on wrong-patient orders
-  returned 35). The gap: two staff with the same name and occupation show
-  identical rows; occupation is the only other fact a staff record
-  carries. Open to Grey.
+  while writing; a chip for someone with a similar name carries their
+  specialty (or occupation).
+  Staff with similar names are marked "Similar name", as patients are
+  (Grey's decision, 2026-12-18; no app or study asks for it: none of the 9
+  apps, and Miami screens' six PubMed searches found nothing, while a
+  known-positive search on wrong-patient orders returned 35). The photo and
+  the specialty tell two of them apart.
 - A message sent to nobody or empty: Send says what is missing instead of
   being greyed out.
+
+Needed elsewhere: Scarab's staff record holds name, occupation and roles
+only. The photo and the specialty need fields on the people screens
+(the-tinkering people-v2) and on the roster Tremulator reads; that is a
+change to those screens, to agree with whoever owns them.
 
 Not drawn: a chat started from a chart (it starts tied to that patient,
 and could suggest the care team first, as Epic does); an outside
