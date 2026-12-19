@@ -234,15 +234,21 @@ void main() {
       expect(refusalWords(l, 500, code: c), l.syncWhyInvalid, reason: c);
     }
     expect(refusalWords(l, 500, code: 'forbidden'), l.syncWhyForbidden);
-    expect(refusalWords(l, 500, code: 'security'), l.syncWhyForbidden);
     expect(
       refusalWords(l, 500, code: 'forbidden', yours: true),
       l.syncWhyForbiddenYou,
     );
-    expect(refusalWords(l, 500, code: 'not-found'), l.syncWhyMissing);
-    expect(refusalWords(l, 500, code: 'deleted'), l.syncWhyMissing);
     expect(refusalWords(l, 500, code: 'conflict'), l.syncWhyClash);
-    expect(refusalWords(l, 500, code: 'duplicate'), l.syncWhyClash);
+    // Codes that may be about another record, or about signing in: the
+    // status decides (a missing value set behind a reference is 400 +
+    // not-found in fhirant's bundle_handler).
+    expect(refusalWords(l, 400, code: 'not-found'), l.syncWhyInvalid);
+    expect(refusalWords(l, 404, code: 'not-found'), l.syncWhyMissing);
+    expect(refusalWords(l, 410, code: 'deleted'), l.syncWhyMissing);
+    expect(refusalWords(l, 500, code: 'duplicate'), l.syncWhyOther);
+    for (final c in ['security', 'login', 'unknown', 'expired']) {
+      expect(refusalWords(l, 500, code: c), l.syncWhyOther, reason: c);
+    }
     // A code with no sentence of ours, or none: the status decides.
     expect(refusalWords(l, 409, code: 'exception'), l.syncWhyClash);
     expect(refusalWords(l, 403, code: 'processing'), l.syncWhyForbidden);
@@ -268,6 +274,10 @@ void main() {
       'forbidden: not authorized for PUT Patient/p1',
     );
     expect(answerDetails(r(null, 'no code')), 'no code');
+    expect(
+      answerDetails(r('forbidden', '  ')),
+      '{"resourceType":"OperationOutcome"}',
+    );
     expect(
       answerDetails(r('forbidden', null)),
       '{"resourceType":"OperationOutcome"}',

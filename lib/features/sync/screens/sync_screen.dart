@@ -58,14 +58,17 @@ SyncWhy? syncWhy(SyncStatus s, {required bool networkUp}) {
 }
 
 /// Our words for why the main server refused a change. By its first
-/// issue's [code] (IssueType, R4B CodeSystem-issue-type.json: invalid and
-/// its children, security/forbidden, not-found/deleted, conflict and
-/// duplicate), as fhirant asks (SyncRefusal at 04a9d48: "A screen shows a
-/// sentence of its own for [code]"); by HTTP [status] when the answer
-/// gives no code or one we have no sentence for. The main server's own
-/// words are English, written for its log, and may name its own Bundle
-/// entries, so they are shown only under Details. [yours] when the person
-/// signed in saved it.
+/// issue's [code] where the IssueType definition (R4B
+/// CodeSystem-issue-type.json) says what was wrong with this change:
+/// `invalid` and its children, and `code-invalid`, `extension`,
+/// `too-long`, `business-rule` (children of `processing`, all content the
+/// main server rejected); `forbidden`; `conflict` (an edit clash). Every
+/// other code, and none, goes by HTTP [status]: `not-found` and `deleted`
+/// may name a record this one points to, `duplicate` a different record,
+/// and `security` covers sign-in too. fhirant asks for a sentence by code
+/// (SyncRefusal at 04a9d48). The main server's own words are English,
+/// written for its log, and may name its own Bundle entries, so they are
+/// shown only under Details. [yours] when the person signed in saved it.
 String refusalWords(
   AppLocalizations l,
   int status, {
@@ -81,10 +84,9 @@ String refusalWords(
   'extension' ||
   'too-long' ||
   'business-rule' => l.syncWhyInvalid,
-  'security' || 'forbidden' when yours => l.syncWhyForbiddenYou,
-  'security' || 'forbidden' => l.syncWhyForbidden,
-  'not-found' || 'deleted' => l.syncWhyMissing,
-  'conflict' || 'duplicate' => l.syncWhyClash,
+  'forbidden' when yours => l.syncWhyForbiddenYou,
+  'forbidden' => l.syncWhyForbidden,
+  'conflict' => l.syncWhyClash,
   _ => switch (status) {
     400 || 422 => l.syncWhyInvalid,
     403 when yours => l.syncWhyForbiddenYou,
@@ -97,7 +99,8 @@ String refusalWords(
 
 /// What Details shows of the main server's answer: its first issue's
 /// code and diagnostics when it gave them, else its reply as sent.
-String answerDetails(RefusedChange refusal) => refusal.diagnostics == null
+String answerDetails(RefusedChange refusal) =>
+    refusal.diagnostics == null || refusal.diagnostics!.trim().isEmpty
     ? refusal.answer
     : '${refusal.code ?? ''}${refusal.code == null ? '' : ': '}'
           '${refusal.diagnostics}';
