@@ -2045,7 +2045,7 @@
   },
   "lockNotApproved": "The main server has not approved you yet. Ask someone who can add people.",
   "@lockNotApproved": {
-    "description": "Why it was not sent: the main server has not approved the person yet (Miami screens 2026-12-18). Not shown until fhirant tells this refusal apart by a code."
+    "description": "Why it was not sent: the main server has not approved the person on this phone yet, told by fhirant's reason code 'waiting' (Miami screens 2026-12-18)."
   },
   "lockNotTaken": "The main server did not take them.",
   "@lockNotTaken": {
