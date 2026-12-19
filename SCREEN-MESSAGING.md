@@ -398,24 +398,28 @@ Top to bottom:
 
 - **Head**: the chat's picture and name, and under it a person's
   occupation and specialty or a group's number of people. A consult is
-  headed by the consult ("Cardiology consult"), the consultant under it
-  (Miami screens review: staff and patient names collide, so the biggest
-  name on the page is never a person who could be the patient). A group's name
+  headed by the consult ("Cardiology consult"), the other party labelled
+  under it by role: "Consultant: <name>" for the asker, "Ordered by
+  <name>" for the consultant (Grey, 2026-12-19: "We should definitely
+  label consultant and patient in the banner/chat"; Miami screens review:
+  staff and patient names collide). The same in the chat list and the
+  chat's top bar; the patient line reads "Patient: <name>" everywhere. A group's name
   can be changed (7 of 9 apps); everyone is told in the chat (Signal).
   Left blank, the chat takes its members' names.
-- **Patient**: name, number, Similar name, Open chart. Change patient, with
-  a confirming tap naming both patients; everyone is told. A chat about no
-  patient: Attach a patient, from patient search (PATIENT-LINK.md; Epic
-  attaches while writing a message). After a change, each earlier message
-  keeps its own patient (FHIR Communication.subject, so it stays in that
-  patient's chart) and carries "About" that patient and number; a photo
-  names its own patient's chart (Miami screens review). A consult's
-  patient is the order's: it is changed from the chart, not here (ours).
+- **Patient**: name, number, Similar name, Open chart. A chat's patient is
+  never changed: for another patient, start a new chat (a consult: order a
+  new consult). Grey, 2026-12-19: "You can't change a chat about a
+  patient. If it's the wrong patient, then you have to create a new chat.
+  Because otherwise you could multiple patients in a single chat, that's
+  confusing and dangerous." A chat about no patient: Attach a patient,
+  from patient search (PATIENT-LINK.md; Epic attaches while writing a
+  message); everyone is told.
 - **People**: Add people first, then each person as a New chat row (photo,
   name, occupation and specialty, Similar name), You last. Tapping someone
   shows them, with Message (your own chat with them, or New chat to them)
-  and, in a chat of three or more, Remove. A consult's asker and
-  consultant cannot be removed.
+  and, in a chat of three or more, Remove: any member may, and the
+  organisation can limit it. A consult's asker and consultant cannot be
+  removed.
 - **Notifications**: Mute for 1 hour, 8 hours, 1 day, 7 days or Always
   (Signal's choices), with a mark on its row (Signal, Apple). A muted chat
   still counts as unread, in its row and the Messages badge (ours; Signal
@@ -428,10 +432,11 @@ Top to bottom:
   groups) and a request not yet accepted; with a confirming tap; everyone
   is told (Teams). The chat then stays, read-only; you are no longer
   counted or listed, and nothing can be marked or muted. Leaving a consult
-  does not sign it off (ours). The consult's asker and consultant cannot
-  leave until it is signed off, and are told why; the asker can cancel the
-  order in the chart (Miami screens review: the answer to an order must not
-  go unseen).
+  does not sign it off (ours). A consult's asker and consultant can leave
+  too; the organisation can keep them in until sign-off (Miami screens
+  asked for that by default; Grey, 2026-12-19: "I think for right now we
+  can let anyone do it, and allow the organization to change if they
+  want").
 
 Add people: New chat's picker under "Add"; people already in the chat are
 marked "In this chat" and cannot be picked. Send recent messages is off
@@ -448,14 +453,16 @@ Not here: shared files (photos live in the chart), a per-chat timer (the
 organisation sets it), safety numbers (the roster vouches for each key,
 tremulator D2), block (a staff list, not strangers).
 
-Decision owed by Grey: **who may remove someone from a group.** The apps
-split: WhatsApp and Signal only admins, Teams only if the organisation
-allows, Apple any member; Google and TigerConnect do not say. Tremulator groups have no admins, so
-the prototype lets any member remove, with a confirming tap, everyone
-told; the removed person keeps what they already have until it is
-deleted (Teams, WhatsApp).
+Who may remove someone: the apps split (WhatsApp and Signal only admins,
+Teams only if the organisation allows, Apple any member; Google and
+TigerConnect do not say). Grey, 2026-12-19: any member for now, each
+organisation can change it. A confirming tap, everyone told; the removed
+person keeps what they already have until it is deleted (Teams,
+WhatsApp).
 
-Checks: flow 1153/1153 at 8 sizes; 55 broken copies caught.
+Checks: flow 1161/1161 at 8 sizes; the conversation's 822/822 (four
+expectations moved to the labels) and New chat's 682/682 on v4; 55
+broken copies caught.
 
 Escape goes back one level (a dialog, the picker, the details); focus
 lands on what was acted on after every action. Add people's footer is
@@ -465,8 +472,9 @@ Reviewer, 2026-12-19 (fresh, adversarial): 8 prototype findings and 3
 citation corrections, all taken; see the-tinkering DESIGN-LOG.
 
 Miami screens review, 2026-12-19: no clash with the patient or people
-screens. Taken: the consult head, each message's own patient, the consult's
-two parties staying until sign-off. Raised for Grey by Miami: singular
+screens. Taken: the consult head. Superseded by Grey the same day: each
+message's own patient (no chat's patient is changed now) and the consult's
+two parties staying until sign-off (an organisation setting, off). Raised for Grey by Miami: singular
 occupation titles ("Generalist medical practitioner") for both sessions'
 screens, so unchanged here until he decides; Mute "Always" on a consult or
 patient chat could hide an urgent reply (kept as Signal's for now; a muted
