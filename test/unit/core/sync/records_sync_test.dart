@@ -214,6 +214,52 @@ void main() {
     },
   );
 
+  test(
+    'turned away there (refused or deactivated) is told by code, for her '
+    'or for all; no other reason is; and it clears with the next run',
+    () async {
+      Future<bool> turnedAwayAfter(PersonSignInFailure failure) async {
+        final f = _Fake()..throwOnStart = failure;
+        final s = f.sync()..request();
+        await s.idle;
+        return s.status.value.turnedAway;
+      }
+
+      PersonSignInFailure refusal(PersonSignInReason reason) =>
+          PersonSignInFailure('refused', reason: reason);
+      const away = {
+        PersonSignInReason.refused,
+        PersonSignInReason.deactivated,
+      };
+      for (final reason in PersonSignInReason.values) {
+        expect(
+          await turnedAwayAfter(refusal(reason)),
+          away.contains(reason),
+          reason: '$reason',
+        );
+      }
+      expect(
+        await turnedAwayAfter(
+          PersonSignInFailure(
+            'refused',
+            people: {_person.id: refusal(PersonSignInReason.deactivated)},
+          ),
+        ),
+        isTrue,
+      );
+      final f = _Fake()..throwOnStart = refusal(PersonSignInReason.refused);
+      final s = f.sync()..request();
+      await s.idle;
+      expect(s.status.value.turnedAway, isTrue);
+      f
+        ..throwOnStart = null
+        ..release.complete();
+      s.request();
+      await s.idle;
+      expect(s.status.value.turnedAway, isFalse);
+    },
+  );
+
   test('a run that failed on a fault in the code is still recorded, and '
       'ends', () async {
     final f = _Fake()..throwOnStart = StateError('a fault');

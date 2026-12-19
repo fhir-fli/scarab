@@ -23,6 +23,7 @@ PAGE = pathlib.Path('lib/features/sync/screens/sync_screen.dart')
 SESSION = pathlib.Path('lib/core/security/session.dart')
 HUB = pathlib.Path('lib/features/patient_list_hub/screens/patient_list_hub_screen.dart')
 TESTS = [
+    'test/unit/core/sync/records_sync_test.dart',
     'test/unit/features/sync/sync_words_test.dart',
     'test/unit/core/sync/sync_page_test.dart',
     'test/widget/features/sync/sync_screen_test.dart',
@@ -67,21 +68,14 @@ MUTATIONS = [
      """SyncWhy.notAnswering"""),
     ('a refusal told before approval', PAGE,
      """  if (s.awaitingApproval) return SyncWhy.notApproved;
+  if (s.turnedAway) return SyncWhy.turnedAway;
   if (s.refused.isNotEmpty) return SyncWhy.refused;""",
      """  if (s.refused.isNotEmpty) return SyncWhy.refused;
-  if (s.awaitingApproval) return SyncWhy.notApproved;"""),
+  if (s.awaitingApproval) return SyncWhy.notApproved;
+  if (s.turnedAway) return SyncWhy.turnedAway;"""),
     ('403 told as something wrong in it', PAGE,
      """  403 => l.syncWhyForbidden,""",
      """  403 => l.syncWhyInvalid,"""),
-    ("another's change of a kind she may not open is listed", PAGE,
-     """    if (!store.access.allows(Interaction.read, type)) {
-      hidden++;
-      return null;
-    }""",
-     """    if (false) {
-      hidden++;
-      return null;
-    }"""),
     ('a refused change listed twice', PAGE,
      """    if (refusedKeys.contains('${w.key}/_history/${w.versionId}')) continue;""",
      """    // refused not skipped"""),
@@ -91,12 +85,13 @@ MUTATIONS = [
      """            if (true)
               Padding("""),
     ('Try again does not sync', PAGE,
-     """                          try {
-                            await ref.read(sessionProvider.notifier).syncNow();
-                          } finally {
-                            if (mounted) setState(() => _trying = false);
-                          }""",
-     """                          if (mounted) setState(() => _trying = false);"""),
+     """                            try {
+                              await ref
+                                  .read(sessionProvider.notifier)
+                                  .syncNow();
+                            } finally {""",
+     """                            try {
+                            } finally {"""),
     ('Sync now does not sync', PAGE,
      """    try {
       await ref.read(sessionProvider.notifier).syncNow();
@@ -107,11 +102,79 @@ MUTATIONS = [
     ('the page not logged', PAGE,
      """      if (named.isNotEmpty) ref.read(chartLogProvider).syncShown(named);""",
      """      // not logged"""),
-    ('the log entry names no patient', SESSION,
-     """        patients: patients,
-        page: ChartAudit.syncPage,""",
-     """        patients: const [],
-        page: ChartAudit.syncPage,"""),
+    ('one log entry for all the patients named, not one each', SESSION,
+     """    for (final patient in patients) {
+      _log(""",
+     """    for (final patient in patients.take(1)) {
+      _log("""),
+    ("another's change of a kind she may not open is listed", PAGE,
+     """    if (savedBy != store.personId &&
+        !store.access.allows(Interaction.read, type)) {""",
+     """    if (false) {"""),
+    ('her own change of a kind she may not open is hidden', PAGE,
+     """    if (savedBy != store.personId &&
+        !store.access.allows(Interaction.read, type)) {""",
+     """    if (!store.access.allows(Interaction.read, type)) {"""),
+    ('a hidden refused change counted as waiting', PAGE,
+     """      if (refusal == null) {
+        hidden++;
+      } else {
+        hiddenRefused++;
+      }""",
+     """      hidden++;"""),
+    ("Try again offered on another person's refused change", PAGE,
+     """                if (r.savedBy == me)
+                  TextButton(""",
+     """                if (true)
+                  TextButton("""),
+    ('her own refusal told in the third person', PAGE,
+     """  403 when yours => l.syncWhyForbiddenYou,
+""",
+     """"""),
+    ("fhirant's words before the answer kept", PAGE,
+     """  if (m == null || m.group(1) != '$status') return answer;""",
+     """  return answer;"""),
+    ('Details never hides again', PAGE,
+     """_details ? l.syncHideDetails : l.syncDetails""",
+     """l.syncDetails"""),
+    ('her account named as someone else', PAGE,
+     """  if (accountOf == me) return l.syncKindYourAccount;
+""",
+     """"""),
+    ('turned away not told', PAGE,
+     """  if (s.turnedAway) return SyncWhy.turnedAway;
+""",
+     """"""),
+    ('turned away not read from the code', SYNC,
+     """      turnedAway =
+          reason == PersonSignInReason.refused ||
+          reason == PersonSignInReason.deactivated;""",
+     """      turnedAway = false;"""),
+    ('a failed sync with nothing listed told as changes waiting', PAGE,
+     """  if (s.toSend.isEmpty) return SyncWhy.failed;
+""",
+     """"""),
+    ('"Not synced" twice: the last line repeats it', PAGE,
+     """        ? l.syncLastSynced(syncWhen(l, last, now))""",
+     """        ? l.syncNotSynced(syncWhen(l, last, now))"""),
+    ('a heading over nothing waiting', PAGE,
+     """      if (waiting == 0)
+        Padding(""",
+     """      if (waiting == 0) heading(l.syncWaitingHeading(0)),
+      if (waiting == 0)
+        Padding("""),
+    ('no banner on the Messages list', HUB,
+     """          const RefusedBanner(padding: EdgeInsets.only(top: 8)),
+""",
+     """"""),
+    ('no banner on Lists', HUB,
+     """        ),
+        const SliverToBoxAdapter(child: RefusedBanner()),
+        SliverToBoxAdapter(
+          child: lists.when(""",
+     """        ),
+        SliverToBoxAdapter(
+          child: lists.when("""),
 ]
 
 

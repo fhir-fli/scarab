@@ -57,6 +57,7 @@ class SyncStatus {
     this.problem,
     this.unreached = false,
     this.awaitingApproval = false,
+    this.turnedAway = false,
     this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
@@ -103,6 +104,11 @@ class SyncStatus {
   /// someone who can add people there has still to approve them on this
   /// phone (fhirant's PersonSignInReason.waiting, by code, not by words).
   final bool awaitingApproval;
+
+  /// Whether the main server turned the signed-in person away on this
+  /// phone: refused or deactivated there (fhirant's PersonSignInReason
+  /// refused and deactivated, by code).
+  final bool turnedAway;
 
   /// Every change saved on this phone not yet at the main server, whoever
   /// saved it, read from the store after each sync, the first at sign-in:
@@ -273,6 +279,7 @@ class RecordsSync {
     String? problem;
     var unreached = false;
     var awaitingApproval = false;
+    var turnedAway = false;
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
@@ -285,9 +292,11 @@ class RecordsSync {
       }
     } on PersonSignInFailure catch (e) {
       problem = e.message;
-      awaitingApproval =
-          (e.people[_person.id]?.reason ?? e.reason) ==
-          PersonSignInReason.waiting;
+      final reason = e.people[_person.id]?.reason ?? e.reason;
+      awaitingApproval = reason == PersonSignInReason.waiting;
+      turnedAway =
+          reason == PersonSignInReason.refused ||
+          reason == PersonSignInReason.deactivated;
     } on Object catch (e, s) {
       // Before the main server said anything: package:http's IO client
       // throws ClientException for a connection that fails or is called
@@ -331,6 +340,7 @@ class RecordsSync {
       problem: problem,
       unreached: (unreached || (problem != null && _unreached())) && !_stopped,
       awaitingApproval: awaitingApproval,
+      turnedAway: turnedAway,
 
       toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
       refused: List.unmodifiable(refused),
@@ -424,6 +434,7 @@ class RecordsSync {
     problem: s.lastError,
     unreached: last.unreached,
     awaitingApproval: last.awaitingApproval,
+    turnedAway: last.turnedAway,
 
     toSend: last.toSend,
     refused: last.refused,

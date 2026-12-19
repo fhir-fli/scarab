@@ -176,29 +176,43 @@ void main() {
     );
     // Listed once, as refused: not again among the waiting.
     expect(find.text('Registration, Akello'), findsOneWidget);
+    // A readonly person writing: the main server answers 403
+    // (fhirant's scope check), told as hers.
+    expect(refusal.status, 403);
     expect(
       find.descendant(
         of: card,
         matching: find.text(
-          refusal.status == 403
-              ? 'The main server does not let the person who saved it '
-                    'make this change.'
-              : 'The main server did not take it.',
+          'The main server does not let you make this change.',
         ),
       ),
       findsOneWidget,
-      reason: 'status ${refusal.status}',
     );
+    // Her own account's record, named as hers.
+    expect(find.text('Your account'), findsOneWidget);
+    // "Not synced" once: no sync of hers has gone through yet.
+    expect(ctl(c).syncStatus!.value.lastReached, isNull);
+    expect(find.text('Not synced'), findsOneWidget);
+    // Nothing else waiting: said once, with no heading.
+    expect(find.text('Nothing else waiting to send.'), findsOneWidget);
+    expect(find.textContaining('Waiting to send'), findsNothing);
     // The main server's own answer only under Details.
     final answer = find.textContaining("The main server's answer");
     expect(answer, findsNothing);
     await tester.tap(find.descendant(of: card, matching: find.text('Details')));
     await tester.pump();
     expect(answer, findsOneWidget);
+    // The body alone: not fhirant's own words before it.
     expect(
-      find.textContaining('(${refusal.status}): ${refusal.answer}'),
+      find.textContaining('(403): {"resourceType":"OperationOutcome"'),
       findsOneWidget,
     );
+    expect(find.textContaining('answered'), findsNothing);
+    await tester.tap(
+      find.descendant(of: card, matching: find.text('Hide details')),
+    );
+    await tester.pump();
+    expect(answer, findsNothing);
 
     // The banner on Patients says it too, and Review opens the page.
     await tester.pageBack();
@@ -209,6 +223,18 @@ void main() {
       find.textContaining('The main server refused 2 changes.'),
       findsOneWidget,
     );
+    // On Lists and the Messages list too.
+    for (final tab in ['Lists', 'Messages']) {
+      await tester.tap(find.text(tab).last);
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('refused-banner')),
+        findsOneWidget,
+        reason: tab,
+      );
+    }
+    await tester.tap(find.text('Patients').last);
+    await _settle(tester);
     await tester.tap(find.text('Review'));
     await tester.pump();
     await _until(tester, find.byType(SyncScreen));
@@ -233,6 +259,20 @@ void main() {
     await _until(tester, find.textContaining('Synced'));
     expect(find.byKey(const ValueKey('refused-banner')), findsNothing);
 
+    // Something new waits again: the page says when it last went through.
+    await tester.runAsync(() => main.setRole(me, 'readonly'));
+    await _wait(tester, open(c).store.create(_patient('p2')));
+    await _wait(tester, ctl(c).syncIdle());
+    expect(ctl(c).syncStatus!.value.lastReached, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('sync-line')));
+    await tester.pump();
+    await _until(tester, find.byType(SyncScreen));
+    await _settle(tester);
+    expect(find.text('Not synced'), findsOneWidget);
+    expect(find.textContaining('Last synced '), findsOneWidget);
+    Navigator.of(tester.element(find.byType(SyncScreen))).pop();
+    await _until(tester, find.byType(PatientListHubScreen));
+
     // Each page shown that named Akello is in the log, as the Sync page.
     final log = (await tester.runAsync(
       () => open(c).deviceStore.search(resourceType: 'AuditEvent'),
@@ -248,6 +288,83 @@ void main() {
               en.what?.reference?.valueString == 'Patient/p1')
             e,
     ];
-    expect(syncViews.length, greaterThanOrEqualTo(2));
+    // The page named Akello three times (waiting, refused, from Review;
+    // the fourth view names only the new patient): one entry each.
+    expect(syncViews, hasLength(3));
+  });
+
+  testWidgets("another person's refused change: listed with who saved it, "
+      'sent again only when they sign in, and no Try again', (tester) async {
+    final c = await setUpPhone(tester);
+    final code = (await tester.runAsync(main.invitation))!;
+    await _wait(tester, ctl(c).joinMainServer(code));
+    await _wait(tester, ctl(c).syncIdle());
+    final achieng = open(c).account;
+    await tester.runAsync(() => main.approve(achieng.personId));
+    final okello = await _wait(
+      tester,
+      ctl(c).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+    );
+    await _wait(tester, ctl(c).syncNow());
+    // Okello, allowed only to read there, saves a patient: refused.
+    await _wait(tester, ctl(c).lock());
+    await _wait(tester, ctl(c).unlock(accountId: okello.id, pin: otherPin));
+    await _wait(tester, ctl(c).syncIdle());
+    await tester.runAsync(
+      () => main.approve(okello.personId, role: 'readonly'),
+    );
+    await _wait(tester, open(c).store.create(_patient('p9')));
+    await _wait(tester, ctl(c).syncNow());
+    expect(
+      [for (final r in ctl(c).syncStatus!.value.refused) r.key],
+      contains('Patient/p9'),
+    );
+    await _wait(tester, ctl(c).lock());
+    await _wait(tester, ctl(c).unlock(accountId: achieng.id, pin: goodPin));
+    await _wait(tester, ctl(c).syncIdle());
+    await _until(tester, find.byType(PatientListHubScreen));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('sync-line')));
+    await tester.pump();
+    await _until(tester, find.byType(SyncScreen));
+    await _settle(tester);
+    final refusal = ctl(
+      c,
+    ).syncStatus!.value.refused.singleWhere((r) => r.key == 'Patient/p9');
+    final card = find.byKey(
+      ValueKey('refused-Patient/p9/${refusal.versionId}'),
+    );
+    await _until(tester, card);
+    // Who saved it is read from the phone's accounts after the page opens.
+    await _until(
+      tester,
+      find.descendant(of: card, matching: find.textContaining('by Okello')),
+    );
+    expect(
+      find.descendant(of: card, matching: find.textContaining('by Okello')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(
+          'The main server does not let the person who saved it make this '
+          'change.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text('Sent again when Okello signs in'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Try again')),
+      findsNothing,
+    );
   });
 }

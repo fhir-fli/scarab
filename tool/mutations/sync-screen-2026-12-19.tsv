@@ -9,10 +9,24 @@ caught	no banner on Patients
 caught	no network told as not answering
 caught	a refusal told before approval
 caught	403 told as something wrong in it
-caught	another's change of a kind she may not open is listed
-caught	a refused change listed twice (after the listed-once check was added; MISSED before it)
+caught	a refused change listed twice
 caught	the main server's answer shown without Details
 caught	Try again does not sync
 caught	Sync now does not sync
 caught	the page not logged
-caught	the log entry names no patient
+caught	one log entry for all the patients named, not one each (after a two-patient log test was added; MISSED before it)
+caught	another's change of a kind she may not open is listed
+caught	her own change of a kind she may not open is hidden
+caught	a hidden refused change counted as waiting
+caught	Try again offered on another person's refused change (after a test of another person's refused change was added; MISSED before it)
+caught	her own refusal told in the third person
+caught	fhirant's words before the answer kept
+caught	Details never hides again
+caught	her account named as someone else
+caught	turned away not told
+caught	turned away not read from the code
+caught	a failed sync with nothing listed told as changes waiting
+caught	"Not synced" twice: the last line repeats it
+caught	a heading over nothing waiting
+caught	no banner on the Messages list
+caught	no banner on Lists

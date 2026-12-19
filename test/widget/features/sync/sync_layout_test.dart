@@ -121,10 +121,8 @@ void main() {
   });
 
   for (final (lang, scale) in [
-    ('en', 1.0),
-    ('en', 2.0),
-    ('ar', 1.0),
-    ('ar', 2.0),
+    for (final lang in ['en', 'es', 'fr', 'it', 'pt', 'ar', 'ht'])
+      for (final scale in [1.0, 2.0]) (lang, scale),
   ]) {
     testWidgets('$lang at ${(scale * 100).round()}% text: waiting, refused, '
         'details open, synced', (tester) async {
@@ -210,6 +208,13 @@ void main() {
       await _until(tester, find.byType(PatientListHubScreen));
       await _settle(tester);
       await _shot(tester, '$tag-5-hub-refused');
+      // The Messages list carries the banner too.
+      await tester.tap(find.byType(NavigationDestination).at(2));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('refused-banner')), findsOneWidget);
+      await _shot(tester, '$tag-5b-messages-refused');
+      await tester.tap(find.byType(NavigationDestination).at(0));
+      await _settle(tester);
 
       await tester.runAsync(() => main.setRole(me, 'clinician'));
       await _wait(tester, ctl.syncNow());

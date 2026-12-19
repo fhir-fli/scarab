@@ -489,7 +489,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             onChanged: (_) => setState(() {}),
             trailing: [_AccountButton(onSettings: _settings)],
           ),
-          const RefusedBanner(),
+          const RefusedBanner(padding: EdgeInsets.only(top: 8)),
         ],
       ),
     );

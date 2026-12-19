@@ -1026,4 +1026,22 @@ What the other sessions said (2026-12-19):
    saved it: losing or wiping the phone loses it either way. The page says whose: yours
    first, then "N wait for Okello to sign in"; rows the person could not open in the
    chart become one count. The Lock dialog keeps counting only what this person can send.
-5. Each view of the Sync page is logged, as chart pages are.
+5. Each view of the Sync page is logged, as chart pages are: one AuditEvent per
+   patient named, as IHE Basic Audit Log Patterns 1.1.4 PatientQuery asks ("one
+   AuditEvent is created for every Patient identified", read in
+   StructureDefinition-IHE.BasicAudit.PatientQuery.json).
+
+**After review (2026-12-19), Miami screens and a fresh reviewer:**
+- Her own refusal speaks to her ("does not let you make this change"); others' stay
+  in the third person. Try again only on her own: another person's change goes up only
+  while they are signed in ("Sent again when Okello signs in").
+- An account's own record (Practitioner) is named by whose it is: "Your account",
+  "Okello's account".
+- Details opens to the main server's body alone and closes with "Hide details".
+- No heading over nothing waiting; under "Not synced" the line is "Last synced <time>".
+- Banner ends "...but are not sent." beside Review.
+- Others' refused changes the person may not open are counted as refused, apart from
+  waiting ones; the person's own changes are always listed.
+- New reasons: turned away by the main server (refused or deactivated there, by
+  fhirant's code), and a failed sync with nothing listed.
+- Kept: the year on every date, against "year only when not this year" (Scarab's rule).

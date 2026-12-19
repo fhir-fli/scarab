@@ -29,12 +29,19 @@ enum SyncWhy {
   /// (fhirant's sign-in code "waiting").
   notApproved,
 
+  /// The main server turned the person signed in away on this phone
+  /// (refused or deactivated there).
+  turnedAway,
+
   /// The main server refused one or more changes.
   refused,
 
-  /// The last sync did not get everything through for another reason, or
-  /// a change waits for the person who saved it to sign in.
+  /// Changes are waiting for another reason, such as for the person who
+  /// saved them to sign in.
   notThrough,
+
+  /// The last sync failed with nothing waiting or refused to show for it.
+  failed,
 }
 
 /// Why the records are not all on the main server; null when they are, or
@@ -44,24 +51,30 @@ SyncWhy? syncWhy(SyncStatus s, {required bool networkUp}) {
   if (s.running || s.synced) return null;
   if (s.unreached) return networkUp ? SyncWhy.notAnswering : SyncWhy.noNetwork;
   if (s.awaitingApproval) return SyncWhy.notApproved;
+  if (s.turnedAway) return SyncWhy.turnedAway;
   if (s.refused.isNotEmpty) return SyncWhy.refused;
+  if (s.toSend.isEmpty) return SyncWhy.failed;
   return SyncWhy.notThrough;
 }
 
 /// Our words for why the main server refused a change, by its status
 /// alone: its own answer is the first 300 characters of raw
 /// OperationOutcome JSON, English only, and may name other records
-/// (FHIRant, 2026-12-19), so it is shown only under Details.
-String refusalWords(AppLocalizations l, int status) => switch (status) {
-  400 || 422 => l.syncWhyInvalid,
-  403 => l.syncWhyForbidden,
-  404 || 410 => l.syncWhyMissing,
-  409 => l.syncWhyClash,
-  _ => l.syncWhyOther,
-};
+/// (FHIRant, 2026-12-19), so it is shown only under Details. [yours] when
+/// the person signed in saved it.
+String refusalWords(AppLocalizations l, int status, {bool yours = false}) =>
+    switch (status) {
+      400 || 422 => l.syncWhyInvalid,
+      403 when yours => l.syncWhyForbiddenYou,
+      403 => l.syncWhyForbidden,
+      404 || 410 => l.syncWhyMissing,
+      409 => l.syncWhyClash,
+      _ => l.syncWhyOther,
+    };
 
 /// What kind of record a change is, in words: the types Scarab writes,
-/// and "Other record" for the rest.
+/// and "Other record" for the rest. An account's own record
+/// (Practitioner) is named by whose it is on the page ([accountWords]).
 String kindWords(AppLocalizations l, String resourceType) =>
     switch (resourceType) {
       'Patient' => l.syncKindPatient,
@@ -71,6 +84,31 @@ String kindWords(AppLocalizations l, String resourceType) =>
       'Practitioner' => l.syncKindPerson,
       _ => l.syncKindOther,
     };
+
+/// Whose account a Practitioner change is: "Your account" for the person
+/// signed in ([me]), "Okello's account" for someone else on this phone
+/// ([names]), else an account no longer on this phone.
+String accountWords(
+  AppLocalizations l,
+  String? accountOf,
+  String me,
+  Map<String, String> names,
+) {
+  if (accountOf == me) return l.syncKindYourAccount;
+  final name = names[accountOf];
+  return name == null ? l.syncKindPerson : l.syncKindAccountOf(name);
+}
+
+/// The main server's own answer to a refused change, without the words
+/// fhirant puts before it when a whole write fails ("POST history of 1
+/// answered 403: ", SyncFailure in sync_endpoint.dart at fhirant 74f1547;
+/// FHIRant, 2026-12-19, will store the body alone, and this goes then).
+/// Dropped only when it gives the same status as the refusal's own.
+String rawAnswer(int status, String answer) {
+  final m = RegExp(r'^[A-Z]+ [^:]* answered (\d{3}): ').firstMatch(answer);
+  if (m == null || m.group(1) != '$status') return answer;
+  return answer.substring(m.end);
+}
 
 /// One change shown on the Sync page: what it is, whose patient, who saved
 /// it and when; for a refused one, the main server's status and answer.
@@ -85,6 +123,7 @@ class SyncRow {
     this.patientId,
     this.patientName,
     this.refusal,
+    this.accountOf,
   });
 
   final String key;
@@ -95,22 +134,33 @@ class SyncRow {
   final String? patientId;
   final String? patientName;
   final RefusedChange? refusal;
+
+  /// For an account's own record (Practitioner): whose account it is, by
+  /// person id.
+  final String? accountOf;
 }
 
-/// The Sync page's rows: refused changes, then the ones waiting, each
-/// shown only when the person signed in could open its kind of record in
-/// the chart; the rest are only counted, with no patient and no type
-/// (HIPAA session 2026-12-19, 45 CFR 164.514(d)(2)).
+/// The Sync page's rows: refused changes, then the ones waiting. Another
+/// person's change is shown only when the person signed in could open its
+/// kind of record in the chart; the rest are only counted, refused and
+/// waiting apart, with no patient and no type (HIPAA session 2026-12-19,
+/// 45 CFR 164.514(d)(2)). The person's own changes are always shown.
 typedef SyncRows = ({
   List<SyncRow> refused,
   List<SyncRow> waiting,
+  int hiddenRefused,
   int hidden,
 });
 
-/// Builds [SyncRows] from [s], reading each shown record for its patient.
+/// Builds [SyncRows] from [s], reading each shown record for its patient,
+/// and through [accountOf] whose account each Practitioner change is.
 /// A refused change is also among the waiting ones (fhirant
 /// `refusedChanges`): listed once, as refused.
-Future<SyncRows> syncRows(FhirStore store, SyncStatus s) async {
+Future<SyncRows> syncRows(
+  FhirStore store,
+  SyncStatus s, {
+  Future<String?> Function(String practitionerId)? accountOf,
+}) async {
   final patients = <String, String?>{};
   Future<(String?, String?)> patientOf(String type, String id) async {
     String? patientId;
@@ -129,6 +179,7 @@ Future<SyncRows> syncRows(FhirStore store, SyncStatus s) async {
   }
 
   var hidden = 0;
+  var hiddenRefused = 0;
   Future<SyncRow?> row(
     String key,
     String versionId,
@@ -139,11 +190,19 @@ Future<SyncRows> syncRows(FhirStore store, SyncStatus s) async {
     final slash = key.indexOf('/');
     final type = slash < 0 ? key : key.substring(0, slash);
     final id = slash < 0 ? '' : key.substring(slash + 1);
-    if (!store.access.allows(Interaction.read, type)) {
-      hidden++;
+    if (savedBy != store.personId &&
+        !store.access.allows(Interaction.read, type)) {
+      if (refusal == null) {
+        hidden++;
+      } else {
+        hiddenRefused++;
+      }
       return null;
     }
     final (patientId, patientName) = await patientOf(type, id);
+    final account = type == 'Practitioner' && accountOf != null
+        ? await accountOf(id)
+        : null;
     return SyncRow(
       key: key,
       versionId: versionId,
@@ -153,6 +212,7 @@ Future<SyncRows> syncRows(FhirStore store, SyncStatus s) async {
       patientId: patientId,
       patientName: patientName,
       refusal: refusal,
+      accountOf: account,
     );
   }
 
@@ -173,7 +233,12 @@ Future<SyncRows> syncRows(FhirStore store, SyncStatus s) async {
     final shown = await row(w.key, w.versionId, w.savedBy, w.savedAt, null);
     if (shown != null) waiting.add(shown);
   }
-  return (refused: refused, waiting: waiting, hidden: hidden);
+  return (
+    refused: refused,
+    waiting: waiting,
+    hiddenRefused: hiddenRefused,
+    hidden: hidden,
+  );
 }
 
 /// A record read for its patient, or null when it cannot be: the kind is
@@ -244,17 +309,22 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     _for = s;
     unawaited(_readNetwork());
     final store = ref.read(fhirStoreProvider);
-    return _rows = syncRows(store, s).then((rows) {
-      final named = <ChartPatient>[];
-      for (final r in [...rows.refused, ...rows.waiting]) {
-        final id = r.patientId;
-        if (id != null && _logged.add(id)) {
-          named.add(ChartPatient(id: id, name: r.patientName));
-        }
-      }
-      if (named.isNotEmpty) ref.read(chartLogProvider).syncShown(named);
-      return rows;
-    });
+    return _rows =
+        syncRows(
+          store,
+          s,
+          accountOf: ref.read(sessionProvider.notifier).accountOf,
+        ).then((rows) {
+          final named = <ChartPatient>[];
+          for (final r in [...rows.refused, ...rows.waiting]) {
+            final id = r.patientId;
+            if (id != null && _logged.add(id)) {
+              named.add(ChartPatient(id: id, name: r.patientName));
+            }
+          }
+          if (named.isNotEmpty) ref.read(chartLogProvider).syncShown(named);
+          return rows;
+        });
   }
 
   Future<void> _syncNow() async {
@@ -298,11 +368,13 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       SyncWhy.noNetwork => l.syncNoNetwork,
       SyncWhy.notAnswering => l.syncNotAnswering,
       SyncWhy.notApproved => l.lockNotApproved,
+      SyncWhy.turnedAway => l.syncTurnedAway,
       SyncWhy.refused => l.syncRefusedBody(s.refused.length),
       SyncWhy.notThrough => l.syncNotThroughBody,
+      SyncWhy.failed => l.syncFailedBody,
     };
     final lastLine = !s.synced && !s.running && last != null
-        ? l.syncNotSynced(syncWhen(l, last, now))
+        ? l.syncLastSynced(syncWhen(l, last, now))
         : null;
     return FutureBuilder<SyncRows>(
       future: _rowsFor(s),
@@ -394,17 +466,28 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     for (final r in rows.waiting) {
       if (r.savedBy != me) (others[r.savedBy] ??= []).add(r);
     }
+    final refusedCount = rows.refused.length + rows.hiddenRefused;
     return [
-      if (rows.refused.isNotEmpty) ...[
-        heading(l.syncRefusedHeading(rows.refused.length)),
+      if (refusedCount > 0) ...[
+        heading(l.syncRefusedHeading(refusedCount)),
         for (final r in rows.refused) _RefusedTile(row: r, now: now),
+        if (rows.hiddenRefused > 0)
+          Text(
+            l.syncHiddenRefused(rows.hiddenRefused),
+            style: theme.textTheme.bodyMedium,
+          ),
       ],
-      heading(l.syncWaitingHeading(waiting)),
+      // None waiting: said once, with no heading over it.
       if (waiting == 0)
-        Text(
-          rows.refused.isEmpty ? l.syncNothingWaiting : l.syncNothingElse,
-          style: theme.textTheme.bodyMedium,
-        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Text(
+            refusedCount == 0 ? l.syncNothingWaiting : l.syncNothingElse,
+            style: theme.textTheme.bodyMedium,
+          ),
+        )
+      else
+        heading(l.syncWaitingHeading(waiting)),
       for (final r in mine)
         _changeTile(context, r, l.syncSavedByYou(_when(l, r, now))),
       for (final MapEntry(key: by, value: list) in others.entries) ...[
@@ -443,9 +526,20 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   String _nameOf(AppLocalizations l, String? personId) =>
       (personId == null ? null : _names[personId]) ?? l.syncSomeone;
 
+  /// What a change is, in words: whose account, for an account's record.
+  String _kindOf(AppLocalizations l, SyncRow r) =>
+      r.resourceType == 'Practitioner'
+      ? accountWords(
+          l,
+          r.accountOf,
+          ref.read(fhirStoreProvider).personId,
+          _names,
+        )
+      : kindWords(l, r.resourceType);
+
   Widget _changeTile(BuildContext context, SyncRow r, String saved) {
     final l = context.l10n;
-    final kind = kindWords(l, r.resourceType);
+    final kind = _kindOf(l, r);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(
@@ -480,8 +574,8 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
     final theme = Theme.of(context);
     final r = widget.row;
     final refusal = r.refusal!;
-    final kind = kindWords(l, r.resourceType);
     final page = context.findAncestorStateOfType<_SyncScreenState>();
+    final kind = page?._kindOf(l, r) ?? kindWords(l, r.resourceType);
     final when = r.savedAt == null ? '' : syncWhen(l, r.savedAt!, widget.now);
     final me = ref.read(fhirStoreProvider).personId;
     final saved = r.savedBy == null
@@ -503,12 +597,22 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
             ),
             Text(saved, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
-            Text(refusalWords(l, refusal.status)),
+            Text(refusalWords(l, refusal.status, yours: r.savedBy == me)),
+            // Another person's change goes up only while they are signed
+            // in (fhirant startAsPeople): Try again cannot send it.
+            if (r.savedBy != me && page?._names[r.savedBy] != null)
+              Text(
+                l.syncRetriedWhen(page!._names[r.savedBy]!),
+                style: theme.textTheme.bodySmall,
+              ),
             if (_details)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: SelectableText(
-                  l.syncAnswer(refusal.status, refusal.answer),
+                  l.syncAnswer(
+                    refusal.status,
+                    rawAnswer(refusal.status, refusal.answer),
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -522,22 +626,25 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
                     ),
                     child: Text(l.syncOpenPatient),
                   ),
-                TextButton(
-                  onPressed: _trying
-                      ? null
-                      : () async {
-                          setState(() => _trying = true);
-                          try {
-                            await ref.read(sessionProvider.notifier).syncNow();
-                          } finally {
-                            if (mounted) setState(() => _trying = false);
-                          }
-                        },
-                  child: Text(l.syncTryAgain),
-                ),
+                if (r.savedBy == me)
+                  TextButton(
+                    onPressed: _trying
+                        ? null
+                        : () async {
+                            setState(() => _trying = true);
+                            try {
+                              await ref
+                                  .read(sessionProvider.notifier)
+                                  .syncNow();
+                            } finally {
+                              if (mounted) setState(() => _trying = false);
+                            }
+                          },
+                    child: Text(l.syncTryAgain),
+                  ),
                 TextButton(
                   onPressed: () => setState(() => _details = !_details),
-                  child: Text(l.syncDetails),
+                  child: Text(_details ? l.syncHideDetails : l.syncDetails),
                 ),
               ],
             ),

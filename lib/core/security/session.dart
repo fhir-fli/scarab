@@ -1441,21 +1441,48 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
   }
 
+  /// Whose account the Practitioner record [practitionerId] on this phone
+  /// is, by the person id it carries ([PersonId]); null when it is not
+  /// one, or no session is open. Read from the phone's own store: the
+  /// accounts on the phone are not chart records (the Sync page names
+  /// whose account a change is).
+  Future<String?> accountOf(String practitionerId) async {
+    final current = _unlockedOrNull();
+    if (current == null) return null;
+    try {
+      final r = await current._device.read(
+        resourceType: 'Practitioner',
+        id: practitionerId,
+      );
+      if (r is! Practitioner) return null;
+      for (final i in r.identifier ?? const <Identifier>[]) {
+        if (i.system?.valueString == PersonId.system) {
+          return i.value?.valueString;
+        }
+      }
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
   @override
   void syncShown(List<ChartPatient> patients) {
     final current = _unlockedOrNull();
     if (current == null) return;
-    _log(
-      current,
-      (at, deviceId) => ChartAudit.listShown(
-        at: at,
-        person: AuditPerson.of(current.account),
-        deviceId: deviceId,
-        method: _method,
-        patients: patients,
-        page: ChartAudit.syncPage,
-      ),
-    );
+    for (final patient in patients) {
+      _log(
+        current,
+        (at, deviceId) => ChartAudit.listShown(
+          at: at,
+          person: AuditPerson.of(current.account),
+          deviceId: deviceId,
+          method: _method,
+          patient: patient,
+          page: ChartAudit.syncPage,
+        ),
+      );
+    }
   }
 
   @override

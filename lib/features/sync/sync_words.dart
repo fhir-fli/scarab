@@ -97,7 +97,14 @@ class SyncLine extends ConsumerWidget {
 /// change: waiting will not send it. Being out of reach is not said here.
 /// Review opens the Sync page.
 class RefusedBanner extends ConsumerWidget {
-  const RefusedBanner({super.key});
+  const RefusedBanner({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 0),
+  });
+
+  /// Room around it: the default for a full-width page; less inside a
+  /// header that has its own margins (the Messages list).
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,7 +117,7 @@ class RefusedBanner extends ConsumerWidget {
         final l = context.l10n;
         final scheme = Theme.of(context).colorScheme;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: padding,
           child: Semantics(
             container: true,
             liveRegion: true,

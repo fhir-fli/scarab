@@ -2081,7 +2081,7 @@
   "@syncOpen": {
     "description": "Screen reader hint on the sync words: tapping them opens the Sync page."
   },
-  "syncRefusedBanner": "{count, plural, =1{The main server refused 1 change. It stays on this phone but is not sent until it is fixed.} other{The main server refused {count} changes. They stay on this phone but are not sent until they are fixed.}}",
+  "syncRefusedBanner": "{count, plural, =1{The main server refused 1 change. It stays on this phone but is not sent.} other{The main server refused {count} changes. They stay on this phone but are not sent.}}",
   "@syncRefusedBanner": {
     "description": "Banner on Patients, Lists and the Messages list when the main server refused changes.",
     "placeholders": {
@@ -2201,7 +2201,7 @@
   "@syncNothingWaiting": {
     "description": "Sync page, nothing waiting to send."
   },
-  "syncNothingElse": "Nothing else waiting.",
+  "syncNothingElse": "Nothing else waiting to send.",
   "@syncNothingElse": {
     "description": "Sync page, nothing waiting besides the refused changes."
   },
@@ -2265,9 +2265,9 @@
   "@syncKindNote": {
     "description": "Kind of change: a clinical note."
   },
-  "syncKindPerson": "Person on this phone",
+  "syncKindPerson": "Account of someone no longer on this phone",
   "@syncKindPerson": {
-    "description": "Kind of change: a person who uses this phone."
+    "description": "Kind of change: the account record of someone whose account is no longer on this phone."
   },
   "syncKindOther": "Other record",
   "@syncKindOther": {
@@ -2288,5 +2288,61 @@
   "syncSomeone": "someone no longer on this phone",
   "@syncSomeone": {
     "description": "Who saved a change, when that person is no longer on this phone."
+  },
+  "syncWhyForbiddenYou": "The main server does not let you make this change.",
+  "@syncWhyForbiddenYou": {
+    "description": "Why the main server refused the signed-in person's own change (status 403)."
+  },
+  "syncKindYourAccount": "Your account",
+  "@syncKindYourAccount": {
+    "description": "Kind of change: the signed-in person's own account record."
+  },
+  "syncKindAccountOf": "{name}'s account",
+  "@syncKindAccountOf": {
+    "description": "Kind of change: the account record of another person on this phone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncHideDetails": "Hide details",
+  "@syncHideDetails": {
+    "description": "Button: hide the main server's own answer again."
+  },
+  "syncLastSynced": "Last synced {time}",
+  "@syncLastSynced": {
+    "description": "Sync page, under 'Not synced': when the last sync went through.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRetriedWhen": "Sent again when {name} signs in",
+  "@syncRetriedWhen": {
+    "description": "Under another person's refused change: it is sent again only while that person is signed in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncHiddenRefused": "{count, plural, =1{1 refused change by someone else that you cannot open} other{{count} refused changes by others that you cannot open}}",
+  "@syncHiddenRefused": {
+    "description": "Sync page: refused changes by others, of kinds the signed-in person may not open; no patient or kind is shown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncTurnedAway": "The main server does not let you sync from this phone. Ask someone who can add people.",
+  "@syncTurnedAway": {
+    "description": "Sync page: why not synced: the main server turned the signed-in person away (refused or deactivated there)."
+  },
+  "syncFailedBody": "The last sync did not go through. It is tried again after the next save, or with Sync now.",
+  "@syncFailedBody": {
+    "description": "Sync page: why not synced: the last sync failed and nothing is listed below."
   }
 }

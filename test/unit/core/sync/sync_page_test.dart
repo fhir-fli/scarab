@@ -8,6 +8,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
@@ -120,6 +121,88 @@ void main() {
     );
     expect(alerts, isEmpty);
     expect(okello, isNotEmpty);
+  });
+
+  test("another's refused change she may not open is counted as refused, "
+      'not as waiting; the rest of his refusals are listed', () async {
+    final (c, achieng, okello, ruth) = await phone();
+    await main.approve(okello, role: 'readonly');
+    await _ctl(c).lock();
+    final okelloAccount = (await c.read(accountRegistryProvider).read())
+        .singleWhere(
+          (a) => a.personId == okello,
+        );
+    await _ctl(c).unlock(accountId: okelloAccount.id, pin: otherPin);
+    await _ctl(c).syncNow();
+    final refusedKeys = [
+      for (final r in _ctl(c).syncStatus!.value.refused) r.key,
+    ];
+    expect(refusedKeys, containsAll(['Patient/p2', 'Condition/c1']));
+    await _ctl(c).lock();
+    await _ctl(c).unlock(accountId: ruth, pin: _thirdPin);
+    await _ctl(c).syncIdle();
+    final rows = await syncRows(_in(c).store, _ctl(c).syncStatus!.value);
+    final shown = [for (final r in rows.refused) r.key];
+    expect(shown, contains('Patient/p2'));
+    expect(shown, isNot(contains('Condition/c1')));
+    expect(rows.hiddenRefused, greaterThanOrEqualTo(1));
+    expect(rows.hidden, 0, reason: 'a refused one is not also waiting');
+    expect(achieng, isNotEmpty);
+  });
+
+  test('her own change of a kind she may not open is still listed, as '
+      'her account', () async {
+    final rig = await SessionRig.create();
+    final c = rig.container();
+    await _ctl(c).start();
+    await _ctl(c).createFirstAccount(
+      work: _registrationWork,
+      name: 'Ruth',
+      pin: goodPin,
+    );
+    await _ctl(c).recoveryCodeRecorded();
+    await _ctl(c).joinMainServer(await main.invitation());
+    await _ctl(c).syncIdle();
+    final me = _in(c).account.personId;
+    final rows = await syncRows(
+      _in(c).store,
+      _ctl(c).syncStatus!.value,
+      accountOf: _ctl(c).accountOf,
+    );
+    final mine = [
+      for (final r in rows.waiting)
+        if (r.resourceType == 'Practitioner') r,
+    ];
+    expect(mine, hasLength(1));
+    expect(mine.single.savedBy, me);
+    expect(mine.single.accountOf, me);
+    expect(rows.hidden, 0);
+  });
+
+  test('a Sync page naming two patients is logged once for each '
+      '(IHE Basic Audit Log Patterns PatientQuery)', () async {
+    final (c, _, _, _) = await phone();
+    _ctl(c).syncShown(const [
+      ChartPatient(id: 'p1', name: 'Akello'),
+      ChartPatient(id: 'p2', name: 'Okot'),
+    ]);
+    List<String> named(List<Resource> log) => [
+      for (final e in log.cast<AuditEvent>())
+        if ((e.entity ?? []).any(
+          (en) => (en.detail ?? []).any(
+            (d) => (d.valueX as FhirString).valueString == ChartAudit.syncPage,
+          ),
+        ))
+          [
+            for (final en in e.entity!) en.what?.reference?.valueString,
+          ].join(','),
+    ];
+    await eventually(() async {
+      final log = await _in(c).deviceStore.search(resourceType: 'AuditEvent');
+      return named(log).length >= 2;
+    });
+    final log = await _in(c).deviceStore.search(resourceType: 'AuditEvent');
+    expect(named(log), unorderedEquals(['Patient/p1', 'Patient/p2']));
   });
 
   test('with nothing waiting, it is "Synced"', () async {

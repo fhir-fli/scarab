@@ -161,13 +161,34 @@ void main() {
       expect(syncWhy(all, networkUp: true), SyncWhy.notAnswering);
     });
 
-    test('then not approved, then refused, then anything else', () {
+    test('then not approved, turned away, refused, anything else; failed '
+        'when nothing is waiting', () {
       expect(
         syncWhy(s(approval: true, withRefused: true), networkUp: true),
         SyncWhy.notApproved,
       );
+      expect(
+        syncWhy(
+          SyncStatus(
+            mainServer: server,
+            lastReached: earlier,
+            toSend: waiting,
+            turnedAway: true,
+            refused: refused,
+          ),
+          networkUp: true,
+        ),
+        SyncWhy.turnedAway,
+      );
       expect(syncWhy(s(withRefused: true), networkUp: true), SyncWhy.refused);
       expect(syncWhy(s(), networkUp: true), SyncWhy.notThrough);
+      expect(
+        syncWhy(
+          SyncStatus(mainServer: server, lastReached: earlier, problem: 'x'),
+          networkUp: true,
+        ),
+        SyncWhy.failed,
+      );
     });
   });
 
@@ -175,6 +196,10 @@ void main() {
     expect(refusalWords(l, 400), l.syncWhyInvalid);
     expect(refusalWords(l, 422), l.syncWhyInvalid);
     expect(refusalWords(l, 403), l.syncWhyForbidden);
+    expect(
+      refusalWords(l, 403, yours: true),
+      'The main server does not let you make this change.',
+    );
     expect(refusalWords(l, 404), l.syncWhyMissing);
     expect(refusalWords(l, 410), l.syncWhyMissing);
     expect(refusalWords(l, 409), l.syncWhyClash);
@@ -191,12 +216,32 @@ void main() {
     );
   });
 
+  test("the main server's answer without fhirant's words before it, only "
+      'when they give the same status', () {
+    const body = '{"resourceType":"OperationOutcome"}';
+    expect(rawAnswer(403, 'POST history of 1 answered 403: $body'), body);
+    expect(
+      rawAnswer(403, 'POST history of 1 answered 409: $body'),
+      'POST history of 1 answered 409: $body',
+    );
+    expect(rawAnswer(403, body), body);
+  });
+
+  test('whose account: yours, by name, or no longer on this phone', () {
+    final names = {'me': 'Achieng', 'ok': 'Okello'};
+    expect(accountWords(l, 'me', 'me', names), 'Your account');
+    expect(accountWords(l, 'ok', 'me', names), "Okello's account");
+    expect(
+      accountWords(l, 'gone', 'me', names),
+      'Account of someone no longer on this phone',
+    );
+  });
+
   test('each kind Scarab writes in words; any other, Other record', () {
     expect(kindWords(l, 'Patient'), 'Registration');
     expect(kindWords(l, 'RelatedPerson'), 'Caregiver');
     expect(kindWords(l, 'List'), 'Patient list');
     expect(kindWords(l, 'DocumentReference'), 'Note');
-    expect(kindWords(l, 'Practitioner'), 'Person on this phone');
     expect(kindWords(l, 'Condition'), 'Other record');
   });
 }

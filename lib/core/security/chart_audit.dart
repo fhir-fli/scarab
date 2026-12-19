@@ -121,17 +121,19 @@ abstract final class ChartAudit {
     ],
   );
 
-  /// [person] was shown the Sync page at [at], naming [patients] (HIPAA
-  /// session 2026-12-19: log each view of a page that names patients, as
-  /// chart pages are). One entry, written when the page opens, with one
-  /// entity per patient shaped as in [pageShown] and the page detail
-  /// [syncPage].
+  /// [person] was shown [page] at [at], naming [patient] among others
+  /// (HIPAA session 2026-12-19: log each view of a page that names
+  /// patients, as chart pages are). One entry per patient named, as IHE
+  /// Basic Audit Log Patterns 1.1.4 PatientQuery asks ("one AuditEvent is
+  /// created for every Patient identified", read in
+  /// StructureDefinition-IHE.BasicAudit.PatientQuery.json); its entity is
+  /// shaped as in [pageShown], with the page detail ([syncPage]).
   static AuditEvent listShown({
     required DateTime at,
     required AuditPerson person,
     required String deviceId,
     required SignInMethod method,
-    required List<ChartPatient> patients,
+    required ChartPatient patient,
     required String page,
   }) => AuditEvent(
     type: _dcm('110110', 'Patient Record'),
@@ -142,39 +144,38 @@ abstract final class ChartAudit {
     agent: [_treating(person), _process(deviceId, '110150', 'Application')],
     source: SignInAudit.sourceOf(deviceId),
     entity: [
-      for (final patient in patients)
-        AuditEventEntity(
-          what: Reference(
-            reference: FhirString('Patient/${patient.id}'),
-            type: FhirUri('Patient'),
-          ),
-          type: Coding(
-            system: FhirUri(_entityTypeSystem),
-            code: FhirCode('1'),
-            display: FhirString('Person'),
-          ),
-          role: Coding(
-            system: FhirUri(_objectRoleSystem),
-            code: FhirCode('1'),
-            display: FhirString('Patient'),
-          ),
-          lifecycle: Coding(
-            system: FhirUri(SignInAudit.lifecycleSystem),
-            code: FhirCode('6'),
-            display: FhirString('Access / Use'),
-          ),
-          name: patient.name == null ? null : FhirString(patient.name),
-          detail: [
-            AuditEventDetail(
-              type: FhirString(pageDetailType),
-              valueX: FhirString(page),
-            ),
-            AuditEventDetail(
-              type: FhirString('authentication-method'),
-              valueX: FhirString(method.code),
-            ),
-          ],
+      AuditEventEntity(
+        what: Reference(
+          reference: FhirString('Patient/${patient.id}'),
+          type: FhirUri('Patient'),
         ),
+        type: Coding(
+          system: FhirUri(_entityTypeSystem),
+          code: FhirCode('1'),
+          display: FhirString('Person'),
+        ),
+        role: Coding(
+          system: FhirUri(_objectRoleSystem),
+          code: FhirCode('1'),
+          display: FhirString('Patient'),
+        ),
+        lifecycle: Coding(
+          system: FhirUri(SignInAudit.lifecycleSystem),
+          code: FhirCode('6'),
+          display: FhirString('Access / Use'),
+        ),
+        name: patient.name == null ? null : FhirString(patient.name),
+        detail: [
+          AuditEventDetail(
+            type: FhirString(pageDetailType),
+            valueX: FhirString(page),
+          ),
+          AuditEventDetail(
+            type: FhirString('authentication-method'),
+            valueX: FhirString(method.code),
+          ),
+        ],
+      ),
     ],
   );
 

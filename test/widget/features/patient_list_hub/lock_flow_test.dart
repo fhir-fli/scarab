@@ -17,7 +17,6 @@ import 'package:scarab/core/security/sign_in_audit.dart' show SessionEnd;
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/lock_dialog.dart';
-import 'package:scarab/features/sync/sync_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 
 import '../../../helpers/helpers.dart';
@@ -270,7 +269,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.byType(RefusedBanner), findsOneWidget);
+    expect(find.byKey(const ValueKey('refused-banner')), findsOneWidget);
     expect(find.byType(PatientListHubScreen), findsOneWidget);
   });
 
