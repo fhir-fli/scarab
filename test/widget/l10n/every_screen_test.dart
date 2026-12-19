@@ -29,6 +29,7 @@ import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+import 'package:scarab/features/patient_list_hub/widgets/lock_dialog.dart';
 import 'package:scarab/features/settings/screens/join_main_server_screen.dart';
 import 'package:scarab/features/settings/screens/settings_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -294,6 +295,52 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     ),
   );
   await t.at(StartingScreen, inApp: false);
+  // Lock's question, which needs changes waiting for a main server: shown
+  // on its own, as the app shows it, in a dialog: both ways it asks,
+  // sending, and not sent.
+  for (final dialog in [
+    const LockDialog(count: 3, reach: SendReach.connected),
+    const LockDialog(count: 3, reach: SendReach.noNetwork),
+    const LockDialog.at(
+      count: 3,
+      reach: SendReach.connected,
+      step: LockStep.sending,
+    ),
+    const LockDialog.at(
+      count: 3,
+      reach: SendReach.connected,
+      step: LockStep.failed,
+      why: LockWhy.notAnswering,
+      left: 2,
+    ),
+  ]) {
+    // A fresh app each time, not the last one with its dialog still open.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => dialog,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _tap(tester, find.text('open'));
+    await t.at(LockDialog, inApp: false);
+  }
+  // Gone before the app's own ProviderScope takes this one's place.
+  await tester.pumpWidget(const SizedBox());
 
   final rig = (await tester.runAsync(SessionRig.create))!;
   await tester.pumpWidget(

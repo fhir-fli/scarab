@@ -8,6 +8,12 @@ environment:
 
 dependencies:
   auto_route: ^11.2.0
+  # Whether the phone has a network at all, for Lock's question and the
+  # Sync page wording (Miami screens' Lock dialog, 2026-12-18). Not used to
+  # decide whether to try a sync (its README: "You should not rely on the
+  # current connectivity status to decide whether you can reliably make a
+  # network request").
+  connectivity_plus: ^7.3.2
   cryptography: ^2.9.0
   # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
   cupertino_ui: ^1.1.7
@@ -26,12 +32,12 @@ dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
-      ref: 307c20b532eb361505b648c764c7f876c32e507b
+      ref: 2633c547943b0c64569d5df5b0c11069906c62ef
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_server
-      ref: 307c20b532eb361505b648c764c7f876c32e507b
+      ref: 2633c547943b0c64569d5df5b0c11069906c62ef
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -58,7 +64,7 @@ dev_dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_crypto
-      ref: 307c20b532eb361505b648c764c7f876c32e507b
+      ref: 2633c547943b0c64569d5df5b0c11069906c62ef
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4

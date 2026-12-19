@@ -1957,5 +1957,98 @@
         "type": "String"
       }
     }
+  },
+  "lockNotSentYet": "{count, plural, =1{1 change not sent yet} other{{count} changes not sent yet}}",
+  "@lockNotSentYet": {
+    "description": "Title of Lock's question when the signed-in person has changes not yet at the main server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockStopsSending": "Locking now stops sending.",
+  "@lockStopsSending": {
+    "description": "Lock's question, connected: what Lock now does."
+  },
+  "lockStayOnPhone": "{count, plural, =1{It stays on this phone and is sent the next time you sign in.} other{They stay on this phone and are sent the next time you sign in.}}",
+  "@lockStayOnPhone": {
+    "description": "Lock's question: what happens to the changes not sent. count: the changes still on the phone (Miami screens 2026-12-18).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockNoNetwork": "This phone has no network.",
+  "@lockNoNetwork": {
+    "description": "Why nothing can be sent: the phone has no network (the Sync page's words)."
+  },
+  "lockNotAnswering": "The main server is not answering.",
+  "@lockNotAnswering": {
+    "description": "Why nothing can be sent: the main server does not answer (the Sync page's words)."
+  },
+  "lockRefused": "The main server refused a change.",
+  "@lockRefused": {
+    "description": "Why it was not sent: the main server refused one of the person's changes."
+  },
+  "lockNow": "Lock now",
+  "@lockNow": {
+    "description": "Button: lock at once, leaving the changes on the phone."
+  },
+  "lockSendThenLock": "Send, then lock",
+  "@lockSendThenLock": {
+    "description": "Button, the suggested action: send the changes, then lock."
+  },
+  "lockSending": "{count, plural, =1{Sending 1 change} other{Sending {count} changes}}",
+  "@lockSending": {
+    "description": "Title while the changes are sent before locking.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockWhenTheyReach": "{count, plural, =1{Scarab locks when it reaches the main server.} other{Scarab locks when they reach the main server.}}",
+  "@lockWhenTheyReach": {
+    "description": "While sending before locking. count: the changes being sent (Miami screens 2026-12-18).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockNotSent": "{count, plural, =1{Not sent} other{Not sent}}",
+  "@lockNotSent": {
+    "description": "Title when none of the person's changes went (Miami screens 2026-12-18); agrees with how many there were.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockSomeNotSent": "{left} of {count} not sent",
+  "@lockSomeNotSent": {
+    "description": "Title when only some of the changes went before locking.",
+    "placeholders": {
+      "left": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lockTryAgain": "Try again",
+  "@lockTryAgain": {
+    "description": "Button: send the changes again."
+  },
+  "lockNotApproved": "The main server has not approved you yet. Ask someone who can add people.",
+  "@lockNotApproved": {
+    "description": "Why it was not sent: the main server has not approved the person yet (Miami screens 2026-12-18). Not shown until fhirant tells this refusal apart by a code."
+  },
+  "lockNotTaken": "The main server did not take them.",
+  "@lockNotTaken": {
+    "description": "Why it was not sent, for any other answer of the main server (Miami screens 2026-12-18)."
   }
 }

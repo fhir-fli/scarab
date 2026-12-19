@@ -12,15 +12,20 @@ ONLY_TESTS, when set, is a test-name pattern (flutter test --name) limiting the 
 """
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 
 SESSION = pathlib.Path('lib/core/security/session.dart')
 STORE = pathlib.Path('lib/core/fhir/fhir_store.dart')
 SYNC = pathlib.Path('lib/core/sync/records_sync.dart')
+LOCK = pathlib.Path('lib/features/patient_list_hub/widgets/lock_dialog.dart')
 TESTS = [
     'test/unit/core/sync/records_sync_test.dart',
     'test/unit/core/sync/session_sync_test.dart',
+    'test/unit/core/sync/lock_send_test.dart',
+    'test/widget/features/patient_list_hub/lock_dialog_test.dart',
+    'test/widget/features/patient_list_hub/lock_flow_test.dart',
 ]
 
 MUTATIONS = [
@@ -79,6 +84,48 @@ MUTATIONS = [
     ('a new main-server sync for every run (no sign-in kept)', STORE,
      """  late final MainServerSync _sync = MainServerSync(""",
      """  MainServerSync get _sync => MainServerSync("""),
+    ('Lock never asks', LOCK,
+     """  if (count == 0 || !context.mounted) {""",
+     """  if (true) {"""),
+    ('"Send, then lock" does not lock once sent', SESSION,
+     """    if (left == 0 && refused == 0) {
+      await lock();
+      return null;
+    }""",
+     """    if (left == 0 && refused == 0) {
+      return null;
+    }"""),
+    ('refused changes counted as still to send', SYNC,
+     """    return _mine(waiting).difference(refused).length;""",
+     """    return _mine(waiting).length;"""),
+    ('a main server out of reach not noticed once a run is under way', STORE,
+     """      if (!_calledOff || stalled) unreached = true;""",
+     """      // unreached not noted"""),
+    ('no network not told apart', SESSION,
+     """      if (!await ref.read(networkUpProvider)()) return SendReach.noNetwork;""",
+     """      // network not checked"""),
+    ('"Send, then lock" offered with no network', LOCK,
+     """        actions: widget.reach == SendReach.connected""",
+     """        actions: widget.count > 0"""),
+    ('a refusal in this send still locks', SESSION,
+     """    if (left == 0 && refused == 0) {""",
+     """    if (left == 0) {"""),
+    ('a refusal in this send not given as why', LOCK,
+     """    if (refused) return LockWhy.refused;""",
+     """    // refusal not told"""),
+    ('the suggested button not on top when stacked', LOCK,
+     """        actionsOverflowDirection: VerticalDirection.up,""",
+     """        // order not set"""),
+    ('full screen, no close button', LOCK,
+     """                  child: CloseButton(),""",
+     """                  child: SizedBox(),"""),
+    ('a long title kept in a small dialog, not the whole screen', LOCK,
+     """    if (_titleLines(context, titleStyle) <= maxTitleLines) {""",
+     """    if (_titleLines(context, titleStyle) > 0) {"""),
+    ('Lock does not lock when what is waiting cannot be read', LOCK,
+     """    count = 0;
+    reach = SendReach.connected;""",
+     """    return;"""),
 ]
 
 
@@ -95,10 +142,21 @@ def run(env):
 
 
 def main() -> None:
+    # Stopped from outside (SIGTERM): exit through the finally below, so the
+    # file under mutation is put back. 2026-12-18: a stopped run left one in.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit('stopped'))
     out = open(sys.argv[1], 'w')
     env = dict(os.environ, TMPDIR=str(pathlib.Path.home() / '.cache/claude-tmp/scarab-tests'))
     pathlib.Path(env['TMPDIR']).mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[2:])
+    # Every mutation must still find its place in the code, checked before
+    # the first run (2026-12-18: a stale one stopped a run 40 minutes in).
+    stale = [
+        name for name, src, old, _ in MUTATIONS
+        if (not only or name in only) and src.read_text().count(old) != 1
+    ]
+    if stale:
+        sys.exit(f'mutations that no longer match the code: {stale}')
     # The tests must pass on the unchanged code, or every verdict means nothing.
     r = run(env)
     out.write(f"{'baseline passes' if r.returncode == 0 else 'BASELINE FAILS'}\t(no mutation)\n")

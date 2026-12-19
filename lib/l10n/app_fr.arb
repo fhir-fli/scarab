@@ -531,5 +531,20 @@
   "msgPinned": "Épinglée",
   "msgYesterday": "Hier",
   "msgAbout": "au sujet de {patient}, numéro {number}",
-  "msgAboutBorn": "au sujet de {patient}, né le {born}"
+  "msgAboutBorn": "au sujet de {patient}, né le {born}",
+  "lockNotSentYet": "{count, plural, =1{1 modification pas encore envoyée} other{{count} modifications pas encore envoyées}}",
+  "lockStopsSending": "Verrouiller maintenant arrête l'envoi.",
+  "lockStayOnPhone": "{count, plural, =1{Elle reste sur ce téléphone et est envoyée à votre prochaine connexion.} other{Elles restent sur ce téléphone et sont envoyées à votre prochaine connexion.}}",
+  "lockNoNetwork": "Ce téléphone n'a pas de réseau.",
+  "lockNotAnswering": "Le serveur principal ne répond pas.",
+  "lockRefused": "Le serveur principal a refusé une modification.",
+  "lockNow": "Verrouiller maintenant",
+  "lockSendThenLock": "Envoyer, puis verrouiller",
+  "lockSending": "{count, plural, =1{Envoi de 1 modification} other{Envoi de {count} modifications}}",
+  "lockWhenTheyReach": "{count, plural, =1{Scarab se verrouille quand elle arrive au serveur principal.} other{Scarab se verrouille quand elles arrivent au serveur principal.}}",
+  "lockNotSent": "{count, plural, =1{Non envoyée} other{Non envoyées}}",
+  "lockSomeNotSent": "{left} sur {count} non envoyées",
+  "lockTryAgain": "Réessayer",
+  "lockNotApproved": "Le serveur principal ne vous a pas encore approuvé. Demandez à une personne qui peut ajouter des personnes.",
+  "lockNotTaken": "Le serveur principal ne les a pas acceptées."
 }

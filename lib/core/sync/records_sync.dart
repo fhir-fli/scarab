@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show SocketException, TlsException;
 
 import 'package:fhirant_server/fhirant_server.dart'
     show PersonSignInFailure, PhonePerson, SyncJob;
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' show ClientException;
 
 /// Where this phone's records stand with the main server it joined, as
 /// the store keeps it (the store's `syncState`): when they last went
@@ -25,6 +27,22 @@ typedef WaitingChange = ({
   String? savedBy,
 });
 
+/// A change of this phone the main server refused, kept until it goes
+/// through and tried again at every sync (fhirant `SyncRefusal`, #185): the
+/// record (`Type/id`), its version here, who saved it (null when not
+/// recorded), the main server's status and answer, when it was first
+/// refused and when last. Kept only for a 4xx about that one change, other
+/// than 401, 408, 412 and 429.
+typedef RefusedChange = ({
+  String key,
+  String versionId,
+  String? savedBy,
+  int status,
+  String answer,
+  DateTime since,
+  DateTime last,
+});
+
 /// What the sync status words and the Sync page read (sync-v1, agreed by
 /// Grey 2026-12-18 with Miami screens: "Synced 08:26", "Not synced, last
 /// synced 07:15", "Sending"; the Sync page lists the refused changes, then
@@ -37,6 +55,7 @@ class SyncStatus {
     this.lastReached,
     this.lastTried,
     this.problem,
+    this.unreached = false,
     this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
@@ -60,15 +79,21 @@ class SyncStatus {
   /// reached, a request ran out of time.
   final String? problem;
 
+  /// Whether the last sync failed because the main server could not be
+  /// reached at all: no connection, no TLS handshake, or no answer in
+  /// time, before it said anything. Not a refusal, nor a sign-in it
+  /// turned down.
+  final bool unreached;
+
   /// Every change saved on this phone not yet at the main server, whoever
   /// saved it, read from the store after each sync, the first at sign-in:
   /// a person's own are sent while they are signed in, and the others'
   /// wait here for them.
   final List<WaitingChange> toSend;
 
-  /// Records the main server or this phone refused to write, with the
-  /// answer; tried again at the next sync.
-  final List<String> refused;
+  /// The changes the main server refused, kept on the phone until they go
+  /// through (fhirant #185). Each is also among [toSend]: shown apart.
+  final List<RefusedChange> refused;
 
   /// Fields both sides changed, each settled by the main server
   /// (`Type/id field: kept here|kept from below`, "here" being the main
@@ -90,6 +115,8 @@ class RecordsSync {
     required this._start,
     required this._record,
     required this._toSend,
+    required this._refusedChanges,
+    required this._unreached,
   });
 
   /// Where the records stand, as the store keeps it.
@@ -111,6 +138,43 @@ class RecordsSync {
   /// The changes not yet at the main server, or null when the phone has
   /// joined none.
   final Future<List<WaitingChange>?> Function() _toSend;
+
+  /// The changes the main server refused, kept here; empty when the phone
+  /// has joined none.
+  final Future<List<RefusedChange>> Function() _refusedChanges;
+
+  /// Whether the run that just ended could not reach the main server once
+  /// under way (the store's own record of its requests).
+  final bool Function() _unreached;
+
+  /// How many of the signed-in person's changes are waiting and could
+  /// still go: theirs not yet at the main server, less those it refused
+  /// (another try gets nothing for those; they stay on the Sync page).
+  /// Read from the store now, not from the last run.
+  Future<int> stillToSend() async {
+    final waiting = await _toSend() ?? const <WaitingChange>[];
+    final refused = {
+      for (final r in await _refusedChanges())
+        '${r.key}/_history/${r.versionId}',
+    };
+    return _mine(waiting).difference(refused).length;
+  }
+
+  /// The signed-in person's changes the main server has refused, each as
+  /// its version's key. Read from the store now.
+  Future<Set<String>> refusedOfMine() async => {
+    for (final r in await _refusedChanges())
+      if (r.savedBy == _person.id) '${r.key}/_history/${r.versionId}',
+  };
+
+  /// Syncs now, or once more after the sync running now, and completes
+  /// with where things stand once no sync runs nor one more is due. After
+  /// [stop], starts nothing.
+  Future<SyncStatus> sendNow() async {
+    request();
+    await idle;
+    return _status.value;
+  }
 
   /// Records a sync's end in the store, with why it failed.
   final Future<void> Function(String mainServer, {String? error}) _record;
@@ -179,6 +243,7 @@ class RecordsSync {
     final (waitingBefore, _) = await _readToSend();
     final mine = _mine(waitingBefore);
     String? problem;
+    var unreached = false;
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
@@ -192,6 +257,15 @@ class RecordsSync {
     } on PersonSignInFailure catch (e) {
       problem = e.message;
     } on Object catch (e, s) {
+      // Before the main server said anything: package:http's IO client
+      // throws ClientException for a connection that fails or is called
+      // off; dart:io's SocketException and TlsException may come through
+      // as they are.
+      unreached =
+          e is ClientException ||
+          e is SocketException ||
+          e is TlsException ||
+          e is TimeoutException;
       // A run that failed is recorded whatever failed it; one that failed
       // on a fault in the code is also reported as one.
       problem = '$e';
@@ -217,13 +291,16 @@ class RecordsSync {
     await _record(before.mainServer, error: problem);
     final after = await _state() ?? before;
     final report = job?.report;
+    final refused = await _readRefused();
     _status.value = SyncStatus(
       mainServer: after.mainServer,
       lastReached: after.lastReached,
       lastTried: after.lastTried,
       problem: problem,
+      unreached: (unreached || (problem != null && _unreached())) && !_stopped,
+
       toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
-      refused: List.unmodifiable(report?.failures ?? const <String>[]),
+      refused: List.unmodifiable(refused),
       settled: List.unmodifiable(report?.conflicts ?? const <String>[]),
     );
   }
@@ -239,6 +316,16 @@ class RecordsSync {
       return (await _toSend(), null);
     } on Object catch (e) {
       return (null, e);
+    }
+  }
+
+  /// The kept refusals; none when they cannot be read, the run's own
+  /// problem saying what went wrong.
+  Future<List<RefusedChange>> _readRefused() async {
+    try {
+      return await _refusedChanges();
+    } on Object {
+      return const [];
     }
   }
 
@@ -302,6 +389,8 @@ class RecordsSync {
     lastReached: s.lastReached,
     lastTried: s.lastTried,
     problem: s.lastError,
+    unreached: last.unreached,
+
     toSend: last.toSend,
     refused: last.refused,
     settled: last.settled,

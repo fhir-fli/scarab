@@ -12,6 +12,7 @@ import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/sync/network.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -181,6 +182,9 @@ class SessionRig {
   /// (syncStallProvider).
   Duration syncStall = const Duration(seconds: 30);
 
+  /// Whether the phone has a network (networkUpProvider).
+  bool networkUp = true;
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -200,6 +204,7 @@ class SessionRig {
     clockProvider.overrideWithValue(() => clock.now),
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
     syncStallProvider.overrideWith((ref) => syncStall),
+    networkUpProvider.overrideWithValue(() async => networkUp),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

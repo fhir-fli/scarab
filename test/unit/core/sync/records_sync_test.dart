@@ -31,6 +31,7 @@ class _Fake {
   bool Function()? shouldStop;
   List<WaitingChange> toSend = const [];
   Object? throwOnToSend;
+  List<RefusedChange> refused = const [];
 
   RecordsSync sync() => RecordsSync(
     state: () async => joined == null
@@ -57,6 +58,8 @@ class _Fake {
       if (throwOnToSend case final e?) throw e;
       return joined == null ? null : toSend;
     },
+    refusedChanges: () async => refused,
+    unreached: () => false,
   );
 }
 

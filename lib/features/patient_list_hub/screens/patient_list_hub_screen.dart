@@ -14,6 +14,7 @@ import 'package:scarab/features/messaging/conversations.dart';
 import 'package:scarab/features/messaging/messages_pane.dart';
 import 'package:scarab/features/patient_list_hub/screens/register_screen.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
+import 'package:scarab/features/patient_list_hub/widgets/lock_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/features/settings/screens/settings_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -975,7 +976,7 @@ class _AccountButton extends ConsumerWidget {
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.lock_outline),
-          onPressed: () => unawaited(ref.read(sessionProvider.notifier).lock()),
+          onPressed: () => unawaited(lockAsking(context, ref)),
           child: Text(l.hubLock),
         ),
       ],
