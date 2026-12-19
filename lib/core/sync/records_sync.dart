@@ -39,6 +39,8 @@ typedef RefusedChange = ({
   String? savedBy,
   int status,
   String answer,
+  String? code,
+  String? diagnostics,
   DateTime since,
   DateTime last,
 });

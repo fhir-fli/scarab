@@ -28,6 +28,8 @@ void main() {
       savedBy: 'a',
       status: 403,
       answer: '{}',
+      code: null,
+      diagnostics: null,
       since: earlier,
       last: earlier,
     ),
@@ -216,15 +218,60 @@ void main() {
     );
   });
 
-  test("the main server's answer without fhirant's words before it, only "
-      'when they give the same status', () {
-    const body = '{"resourceType":"OperationOutcome"}';
-    expect(rawAnswer(403, 'POST history of 1 answered 403: $body'), body);
+  test('each issue code in our words, before the status', () {
+    // The status says one thing and the code another: the code wins.
+    for (final c in [
+      'invalid',
+      'structure',
+      'required',
+      'value',
+      'invariant',
+      'code-invalid',
+      'extension',
+      'too-long',
+      'business-rule',
+    ]) {
+      expect(refusalWords(l, 500, code: c), l.syncWhyInvalid, reason: c);
+    }
+    expect(refusalWords(l, 500, code: 'forbidden'), l.syncWhyForbidden);
+    expect(refusalWords(l, 500, code: 'security'), l.syncWhyForbidden);
     expect(
-      rawAnswer(403, 'POST history of 1 answered 409: $body'),
-      'POST history of 1 answered 409: $body',
+      refusalWords(l, 500, code: 'forbidden', yours: true),
+      l.syncWhyForbiddenYou,
     );
-    expect(rawAnswer(403, body), body);
+    expect(refusalWords(l, 500, code: 'not-found'), l.syncWhyMissing);
+    expect(refusalWords(l, 500, code: 'deleted'), l.syncWhyMissing);
+    expect(refusalWords(l, 500, code: 'conflict'), l.syncWhyClash);
+    expect(refusalWords(l, 500, code: 'duplicate'), l.syncWhyClash);
+    // A code with no sentence of ours, or none: the status decides.
+    expect(refusalWords(l, 409, code: 'exception'), l.syncWhyClash);
+    expect(refusalWords(l, 403, code: 'processing'), l.syncWhyForbidden);
+    expect(refusalWords(l, 500, code: 'processing'), l.syncWhyOther);
+    expect(refusalWords(l, 500), l.syncWhyOther);
+  });
+
+  test("Details: the main server's code and diagnostics, else its reply as "
+      'sent', () {
+    RefusedChange r(String? code, String? diagnostics) => (
+      key: 'Patient/p1',
+      versionId: '1',
+      savedBy: 'a',
+      status: 403,
+      answer: '{"resourceType":"OperationOutcome"}',
+      code: code,
+      diagnostics: diagnostics,
+      since: earlier,
+      last: earlier,
+    );
+    expect(
+      answerDetails(r('forbidden', 'not authorized for PUT Patient/p1')),
+      'forbidden: not authorized for PUT Patient/p1',
+    );
+    expect(answerDetails(r(null, 'no code')), 'no code');
+    expect(
+      answerDetails(r('forbidden', null)),
+      '{"resourceType":"OperationOutcome"}',
+    );
   });
 
   test('whose account: yours, by name, or no longer on this phone', () {

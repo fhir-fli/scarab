@@ -323,6 +323,8 @@ class DeviceStore {
           savedBy: r.savedBy,
           status: r.status,
           answer: r.answer,
+          code: r.code,
+          diagnostics: r.diagnostics,
           since: r.since,
           last: r.last,
         ),

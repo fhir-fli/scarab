@@ -202,11 +202,10 @@ void main() {
     await tester.tap(find.descendant(of: card, matching: find.text('Details')));
     await tester.pump();
     expect(answer, findsOneWidget);
-    // The body alone: not fhirant's own words before it.
-    expect(
-      find.textContaining('(403): {"resourceType":"OperationOutcome"'),
-      findsOneWidget,
-    );
+    // The main server's issue code and its own words, not its raw JSON
+    // and not fhirant's words before it.
+    expect(find.textContaining('(403): forbidden: '), findsOneWidget);
+    expect(find.textContaining('OperationOutcome'), findsNothing);
     expect(find.textContaining('answered'), findsNothing);
     await tester.tap(
       find.descendant(of: card, matching: find.text('Hide details')),
