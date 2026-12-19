@@ -1,0 +1,18 @@
+baseline passes	(no mutation)
+caught	"Synced" with changes waiting
+caught	"Synced" with changes refused
+caught	the network coming back does not sync
+caught	the time alone even on another day
+caught	words shown before a main server is joined
+caught	no banner on a refusal
+caught	no banner on Patients
+caught	no network told as not answering
+caught	a refusal told before approval
+caught	403 told as something wrong in it
+caught	another's change of a kind she may not open is listed
+caught	a refused change listed twice (after the listed-once check was added; MISSED before it)
+caught	the main server's answer shown without Details
+caught	Try again does not sync
+caught	Sync now does not sync
+caught	the page not logged
+caught	the log entry names no patient

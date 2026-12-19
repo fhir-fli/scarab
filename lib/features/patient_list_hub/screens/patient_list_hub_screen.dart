@@ -17,6 +17,7 @@ import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart
 import 'package:scarab/features/patient_list_hub/widgets/lock_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/features/settings/screens/settings_screen.dart';
+import 'package:scarab/features/sync/sync_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -335,6 +336,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             ),
           ),
         ),
+        const SliverToBoxAdapter(child: RefusedBanner()),
         ...hits.when(
           loading: () => [
             const SliverToBoxAdapter(child: LinearProgressIndicator()),
@@ -350,15 +352,29 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
           data: (found) => [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    query.trim().isEmpty
-                        ? l.ptOnPhone(found.length)
-                        : l.ptFound(found.length),
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 0),
+                // The sync words beside the count, scrolling away with the
+                // list (UI-EVIDENCE §16: Simple's line sits above its
+                // patient list); they wrap under it when there is no room.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          query.trim().isEmpty
+                              ? l.ptOnPhone(found.length)
+                              : l.ptFound(found.length),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ),
+                    if (query.trim().isEmpty) const SyncLine(),
+                  ],
                 ),
               ),
             ),
@@ -460,13 +476,21 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       query: _msgSearch.text,
       openId: wide ? _convoId : null,
       onOpen: (id) => setState(() => _convoId = id),
-      header: _SearchBox(
-        key: const ValueKey('conversation-search'),
-        controller: _msgSearch,
-        hint: l.msgSearchHint,
-        label: l.msgSearchLabel,
-        onChanged: (_) => setState(() {}),
-        trailing: [_AccountButton(onSettings: _settings)],
+      // The list only, never an open chat, where it would read as a
+      // message refused (Tremulator, 2026-12-19).
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SearchBox(
+            key: const ValueKey('conversation-search'),
+            controller: _msgSearch,
+            hint: l.msgSearchHint,
+            label: l.msgSearchLabel,
+            onChanged: (_) => setState(() {}),
+            trailing: [_AccountButton(onSettings: _settings)],
+          ),
+          const RefusedBanner(),
+        ],
       ),
     );
     if (wide) {
@@ -560,6 +584,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             actions: [_AccountButton(onSettings: _settings)],
           ),
         ),
+        const SliverToBoxAdapter(child: RefusedBanner()),
         SliverToBoxAdapter(
           child: lists.when(
             loading: () => const LinearProgressIndicator(),

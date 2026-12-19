@@ -1442,6 +1442,23 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   @override
+  void syncShown(List<ChartPatient> patients) {
+    final current = _unlockedOrNull();
+    if (current == null) return;
+    _log(
+      current,
+      (at, deviceId) => ChartAudit.listShown(
+        at: at,
+        person: AuditPerson.of(current.account),
+        deviceId: deviceId,
+        method: _method,
+        patients: patients,
+        page: ChartAudit.syncPage,
+      ),
+    );
+  }
+
+  @override
   void searched(String resourceType, Map<String, List<String>> parameters) {
     final current = _unlockedOrNull();
     if (current == null) return;

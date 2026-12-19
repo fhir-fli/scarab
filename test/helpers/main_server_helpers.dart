@@ -160,6 +160,30 @@ class MainServerRig {
     }
   }
 
+  /// Its administrator changes [personId]'s role there, as its users
+  /// page does (`PUT /admin/users/<id>/role`): approving again keeps the
+  /// role first given (fhirant `approvePersonPhone`).
+  Future<void> setRole(String personId, String role) async {
+    final user = await db.getUserByPersonId(personId);
+    if (user == null) throw StateError('$personId is not approved');
+    final client = AuditForwarder.pinnedClient(certificate);
+    try {
+      final r = await client.put(
+        Uri.parse('$base/admin/users/${user.id}/role'),
+        headers: {
+          'Authorization': 'Bearer $_admin',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'role': role}),
+      );
+      if (r.statusCode != 200) {
+        throw StateError('role not set: ${r.statusCode} ${r.body}');
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   /// Who it recorded as saving each version of [key] (`Type/id`).
   Future<Map<String, String>> savers(String key) async =>
       (await db.versionSavers([key]))[key] ?? const {};

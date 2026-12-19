@@ -121,6 +121,66 @@ abstract final class ChartAudit {
     ],
   );
 
+  /// [person] was shown the Sync page at [at], naming [patients] (HIPAA
+  /// session 2026-12-19: log each view of a page that names patients, as
+  /// chart pages are). One entry, written when the page opens, with one
+  /// entity per patient shaped as in [pageShown] and the page detail
+  /// [syncPage].
+  static AuditEvent listShown({
+    required DateTime at,
+    required AuditPerson person,
+    required String deviceId,
+    required SignInMethod method,
+    required List<ChartPatient> patients,
+    required String page,
+  }) => AuditEvent(
+    type: _dcm('110110', 'Patient Record'),
+    action: AuditEventAction.r,
+    period: Period(start: FhirDateTime.fromDateTime(at.toUtc())),
+    recorded: FhirInstant.fromDateTime(at.toUtc()),
+    outcome: AuditEventOutcome.value0,
+    agent: [_treating(person), _process(deviceId, '110150', 'Application')],
+    source: SignInAudit.sourceOf(deviceId),
+    entity: [
+      for (final patient in patients)
+        AuditEventEntity(
+          what: Reference(
+            reference: FhirString('Patient/${patient.id}'),
+            type: FhirUri('Patient'),
+          ),
+          type: Coding(
+            system: FhirUri(_entityTypeSystem),
+            code: FhirCode('1'),
+            display: FhirString('Person'),
+          ),
+          role: Coding(
+            system: FhirUri(_objectRoleSystem),
+            code: FhirCode('1'),
+            display: FhirString('Patient'),
+          ),
+          lifecycle: Coding(
+            system: FhirUri(SignInAudit.lifecycleSystem),
+            code: FhirCode('6'),
+            display: FhirString('Access / Use'),
+          ),
+          name: patient.name == null ? null : FhirString(patient.name),
+          detail: [
+            AuditEventDetail(
+              type: FhirString(pageDetailType),
+              valueX: FhirString(page),
+            ),
+            AuditEventDetail(
+              type: FhirString('authentication-method'),
+              valueX: FhirString(method.code),
+            ),
+          ],
+        ),
+    ],
+  );
+
+  /// The `chart-page` value of the Sync page's entries ([listShown]).
+  static const syncPage = 'sync';
+
   /// [person] searched [resourceType] with [parameters].
   static AuditEvent searched({
     required DateTime at,
@@ -342,4 +402,7 @@ abstract interface class ChartLog {
 
   /// A search of [resourceType] with [parameters] ran.
   void searched(String resourceType, Map<String, List<String>> parameters);
+
+  /// The Sync page was shown, naming [patients] ([ChartAudit.listShown]).
+  void syncShown(List<ChartPatient> patients);
 }
