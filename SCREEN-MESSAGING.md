@@ -150,3 +150,62 @@ of apps favours B. Either way this changes F01's first step, which says
 
 Known gap in messages-v1: on a wide screen, searching hides the open
 conversation's row while the right pane still shows it.
+
+## 7. New chat: picking people (prototype: the-tinkering messages-v2)
+
+What it has to do: start a chat with one person or several from the staff
+list (SPEC.md). Asking a specialty is not here: it is a consult order from
+the patient's chart, sent to that specialty's on-duty team (SPEC.md). A
+chat started here is about no patient; one can be attached later
+(PATIENT-LINK.md). Evidence: UI-EVIDENCE §17.
+
+| Width | Where New chat opens |
+|---|---|
+| under 600 dp | Fills the screen, back arrow, no bottom bar (as an open conversation) |
+| 600–839 dp | Replaces the list, back arrow; the rail stays |
+| 840 dp and wider | The right pane, in the conversation's place, with a close X; the list stays on the left |
+
+Top to bottom:
+
+- **To**, a field that takes a name; the cursor is in it when the screen
+  opens. Chosen people sit in it as chips (Material 3 input chips), each
+  with an X. Backspace in the empty field selects the last chip; Backspace
+  again removes it (Material 3).
+- Before anything is typed: **Recent** (people you have a one-to-one chat
+  with, newest first), then **Everyone**, A to Z. Typing narrows to names or
+  occupations that match, accents and case ignored, without the headings.
+  Nobody matches: "No one on the staff list matches "…"."
+- A row: initials, name, occupation (ISCO-08 title, as on the people
+  screen), 72 dp. Tapping chooses (the initials turn to a tick, a screen
+  reader hears "chosen") or un-chooses; the typed text clears. Yourself
+  and people who cannot message (registration only) are not listed.
+- Under the list: "To ask a specialty, request a consult from the
+  patient's chart." Our wording, so nobody hunts for a specialty here.
+- **Message** box at the bottom, growing to six lines, and Send. Nobody
+  chosen: "Choose who to send it to." Nothing written: "Write a message
+  first." Sending opens the chat.
+- Two or more people make a group; no group name is asked.
+- Our rule, unsourced: one person you already have a chat with that is
+  about no patient: the message goes into that chat, not a new one.
+
+Kept across a trip to Patients and back (Material 3), as the open
+conversation is.
+
+Measured (Flutter's Roboto files): 4 people whole above the message box at
+360x640, 8 at 412x915, 12 at 820x1180, 1 at 640x360 (phone turned). At 200%
+text rows grow to 176-312 px: 2 people whole at 412x915, none at 360x640;
+nothing is cut off. Flow check 343/343 at seven sizes (tool/flow-messages-v2.mjs);
+each of 17 broken copies fails it (tool/break-messages-v2.py).
+
+Hazards:
+- The wrong person: two staff with similar names. Rows show the
+  occupation; the chip shows the full name. Not marked as "Similar name"
+  the way patients are: no source asks for it, and a wrong recipient is
+  seen in the chat's title before anything clinical follows. Open to
+  Grey.
+- A message sent to nobody or empty: Send says what is missing instead of
+  being greyed out (Material 3: "Don't disable the confirmation button", UI-EVIDENCE §14).
+
+Not drawn: what a chat started from a chart looks like (it would start
+tied to that patient, and could suggest the care team first, as Epic
+does); an outside specialist on the staff list.
