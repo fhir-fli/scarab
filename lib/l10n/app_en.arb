@@ -1874,5 +1874,88 @@
         "type": "int"
       }
     }
+  },
+  "msgMessages": "Messages",
+  "@msgMessages": {
+    "description": "The Messages tab, beside Patients and Lists (the-tinkering messages-v1)."
+  },
+  "msgTabUnread": "{count, plural, =1{Messages, 1 unread} other{Messages, {count} unread}}",
+  "@msgTabUnread": {
+    "description": "What a screen reader says for the Messages tab when messages are unread.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgUnread": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "@msgUnread": {
+    "description": "Unread messages in one conversation, as a screen reader says it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "msgSearchHint": "Search people, patients, messages",
+  "@msgSearchHint": {
+    "description": "Hint in the search box above the conversations."
+  },
+  "msgSearchLabel": "Search conversations",
+  "@msgSearchLabel": {
+    "description": "What a screen reader calls the conversation search box."
+  },
+  "msgNoneYet": "No conversations yet",
+  "@msgNoneYet": {
+    "description": "The Messages list when there are no conversations."
+  },
+  "msgNoneFound": "No conversations match “{query}”",
+  "@msgNoneFound": {
+    "description": "The Messages list when the search matches nothing.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "msgPick": "Pick a conversation",
+  "@msgPick": {
+    "description": "The right pane on a wide screen before a conversation is opened."
+  },
+  "msgConsultRequest": "Consult request",
+  "@msgConsultRequest": {
+    "description": "Marks a consult request not yet accepted."
+  },
+  "msgPinned": "Pinned",
+  "@msgPinned": {
+    "description": "A pinned conversation, as a screen reader says it."
+  },
+  "msgYesterday": "Yesterday",
+  "@msgYesterday": {
+    "description": "When the last message came, if yesterday."
+  },
+  "msgAbout": "about {patient}, number {number}",
+  "@msgAbout": {
+    "description": "The patient a conversation is about, as a screen reader says it.",
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "msgAboutBorn": "about {patient}, born {born}",
+  "@msgAboutBorn": {
+    "description": "The patient a conversation is about, with their date of birth when they have no record number, as a screen reader says it.",
+    "placeholders": {
+      "patient": {
+        "type": "String"
+      },
+      "born": {
+        "type": "String"
+      }
+    }
   }
 }

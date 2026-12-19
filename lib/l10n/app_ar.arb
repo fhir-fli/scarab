@@ -518,5 +518,18 @@
   "joinCertificate": "أجاب الخادم الرئيسي بشهادة مختلفة. لا تنضم؛ أبلغ مسؤوله.",
   "joinUnreachable": "تعذّر الوصول إلى {address}. تحقق من أن الهاتفين على الشبكة نفسها.",
   "joinTaken": "هذا الهاتف مسجّل هناك بالفعل. أزله من تبويب Apps على الخادم الرئيسي، ثم امسح رمزًا جديدًا.",
-  "joinRefused": "رفض الخادم الرئيسي هذا الهاتف ({status}). أبلغ مسؤوله."
+  "joinRefused": "رفض الخادم الرئيسي هذا الهاتف ({status}). أبلغ مسؤوله.",
+  "msgMessages": "الرسائل",
+  "msgTabUnread": "{count, plural, =1{الرسائل، 1 غير مقروءة} other{الرسائل، {count} غير مقروءة}}",
+  "msgUnread": "{count, plural, =1{1 غير مقروءة} other{{count} غير مقروءة}}",
+  "msgSearchHint": "ابحث عن أشخاص أو مرضى أو رسائل",
+  "msgSearchLabel": "ابحث في المحادثات",
+  "msgNoneYet": "لا توجد محادثات بعد",
+  "msgNoneFound": "لا توجد محادثات تطابق «{query}»",
+  "msgPick": "اختر محادثة",
+  "msgConsultRequest": "طلب استشارة",
+  "msgPinned": "مثبّتة",
+  "msgYesterday": "أمس",
+  "msgAbout": "بشأن {patient}، الرقم {number}",
+  "msgAboutBorn": "بشأن {patient}، مولود في {born}"
 }

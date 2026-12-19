@@ -518,5 +518,18 @@
   "joinCertificate": "Il server principale ha risposto con un certificato diverso. Non si colleghi; avvisi il suo amministratore.",
   "joinUnreachable": "Impossibile raggiungere {address}. Controlli che i due telefoni siano sulla stessa rete.",
   "joinTaken": "Questo telefono è già registrato lì. Lo rimuova nella scheda Apps del server principale, poi scansioni un nuovo codice.",
-  "joinRefused": "Il server principale ha rifiutato questo telefono ({status}). Avvisi il suo amministratore."
+  "joinRefused": "Il server principale ha rifiutato questo telefono ({status}). Avvisi il suo amministratore.",
+  "msgMessages": "Messaggi",
+  "msgTabUnread": "{count, plural, =1{Messaggi, 1 non letto} other{Messaggi, {count} non letti}}",
+  "msgUnread": "{count, plural, =1{1 non letto} other{{count} non letti}}",
+  "msgSearchHint": "Cerca persone, pazienti, messaggi",
+  "msgSearchLabel": "Cerca nelle conversazioni",
+  "msgNoneYet": "Ancora nessuna conversazione",
+  "msgNoneFound": "Nessuna conversazione corrisponde a «{query}»",
+  "msgPick": "Scegli una conversazione",
+  "msgConsultRequest": "Richiesta di consulenza",
+  "msgPinned": "Fissata",
+  "msgYesterday": "Ieri",
+  "msgAbout": "su {patient}, numero {number}",
+  "msgAboutBorn": "su {patient}, nato il {born}"
 }
