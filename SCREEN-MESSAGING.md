@@ -381,3 +381,62 @@ Not drawn:
 - copying a message;
 - notifications;
 - a message arriving while the chat is open.
+
+## 9. A chat's details (prototype: the-tinkering messages-v4)
+
+What it has to do: show who is in a chat and let any member add people
+(GROUPS.md: nobody adds themselves); offer up to 100 recent messages to
+someone added (GROUPS.md, Grey 2026-12-17); let anyone leave; show the
+patient, attach one or change it, everyone told (PATIENT-LINK.md); say
+how long messages are kept (SPEC.md). Evidence: UI-EVIDENCE §19 (9 apps).
+
+Opens from the chat's name at the top (6 of 9 apps), in the conversation's
+place, with a back arrow, at every width (as a message's details do). Back
+returns to the chat with focus on its name.
+
+Top to bottom:
+
+- **Head**: the chat's picture and name, and under it a person's
+  occupation and specialty or a group's number of people. A group's name
+  can be changed (7 of 9 apps); everyone is told in the chat (Signal).
+  Left blank, the chat takes its members' names.
+- **Patient**: name, number, Similar name, Open chart. Change patient, with
+  a confirming tap naming both patients; everyone is told. A chat about no
+  patient: Attach a patient (Epic), from patient search. A consult's
+  patient is the order's: it is changed from the chart, not here (ours).
+- **People**: Add people first, then each person as a New chat row (photo,
+  name, occupation and specialty, Similar name), You last. Tapping someone
+  shows them, with Message (your own chat with them, or New chat to them)
+  and, in a chat of three or more, Remove.
+- **Notifications**: Mute for 1 hour, 8 hours, 1 day, 7 days or Always
+  (Signal's choices). A muted chat still counts as unread and carries a
+  mark on its row (Signal, Apple).
+- **Keeping messages**: 10 days, and recent messages for people added,
+  both set by the organisation for every chat; read-only.
+- **Leave chat**, in a chat of three or more (Apple needs three others),
+  with a confirming tap; everyone is told (Teams). The chat then stays,
+  read-only. Leaving a consult does not sign it off (ours).
+
+Add people: New chat's picker under "Add"; people already in the chat are
+marked "In this chat" and cannot be picked. Send recent messages is off
+until turned on (WhatsApp), then the last 25, 50 or 100: only messages
+not yet deleted, each keeping its own deletion day; everyone is told.
+Adding to a two-person chat about no patient makes a new group and leaves
+that chat as it was (Teams, Apple, Slack); a chat about a patient, or a
+consult, takes the new people in place so the patient's thread stays one
+(ours).
+
+Not here: shared files (photos live in the chart), a per-chat timer (the
+organisation sets it), safety numbers (the roster vouches for each key,
+tremulator D2), block (a staff list, not strangers).
+
+Decision owed by Grey: **who may remove someone from a group.** The apps
+split: WhatsApp and Signal only admins, Teams only if the organisation
+allows, Google and Apple any member. Tremulator groups have no admins, so
+the prototype lets any member remove, with a confirming tap, everyone
+told; the removed person keeps what they already have until it is
+deleted (Teams, WhatsApp).
+
+Checks: the-tinkering flow-messages-v4 897/897 at 8 sizes; the
+conversation's 822/822 and New chat's 682/682 on v4; 38 broken copies
+caught. Not checked: a real screen reader.
