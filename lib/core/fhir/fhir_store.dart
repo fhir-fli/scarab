@@ -366,8 +366,9 @@ class DeviceStore {
   /// The call-off and stall limit of the run starting now.
   ({Future<void> callOff, Duration stall})? _runLimits;
 
-  /// Records a sync's end with [mainServer]: through, or [error] when it
-  /// did not get through (see [syncState]).
+  /// Records a sync's end with [mainServer]: with no [error], or why it
+  /// failed. syncState reads the try's time and error from here; when it
+  /// last completed comes from fhirant itself (`lastCompleted`).
   Future<void> recordSync(String mainServer, {String? error}) =>
       _db.recordRecordsUpload(mainServer, error: error);
 

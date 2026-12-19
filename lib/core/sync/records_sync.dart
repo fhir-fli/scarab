@@ -7,8 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 
 /// Where this phone's records stand with the main server it joined, as
-/// the store keeps it (the store's `syncState`): when they last went
-/// through, when a sync was last tried, and why that try failed.
+/// the store keeps it (the store's `syncState`): when a sync with it last
+/// completed (fhirant's `lastCompleted`), when a sync was last tried, and
+/// why that try failed.
 typedef MainServerSyncState = ({
   String mainServer,
   DateTime? lastReached,
@@ -72,7 +73,10 @@ class SyncStatus {
   /// Whether a sync is running now.
   final bool running;
 
-  /// When the records last went through to the main server.
+  /// When a sync with the main server last completed (fhirant
+  /// `MainServerSync.lastCompleted`): when the phone last heard from it.
+  /// Changes it refused or still holds do not stop a sync completing, so
+  /// this is not "all sent": [synced] says that.
   final DateTime? lastReached;
 
   /// When a sync was last tried.
@@ -411,16 +415,18 @@ class RecordsSync {
     return [
       if (n > 0)
         '$n of your ${n == 1 ? 'change' : 'changes'} did not go through',
-      if (r.failures.isNotEmpty) _refused(r.failures),
+      if (r.failures.isNotEmpty) _failed(r.failures),
       if (held.isNotEmpty) 'Held back: ${held.join('; ')}',
       if (later.isNotEmpty) 'Sent again at the next sync: ${later.join('; ')}',
       ...person,
     ].join('. ');
   }
 
-  static String _refused(List<String> failures) {
+  /// fhirant at 9715161 keeps refusals out of the run's failures
+  /// (refusedChanges lists them): what is left is a fault on either side.
+  static String _failed(List<String> failures) {
     final n = failures.length;
-    return 'Refused: $n ${n == 1 ? 'change' : 'changes'} '
+    return 'Failed: $n ${n == 1 ? 'change' : 'changes'} '
         '(${failures.join('; ')})';
   }
 
