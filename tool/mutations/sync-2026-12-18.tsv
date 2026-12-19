@@ -1,0 +1,17 @@
+baseline passes	(no mutation)
+caught	the lock does not call the sync off
+caught	the store closes without waiting for the sync
+caught	no sync after a save
+caught	no sync at sign-in
+caught	no sync after a join
+caught	a save during a sync is not sent after it
+caught	a sync starts after the stop
+caught	a stalled request is not called off
+caught	the call-off does not reach the requests
+caught	a stalled request not told as one
+caught	a run that failed on a fault is not recorded
+caught	last reached not read back
+caught	the changes still to send not shown
+caught	the stop check never stops
+caught	a change the main server did not take leaves the sync "Synced"
+caught	a new main-server sync for every run (no sign-in kept)

@@ -123,8 +123,8 @@ class MainServerRig {
   }
 
   /// Its administrator approves [personId] on every phone that asked to
-  /// sync as them, as a clinician.
-  Future<void> approve(String personId) async {
+  /// sync as them, as a clinician unless another [role] is given.
+  Future<void> approve(String personId, {String role = 'clinician'}) async {
     final client = AuditForwarder.pinnedClient(certificate);
     try {
       final r = await client.get(
@@ -148,7 +148,7 @@ class MainServerRig {
           body: jsonEncode({
             'person_id': personId,
             'client_id': p['client_id'],
-            'role': 'clinician',
+            'role': role,
           }),
         );
         if (a.statusCode != 200) {

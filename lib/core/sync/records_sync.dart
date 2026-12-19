@@ -14,10 +14,21 @@ typedef MainServerSyncState = ({
   String? lastError,
 });
 
-/// What the Sync screen reads (Scarab SYNC-PLAN.md S5, on branch
-/// sync-plan; the Settings line
-/// "Last reached <time> · N changes waiting to be sent", Miami screens'
-/// join-v2 draft).
+/// A change saved on this phone that has not gone up to the main server
+/// yet (fhirant `WaitingChange`): the record (`Type/id`), its version here,
+/// when it was saved, and who saved it (a person's id; null when not
+/// recorded).
+typedef WaitingChange = ({
+  String key,
+  String versionId,
+  DateTime savedAt,
+  String? savedBy,
+});
+
+/// What the sync status words and the Sync page read (sync-v1, agreed by
+/// Grey 2026-12-18 with Miami screens: "Synced 08:26", "Not synced, last
+/// synced 07:15", "Sending"; the Sync page lists the refused changes, then
+/// each waiting change with when it was saved and by whom).
 @immutable
 class SyncStatus {
   const SyncStatus({
@@ -26,7 +37,7 @@ class SyncStatus {
     this.lastReached,
     this.lastTried,
     this.problem,
-    this.waiting = const [],
+    this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
   });
@@ -49,10 +60,11 @@ class SyncStatus {
   /// reached, a request ran out of time.
   final String? problem;
 
-  /// From the last sync this session: records held back here because who
-  /// saved them cannot send them up yet (`Type/id: why`): not yet approved
-  /// at the main server, not recorded, or not allowed to write them there.
-  final List<String> waiting;
+  /// Every change saved on this phone not yet at the main server, whoever
+  /// saved it, read from the store after each sync, the first at sign-in:
+  /// a person's own are sent while they are signed in, and the others'
+  /// wait here for them.
+  final List<WaitingChange> toSend;
 
   /// Records the main server or this phone refused to write, with the
   /// answer; tried again at the next sync.
@@ -66,27 +78,39 @@ class SyncStatus {
 
 /// The records sync of one signed-in session (Scarab SYNC-PLAN.md S3): a
 /// sync with the main server when the session opens and after each save,
-/// as the people on the phone; no timer. A save while a sync runs is sent
+/// as the person signed in (Grey 2026-12-18: a person is synced only while
+/// signed in); no timer. A save while a sync runs is sent
 /// by one more sync right after, since the running one may have read past
 /// it. Ended with the session by [stop]: the session's requests are called
 /// off, and the store is closed only once the sync has ended.
 class RecordsSync {
   RecordsSync({
     required this._state,
-    required this._people,
+    required this._person,
     required this._start,
     required this._record,
+    required this._toSend,
   });
 
   /// Where the records stand, as the store keeps it.
   final Future<MainServerSyncState?> Function() _state;
 
-  /// The people on the phone, the one signed in first.
-  final Future<List<PhonePerson>> Function() _people;
+  /// The person signed in.
+  final PhonePerson _person;
 
-  /// Starts one sync as the people, its requests called off when the
-  /// future given completes.
-  final Future<SyncJob?> Function(List<PhonePerson>, Future<void>) _start;
+  /// Starts one sync as the person, its requests called off when the
+  /// future given completes, and stopped before its next write once the
+  /// function given answers true.
+  final Future<SyncJob?> Function(
+    PhonePerson person,
+    Future<void> callOff,
+    bool Function() shouldStop,
+  )
+  _start;
+
+  /// The changes not yet at the main server, or null when the phone has
+  /// joined none.
+  final Future<List<WaitingChange>?> Function() _toSend;
 
   /// Records a sync's end in the store, with why it failed.
   final Future<void> Function(String mainServer, {String? error}) _record;
@@ -150,10 +174,14 @@ class RecordsSync {
       return;
     }
     _status.value = _from(before, running: true, last: _status.value);
+    // The person's own changes this run is to send: any still waiting
+    // after it ended were not taken by the main server.
+    final (waitingBefore, _) = await _readToSend();
+    final mine = _mine(waitingBefore);
     String? problem;
     SyncJob? job;
     try {
-      job = await _start(await _people(), _callOff.future);
+      job = await _start(_person, _callOff.future, () => _stopped);
       if (job == null) {
         problem = 'Another sync of this phone is still running.';
         // Tried again with the next save or sign-in.
@@ -177,6 +205,12 @@ class RecordsSync {
         );
       }
     }
+    final (toSend, unread) = await _readToSend();
+    if (problem == null && unread != null) {
+      problem = 'The changes waiting on this phone could not be read: $unread';
+    } else if (problem == null && job != null) {
+      problem = _notThrough(job, mine.intersection(_mine(toSend)));
+    }
     if (_stopped && problem != null) {
       problem = 'Stopped when the phone locked: $problem';
     }
@@ -188,10 +222,74 @@ class RecordsSync {
       lastReached: after.lastReached,
       lastTried: after.lastTried,
       problem: problem,
-      waiting: List.unmodifiable(report?.waiting ?? const <String>[]),
+      toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
       refused: List.unmodifiable(report?.failures ?? const <String>[]),
       settled: List.unmodifiable(report?.conflicts ?? const <String>[]),
     );
+  }
+
+  /// The changes not yet sent, or null when the phone has joined no main
+  /// server; and why they could not be read, when they could not (a record
+  /// here that cannot be read: fhirant's sync records that as a failure,
+  /// its list of waiting changes throws). A run whose list cannot be read
+  /// still ends and is recorded (review 2026-12-18: it was left showing
+  /// "Sending", with nothing recorded).
+  Future<(List<WaitingChange>?, Object?)> _readToSend() async {
+    try {
+      return (await _toSend(), null);
+    } on Object catch (e) {
+      return (null, e);
+    }
+  }
+
+  /// The signed-in person's changes in [waiting], by record and version.
+  Set<String> _mine(List<WaitingChange>? waiting) => {
+    for (final w in waiting ?? const <WaitingChange>[])
+      if (w.savedBy == _person.id) '${w.key}/_history/${w.versionId}',
+  };
+
+  /// Why a run that ended without an error did not get all of the
+  /// signed-in person's changes through, or null when it did: [left] are
+  /// theirs that were waiting when it began and still are (the main
+  /// server refused them; holds them back, their role not allowed to
+  /// write them there, fhirant's 403; or had the record changed while it
+  /// was sent, fhirant's 412, sent again at the next sync). Such a run is
+  /// recorded as failed, so the status never reads "Synced" while a change
+  /// of theirs is refused or held (sync-v1, Grey 2026-12-18). Changes
+  /// others on the phone saved wait for them as decided, and fail no run.
+  /// The reasons come from this run's report.
+  String? _notThrough(SyncJob job, Set<String> left) {
+    final r = job.report;
+    final person = [
+      for (final p in r.people.values)
+        if (!p.signedIn) '${p.name}: ${p.why ?? 'not signed in'}',
+    ];
+    if (left.isEmpty && r.failures.isEmpty && person.isEmpty) return null;
+    bool theirs(String line) =>
+        left.any((k) => line.startsWith(k.split('/_history/').first));
+    final held = [
+      for (final w in r.waiting)
+        if (theirs(w)) w,
+    ];
+    final later = [
+      for (final w in r.retryLater)
+        if (theirs(w)) w,
+    ];
+    final n = left.length;
+    return [
+      if (n > 0)
+        '$n of your ${n == 1 ? 'change' : 'changes'} did not go through',
+      if (r.failures.isNotEmpty) _refused(r.failures),
+      if (held.isNotEmpty) 'Held back: ${held.join('; ')}',
+      if (later.isNotEmpty) 'Sent again at the next sync: ${later.join('; ')}',
+      ...person,
+    ].join('. ');
+  }
+
+  static String _refused(List<String> failures) {
+    final n = failures.length;
+    return 'Refused: $n ${n == 1 ? 'change' : 'changes'} '
+        '(${failures.join('; ')})';
   }
 
   static SyncStatus _from(
@@ -204,7 +302,7 @@ class RecordsSync {
     lastReached: s.lastReached,
     lastTried: s.lastTried,
     problem: s.lastError,
-    waiting: last.waiting,
+    toSend: last.toSend,
     refused: last.refused,
     settled: last.settled,
   );

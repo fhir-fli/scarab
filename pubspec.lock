@@ -222,10 +222,10 @@ packages:
     dependency: transitive
     description:
       name: cql
-      sha256: b24771719a3d9140fd0a82393318afd4ca92424cb6184829fbcbfae901db9129
+      sha256: "2057dc28fed8d2c35b15544eb9e923c68eb832587cd38779f49fac62cfba85dc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.9.1"
   crypto:
     dependency: transitive
     description:
@@ -326,10 +326,10 @@ packages:
     dependency: transitive
     description:
       name: fhir_path
-      sha256: e6e1813964385de5428c17a44da833afa29cc4e1819b156b6356c71de44e53f8
+      sha256: "0a89e0fe483a5f28fe9d163fbb17426eb9ad4294c2ab1adf6ba5410fa7f187ce"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.18"
+    version: "0.15.25"
   fhir_r4:
     dependency: "direct main"
     description:
@@ -350,10 +350,10 @@ packages:
     dependency: transitive
     description:
       name: fhir_r4_cql
-      sha256: "7ad683776458a00815627e82e4068955b9e94e90f6f3b34bfb577068371d6395"
+      sha256: fb2df9af7b445e5fe9626f4e294664d9e318523d2f47763513fbe32401b84710
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.0"
+    version: "0.17.1"
   fhir_r4_db:
     dependency: transitive
     description:
@@ -398,8 +398,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/fhirant_crypto"
-      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
-      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      ref: "307c20b532eb361505b648c764c7f876c32e507b"
+      resolved-ref: "307c20b532eb361505b648c764c7f876c32e507b"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -407,8 +407,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
-      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      ref: "307c20b532eb361505b648c764c7f876c32e507b"
+      resolved-ref: "307c20b532eb361505b648c764c7f876c32e507b"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -416,8 +416,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/fhirant_logging"
-      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
-      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      ref: "307c20b532eb361505b648c764c7f876c32e507b"
+      resolved-ref: "307c20b532eb361505b648c764c7f876c32e507b"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -425,8 +425,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_server"
-      ref: d03c4a75e0cbe2ca230a95192631adb34765940d
-      resolved-ref: d03c4a75e0cbe2ca230a95192631adb34765940d
+      ref: "307c20b532eb361505b648c764c7f876c32e507b"
+      resolved-ref: "307c20b532eb361505b648c764c7f876c32e507b"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -1130,10 +1130,10 @@ packages:
     dependency: transitive
     description:
       name: ucum
-      sha256: "9e4730ee9b6a847aea20fbbbb4e11eeee0ac14205e1ed70cd3f6ba7a0c87121f"
+      sha256: "08d0629568effbe351cd0e35a8a373e7c4e3be1381014c0ddc8e9ed882c3bf4d"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.1"
+    version: "0.10.1"
   unorm_dart:
     dependency: "direct main"
     description:

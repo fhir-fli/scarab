@@ -67,9 +67,18 @@ MUTATIONS = [
     ('last reached not read back', SYNC,
      """      lastReached: after.lastReached,""",
      """      lastReached: before.lastReached,"""),
-    ('held-back records not shown', SYNC,
-     """      waiting: List.unmodifiable(report?.waiting ?? const <String>[]),""",
-     """      waiting: const [],"""),
+    ('the changes still to send not shown', SYNC,
+     """      toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),""",
+     """      toSend: const [],"""),
+    ('the stop check never stops', SYNC,
+     """_start(_person, _callOff.future, () => _stopped)""",
+     """_start(_person, _callOff.future, () => false)"""),
+    ('a change the main server did not take leaves the sync "Synced"', SYNC,
+     """      problem = _notThrough(job, mine.intersection(_mine(toSend)));""",
+     """      problem = null;"""),
+    ('a new main-server sync for every run (no sign-in kept)', STORE,
+     """  late final MainServerSync _sync = MainServerSync(""",
+     """  MainServerSync get _sync => MainServerSync("""),
 ]
 
 

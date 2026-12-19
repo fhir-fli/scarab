@@ -15,6 +15,7 @@ import 'package:fhirant_server/fhirant_server.dart'
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/sync/records_sync.dart' show WaitingChange;
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
 
@@ -234,15 +235,23 @@ class DeviceStore {
   }
 
   /// Starts a sync of this store's records with the main server this phone
-  /// joined, as [people] (fhirant `MainServerSync.startAsPeople`): each
-  /// version goes up as the person who saved it ([savedBy]), and records
-  /// come down as the first of [people] the main server lets read them all,
-  /// so the person using the phone goes first. Returns the job, or null when
-  /// a sync already runs on this store. Throws [StateError] when the phone
-  /// has joined no main server, and otherwise what `startAsPeople` throws:
-  /// `PersonSignInFailure` when none of [people] can sign in, an
+  /// joined, as [person], the one signed in now (fhirant
+  /// `MainServerSync.startAsPeople`; Grey 2026-12-18: the phone syncs a
+  /// person only while they are signed in, and what others saved waits here
+  /// for them). [person]'s saves go up as them ([savedBy]) and records come
+  /// down as them. Returns the job, or null when a sync already runs on
+  /// this store. Throws [StateError] when the phone has joined no main
+  /// server, and otherwise what `startAsPeople` throws:
+  /// `PersonSignInFailure` when [person] cannot sign in there, an
   /// `http.ClientException` or I/O error when the main server cannot be
   /// reached.
+  ///
+  /// [shouldStop] is asked before each write, and the run ends when it
+  /// answers true (job error: fhirant's `SyncStopped`); what went through
+  /// stays done. [person]'s sign-in at the main server is kept in memory
+  /// and used again by the next sync until near its end, so a phone saving
+  /// often stays under the main server's 10 sign-ins a minute
+  /// (`FhirAntServer.authMaxRequests`); [close] drops it.
   ///
   /// Every request to the main server is called off when [callOff]
   /// completes (the phone locked: the session the sync runs for has ended,
@@ -255,29 +264,69 @@ class DeviceStore {
   /// 429 from the main server, after which fhirant waits 5 s before trying
   /// again whatever the call-off (sync_endpoint.dart, read, not run).
   Future<SyncJob?> syncWithMainServer({
-    required List<PhonePerson> people,
+    required PhonePerson person,
     required Future<void> callOff,
     required Duration stall,
+    required bool Function() shouldStop,
   }) async {
     final joined = await _db.auditForwarding();
     if (joined == null) {
       throw StateError('This phone has joined no main server');
     }
-    return MainServerSync(
-      _db,
-      router: _server.createRouter().call,
-      localBase: Uri.parse('http://127.0.0.1'),
-      client: (certificate) => _CalledOff(
-        AuditForwarder.pinnedClient(certificate),
-        callOff,
-        stall,
-      ),
-    ).startAsPeople(
+    // The client is made with the limits of the run starting now. Only
+    // the session's one RecordsSync calls this, one run at a time, and a
+    // store is opened for one session; fhirant's SyncJobs does not guard
+    // this (startAsPeople makes the client before it takes the lease), so
+    // a second caller would need its own guard (review 2026-12-18).
+    _runLimits = (callOff: callOff, stall: stall);
+    return _sync.startAsPeople(
       mainServer: joined.receiver,
       certificate: joined.receiverCertificate,
-      people: people,
+      people: [person],
+      shouldStop: shouldStop,
     );
   }
+
+  /// The changes saved on this phone that have not gone up to the main
+  /// server yet, each with who saved it and when, read from this store
+  /// alone (fhirant `MainServerSync.waitingToSend`: the main server is not
+  /// asked, so it answers offline). Null when the phone has joined none.
+  Future<List<WaitingChange>?> waitingToSend() async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    final waiting = await _sync.waitingToSend(mainServer: joined.receiver);
+    return [
+      for (final w in waiting)
+        (
+          key: w.key,
+          versionId: w.versionId,
+          savedAt: w.savedAt,
+          savedBy: w.savedBy,
+        ),
+    ];
+  }
+
+  /// This store's one sync with its main server, kept for as long as the
+  /// store is open: it keeps each person's sign-in there between runs,
+  /// which a new one for each run would not (fhirant #183).
+  bool get _syncMade => _runLimits != null;
+
+  late final MainServerSync _sync = MainServerSync(
+    _db,
+    router: _server.createRouter().call,
+    localBase: Uri.parse('http://127.0.0.1'),
+    client: (certificate) {
+      final limits = _runLimits!;
+      return _CalledOff(
+        AuditForwarder.pinnedClient(certificate),
+        limits.callOff,
+        limits.stall,
+      );
+    },
+  );
+
+  /// The call-off and stall limit of the run starting now.
+  ({Future<void> callOff, Duration stall})? _runLimits;
 
   /// Records a sync's end with [mainServer]: through, or [error] when it
   /// did not get through (see [syncState]).
@@ -300,6 +349,11 @@ class DeviceStore {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    // The sign-ins kept at the main server go with the session: a person
+    // is synced only while signed in (Grey 2026-12-18). The store and its
+    // sync are dropped at the lock anyway; this clears the tokens now
+    // rather than whenever the memory is reused.
+    if (_syncMade) _sync.forget();
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
     try {

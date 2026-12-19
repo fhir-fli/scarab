@@ -1562,29 +1562,23 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   }
 
   /// The records sync of the session [account] opens on [store]: with the
-  /// main server this phone joined, as every person on the phone, the one
-  /// signed in first (`DeviceStore.syncWithMainServer`). It runs now, after
-  /// each save and after a join; the lock ends it ([_lock]).
+  /// main server this phone joined, as [account] alone
+  /// (`DeviceStore.syncWithMainServer`; Grey 2026-12-18: a person is synced
+  /// only while signed in, and what others saved waits for them). It runs
+  /// now, after each save and after a join; the lock ends it ([_lock]).
   RecordsSync _recordsSync(DeviceStore store, DeviceAccount account) {
     final stall = ref.read(syncStallProvider);
     return RecordsSync(
       state: store.syncState,
-      people: () async {
-        final all = await _registry.read();
-        return [
-          for (final a in [
-            account,
-            ...all.where((a) => a.id != account.id),
-          ])
-            PhonePerson(id: a.personId, name: a.name),
-        ];
-      },
-      start: (people, callOff) => store.syncWithMainServer(
-        people: people,
+      person: PhonePerson(id: account.personId, name: account.name),
+      start: (person, callOff, shouldStop) => store.syncWithMainServer(
+        person: person,
         callOff: callOff,
         stall: stall,
+        shouldStop: shouldStop,
       ),
       record: store.recordSync,
+      toSend: store.waitingToSend,
     );
   }
 

@@ -1,10 +1,11 @@
 // The session's records sync against a real fhirant main server in this
 // process (Scarab SYNC-PLAN.md S3): it runs at sign-in, after each save
-// and after a join, as the people on the phone, each version going up as
-// the person who saved it once the main server's administrator approved
-// them (fhirant MainServerSync.startAsPeople). The lock calls off a sync
-// under way and closes the store only once it has ended (NIST SP
-// 800-63B-4 session management: an ended session "SHALL be terminated").
+// and after a join, as the person signed in alone (Grey 2026-12-18), each
+// of their versions going up as them once the main server's administrator
+// approved them (fhirant MainServerSync.startAsPeople). The lock calls
+// off a sync under way and closes the store only once it has ended (NIST
+// SP 800-63B-4 session management: an ended session "SHALL be
+// terminated").
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
@@ -98,8 +99,10 @@ void main() {
     );
   });
 
-  test('a save by someone not yet approved waits on the phone and says '
-      "why; the others' go up", () async {
+  test('only the person signed in is synced: what another saved waits on '
+      'the phone, shown with who saved it, until they sign in', () async {
+    // Grey 2026-12-18: the phone syncs each person only while that person
+    // is signed in on it.
     final rig = await SessionRig.create();
     final c = await _phone(rig);
     final achieng = _in(c).account;
@@ -115,24 +118,58 @@ void main() {
     await _ctl(c).changeOwnPin('630174');
     await _in(c).store.create(_patient('by-okello'));
     await _ctl(c).syncIdle();
+    // Not approved there yet: his save waits, and his sync says why.
+    expect(await _above(main, 'by-okello'), isNull);
+    expect((await main.asks())[okello.personId], 'waiting');
+    expect(_ctl(c).syncStatus!.value.problem, contains('Okello'));
     await _ctl(c).lock();
+
+    await main.approve(okello.personId);
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     await _in(c).store.create(_patient('by-achieng'));
     await _ctl(c).syncIdle();
-
     expect(await _above(main, 'by-achieng'), isNotNull);
+    // Approved, but not signed in: nothing goes up as him.
     expect(await _above(main, 'by-okello'), isNull);
-    expect(_ctl(c).syncStatus!.value.waiting, [
-      allOf(contains('Patient/by-okello'), contains('Okello')),
-    ]);
-    expect((await main.asks())[okello.personId], 'waiting');
+    final status = _ctl(c).syncStatus!.value;
+    // His waiting save fails no sync of hers.
+    expect(status.problem, isNull);
+    expect(
+      [
+        for (final w in status.toSend)
+          if (w.key == 'Patient/by-okello') w.savedBy,
+      ],
+      [okello.personId],
+    );
+    expect(status.toSend.where((w) => w.key == 'Patient/by-achieng'), isEmpty);
+    await _ctl(c).lock();
 
-    // Approved later: it goes up at the next sync.
-    await main.approve(okello.personId);
-    await _in(c).store.create(_patient('later'));
+    await _ctl(c).unlock(accountId: okello.id, pin: '630174');
     await _ctl(c).syncIdle();
     expect(await main.savers('Patient/by-okello'), {'1': okello.personId});
-    expect(_ctl(c).syncStatus!.value.waiting, isEmpty);
+    expect(_ctl(c).syncStatus!.value.toSend, isEmpty);
+    expect(_ctl(c).syncStatus!.value.problem, isNull);
+  });
+
+  test('a save the main server will not take from the person: the sync '
+      'says so, and never reads as synced', () async {
+    // fhirant holds back a version whose saver's role may not write it at
+    // the main server (its 403), and that run ends with no error.
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId, role: 'readonly');
+    await _in(c).store.create(_patient('p1'));
+    await _ctl(c).syncIdle();
+    expect(await _above(main, 'p1'), isNull);
+    final status = _ctl(c).syncStatus!.value;
+    expect(
+      status.problem,
+      allOf(contains('did not go through'), contains('Patient/p1')),
+    );
+    expect(status.lastReached, isNull);
+    expect([for (final w in status.toSend) w.key], contains('Patient/p1'));
   });
 
   test('a phone saving often signs nobody in again for each sync', () async {

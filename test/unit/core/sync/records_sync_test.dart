@@ -27,6 +27,10 @@ class _Fake {
   final List<String?> recorded = [];
   Completer<void> release = Completer<void>();
   Object? throwOnStart;
+  final List<PhonePerson> startedAs = [];
+  bool Function()? shouldStop;
+  List<WaitingChange> toSend = const [];
+  Object? throwOnToSend;
 
   RecordsSync sync() => RecordsSync(
     state: () async => joined == null
@@ -37,15 +41,22 @@ class _Fake {
             lastTried: null,
             lastError: null,
           ),
-    people: () async => const [_person],
-    start: (people, callOff) async {
+    person: _person,
+    start: (person, callOff, shouldStop) async {
       starts++;
+      startedAs.add(person);
+      this.shouldStop = shouldStop;
       // ignore: only_throw_errors
       if (throwOnStart case final e?) throw e;
       await Future.any([release.future, callOff]);
       return null as SyncJob?;
     },
     record: (mainServer, {error}) async => recorded.add(error),
+    toSend: () async {
+      // ignore: only_throw_errors
+      if (throwOnToSend case final e?) throw e;
+      return joined == null ? null : toSend;
+    },
   );
 }
 
@@ -56,6 +67,33 @@ void main() {
     await s.idle;
     expect(f.starts, 1);
     expect(f.recorded, hasLength(1));
+  });
+
+  test('it syncs as the person signed in, and no one else', () async {
+    final f = _Fake()..release.complete();
+    final s = f.sync()..request();
+    await s.idle;
+    expect(f.startedAs, [_person]);
+  });
+
+  test('after a run it shows every change still to send, with who saved '
+      'it and when', () async {
+    final saved = DateTime.utc(2026, 12, 18, 8, 26);
+    final f = _Fake()
+      ..release.complete()
+      ..toSend = [
+        (
+          key: 'Observation/1',
+          versionId: '2',
+          savedAt: saved,
+          savedBy: 'urn:uuid:other',
+        ),
+      ];
+    final s = f.sync()..request();
+    await s.idle;
+    expect(s.status.value.toSend.single.key, 'Observation/1');
+    expect(s.status.value.toSend.single.savedBy, 'urn:uuid:other');
+    expect(s.status.value.toSend.single.savedAt, saved);
   });
 
   test('asked again while it runs, it syncs once more after, however often '
@@ -88,9 +126,12 @@ void main() {
     await pumpEventQueue();
     expect(f.starts, 1);
     // Never released: only the call-off ends the start.
+    expect(f.shouldStop!(), isFalse);
     await s.stop().timeout(const Duration(seconds: 5));
     expect(f.recorded, hasLength(1));
     expect(f.recorded.single, startsWith('Stopped when the phone locked'));
+    // Asked before each write (fhirant's shouldStop): no write after stop.
+    expect(f.shouldStop!(), isTrue);
   });
 
   test('after stop, asking starts nothing, even one already due', () async {
@@ -125,6 +166,18 @@ void main() {
     expect(s.status.value.running, isFalse);
     expect(s.status.value.problem, contains('a fault'));
     expect(f.recorded, [contains('a fault')]);
+  });
+
+  test('changes waiting that cannot be read: the run still ends, and is '
+      'recorded with why', () async {
+    final f = _Fake()
+      ..release.complete()
+      ..throwOnToSend = StateError('a record here cannot be read');
+    final s = f.sync()..request();
+    await s.idle;
+    expect(s.status.value.running, isFalse);
+    expect(f.recorded, hasLength(1));
+    expect(s.status.value.problem, isNotNull);
   });
 
   test('it shows itself running while it runs', () async {
