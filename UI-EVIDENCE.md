@@ -752,6 +752,129 @@ Sources:
 | Closing with entries typed | M3: closing unsaved "a basic dialog should appear to confirm that they want to discard". Apple: "getting confirmation before closing a modal view" if content would be lost. | Ask before throwing entries away. |
 | List rows | Google Contacts: round picture 40 dp, name, 56 dp rows; search bar top; add button bottom right; tabs at bottom. DHIS2: card per person, first three chosen attributes, sync and status labels. CHT tasks/reports: bold name first, detail under it, date top right. | Name first in bold, 1–2 identifying facts under it, status on the right. |
 
+---
+
+## 15. Messaging beside the patient list: what widely used apps do
+
+Grey, 2026-12-17: learn from apps used millions of times; and
+2026-12-16 on messaging: "Id' honestly rather them mirror more popular chat
+apps that more people are familiar with". Read 2026-12-17 and 2026-12-18;
+checked against the saved pages by a fresh reviewer 2026-12-18. App help
+pages are **[WEAK]** (what a team shipped, not a measured result); platform
+guides are **[NORMATIVE]**.
+
+Sources. Help pages were rendered in headless Brave and read, including
+steps hidden in collapsed sections (page source); PDFs read with pdftotext
+and, where a slide's picture mattered, looked at.
+
+Apps whose main job is not messaging:
+- **Instagram** help.instagram.com/iphone-app/155540431448273: "Tap Messages
+  at the bottom". Meta newsroom, 2025-09, "In India, Instagram debuts a
+  Reels-first experience": "DMs will move to the center of the navigation
+  bar for easier access". Where DMs were before is known only from a search
+  engine's quote of the old help page ("in the top right of Feed"), not
+  read. RMIT expert comment, 2025-11: moving the DM button "to the
+  bottom-centre disrupts established muscle memory".
+- **Airbnb** airbnb.com/help/article/145 and "Getting the most out of the
+  Messages tab" (resources 678): "The Messages tab is your Airbnb inbox";
+  filters All, Unread, Starred; search by name or word. Where the tab sits
+  is not written. Not counted.
+- **Nextdoor** blog, 2024-07-22, "New Communities feature": "Select Chats
+  from the left side menu (web) or the bottom of the screen (mobile)."
+- **TikTok** support.tiktok.com direct-messages: "tap Inbox at the bottom".
+  The page did not render here; the line is a search engine's quote. Not
+  counted.
+- **LinkedIn** help a711117 (page source): "Tap the Messaging icon on the
+  upper right of the homepage." The count on the icon ("A number displayed
+  on the icon ... unread messages") is from its desktop steps (a550206).
+- **Pinterest** help.pinterest.com/en/article/send-messages (page source):
+  "Tap the dialog-ellipsis icon at the top-right of the screen"; "Tap the
+  edit icon at the top-right to create a new message". (A search engine's
+  summary said "at the bottom": wrong.)
+- **Strava** support.strava.com 19255163090573: "Tap the speech bubble icon
+  in the upper right corner of the Home or Groups tab"; new chat with "the
+  pencil icon in the upper right".
+- **Doximity** support.doximity.com 55386130630163: "Tap the News tab. Tap
+  the Envelope icon located in the upper-left corner"; new message with "the
+  blue Pencil icon in the upper-right corner".
+- **Epic Rover**, Houston Methodist Secure Chat FAQ (2020): "When you tap
+  the Epic button, the icon appears in the top banner." Where Haiku opens
+  Secure Chat is in no public guide found (searched: Houston Methodist,
+  Johns Hopkins, University of Iowa, UCHealth; the Methodist and Hopkins
+  PDFs and Iowa's handouts are behind bot checks or the hospital network).
+- **X** help.x.com/en/using-x/direct-messages: "Tap the envelope icon";
+  where it sits is not written. Not counted.
+- **OfferUp** help 24724427131668: "On the Home page, tap Inbox"; where on
+  the page is not written. Not counted.
+- **eBay** help 4194: "signing in to My eBay and selecting Messages": inside
+  another section. Not counted as either.
+- **Fiverr** help 12792535052561: "the envelope/message icon at the top-right
+  of the page" is the website; the app's place is not written. Not counted.
+
+Apps whose main job is messaging (for rows, badges and starting a chat, not
+for where messaging sits):
+- **Microsoft Teams** (free), support.microsoft.com "Getting to know
+  Microsoft Teams Free": "Along the bottom of your mobile screen ... tabs:
+  Chat, Communities, Meet, and Activity"; in Chat: Search, Filter (Unread,
+  Meeting, Muted), New chat.
+- **Slack** blog, "A simpler, more organized Slack on your phone" (2020): a
+  bottom tab bar, DMs a tab of their own because "your list of DMs was hard
+  to reach on mobile"; a compose button.
+- **Google Chat** Workspace Updates blog, 2023-11: bottom navigation bar,
+  Home (with an unread filter), Direct messages, Spaces, Mentions; pinned
+  conversations at the top.
+- **TigerConnect** (clinical) mobile app training (slides marked "Copyright
+  2018"; PDF made 2020), iOS quick reference (2018), Roles overview (2022);
+  PDFs Grey downloaded 2026-12-18. Slide 16's pictures: on iPhone, tabs Inbox,
+  Groups, Directory, Settings at the bottom, the badge on Inbox, and a
+  compose icon at the top right (slide 29: a "+" at the top right); on
+  Android, Inbox and Groups as tabs at the top under the app bar, and a
+  round "+" button at the bottom right. Text: "When you have a new message, a badge
+  will appear next to the Inbox icon." The 2022 guide's "Roles Tab at the
+  bottom menu bar" is about the Roles tab only. The inbox pictured names a
+  patient group "Patient: John Doe 11/3/1985" and shows a red unread count
+  on each row.
+- **Epic Secure Chat**: "Secure Chat Quick Start Guide", hosted by Catholic
+  Health, Buffalo (chsbuffalo.org; Epic's 2018–19 template, desktop):
+  conversation list on the left, "newest messages appearing at the top";
+  "conversations with unread messages will appear in bold, with the number
+  of unread messages in a bubble"; the speech-bubble icon is "filled in when
+  you have a new Secure Chat message"; a conversation can be associated with
+  a patient, and then "a report about that patient also appears".
+- **WhatsApp** faq.whatsapp.com/1426887324388733 (archive): by default
+  "archived chats will stay archived when you receive a new message"; "You
+  can access your archive at the top of the Chats tab"; a setting changes
+  it.
+- **Google Messages** and **Apple Messages**: help pages read 2026-12-16,
+  quoted in tremulator docs/FIRST-SCREEN.md: Google "Start Chat", pin up to
+  20, archive, mark a conversation unread; Apple "Compose", pin up to 9.
+  Where their buttons sit is not written there.
+
+Guides and code:
+- **Material 3** (m3.material.io, rendered and read 2026-12-18): navigation
+  bar, navigation rail, badges, lists, floating action button, list-detail
+  layout.
+- **Apple HIG** tab bars (rendered and read 2026-12-18).
+- **Flutter** ListTile (packages/flutter/lib/src/material/list_tile.dart,
+  Flutter 3.47): rows 56, 72 and 88 dp for one, two and three lines.
+- Tried and failed: measuring Google Messages' list on the Android 36
+  emulator; the emulator's system process crashed each time the app opened
+  (SnapshotPersistQueue).
+
+| Question | What they do | Majority |
+|---|---|---|
+| Where messaging sits when the app's main job is something else | **An icon at the top:** LinkedIn (upper right), Pinterest (top right), Strava (upper right), Doximity (upper left), Epic Rover (in the top banner): 5. **The bottom bar:** Instagram (moved to "the center of the navigation bar for easier access" in 2025, after messaging "has become the most popular way to share" on it), Nextdoor: 2. Not counted, place not written: Airbnb (a "Messages tab"), X, OfferUp, Fiverr's app; TikTok (bottom) only from a search quote. | **An icon at the top, 5 of 7.** The two clinical apps counted (Doximity, Epic Rover) are among the 5. My reading, not a source: where messaging sits beside a feed (LinkedIn, Pinterest, Strava, Doximity's News), it is an icon at the top; Instagram moved it to the bar when messaging became its main use. |
+| How many destinations | M3: a navigation bar has "three to five destinations"; "Don't use a navigation bar for fewer than three destinations. Instead, use tabs." Rail: 3–7, but "In medium windows with few destinations, consider using a navigation bar instead." Apple: as many tabs as needed; avoid overflow. Scarab's hub has two today. | A third destination brings Scarab's bar inside M3's range. (patients-v15's rail at 600–839 px with few destinations is against M3's "consider" line; not this change.) |
+| Moving a destination later | RMIT: moving Instagram's DM button "disrupts established muscle memory". M3: destinations "have fixed positions". | If added, add it after the existing ones. |
+| Unread signal on the way in | LinkedIn: a number on the icon (desktop text). TigerConnect: a badge on Inbox. Epic: the icon fills in. M3: badges on navigation items, a large badge for a count, up to four characters including "+"; "hide the badge once the destination has been selected". Apple: a red badge with a number on a tab. | A count badge on the way in. |
+| Starting a conversation | **Top right:** Instagram ("Tap Compose in the top right"), Pinterest, Strava, Doximity (pencil), TigerConnect on iPhone (slides): 5. **Bottom right:** TigerConnect on Android ("+"). Places not written: Teams "New chat", Slack's compose button, Google Messages "Start Chat", Apple "Compose". M3: the floating action button is for "the most important action on a screen", "typically the lower right corner" on phones, the top of the rail on large screens; one per screen. | **Top right, 5 of 6 apps.** Only TigerConnect's help shows both platforms, and it splits by platform: top right on iPhone, bottom right on Android, as M3 says. The others' help pages do not say which platform they show. |
+| Rows | Epic: newest first, unread bold with a count. TigerConnect: a count on each row; a patient's name and birth date in a group's name. LinkedIn: a blue dot for unread. Google: pin, mark unread; Apple: pin. M3 lists: a round avatar for a person at the leading edge, supporting text one to three lines, a trailing icon for status such as pinned, elements in the same place in every row. Flutter: three-line rows 88 dp. | Avatar; who, then what it is about, then the last message; time and unread count at the end; unread in bold. |
+| Search and filters | Search: Airbnb, Teams. Filters: Airbnb (Unread, Starred), Teams (Unread, Meeting, Muted), Google Chat (unread), LinkedIn (Focused/Other). | Search: yes, in the two that say. Filters: a minority; not in the first version. |
+| Wide screens | M3 list-detail: its first example is "Showing a series of conversations and a text message"; two panes when there is room, one on phones; selection shown only in two panes; a back button only in one. Epic desktop: list, conversation and details side by side. | List on the left, the open conversation on the right, from 840 dp. |
+| A new message in an archived chat | Google Messages: sending brings it back. WhatsApp: stays archived by default; a setting changes it. | No majority. Tremulator's rule (any new message brings it back, so nothing waits unseen) is our own; WhatsApp's default is the opposite. |
+
+---
+
 ## 16. Sync status: what widely used apps show
 
 (§15 is Messages, on scarab branch messaging-screen.) Read 2026-12-18, for
