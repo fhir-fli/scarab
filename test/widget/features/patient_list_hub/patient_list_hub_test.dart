@@ -576,4 +576,75 @@ void main() {
       expect(find.text('Follow up tomorrow'), findsOneWidget);
     });
   });
+
+  // Material 3 navigation bar: "Re-selecting the currently active
+  // destination should reset the scroll position to the top of the page."
+  group('re-selecting a tab', () {
+    const short = Size(390, 420);
+    ScrollPosition pos(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(CustomScrollView).first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+
+    testWidgets('Patients scrolls back to the top', (tester) async {
+      await _pump(tester, size: short);
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -300),
+      );
+      await _settle(tester);
+      expect(pos(tester).pixels, greaterThan(0));
+      await tester.tap(find.text(_en.ptPatients).last);
+      await _settle(tester);
+      expect(pos(tester).pixels, 0);
+    });
+
+    testWidgets('Lists scrolls its index back to the top', (tester) async {
+      await _pump(
+        tester,
+        size: short,
+        lists: [
+          for (var i = 0; i < 12; i++)
+            _list('l$i', 'List number $i', ['00-359-1609-0']),
+        ],
+      );
+      await tester.tap(find.text(_en.ptLists).last);
+      await _settle(tester);
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -300),
+      );
+      await _settle(tester);
+      expect(pos(tester).pixels, greaterThan(0));
+      await tester.tap(find.text(_en.ptLists).last);
+      await _settle(tester);
+      expect(pos(tester).pixels, 0);
+      expect(find.text('List number 0'), findsOneWidget);
+    });
+
+    testWidgets('inside one list, Lists goes back to the index', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        lists: [
+          _list('l1', 'Follow up tomorrow', ['00-359-1609-0']),
+        ],
+      );
+      await tester.tap(find.text(_en.ptLists).last);
+      await _settle(tester);
+      await tester.tap(find.text('Follow up tomorrow'));
+      await _settle(tester);
+      expect(find.text(_en.ptNewList), findsNothing);
+      await tester.tap(find.text(_en.ptLists).last);
+      await _settle(tester);
+      expect(find.text(_en.ptNewList), findsOneWidget);
+    });
+  });
 }

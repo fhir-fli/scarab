@@ -66,6 +66,11 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   final _msgSearch = TextEditingController();
   final _msgScroll = ScrollController();
 
+  /// Patients and the Lists index, so re-selecting the tab can take them
+  /// back to the top as Messages does.
+  final _patientsScroll = ScrollController();
+  final _listsScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +83,8 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     _addSearch.dispose();
     _msgSearch.dispose();
     _msgScroll.dispose();
+    _patientsScroll.dispose();
+    _listsScroll.dispose();
     super.dispose();
   }
 
@@ -125,15 +132,23 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       final to = tabs[i];
       // Material 3: "Re-selecting the currently active destination should
       // reset the scroll position to the top of the page."
-      if (to == _Tab.messages && _tab == _Tab.messages) {
-        if (_msgScroll.hasClients) {
-          _msgScroll.animateTo(
+      // Inside one list, re-selecting Lists goes back to the index first.
+      final top = switch (to) {
+        _ when to != _tab => null,
+        _Tab.messages => _msgScroll,
+        _Tab.patients => _patientsScroll,
+        _Tab.lists when _listId == null => _listsScroll,
+        _Tab.lists => null,
+      };
+      if (top != null) {
+        if (top.hasClients) {
+          top.animateTo(
             0,
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOut,
           );
         }
-        return;
+        if (to == _Tab.messages) return;
       }
       setState(() {
         _tab = to;
@@ -319,6 +334,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     final hits = ref.watch(patientHitsProvider);
     final all = ref.watch(allPatientsProvider).value ?? const [];
     return CustomScrollView(
+      controller: _patientsScroll,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -553,6 +569,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     final l = context.l10n;
     final lists = ref.watch(patientListsProvider);
     return CustomScrollView(
+      controller: _listsScroll,
       slivers: [
         SliverToBoxAdapter(
           child: _Bar(
