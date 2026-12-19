@@ -187,13 +187,17 @@ Top to bottom:
   and the members' names (WhatsApp's default).
 - Under the list: "To ask a specialty, request a consult from the
   patient's chart." Our wording, so nobody hunts for a specialty here.
-- **Message** box at the bottom, growing to six lines, and Send. Send is
+- **Message** box at the bottom, growing to six lines, and Send (writing
+  on this screen: Apple, Google, Teams, Epic; Instagram, WhatsApp,
+  TigerConnect and Signal open the chat first: 4 and 4). Send is
   never greyed out (Material 3, UI-EVIDENCE §14); it says what is missing,
   next to what is missing: "Choose who to send it to." under To, "Write a
   message first." over the box. Sending opens the chat.
 - Large text on a short screen: pinned to the bottom, the box would cover
-  To, so once it would take more than a third of the screen it sits under
-  To, above the list (our rule).
+  To, so once it would take more than a third of the screen, or be
+  narrower than its hint "Message", it sits under To, above the list, full
+  width with Send under it (our rule; the narrow case found by Miami
+  screens at 360x640, 200% text, where the hint broke as "Messag/e").
 - Our rule, unsourced: one person you already have a one-to-one chat with
   that is about no patient: the message goes into that chat. A group chat
   is never reused this way.
@@ -206,8 +210,8 @@ Measured (Flutter's Roboto files; tool/flow-messages-v2.mjs): before
 scrolling, 4 people whole at 360x640, 8 at 412x915, 12 at 820x1180, 8 at
 1440x900, 1 at 640x360 (phone turned). At 200% text rows are 144-312 px: 2
 people whole at 412x915, none at 360x640 or 640x360; on the turned phone the
-box sits under To. Nothing is cut off or covered. Flow check 578/578 at
-eight sizes (five, plus three at 200% text); each of 30 broken copies fails
+box sits under To. Nothing is cut off or covered. Flow check 594/594 at
+eight sizes (five, plus three at 200% text); each of 33 broken copies fails
 it (tool/break-messages-v2.py).
 
 Hazards:
@@ -217,7 +221,12 @@ Hazards:
   while writing. Rows show the occupation, so two people with the same
   name can be told apart in the list; the chip shows the name only.
   Staff with similar names are not marked "Similar name" the way patients
-  are: no source asks for it. Open to Grey.
+  are: no source asks for it (none of the 9 apps; Miami screens searched
+  PubMed six ways on 2026-12-18 and found no study of picking the wrong
+  staff member, while a known-positive search on wrong-patient orders
+  returned 35). The gap: two staff with the same name and occupation show
+  identical rows; occupation is the only other fact a staff record
+  carries. Open to Grey.
 - A message sent to nobody or empty: Send says what is missing instead of
   being greyed out.
 
