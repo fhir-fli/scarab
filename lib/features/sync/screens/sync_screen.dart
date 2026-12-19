@@ -57,20 +57,53 @@ SyncWhy? syncWhy(SyncStatus s, {required bool networkUp}) {
   return SyncWhy.notThrough;
 }
 
-/// Our words for why the main server refused a change, by its status
-/// alone: its own answer is the first 300 characters of raw
-/// OperationOutcome JSON, English only, and may name other records
-/// (FHIRant, 2026-12-19), so it is shown only under Details. [yours] when
-/// the person signed in saved it.
-String refusalWords(AppLocalizations l, int status, {bool yours = false}) =>
-    switch (status) {
-      400 || 422 => l.syncWhyInvalid,
-      403 when yours => l.syncWhyForbiddenYou,
-      403 => l.syncWhyForbidden,
-      404 || 410 => l.syncWhyMissing,
-      409 => l.syncWhyClash,
-      _ => l.syncWhyOther,
-    };
+/// Our words for why the main server refused a change. By its first
+/// issue's [code] where the IssueType definition (R4B
+/// CodeSystem-issue-type.json) says what was wrong with this change:
+/// `invalid` and its children, and `code-invalid`, `extension`,
+/// `too-long`, `business-rule` (children of `processing`, all content the
+/// main server rejected); `forbidden`; `conflict` (an edit clash). Every
+/// other code, and none, goes by HTTP [status]: `not-found` and `deleted`
+/// may name a record this one points to, `duplicate` a different record,
+/// and `security` covers sign-in too. fhirant asks for a sentence by code
+/// (SyncRefusal at 04a9d48). The main server's own words are English,
+/// written for its log, and may name its own Bundle entries, so they are
+/// shown only under Details. [yours] when the person signed in saved it.
+String refusalWords(
+  AppLocalizations l,
+  int status, {
+  String? code,
+  bool yours = false,
+}) => switch (code) {
+  'invalid' ||
+  'structure' ||
+  'required' ||
+  'value' ||
+  'invariant' ||
+  'code-invalid' ||
+  'extension' ||
+  'too-long' ||
+  'business-rule' => l.syncWhyInvalid,
+  'forbidden' when yours => l.syncWhyForbiddenYou,
+  'forbidden' => l.syncWhyForbidden,
+  'conflict' => l.syncWhyClash,
+  _ => switch (status) {
+    400 || 422 => l.syncWhyInvalid,
+    403 when yours => l.syncWhyForbiddenYou,
+    403 => l.syncWhyForbidden,
+    404 || 410 => l.syncWhyMissing,
+    409 => l.syncWhyClash,
+    _ => l.syncWhyOther,
+  },
+};
+
+/// What Details shows of the main server's answer: its first issue's
+/// code and diagnostics when it gave them, else its reply as sent.
+String answerDetails(RefusedChange refusal) =>
+    refusal.diagnostics == null || refusal.diagnostics!.trim().isEmpty
+    ? refusal.answer
+    : '${refusal.code ?? ''}${refusal.code == null ? '' : ': '}'
+          '${refusal.diagnostics}';
 
 /// What kind of record a change is, in words: the types Scarab writes,
 /// and "Other record" for the rest. An account's own record
@@ -97,17 +130,6 @@ String accountWords(
   if (accountOf == me) return l.syncKindYourAccount;
   final name = names[accountOf];
   return name == null ? l.syncKindPerson : l.syncKindAccountOf(name);
-}
-
-/// The main server's own answer to a refused change, without the words
-/// fhirant puts before it when a whole write fails ("POST history of 1
-/// answered 403: ", SyncFailure in sync_endpoint.dart at fhirant 74f1547;
-/// FHIRant, 2026-12-19, will store the body alone, and this goes then).
-/// Dropped only when it gives the same status as the refusal's own.
-String rawAnswer(int status, String answer) {
-  final m = RegExp(r'^[A-Z]+ [^:]* answered (\d{3}): ').firstMatch(answer);
-  if (m == null || m.group(1) != '$status') return answer;
-  return answer.substring(m.end);
 }
 
 /// One change shown on the Sync page: what it is, whose patient, who saved
@@ -597,7 +619,14 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
             ),
             Text(saved, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
-            Text(refusalWords(l, refusal.status, yours: r.savedBy == me)),
+            Text(
+              refusalWords(
+                l,
+                refusal.status,
+                code: refusal.code,
+                yours: r.savedBy == me,
+              ),
+            ),
             // Another person's change goes up only while they are signed
             // in (fhirant startAsPeople): Try again cannot send it.
             if (r.savedBy != me && page?._names[r.savedBy] != null)
@@ -609,10 +638,7 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: SelectableText(
-                  l.syncAnswer(
-                    refusal.status,
-                    rawAnswer(refusal.status, refusal.answer),
-                  ),
+                  l.syncAnswer(refusal.status, answerDetails(refusal)),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
