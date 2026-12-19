@@ -1112,7 +1112,8 @@ Sources:
   by recipient"; "Message Lifespan: Indicates the amount of time which you
   can view message"; groups: "Tap on the 1/3 Read and it will display the
   Message Status and show who has already Read the message amongst the
-  Group members"; "Tap the orange avatar (iOS) or the information icon
+  Group members"; the page 19 picture shows "Read" and "30 days left" beside
+  each message's time; "Tap the orange avatar (iOS) or the information icon
   (Android) to launch the Group Settings" (attachments, add members, leave,
   remove members, members list); the message toolbox offers "Take a
   picture using your device camera" and others.
@@ -1121,19 +1122,21 @@ Sources:
 
 | Question | What they do | Where they agree |
 |---|---|---|
-| Showing delivered and seen | On each sent message. Icons: WhatsApp (clock, one check, two, blue), Signal (four icons), Teams (Sent, Seen icons). Words: Apple ("Delivered", "Read" below), TigerConnect (Sent, Delivered, Read). Epic: the reader's initials in a small circle below. | **Every app that says: a mark beside or under your own message, stepping from sending to delivered to read** (6 of 6). Icons 3, words 2, initials 1: no majority on the form. |
-| Seen in a group | WhatsApp: blue only "when everyone has read"; who, in Info. TigerConnect: "1/3 Read", tap for who. Teams: "Read by" in the message's menu. Epic: each reader's initials. Signal: in message details. | **Who has seen it is one tap away** (all 5 that say). A count on the message: TigerConnect only. |
+| Showing delivered and seen | On each sent message. Icons: WhatsApp (clock, one check, two, blue), Signal (four icons), Teams (Sent, Seen icons). Words: Apple ("Delivered", "Read" below), TigerConnect ("Read" on the message, seen in the PDF's page 19 picture). Epic: the reader's initials in a small circle below. Each step from sending to read spelled out: WhatsApp and Signal; Apple names Delivered and Read; Teams sent and Seen; Epic shows only who read it. | **A mark on your own message saying how far it got** (6 of 6). The full steps: WhatsApp and Signal (2). Icons 3, words 2, initials 1: no majority on the form. |
+| Seen in a group | WhatsApp: blue only "when everyone has read"; who, in Info (press and hold). TigerConnect: "1/3 Read" on the message, tap it for who. Teams: "Read by" under More options. Epic: each reader's initials under the message. Signal: no saved page says. | **Who has seen it can be found from the message** (4 of 4 that say: WhatsApp, TigerConnect, Teams, Epic); one tap only in TigerConnect. A count on the message: TigerConnect only. |
 | Message details | Press and hold your message, then Info: WhatsApp, Signal. | 2 of 2 that say. |
-| Messages that are deleted on a timer | Signal: a countdown icon on every such message. TigerConnect: "Message Lifespan" in Message Details. WhatsApp: a per-chat setting, nothing said about how messages show it. | Shown per message where said (2); no agreement on where. |
+| Messages that are deleted on a timer | Signal: "a timer countdown icon that is visible at the bottom of the message bubble". TigerConnect: "30 days left" beside each message's time (PDF page 19 picture; the text calls it "Message Lifespan"). WhatsApp: a per-chat setting; its page says nothing about how messages show it. | **The time left on each message** (2 of 2 that show it). |
 | Calls | From the open chat: WhatsApp, Signal, Teams, Apple. Two buttons, voice and video: Signal ("phone icon", "camera icon"), Teams; one button then a choice: Apple; WhatsApp a call icon and a video icon. Place: Apple "at the top right"; the others do not say. | **Voice and video from inside the chat** (4 of 4). Top right: Apple only. |
-| Details, members, add, leave | Tap the name or picture at the top: Apple, Teams, WhatsApp, TigerConnect; Epic shows them in a side panel. Contents: members (all 5), add people (WhatsApp, Teams, Epic, TigerConnect), leave (WhatsApp, Teams, Epic, TigerConnect), files or attachments (Teams, TigerConnect), the patient (Epic). | **Tap the top of the chat for details** (4 of 5; Epic's side panel is the wide-screen form). |
+| Details, members, add, leave | Tap the name or picture at the top: Apple ("tap the contact icon at the top of the conversation"), Teams, WhatsApp, TigerConnect; Epic shows them in a side panel. Contents: members (Teams, WhatsApp, TigerConnect, Epic; Apple's saved page does not list them), add people (WhatsApp, Teams, Epic, TigerConnect), leave (WhatsApp, Teams, Epic, TigerConnect), files or attachments (Teams, TigerConnect), the patient (Epic). | **Tap the top of the chat for details** (4 of 5; Epic's side panel is the wide-screen form). |
 | Photos | Epic: take a new photo, or attach an image from the chart. TigerConnect: take a picture, or from the camera roll, among other things. | Take a photo from inside the chat (2 of 2 clinical). From the gallery is not ours (photos never touch it, SPEC.md). |
 | Patient | Epic: the patient's report in the details panel. | One app. Tremulator's spec already puts the patient, with a second identifier, in the conversation, one tap from the chart. |
 
 What Scarab takes: a mark under your own messages, from sending to
-delivered to seen; in a group, how many have seen it, with who one tap away;
-press and hold a message for its details, including when it will be
-deleted; voice and video buttons in the top bar; tap the top for details
+delivered to seen, in words; in a group, how many have seen it
+(TigerConnect), with who in the message's details; press and hold a message,
+or tap its time, for its details, including when it will be deleted; the
+days left beside each message's time (TigerConnect, Signal); voice and video buttons in the top bar; tap the top for details
 (people, add, leave, photos, the patient); take a photo from inside the
-chat, to the chart. Where the timer shows, the message bubble's look and
-the consult states (SPEC.md, no app counted has them) are ours.
+chat, to the chart. Ours: the line at the top of every chat about how long
+messages are kept, the message bubble's look, and the consult states
+(SPEC.md; no app counted has them).

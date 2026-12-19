@@ -247,3 +247,128 @@ change to those screens, to agree with whoever owns them.
 Not drawn: a chat started from a chart (it starts tied to that patient,
 and could suggest the care team first, as Epic does); an outside
 specialist on the staff list.
+
+## 8. A conversation (prototype: the-tinkering messages-v3)
+
+What it has to do: read and write a chat; show what each sent message has
+reached (D9: delivered and seen); show the patient it is about and open the
+chart in one tap (PATIENT-LINK.md); show a consult's state, set only by the
+consulting team (SPEC.md); start a voice or video call with one person
+(SPEC.md: calls are two people in the first version); say how long
+messages are kept (SPEC.md, D8). Evidence: UI-EVIDENCE §18 (6 apps).
+
+| Width | Where it opens |
+|---|---|
+| under 600 dp | Fills the screen, back arrow, no bottom bar |
+| 600–839 dp | Replaces the list, back arrow; the rail stays |
+| 840 dp and wider | The right pane; the list stays on the left |
+
+Top to bottom:
+
+- **Top bar**: back, then the chat's name with one line under it: a
+  person's specialty, or their occupation when there is none (the same
+  rule as New chat's chips, so two Paul Etiennes read apart); a group's
+  number of people. Tapping it opens the chat's details (4 of 5 apps);
+  the details are the next screen. Voice and video call buttons at the
+  end, only in a chat with one other person (hiding them in groups is
+  ours). With large text on a narrow screen the call buttons go under the
+  name.
+- **The patient**, when there is one: name, number (never broken across
+  lines), Similar name, "Open chart". One tap opens the chart.
+- **The consult**, when it is one: its specialty, its state in words
+  (Ordered, not yet accepted; Ordered, accepted by …; Following; Signed
+  off) and the three steps marked. The consulting team sees one button,
+  Mark Following, then Sign off; the person who ordered it sees the state
+  only. Each change adds a line to the chat ("You marked the consult
+  Following · 08:30"). The snackbar offers Undo while that chat is open;
+  Undo takes back the state and its own line, and keeps anything written
+  since (FHIR R4B Task allows "back to "in-progress" from ... "completed"",
+  read on hl7.org/fhir/R4B/task.html 2026-12-18; Undo itself is ours).
+  After a change the focus moves to the next button, or to the state.
+  Writing in the chat never changes the state (Grey 2026-12-17).
+- **The messages**, oldest at the top. The first line says how long they
+  are kept: "Messages are deleted 10 days after they are sent. Anything
+  that matters goes in the chart." The number is the organisation's,
+  set by its enrollers for everyone (SPEC.md); the line is ours (no app
+  counted puts it at the top). Days are marked (Today, Yesterday, then
+  the date). Mine are on the right and theirs on the left. In a group or
+  a consult, the sender's name sits over the first of each run.
+  - Under each message: its time and the days it has left ("06:30 · 9
+    days left": TigerConnect shows "30 days left" on each message, Signal
+    a countdown).
+  - Under mine also Sending, Sent, Delivered or Seen. All 6 apps put a
+    mark on your own message. I use words, as Apple and TigerConnect do,
+    because they need no colour or key.
+  - In a group, "Seen by 2 of 4" (TigerConnect's "1/3 Read"); who saw it
+    is in the message's details (4 of 4 apps that say let you find who).
+  - Offline, "Not sent yet" (WhatsApp's clock; the words are ours).
+  - The consult order shows as the first message, labelled "Consult
+    order".
+  - A photo shows as a link: "Photo: ECG, in Marie Jean-Baptiste's
+    chart", "Open in chart". No copy is sent (SPEC.md).
+  - Screen readers hear "Message sent", "Seen by …" and each consult
+    change from a live region outside the redrawn list (ours).
+- **Message details**: tap the time, or press and hold the message
+  (WhatsApp, Signal). For mine: each person, delivered when, seen when,
+  or "Not seen yet". For any message: the day and time it will be
+  deleted "on every phone and the server" (TigerConnect shows a message's
+  lifespan here too).
+- **The box**: a camera (only in a chat about a patient), the message
+  box, and Send.
+  - The camera shows only there because files not about a patient are
+    not in the first version (SPEC.md). The camera itself is designed
+    later.
+  - The box grows to six lines, at most a third of the screen, then
+    scrolls.
+  - Send with nothing written says "Write a message first."
+  - Each chat keeps its own unsent text.
+- **A consult request not yet accepted**: "Accept to reply. Daniel Moïse
+  ordered this consult." and Accept, in the box's place.
+  - Accepting opens the chat with the person who ordered it (SPEC.md).
+  - The chat then takes their name, and their specialty shows under it.
+  - The chat adds "You accepted the consult", and the call buttons
+    appear.
+
+Pinned while reading: what is pinned takes at most half the screen, and
+the box at most a third. All of this rule is ours, on the same idea as New
+chat's box rule.
+- First choice: the top bar, the patient and the box.
+- Next: the top bar scrolls away; the patient and the box stay.
+- Last: nothing is pinned. The chat is one page, with the box at the end
+  and the newest message directly above it. A line over the box names the
+  patient, with number and Similar name, or names who it goes to when
+  there is no patient. Which patient it is stays next to where you write.
+
+Measured (Flutter's Roboto files; tool/flow-messages-v3.mjs):
+- Room for messages between what is pinned, in a chat about a patient:
+  424 px at 360x640, 699 at 412x915, 995 at 820x1180, 715 at 1440x900.
+- At 640x360 the top bar scrolls away, leaving 239 px.
+- At 200% text, in a chat about a patient, nothing is pinned at any of the
+  three phone sizes. A group chat at 412x915 keeps its top bar and box
+  (554 px between).
+- A group chat of 4 messages shows all 4 whole at 360x640 and wider, and
+  1 at 640x360.
+- Nothing is cut off, covered or scrolls sideways.
+- Flow check 798/798 at eight sizes.
+- New chat's checks on v3's data: 674/674 (tool/flow-messages-v3-newchat.mjs).
+- Each of 55 broken copies fails a check (tool/break-messages-v3.py).
+
+Hazards:
+- The wrong patient. The patient line stays on screen while writing. When
+  nothing can be pinned (200% text on a phone), it is at the top of the
+  page and named again over the box.
+- A consult closed by accident. Sign off has Undo while the chat is open;
+  writing a note or a message never closes it.
+- Seen read as agreed. Seen means the message was shown in the open chat
+  on their phone (Teams: seeing it in a notification does not count). It
+  says nothing about acting on it.
+
+Not drawn:
+- the chat's details (people, add, leave, the patient, attaching a
+  patient);
+- the call screen;
+- the camera;
+- replying to or forwarding one message;
+- copying a message;
+- notifications;
+- a message arriving while the chat is open.
