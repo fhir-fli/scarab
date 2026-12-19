@@ -1642,6 +1642,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       toSend: store.waitingToSend,
       refusedChanges: store.refusedChanges,
       unreached: () => store.lastSyncUnreached,
+      every: ref.read(syncEveryProvider),
+      wake: ref.read(networkBackProvider),
     );
   }
 
@@ -1651,6 +1653,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Where this session's records stand with the main server, for the Sync
   /// screen; null when no session is open.
   ValueListenable<SyncStatus>? get syncStatus => _sync?.status;
+
+  /// Syncs now (the Sync page's Sync now and Try again: every sync tries
+  /// each refused change again, fhirant SyncRefusal), and completes once
+  /// it has ended. Nothing when no session is open.
+  Future<void> syncNow() async {
+    await _sync?.sendNow();
+  }
 
   /// Completes once the open session's records sync has nothing running or
   /// due.

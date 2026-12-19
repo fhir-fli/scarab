@@ -14,3 +14,27 @@ final networkUpProvider = Provider<Future<bool> Function()>(
     return !now.every((c) => c == ConnectivityResult.none);
   },
 );
+
+/// Fires each time the phone gets a network back after having none
+/// (connectivity_plus `onConnectivityChanged`): the records sync tries
+/// then rather than waiting for its timer. A failure to watch is dropped:
+/// the timer still runs. Replaced in tests.
+final networkBackProvider = Provider<Stream<void>>((ref) {
+  var down = false;
+  return Connectivity().onConnectivityChanged
+      .map((now) => now.every((c) => c == ConnectivityResult.none))
+      .where((isDown) {
+        final back = down && !isDown;
+        down = isDown;
+        return back;
+      })
+      .map<void>((_) {})
+      .handleError((Object _) {});
+});
+
+/// How often the records sync runs while a session is open, besides at
+/// sign-in, after each save and when the network comes back (RecordsSync).
+/// Null: no timer (tests). The choice and its sources: RecordsSync.
+final syncEveryProvider = Provider<Duration?>(
+  (ref) => const Duration(minutes: 15),
+);

@@ -86,6 +86,19 @@ class SyncStatus {
   /// turned down.
   final bool unreached;
 
+  /// Whether everything on this phone is on the main server as of the
+  /// last sync, which went through: nothing waiting, whoever saved it, and
+  /// nothing refused. A change another person saved waits for them to
+  /// sign in, and still keeps this false: losing the phone would lose it
+  /// (FHIRant 2026-12-19; UI-EVIDENCE §16a). Never true while a sync runs.
+  bool get synced =>
+      mainServer != null &&
+      !running &&
+      problem == null &&
+      lastReached != null &&
+      toSend.isEmpty &&
+      refused.isEmpty;
+
   /// Whether the main server has not yet let the signed-in person in:
   /// someone who can add people there has still to approve them on this
   /// phone (fhirant's PersonSignInReason.waiting, by code, not by words).
@@ -110,9 +123,15 @@ class SyncStatus {
 /// The records sync of one signed-in session (Scarab SYNC-PLAN.md S3): a
 /// sync with the main server when the session opens and after each save,
 /// as the person signed in (Grey 2026-12-18: a person is synced only while
-/// signed in); no timer. A save while a sync runs is sent
-/// by one more sync right after, since the running one may have read past
-/// it. Ended with the session by [stop]: the session's requests are called
+/// signed in). Also every [every] and each time [wake] fires (the network
+/// coming back): records come down from the main server only during a
+/// sync (fhirant 74f1547 has no live update a phone can use yet), so
+/// without them "Synced" would say nothing of others' changes since.
+/// 15 minutes is the median of the default timers found: CHT 5, Joplin 5,
+/// SORMAS 10, ArcGIS Field Maps 15, OpenSRP FHIR Core 15, Simple 16,
+/// DHIS2 a day (UI-EVIDENCE §16, §16a). Battery and data cost unmeasured.
+/// A save while a sync runs is sent by one more sync right after, since
+/// the running one may have read past it. Ended with the session by [stop]: the session's requests are called
 /// off, and the store is closed only once the sync has ended.
 class RecordsSync {
   RecordsSync({
@@ -123,7 +142,16 @@ class RecordsSync {
     required this._toSend,
     required this._refusedChanges,
     required this._unreached,
-  });
+    Duration? every,
+    Stream<void>? wake,
+  }) {
+    if (every != null) _timer = Timer.periodic(every, (_) => request());
+    _woken = wake?.listen((_) => request());
+  }
+
+  /// The timer and the network's news: both end with [stop].
+  Timer? _timer;
+  StreamSubscription<void>? _woken;
 
   /// Where the records stand, as the store keeps it.
   final Future<MainServerSyncState?> Function() _state;
@@ -219,6 +247,8 @@ class RecordsSync {
   /// completes once the sync running now, if any, has ended. Never fails.
   Future<void> stop() async {
     _stopped = true;
+    _timer?.cancel();
+    unawaited(_woken?.cancel());
     if (!_callOff.isCompleted) _callOff.complete();
     await _running;
   }
