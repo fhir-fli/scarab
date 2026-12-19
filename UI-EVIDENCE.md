@@ -1179,7 +1179,9 @@ Sources:
   Notification Options" (360043273491): "Tap the contact name or header to
   view chat settings. Tap Mute notifications." for "1 hour, 8 hours, 1 day,
   7 days, Always"; "You will see a mute icon by the contact name or
-  header." Safety number (360007060632): "Tap on the chat header ... Select
+  header"; "To hide notifications and badges, mute a chat"; muted chats are
+  counted in the badge only if "Count Muted Conversations" is turned on.
+  Safety number (360007060632): "Tap on the chat header ... Select
   View Safety Number."
 - **Teams** "Manage chats with the Teams mobile app"
   (support.microsoft.com, teams/chat): "To view the dashboard ... enter the
@@ -1193,14 +1195,18 @@ Sources:
   in the chat informs everyone that you've removed the person"; "People
   removed from a chat can see the previous chat history"; "If you're
   leaving a group because you're receiving too many notifications ... mute
-  the chat". The work add flow: "Choose how much chat history to include."
+  the chat". "Chat with others in Microsoft Teams" (teams/chat, saved in
+  §17's pages): "If it is an existing group chat, you can also choose how
+  much of the chat history to include"; "You can include chat history only
+  when adding someone to an existing group chat, not for a one-on-one."
   Teams for personal use, chat details: Mute, Find, Start a group chat,
   Leave the chat.
 - **Google Messages** "Explore group conversations" (support.google.com,
   messages/answer/9367099): "tap More, Group details, Add people"; "tap the
-  group name and enter the new name"; "Scroll to the list of group
-  participants. On the right of the participant you want to remove, tap
-  More, Remove from group." Leaving: the official page does not say.
+  group name and enter the new name" ("Only you can see the group name");
+  "Scroll to the list of group participants. On the right of the participant you want to remove, tap
+  More, Remove from group." It does not say who may. Leaving: the official
+  page does not say.
 - **Apple Messages** support.apple.com/108303: "Tap the group icons at the
   top of the thread. In the list of contacts, tap Add"; remove: "tap and
   hold the person ... Remove from Group, then tap Remove" (four or more
@@ -1229,7 +1235,7 @@ Sources:
   when they were last active. You can add participants to the conversation,
   or leave the conversation. If the highlighted conversation is about a
   specific patient, a report about that patient also appears." "Attach
-  Patient".
+  Patient" is a step while writing a new message, not in the details.
 
 | Question | What they do | Where they agree |
 |---|---|---|
@@ -1237,22 +1243,26 @@ Sources:
 | Who is in it | A list of members: WhatsApp, Signal, Teams, Google, Apple, TigerConnect, Epic (with when each was last active). | **The list of people** (7 of 7 that say). |
 | Add people | WhatsApp, Signal, Teams, Google, Apple, Slack, Telegram, TigerConnect, Epic. Who may: everyone by default (WhatsApp under 33 members, Teams, Apple, Google); admins may limit it (WhatsApp, Signal). | **Add from the details** (9 of 9). |
 | Adding to a two-person chat | Teams: "a new chat will be created"; Apple: "start a new group conversation"; Slack: history "moved to a new group DM". | **A new group chat** (3 of 3 that say). |
-| Earlier messages for the newcomer | WhatsApp: turn on Message history, choose how many (up to 100, last 14 days); Teams: "Choose how much chat history to include"; Slack: "Include conversation history". Everyone told: WhatsApp, Slack. | **Chosen while adding** (3 of 3 that say). Already decided for Tremulator (GROUPS.md). |
-| Remove someone | Admins only: WhatsApp, Signal; members only if the organisation's admin allows: Teams; any member: Google, Apple (four or more people); TigerConnect lists it without saying who. Everyone told: Teams. The removed keep what they saw: Teams, WhatsApp. | **Removing is offered** (6 of 6 that say). Who may: **no majority** (3 limit it, 2 do not, 1 unsaid). |
+| Earlier messages for the newcomer | WhatsApp: turn on Message history, choose how many (up to 100, last 14 days); Teams: "choose how much of the chat history to include", "not for a one-on-one"; Slack: "Include conversation history". Everyone told: WhatsApp, Slack. | **Chosen while adding** (3 of 3 that say). Already decided for Tremulator (GROUPS.md). |
+| Remove someone | Admins only: WhatsApp, Signal; members only if the organisation's admin allows: Teams; any member: Apple (four or more people); Google and TigerConnect offer it without saying who. Everyone told: Teams. The removed keep what they saw: Teams, WhatsApp. | **Removing is offered** (6 of 6 that say). Who may: **no majority** (3 limit it, 1 does not, 2 unsaid). |
 | Leave | WhatsApp, Signal, Teams, Apple, TigerConnect, Epic. A confirming tap: Apple, Teams. Others told: Teams. Apple only with three others; Teams work pages describe leaving group chats. | **Leave from the details** (6 of 6 that say). |
-| Name the group | WhatsApp, Signal, Teams, Google, Apple, Slack, TigerConnect. Everyone told: Signal. | **Rename a group** (7 of 9). |
-| Mute | In the details: Signal (1 hour to Always), Teams, Apple (Hide Alerts), TigerConnect. Google snoozes from the list. A mute mark by the name: Signal, Apple. | **Mute from the details** (4 of 5 that say). |
+| Name the group | WhatsApp, Signal, Teams, Google (a name only you see), Apple, Slack, TigerConnect. Everyone told: Signal. | **Rename a group** (7 of 9). |
+| Mute | In the details: Signal (1 hour to Always), Teams, Apple (Hide Alerts), TigerConnect. Google snoozes from the list. A mute mark by the name: Signal, Apple. Signal also hides a muted chat's badge unless a setting counts it. | **Mute from the details** (4 of 5 that say). |
 | Shared files | WhatsApp (Media, links and docs), Teams (files), TigerConnect (attachments). | 3 apps. |
 | Message timer | WhatsApp (Disappearing messages, per chat), Signal (admins set the timer). | 2 apps. |
-| The patient | Epic: a report about the patient in the details; Attach Patient. | One app. |
+| The patient | Epic: a report about the patient in the details; Attach Patient while writing a new message. | One app. |
 | Checking keys | Signal: View Safety Number. | One app. |
 
 What Scarab takes: tap the chat's name at the top for its details; the
 people in it, then Add people; adding to a two-person chat starts a new
 group (Teams leaves the history behind, Slack lets you bring it); choosing
-whether to send recent messages while adding, there too (GROUPS.md's rule); Leave, with a confirming
-tap, everyone told; a group's name, editable, everyone told; Mute with
-Signal's durations and a mark by the name. Ours: the patient section
+whether to send recent messages while adding, there too (GROUPS.md's rule; Slack, not
+Teams); Leave, with a confirming
+tap, everyone told (in every chat but your own chat with one person: GROUPS.md,
+anyone can leave); a group's name, editable, everyone told; Mute with
+Signal's durations and a mark by the name (a muted chat still counted as
+unread is ours, against Signal's default: a missed clinical message costs
+more than a badge). Ours: the patient section
 (PATIENT-LINK.md, Epic's report), the line on how long messages are kept
 (SPEC.md; read-only, as the organisation sets it). Not taken: shared files
 (photos live in the chart, SPEC.md), a per-chat timer (the organisation
