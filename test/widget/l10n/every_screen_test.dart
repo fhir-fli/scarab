@@ -32,6 +32,8 @@ import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart
 import 'package:scarab/features/patient_list_hub/widgets/lock_dialog.dart';
 import 'package:scarab/features/settings/screens/join_main_server_screen.dart';
 import 'package:scarab/features/settings/screens/settings_screen.dart';
+import 'package:scarab/features/sync/screens/sync_screen.dart';
+import 'package:scarab/features/sync/sync_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 
@@ -699,6 +701,13 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _back(tester, PeopleScreen);
   await t.at(SettingsScreen);
   await _back(tester, SettingsScreen);
+  await t.at(PatientListHubScreen);
+  // The Sync page: its words open it once the phone has joined a main
+  // server; this phone has joined none, so it is opened as they open it.
+  unawaited(openSync(tester.element(find.byType(PatientListHubScreen))));
+  await _until(tester, find.byType(SyncScreen));
+  await t.at(SyncScreen);
+  await _back(tester, SyncScreen);
   await t.at(PatientListHubScreen);
 
   // Every screen a clinician opened was refused nothing: a page reading a

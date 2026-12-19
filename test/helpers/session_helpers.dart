@@ -185,6 +185,9 @@ class SessionRig {
   /// Whether the phone has a network (networkUpProvider).
   bool networkUp = true;
 
+  /// The network coming back (networkBackProvider): add to it to fire.
+  final networkBack = StreamController<void>.broadcast();
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -205,6 +208,7 @@ class SessionRig {
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
     syncStallProvider.overrideWith((ref) => syncStall),
     networkUpProvider.overrideWithValue(() async => networkUp),
+    networkBackProvider.overrideWithValue(networkBack.stream),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

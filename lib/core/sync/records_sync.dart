@@ -57,6 +57,7 @@ class SyncStatus {
     this.problem,
     this.unreached = false,
     this.awaitingApproval = false,
+    this.turnedAway = false,
     this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
@@ -86,10 +87,28 @@ class SyncStatus {
   /// turned down.
   final bool unreached;
 
+  /// Whether everything on this phone is on the main server as of the
+  /// last sync, which went through: nothing waiting, whoever saved it, and
+  /// nothing refused. A change another person saved waits for them to
+  /// sign in, and still keeps this false: losing the phone would lose it
+  /// (FHIRant 2026-12-19; UI-EVIDENCE §16a). Never true while a sync runs.
+  bool get synced =>
+      mainServer != null &&
+      !running &&
+      problem == null &&
+      lastReached != null &&
+      toSend.isEmpty &&
+      refused.isEmpty;
+
   /// Whether the main server has not yet let the signed-in person in:
   /// someone who can add people there has still to approve them on this
   /// phone (fhirant's PersonSignInReason.waiting, by code, not by words).
   final bool awaitingApproval;
+
+  /// Whether the main server turned the signed-in person away on this
+  /// phone: refused or deactivated there (fhirant's PersonSignInReason
+  /// refused and deactivated, by code).
+  final bool turnedAway;
 
   /// Every change saved on this phone not yet at the main server, whoever
   /// saved it, read from the store after each sync, the first at sign-in:
@@ -110,10 +129,12 @@ class SyncStatus {
 /// The records sync of one signed-in session (Scarab SYNC-PLAN.md S3): a
 /// sync with the main server when the session opens and after each save,
 /// as the person signed in (Grey 2026-12-18: a person is synced only while
-/// signed in); no timer. A save while a sync runs is sent
-/// by one more sync right after, since the running one may have read past
-/// it. Ended with the session by [stop]: the session's requests are called
-/// off, and the store is closed only once the sync has ended.
+/// signed in); no timer (SYNC-PLAN S3). Also each time [wake] fires: the
+/// network coming back, S3's "catch up on reconnect". A save while a sync
+/// runs is sent by one more sync right after, since the running one may
+/// have read past it. Ended with the session by [stop]: the session's
+/// requests are called off, and the store is closed only once the sync has
+/// ended.
 class RecordsSync {
   RecordsSync({
     required this._state,
@@ -123,7 +144,13 @@ class RecordsSync {
     required this._toSend,
     required this._refusedChanges,
     required this._unreached,
-  });
+    Stream<void>? wake,
+  }) {
+    _woken = wake?.listen((_) => request());
+  }
+
+  /// The network's news; ends with [stop].
+  StreamSubscription<void>? _woken;
 
   /// Where the records stand, as the store keeps it.
   final Future<MainServerSyncState?> Function() _state;
@@ -219,6 +246,7 @@ class RecordsSync {
   /// completes once the sync running now, if any, has ended. Never fails.
   Future<void> stop() async {
     _stopped = true;
+    unawaited(_woken?.cancel());
     if (!_callOff.isCompleted) _callOff.complete();
     await _running;
   }
@@ -251,6 +279,7 @@ class RecordsSync {
     String? problem;
     var unreached = false;
     var awaitingApproval = false;
+    var turnedAway = false;
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
@@ -263,9 +292,11 @@ class RecordsSync {
       }
     } on PersonSignInFailure catch (e) {
       problem = e.message;
-      awaitingApproval =
-          (e.people[_person.id]?.reason ?? e.reason) ==
-          PersonSignInReason.waiting;
+      final reason = e.people[_person.id]?.reason ?? e.reason;
+      awaitingApproval = reason == PersonSignInReason.waiting;
+      turnedAway =
+          reason == PersonSignInReason.refused ||
+          reason == PersonSignInReason.deactivated;
     } on Object catch (e, s) {
       // Before the main server said anything: package:http's IO client
       // throws ClientException for a connection that fails or is called
@@ -309,6 +340,7 @@ class RecordsSync {
       problem: problem,
       unreached: (unreached || (problem != null && _unreached())) && !_stopped,
       awaitingApproval: awaitingApproval,
+      turnedAway: turnedAway,
 
       toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
       refused: List.unmodifiable(refused),
@@ -402,6 +434,7 @@ class RecordsSync {
     problem: s.lastError,
     unreached: last.unreached,
     awaitingApproval: last.awaitingApproval,
+    turnedAway: last.turnedAway,
 
     toSend: last.toSend,
     refused: last.refused,

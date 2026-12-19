@@ -952,3 +952,102 @@ the words opens a Sync page with the reason it is not connected, Sync now,
 refused changes (reason, Open patient, Try again) and each waiting change. Left
 out: a stale-data warning (no agreement: 12 h, 5 days or 5 forms, anything
 waiting) and a list of clashes (a marker on the chart instead).
+
+### 16a. Wider check before building (2026-12-19)
+
+Grey, 2026-12-19: the 2026-12-18 calls were thinking aloud, not rules; reason it
+through, compare more apps in and out of health, and ask the other sessions. Four
+more apps and Android's own Settings, each read first-hand; the other sessions' answers
+follow. A second reader checked it against the same sources the same day; its nine
+corrections are applied.
+
+- **Joplin** (notes, open source; laurent22/joplin master):
+  `packages/app-mobile/components/SideMenuContent/SideMenuContent.tsx` lines 390-416,
+  `packages/lib/Synchronizer.ts` reportToLines and lines 1020-1047,
+  `packages/app-mobile/components/ScreenHeader/WarningBanner.tsx` lines 171-172,
+  `packages/lib/services/ReportService.ts` lines 191-261 and 379-386,
+  `packages/lib/models/settings/builtInMetadata.ts` line 1938.
+- **OpenSRP FHIR Core** (health, FHIR on Android; opensrp/fhircore):
+  `engine/src/main/res/values/strings.xml`, `quest/.../ui/main/components/AppDrawer.kt`
+  lines 345-395, `quest/.../ui/usersetting/UserSettingInsightScreen.kt`,
+  `ApplicationConfiguration.kt` line 35, `SyncBroadcaster.kt` line 91,
+  `DateTimeExtension.kt` line 44.
+- **Dynamics 365 Field Service mobile**: learn.microsoft.com
+  `dynamics365/field-service/mobile-power-app-system-offline-sync` and
+  `power-apps/mobile/offline-sync-icon`.
+- **ArcGIS Field Maps** (iOS): doc.esri.com `arcgis-field-maps/latest/use-maps/sync`.
+- **Android Settings, account sync** (aosp-mirror/platform_packages_apps_settings,
+  `accounts/AccountSyncSettings.java` lines 472-473 and 596-600).
+- Not read: Salesforce's offline-edit page (403); Slack and OneDrive (no help page on
+  queued or failed items found).
+
+| Question | What the four add | With section 16 |
+|---|---|---|
+| When it syncs | Field Maps every 15 min while on screen and connected; Dynamics a timer per table, as short as 5 min or as long as 1 day (its default not given); Joplin every 5 min by default, and by hand; FHIR Core every 15 min by default, and by hand from the menu. | Eight sync on a timer: Simple 16 min, CHT 5, SORMAS 10, DHIS2 1 day, Field Maps 15, Joplin 5, FHIR Core 15, Dynamics 5 min-1 day. Not checked that each timer also pulls, nor whether ODK or CommCare pull at all. |
+| Last-synced time | Android Settings: date, year and time ("Last synced %1$s", FORMAT_SHOW_DATE, YEAR, TIME); Joplin "Completed: <date time>"; Dynamics "last date and time"; FHIR Core always in the side menu, "EEE, MMM dd - hh:mm a" (date, no year). | Four show the date with the time, one (Android) the year too; CHT's picture shows a time alone ("Last sync 09:40"); Simple a relative time ("Synced 5 min ago"). |
+| Where the status sits | Joplin and FHIR Core: side menu; Dynamics: an icon always in the main navigation; Field Maps: on each map's card. | Still split. |
+| When it warns | FHIR Core: the menu's sync row turns the warning colour with an error icon as soon as anything is unsynced (AppDrawer.kt 347-391). | Now 2 warn on anything waiting (CHT, FHIR Core), 1 on time alone, 1 on time or a count. |
+| Waiting changes | FHIR Core: "There's some unsynced data", then an "Unsynced Resources" count by type; Dynamics: one count; Field Maps: count on the map card; Joplin: counts of synced/total by type. | A count in 7 of 12 apps (Android Settings left out: it counts nothing); each change marked in place in 3, listed in 3 (ODK, CommCare, Field Maps: "In the panel, review the edits you made"). |
+| An item that cannot sync | Joplin: banner "Some items cannot be synchronised. Press for more info." whenever an item is held back: a refusal, but also timeouts, files over the size limit and the like; the Status screen lists each with the raw error ("could not be uploaded: %s", Synchronizer.ts 1020-1047), Retry and Ignore; the side menu shows "Last error: %s", up to 500 characters of it. Dynamics: "a sync conflict error"; the Device Status page shows "any error message", whose words not said; admins see Settings > Sync Errors. Field Maps: no reason on screen, only a log to switch on and share with an administrator. | A banner only when something will not go by waiting: Joplin, close to sync-v1. Joplin shows the server's raw words; the others' wording is unknown. So showing our own words (below) rests on FHIRant's and HIPAA's answers, not on the apps. |
+| Shared phones | None of the four says. | No evidence: a decision from reasoning. |
+
+What the other sessions said (2026-12-19):
+- FHIRant: the refusal's stored answer is the first 300 characters of the main
+  server's raw OperationOutcome JSON, English only, may be cut mid-JSON; not for the
+  screen. Show our words from its status and the record; keep the raw answer behind
+  Details. fhirant will add the issue code as its own field. There is no live update
+  from the main server yet (SYNC-PLAN F2/S3 not built): records come down only during a
+  sync run, and Scarab runs one only at join, sign-in and after a save. fhirant keeps
+  no last-good time yet; it will add one.
+- FHIRant: count every change on the phone not yet up, grouped by who saved it; a
+  record is held as a whole, so one person's held change keeps another's back.
+- Miami screens: count only the signed-in person's, as the Lock dialog does.
+- HIPAA: show a colleague's change only if the signed-in person could open that record
+  in the chart (164.514(d)(2)); fold the rest into one count with no patient or type;
+  log each view of the Sync page (164.312(b)); the window already blocks screenshots.
+- Tremulator: chat messages go by fhirant's mailbox, not this sync: keep them off the
+  Sync page; consult orders and chart photos are records and belong on it. The banner
+  goes on the Messages list, never inside an open chat.
+
+**What changes from sync-v1:**
+1. No timer. SYNC-PLAN (approved 2026-12-06) keeps the phone connected to the main
+   server: a live socket, a sync after each save, catch-up on reconnect, app open or a
+   gap in message numbers (S3, F2). Grey, 2026-12-19, again: sockets, not periodic
+   sync. A timer was proposed from the timers above and taken out the same day. The
+   apps' timers are what they built; they do not override an approved design. What the
+   socket needs, as work items with FHIRant: fhirant has `GET /ws` (websocket_handler.dart:
+   "bind :id", then "ping :id" on each matching write, no record in it), but the
+   person's main-server token stays inside fhirant's MainServerSync, no Scarab role has
+   a Subscription scope, nothing creates or removes a Subscription per person, and F2's
+   form (Backport 1.1.0, the record in the message, numbered messages) is not built.
+   Catch-up when the network comes back is built now.
+2. The time alone when it is today; otherwise the date, always with its year, and the
+   time (Scarab's rule that a date is never shown without its year; Messages does the
+   same).
+3. A refusal shows our words, by the main server's status, never its raw answer; the
+   raw answer sits behind Details, for whoever looks after the main server. Joplin shows
+   raw errors; we do not, because fhirant's answer is cut-off English JSON that may
+   quote other records (FHIRant, HIPAA).
+4. "Not synced" when anything on this phone has not reached the main server, whoever
+   saved it: losing or wiping the phone loses it either way. The page says whose: yours
+   first, then "N wait for Okello to sign in"; rows the person could not open in the
+   chart become one count. The Lock dialog keeps counting only what this person can send.
+5. Each view of the Sync page is logged, as chart pages are: one AuditEvent per
+   patient named, as IHE Basic Audit Log Patterns 1.1.4 PatientQuery asks ("one
+   AuditEvent is created for every Patient identified", read in
+   StructureDefinition-IHE.BasicAudit.PatientQuery.json).
+
+**After review (2026-12-19), Miami screens and a fresh reviewer:**
+- Her own refusal speaks to her ("does not let you make this change"); others' stay
+  in the third person. Try again only on her own: another person's change goes up only
+  while they are signed in ("Sent again when Okello signs in").
+- An account's own record (Practitioner) is named by whose it is: "Your account",
+  "Okello's account".
+- Details opens to the main server's body alone and closes with "Hide details".
+- No heading over nothing waiting; under "Not synced" the line is "Last synced <time>".
+- Banner ends "...but are not sent." beside Review.
+- Others' refused changes the person may not open are counted as refused, apart from
+  waiting ones; the person's own changes are always listed.
+- New reasons: turned away by the main server (refused or deactivated there, by
+  fhirant's code), and a failed sync with nothing listed.
+- Kept: the year on every date, against "year only when not this year" (Scarab's rule).

@@ -1441,6 +1441,50 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     }
   }
 
+  /// Whose account the Practitioner record [practitionerId] on this phone
+  /// is, by the person id it carries ([PersonId]); null when it is not
+  /// one, or no session is open. Read from the phone's own store: the
+  /// accounts on the phone are not chart records (the Sync page names
+  /// whose account a change is).
+  Future<String?> accountOf(String practitionerId) async {
+    final current = _unlockedOrNull();
+    if (current == null) return null;
+    try {
+      final r = await current._device.read(
+        resourceType: 'Practitioner',
+        id: practitionerId,
+      );
+      if (r is! Practitioner) return null;
+      for (final i in r.identifier ?? const <Identifier>[]) {
+        if (i.system?.valueString == PersonId.system) {
+          return i.value?.valueString;
+        }
+      }
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
+  @override
+  void syncShown(List<ChartPatient> patients) {
+    final current = _unlockedOrNull();
+    if (current == null) return;
+    for (final patient in patients) {
+      _log(
+        current,
+        (at, deviceId) => ChartAudit.listShown(
+          at: at,
+          person: AuditPerson.of(current.account),
+          deviceId: deviceId,
+          method: _method,
+          patient: patient,
+          page: ChartAudit.syncPage,
+        ),
+      );
+    }
+  }
+
   @override
   void searched(String resourceType, Map<String, List<String>> parameters) {
     final current = _unlockedOrNull();
@@ -1642,6 +1686,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       toSend: store.waitingToSend,
       refusedChanges: store.refusedChanges,
       unreached: () => store.lastSyncUnreached,
+      wake: ref.read(networkBackProvider),
     );
   }
 
@@ -1651,6 +1696,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Where this session's records stand with the main server, for the Sync
   /// screen; null when no session is open.
   ValueListenable<SyncStatus>? get syncStatus => _sync?.status;
+
+  /// Syncs now (the Sync page's Sync now and Try again: every sync tries
+  /// each refused change again, fhirant SyncRefusal), and completes once
+  /// it has ended. Nothing when no session is open.
+  Future<void> syncNow() async {
+    await _sync?.sendNow();
+  }
 
   /// Completes once the open session's records sync has nothing running or
   /// due.

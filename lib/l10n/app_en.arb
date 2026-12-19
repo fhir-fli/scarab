@@ -2050,5 +2050,299 @@
   "lockNotTaken": "The main server did not take them.",
   "@lockNotTaken": {
     "description": "Why it was not sent, for any other answer of the main server (Miami screens 2026-12-18)."
+  },
+  "syncSynced": "Synced {time}",
+  "@syncSynced": {
+    "description": "Sync words: everything on this phone is on the main server, as of {time} (a time today, else a date with its year and a time).",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncSyncing": "Syncing",
+  "@syncSyncing": {
+    "description": "Sync words while a sync runs: this phone's changes go up and the main server's come down."
+  },
+  "syncNotSynced": "Not synced, last synced {time}",
+  "@syncNotSynced": {
+    "description": "Sync words: something on this phone is not on the main server; the last sync that went through was at {time}.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNotSyncedNever": "Not synced",
+  "@syncNotSyncedNever": {
+    "description": "Sync words: something on this phone is not on the main server, and no sync has gone through yet. Also the Sync page's title then."
+  },
+  "syncOpen": "Open sync",
+  "@syncOpen": {
+    "description": "Screen reader hint on the sync words: tapping them opens the Sync page."
+  },
+  "syncRefusedBanner": "{count, plural, =1{The main server refused 1 change. It stays on this phone but is not sent.} other{The main server refused {count} changes. They stay on this phone but are not sent.}}",
+  "@syncRefusedBanner": {
+    "description": "Banner on Patients, Lists and the Messages list when the main server refused changes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReview": "Review",
+  "@syncReview": {
+    "description": "Banner button: open the Sync page to see the refused changes."
+  },
+  "syncTitle": "Sync",
+  "@syncTitle": {
+    "description": "Title of the Sync page."
+  },
+  "syncNow": "Sync now",
+  "@syncNow": {
+    "description": "Button: sync with the main server now."
+  },
+  "syncSyncedBody": "Everything saved on this phone has reached the main server, and this phone had the main server's changes as of then.",
+  "@syncSyncedBody": {
+    "description": "Sync page, under 'Synced <time>'."
+  },
+  "syncSyncingBody": "Sending this phone's changes to the main server and getting its changes.",
+  "@syncSyncingBody": {
+    "description": "Sync page, while a sync runs."
+  },
+  "syncNoNetwork": "This phone has no network. Changes stay on this phone and are sent when it is back on a network.",
+  "@syncNoNetwork": {
+    "description": "Sync page: why not synced: the phone has no network."
+  },
+  "syncNotAnswering": "The network is on, but the main server is not answering. Changes stay on this phone and are sent when it answers. If you are where it should answer, tell whoever looks after the main server.",
+  "@syncNotAnswering": {
+    "description": "Sync page: why not synced: network on, main server not answering."
+  },
+  "syncRefusedBody": "{count, plural, =1{The main server refused 1 change. See below.} other{The main server refused {count} changes. See below.}}",
+  "@syncRefusedBody": {
+    "description": "Sync page: why not synced: the main server refused changes, listed below.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNotThroughBody": "Not everything on this phone has reached the main server. See below.",
+  "@syncNotThroughBody": {
+    "description": "Sync page: why not synced, any other reason (including changes that wait for the person who saved them to sign in)."
+  },
+  "syncRefusedHeading": "{count, plural, =1{Refused by the main server (1)} other{Refused by the main server ({count})}}",
+  "@syncRefusedHeading": {
+    "description": "Sync page heading over the refused changes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncWaitingHeading": "{count, plural, =1{Waiting to send (1)} other{Waiting to send ({count})}}",
+  "@syncWaitingHeading": {
+    "description": "Sync page heading over the changes not yet sent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncSaved": "Saved {time}",
+  "@syncSaved": {
+    "description": "Under a change: when it was saved; who saved it is not recorded.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncSavedBy": "Saved {time} by {name}",
+  "@syncSavedBy": {
+    "description": "Under a change: when it was saved and by whom.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncSavedByYou": "Saved {time} by you",
+  "@syncSavedByYou": {
+    "description": "Under a change: when the signed-in person saved it.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncWaitsFor": "Sent when {name} signs in",
+  "@syncWaitsFor": {
+    "description": "Sync page, over another person's changes: they go up only while that person is signed in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncHidden": "{count, plural, =1{1 change by someone else that you cannot open} other{{count} changes by others that you cannot open}}",
+  "@syncHidden": {
+    "description": "Sync page: changes by others of kinds the signed-in person may not open; no patient or kind is shown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNothingWaiting": "Nothing waiting to send.",
+  "@syncNothingWaiting": {
+    "description": "Sync page, nothing waiting to send."
+  },
+  "syncNothingElse": "Nothing else waiting to send.",
+  "@syncNothingElse": {
+    "description": "Sync page, nothing waiting besides the refused changes."
+  },
+  "syncWhyInvalid": "The main server found something wrong in it.",
+  "@syncWhyInvalid": {
+    "description": "Why the main server refused a change (status 400 or 422)."
+  },
+  "syncWhyForbidden": "The main server does not let the person who saved it make this change.",
+  "@syncWhyForbidden": {
+    "description": "Why the main server refused a change (status 403)."
+  },
+  "syncWhyMissing": "The main server does not have the record this change is about.",
+  "@syncWhyMissing": {
+    "description": "Why the main server refused a change (status 404 or 410)."
+  },
+  "syncWhyClash": "It clashes with the main server's copy of the record.",
+  "@syncWhyClash": {
+    "description": "Why the main server refused a change (status 409)."
+  },
+  "syncWhyOther": "The main server did not take it.",
+  "@syncWhyOther": {
+    "description": "Why the main server refused a change (any other status)."
+  },
+  "syncDetails": "Details",
+  "@syncDetails": {
+    "description": "Button: show the main server's own answer, for whoever looks after it."
+  },
+  "syncAnswer": "The main server's answer ({status}): {answer}",
+  "@syncAnswer": {
+    "description": "The main server's own answer to a refused change, shown under Details; {answer} is its raw text, not translated.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      },
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "syncOpenPatient": "Open patient",
+  "@syncOpenPatient": {
+    "description": "Button: open the chart of the patient a refused change is about."
+  },
+  "syncTryAgain": "Try again",
+  "@syncTryAgain": {
+    "description": "Button: send the refused change again (a sync)."
+  },
+  "syncKindPatient": "Registration",
+  "@syncKindPatient": {
+    "description": "Kind of change: a patient's registration (name, date of birth...)."
+  },
+  "syncKindCaregiver": "Caregiver",
+  "@syncKindCaregiver": {
+    "description": "Kind of change: a patient's caregiver or next of kin."
+  },
+  "syncKindList": "Patient list",
+  "@syncKindList": {
+    "description": "Kind of change: a patient list."
+  },
+  "syncKindNote": "Note",
+  "@syncKindNote": {
+    "description": "Kind of change: a clinical note."
+  },
+  "syncKindPerson": "Account of someone no longer on this phone",
+  "@syncKindPerson": {
+    "description": "Kind of change: the account record of someone whose account is no longer on this phone."
+  },
+  "syncKindOther": "Other record",
+  "@syncKindOther": {
+    "description": "Kind of change: any other record."
+  },
+  "syncRow": "{kind}, {patient}",
+  "@syncRow": {
+    "description": "A change: its kind, then the patient's name.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "patient": {
+        "type": "String"
+      }
+    }
+  },
+  "syncSomeone": "someone no longer on this phone",
+  "@syncSomeone": {
+    "description": "Who saved a change, when that person is no longer on this phone."
+  },
+  "syncWhyForbiddenYou": "The main server does not let you make this change.",
+  "@syncWhyForbiddenYou": {
+    "description": "Why the main server refused the signed-in person's own change (status 403)."
+  },
+  "syncKindYourAccount": "Your account",
+  "@syncKindYourAccount": {
+    "description": "Kind of change: the signed-in person's own account record."
+  },
+  "syncKindAccountOf": "{name}'s account",
+  "@syncKindAccountOf": {
+    "description": "Kind of change: the account record of another person on this phone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncHideDetails": "Hide details",
+  "@syncHideDetails": {
+    "description": "Button: hide the main server's own answer again."
+  },
+  "syncLastSynced": "Last synced {time}",
+  "@syncLastSynced": {
+    "description": "Sync page, under 'Not synced': when the last sync went through.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRetriedWhen": "Sent again when {name} signs in",
+  "@syncRetriedWhen": {
+    "description": "Under another person's refused change: it is sent again only while that person is signed in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncHiddenRefused": "{count, plural, =1{1 refused change by someone else that you cannot open} other{{count} refused changes by others that you cannot open}}",
+  "@syncHiddenRefused": {
+    "description": "Sync page: refused changes by others, of kinds the signed-in person may not open; no patient or kind is shown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncTurnedAway": "The main server does not let you sync from this phone. Ask someone who can add people.",
+  "@syncTurnedAway": {
+    "description": "Sync page: why not synced: the main server turned the signed-in person away (refused or deactivated there)."
+  },
+  "syncFailedBody": "The last sync did not go through. It is tried again after the next save, or with Sync now.",
+  "@syncFailedBody": {
+    "description": "Sync page: why not synced: the last sync failed and nothing is listed below."
   }
 }

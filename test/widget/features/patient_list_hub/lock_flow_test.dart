@@ -195,7 +195,15 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('sync'), findsNothing);
+    // fhirant's own words never reach the dialog (the hub behind it has
+    // its own sync words).
+    expect(
+      find.descendant(
+        of: find.byType(LockDialog),
+        matching: find.textContaining('sync'),
+      ),
+      findsNothing,
+    );
     expect(find.text('Try again'), findsOneWidget);
     expect(find.byType(PatientListHubScreen), findsOneWidget);
 
@@ -252,7 +260,16 @@ void main() {
       find.textContaining('The main server is not answering.'),
       findsOneWidget,
     );
-    expect(find.textContaining('refused'), findsNothing);
+    // The dialog's reason, not the old refusal (the hub behind it shows
+    // the refused banner, as it should).
+    expect(
+      find.descendant(
+        of: find.byType(LockDialog),
+        matching: find.textContaining('refused'),
+      ),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('refused-banner')), findsOneWidget);
     expect(find.byType(PatientListHubScreen), findsOneWidget);
   });
 
