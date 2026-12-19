@@ -528,8 +528,8 @@ The call, top to bottom:
   (Signal, Wire, Telegram); the other person's camera stays as it was.
 
 Ending: End ends it at once (no app confirms). "Call ended · 4:12" shows
-for a moment, then the chat. No answer after 45 seconds of ringing: "No
-answer", with Call again and Back to chat (Signal, Apple). Declined:
+for a moment, then the chat. No answer after 60 seconds of ringing (Signal's RingRTC
+timeout): "No answer", with Call again and Back to chat (Signal, Apple). Declined:
 "Declined", the same buttons. The other phone on another call: "On
 another call" (Telegram's "Busy").
 

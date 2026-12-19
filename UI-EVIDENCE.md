@@ -1305,7 +1305,9 @@ Sources:
   "Calling options": "To view your messages while on a call: On Android
   or iOS, tap the back arrow"; "Tap on the picture preview to bring the
   call in focus." "Others may not be able to hear you and the call may
-  disconnect when your screen turns off" (a warning string).
+  disconnect when your screen turns off" (a warning string). An
+  unanswered call times out after 60 seconds (signalapp/ringrtc
+  call_manager.rs, TIME_OUT_PERIOD).
 - **Wire source.** Control row (OngoingCallScreen.kt CallingControls):
   microphone, camera, speaker, reactions, **hang up last**, each with a
   label under it ("Microphone", "Camera", "Speaker"). Top bar: a collapse
