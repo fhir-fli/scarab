@@ -188,10 +188,6 @@ class SessionRig {
   /// The network coming back (networkBackProvider): add to it to fire.
   final networkBack = StreamController<void>.broadcast();
 
-  /// The records sync's timer (syncEveryProvider): none unless a test
-  /// sets one.
-  Duration? syncEvery;
-
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -213,7 +209,6 @@ class SessionRig {
     syncStallProvider.overrideWith((ref) => syncStall),
     networkUpProvider.overrideWithValue(() async => networkUp),
     networkBackProvider.overrideWithValue(networkBack.stream),
-    syncEveryProvider.overrideWithValue(syncEvery),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

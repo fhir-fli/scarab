@@ -1004,17 +1004,20 @@ What the other sessions said (2026-12-19):
   goes on the Messages list, never inside an open chat.
 
 **What changes from sync-v1:**
-1. Sync on a timer while signed in and the app is open, every 15 minutes, and when the
-   network comes back. 15 is the median of the defaults found: 5 (CHT), 5 (Joplin), 10
-   (SORMAS), 15 (Field Maps), 15 (FHIR Core), 16 (Simple), 1 day (DHIS2); Dynamics left
-   out, its default not given. Battery and data cost on our phones: unmeasured. Without it "Synced 08:26" says nothing about other people's
-   changes since. fhirant already has a live channel (`GET /ws`, websocket_handler.dart:
-   "bind :id", then "ping :id" on each matching write, no record in it), but Scarab
-   cannot use it yet: the person's main-server token stays inside fhirant's
-   MainServerSync, no Scarab role has a Subscription scope, and nothing creates or
-   removes a Subscription per person. A ping that starts a sync is the next step, with
-   fhirant; the timer stays as the backup.
-2. The time carries the date when it is not today, and the year when not this year.
+1. No timer. SYNC-PLAN (approved 2026-12-06) keeps the phone connected to the main
+   server: a live socket, a sync after each save, catch-up on reconnect, app open or a
+   gap in message numbers (S3, F2). Grey, 2026-12-19, again: sockets, not periodic
+   sync. A timer was proposed from the timers above and taken out the same day. The
+   apps' timers are what they built; they do not override an approved design. What the
+   socket needs, as work items with FHIRant: fhirant has `GET /ws` (websocket_handler.dart:
+   "bind :id", then "ping :id" on each matching write, no record in it), but the
+   person's main-server token stays inside fhirant's MainServerSync, no Scarab role has
+   a Subscription scope, nothing creates or removes a Subscription per person, and F2's
+   form (Backport 1.1.0, the record in the message, numbered messages) is not built.
+   Catch-up when the network comes back is built now.
+2. The time alone when it is today; otherwise the date, always with its year, and the
+   time (Scarab's rule that a date is never shown without its year; Messages does the
+   same).
 3. A refusal shows our words, by the main server's status, never its raw answer; the
    raw answer sits behind Details, for whoever looks after the main server. Joplin shows
    raw errors; we do not, because fhirant's answer is cut-off English JSON that may
