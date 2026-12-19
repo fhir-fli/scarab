@@ -1269,3 +1269,138 @@ more than a badge). Ours: the patient section
 sets it), safety numbers (the roster vouches for each key, D2), block (the
 staff list, not strangers). Open for Grey: who may remove someone, as the
 apps split and Tremulator groups have no admins.
+
+## 20. A call: what widely used apps do
+
+For Tremulator's two-person voice and video calls (SPEC.md: first case a
+video call from the field to a consultant's computer; calls are two people
+in the first version, D20; not recorded; every notification says only
+"Incoming call", LOCK-SCREEN.md). Read 2026-12-19. Three apps' own source
+code, read on their main branches (what the screen does, not what a help
+page says): **Signal Android** (signalapp/Signal-Android,
+components/webrtc/v2: CallControls.kt, CallScreenTopBar.kt,
+IncomingCallScreen.kt, CallScreen.kt, values/strings.xml), **Wire
+Android** (wireapp/wire-android develop, ui/calling: OngoingCallScreen.kt,
+ParticipantTile.kt, CallQualityState.kt, strings.xml), **Telegram
+Android** (DrKLO/Telegram, VoIPFragment.java). Help pages, rendered in
+headless Brave, **[WEAK]**: WhatsApp, Signal, Apple FaceTime and Phone,
+Google Meet, Teams. Platform rules: Android CallStyle notifications,
+Android full-screen intent limits, Android picture-in-picture, Apple
+CallKit.
+
+Sources:
+- **Signal source.** Control row, left to right (CallControls.kt): audio
+  output, video on/off, microphone, more (shown in a 1:1 call only when
+  screen sharing is on), **hang up last**. Top bar (CallScreenTopBar.kt):
+  "Go back" arrow, the other person's name, the call status, "Call
+  information". Status words (strings.xml, Troubleshooting Calling page):
+  "Calling…", "Ringing", a timer once answered, "Reconnecting…",
+  "Disconnected". Incoming (IncomingCallScreen.kt): "Signal Call" or
+  "Signal Video Call", picture, name; portrait: **Decline left, Answer
+  right**, and for a video call "Answer without video" above them. Your
+  own video: a small movable picture over theirs; switching camera is on
+  your own picture (onCameraDirectionChanged on the self view). The
+  chat's record of a call (strings.xml): "Outgoing voice call", "Incoming
+  video call", "Missed voice call", "Missed video call · <time>". Help
+  "Calling options": "To view your messages while on a call: On Android
+  or iOS, tap the back arrow"; "Tap on the picture preview to bring the
+  call in focus." "Others may not be able to hear you and the call may
+  disconnect when your screen turns off" (a warning string).
+- **Wire source.** Control row (OngoingCallScreen.kt CallingControls):
+  microphone, camera, speaker, reactions, **hang up last**, each with a
+  label under it ("Microphone", "Camera", "Speaker"). Top bar: a collapse
+  arrow ("Minimize view"), the conversation's name, and a call-quality
+  button. Flip camera: on your own tile, top right (ParticipantTile.kt,
+  "Flip camera button (top-right)", shown only while your camera is on).
+  Network quality (CallQualityState.kt): "Good", "Fair", "Poor", "No
+  internet", and "Turn off other videos: This improves the audio quality
+  when your network conditions are poor." Status: "Calling…", "Ringing…",
+  "Connecting…". Starting a call during another: "Hang up current call?
+  A call is active in another conversation. Calling here will hang up the
+  other call." with "Call Anyway". A proximity sensor blanks the screen at
+  the ear (ProximitySensorManager.kt).
+- **Telegram source** (VoIPFragment.java). Bottom row: speaker (flip
+  camera in its place while video is on), video, mute, **end call last**
+  (red). Status: "Connecting", "Exchanging keys", "Waiting",
+  "Ringing", "Requesting", "Busy", "Call ended". Signal bars for the
+  connection (onSignalBarsCountChanged).
+- **WhatsApp** "How to make a 1:1 voice call" (faq.whatsapp.com
+  1153602608602452): "Open the individual chat with the contact you want
+  to voice call"; "tap the message icon to go to the corresponding chat
+  where you can read unread messages or send your own messages". "How to
+  make a 1:1 video call" (1862285217468140, web): "During the call, you
+  can mute or unmute your microphone ... or turn your camera off or on";
+  "While on a voice call with a contact, you can request to switch to a
+  video call. The contact you're voice calling can click Switch to switch
+  the call or Decline"; "There is no auto-answer for video calls"; Data
+  Saver: "the video you receive will be lower quality so the call uses
+  less data". "How to use call waiting" (692484435227181): "Answer: End
+  the call you're currently on and accept the incoming call, or Decline:
+  Decline the incoming call and remain on the current call."
+- **Signal** "Voice or Video Calling" (360007060492): "Tap the phone icon
+  to start a voice call or the camera icon to start a video call"; "While
+  on a call, tap the camera to show or hide video from your side of the
+  call"; the call screen shows "Calling or Connecting", "Ringing", "Signal
+  + timer". "Troubleshooting Calling" (360007060672): "Call showed No
+  Answer and hung up".
+- **Apple** "Use camera controls during a FaceTime call"
+  (iphfb3d2a12b): "Switch to the rear camera: During a call ... tap your
+  tile"; "tap the screen to show the controls", then the camera button to
+  turn it off. "Make FaceTime calls" (iph7801d5771): if no answer, "Record
+  a video message" or "Call Again". "While on a call" (iph3c9951d7):
+  "Mute: Tap the Mute button"; "Talk handsfree: Tap the Audio button";
+  "Use another app while on a call ... To return to the call, tap the
+  green call indicator."
+- **Google Meet** "Make Meet calls" (support.google.com/meet 14160292):
+  "select Voice call or Video call"; someone not reachable: "You're
+  calling someone who can't receive calls."
+- **Teams** "Start a call from a chat": "Select Video call or Audio call
+  to start a call"; "Entries for the calls will appear in your chat"; "Get to know the calling
+  experience": call history "shows a list of past calls and missed calls",
+  "Call back".
+- **Android CallStyle** (developer.android.com, notifications/call-style):
+  "Use this template to create incoming or ongoing call notifications";
+  "Answer or Decline for incoming calls"; "the system automatically adding
+  appropriate icons and text. Manual labeling of the buttons is not
+  supported"; from Android 14 call notifications can be made
+  non-dismissible. **Full-screen intent limits** (source.android.com):
+  from Android 14 only "apps that provide calling and alarm
+  functionalities" get USE_FULL_SCREEN_INTENT; granted, a locked or dark
+  screen launches the app's full-screen call screen, an unlocked one shows
+  a heads-up notification "with pill buttons". **Picture-in-picture**:
+  "PiP is a special type of multi-window mode used for video playback,
+  video calls, and navigation."
+- **Apple CallKit** (developer.apple.com/documentation/callkit): "CallKit
+  provides the calling interface"; "For incoming and outgoing calls,
+  CallKit displays the same interfaces as the Phone app"; it "responds
+  appropriately to system-level behaviors, such as Do Not Disturb".
+
+| What | Apps | Agreement |
+|---|---|---|
+| Where a call starts | The chat's top bar, voice and video: WhatsApp, Signal, Apple, Teams, Google Meet. | **From the chat** (5 of 5). |
+| Ringing someone else's phone, locked | The system's call screen: Apple (CallKit, always), Android (full-screen intent for calling apps; CallStyle buttons the system labels). | **The phone's own call screen** (platform rule). |
+| Incoming, in the app | Decline left, Answer right: Signal. Video: "Answer without video": Signal, WhatsApp ("Turn off your video"). | Signal's layout. |
+| Top of the call | Back or collapse arrow, the name, the status: Signal, Wire, Telegram. Back to the chat while the call goes on: Signal (back arrow), WhatsApp (message icon), Apple (another app, green indicator). | **Back arrow, name, status** (3 of 3 sources); **chat reachable during the call** (3 of 3 that say). |
+| Status words | Calling / Connecting, Ringing, a timer: Signal, Wire, Telegram. Reconnecting: Signal. No answer: Signal. Busy: Telegram. Call ended: Telegram. | **Calling…, Ringing…, a timer, Reconnecting…** |
+| Controls | A row at the bottom, **hang up last and red**: Signal, Wire, Telegram. Mute, camera, speaker in all three; labels under the buttons: Wire, Telegram. | **Bottom row: speaker, camera, mute, end** (2 of 3 order speaker first: Signal, Telegram). |
+| Your own picture | Small, over the other person's: Signal, Telegram, FaceTime. Flip camera on it: Signal, Wire, FaceTime ("tap your tile"); Telegram swaps it into the bottom row. | **Flip on your own picture** (3 of 4). |
+| Voice to video | Turn your camera on: Signal, Wire, Telegram. A request the other accepts: WhatsApp. | **Camera button** (3 of 4). |
+| Connection | Good / Fair / Poor / No internet, and turn off other videos: Wire. Signal bars: Telegram. Less data for video: WhatsApp (Data Saver), Signal (Use less data). | 3 apps show or act on it. |
+| A call while on a call | End and answer, or decline: WhatsApp. Calling out ends the other call after a confirm: Wire. | 2 apps. |
+| No answer | No Answer: Signal. Call Again: Apple. A video message: WhatsApp, Apple. | |
+| The chat's record | Outgoing, incoming, missed voice or video call: Signal; past and missed calls, Call back: Teams. | **A line in the chat** (2 of 2). |
+
+What Scarab takes: calls start from the chat's top bar; on a locked
+phone the phone's own call screen rings, saying only "Incoming call"
+(LOCK-SCREEN.md; CallKit and Android allow it); in the app, Decline left
+and Answer right, with Answer without video for a video call; at the top a
+back arrow, the chat's title and the status (Calling…, Ringing…, a timer,
+Reconnecting…); the bottom row speaker, camera, mute, end last and red,
+each with a label; your own picture small, with flip on it; voice becomes
+video by turning your camera on; the chat stays reachable during the
+call; the chat records each call. Ours: the patient line on the call
+(PATIENT-LINK.md; Grey 2026-12-19, "label consultant and patient in the
+banner/chat"); a weak-connection line, as Wire and Telegram show one and
+field links are weak (GATE2-CALLS-PLAN.md). Not taken: video messages
+(calls and their content are not recorded, SPEC.md), reactions, screen
+sharing, adding people (calls are two people, D20).

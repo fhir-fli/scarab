@@ -479,3 +479,72 @@ occupation titles ("Generalist medical practitioner") for both sessions'
 screens, so unchanged here until he decides; Mute "Always" on a consult or
 patient chat could hide an urgent reply (kept as Signal's for now; a muted
 chat still counts as unread).
+
+## 10. A call (prototype: the-tinkering messages-v5)
+
+What it has to do: a voice or video call between two people, started
+from their chat (SPEC.md first case: field phone to a consultant's
+computer; D20: two people in the first version); not recorded (SPEC.md);
+every notification says only "Incoming call" (LOCK-SCREEN.md). Evidence:
+UI-EVIDENCE §20 (Signal, Wire and Telegram source; WhatsApp, Signal,
+Apple, Google Meet, Teams help; Android and Apple platform rules).
+
+Starting: Voice call and Video call in the chat's top bar, as now, in a
+chat with one other person. Starting a call during another asks first
+("End your call with <name> and call <name>?", Wire).
+
+Ringing someone: on a locked phone, or with Scarab closed, the phone's own
+call screen (Apple CallKit; Android's full-screen call screen and
+CallStyle notification), saying only "Incoming call", with the system's
+Answer and Decline. Answering there connects the sound; who is calling
+shows once Scarab is open (LOCK-SCREEN.md: "Opening the EHR shows the
+rest"). With Scarab open: the caller's picture, the chat's title, the
+person's role or the consult label, the patient, "Video call" or "Voice
+call"; Decline on the left, Answer on the right, and Answer without video
+above them for a video call (Signal). Escape or Back does nothing here: a
+ringing call is answered or declined.
+
+The call, top to bottom:
+
+- **Top**: a back arrow ("Back to chat": the call goes on, shown as a bar
+  across the top of every screen, "On call with <name> · 03:12 · Return",
+  Signal, Apple's green indicator); the chat's title and the role line, as
+  in the chat ("Cardiology consult", "Consultant: <name>"); the status:
+  "Calling…", "Ringing…", the timer, "Reconnecting…".
+- **Patient**: "Patient: <name> · <number>", Similar name, Open chart
+  (ours, PATIENT-LINK.md, Grey 2026-12-19). Open chart leaves the call
+  running in the bar.
+- **Middle**: a voice call shows the other person's picture. A video call
+  shows their video full size and yours small in a corner, with Flip
+  camera on it (Signal, Wire, FaceTime). Their camera off: their picture
+  and "Camera off".
+- **Weak connection**: a line under the status, "Weak connection: video
+  may freeze", and on a video call Turn off video to keep the sound (Wire's
+  "Turn off other videos"; field links measured weak, GATE2-CALLS-PLAN.md).
+- **Bottom row**, each a round button with its label under it (Wire,
+  Telegram): Speaker (Flip in its place is not needed: flip is on your own
+  picture), Camera, Mute, End last and red (Signal, Wire, Telegram).
+  Turning the camera on during a voice call makes it a video call
+  (Signal, Wire, Telegram); the other person's camera stays as it was.
+
+Ending: End ends it at once (no app confirms). "Call ended · 4:12" shows
+for a moment, then the chat. No answer after 45 seconds of ringing: "No
+answer", with Call again and Back to chat (Signal, Apple). Declined:
+"Declined", the same buttons. The other phone on another call: "On
+another call" (Telegram's "Busy").
+
+A second call while on one: a banner, "Incoming call from <name>", with
+Decline and End and answer (WhatsApp's call waiting).
+
+The chat records each call as a line in the thread (Signal, Teams):
+"Voice call · 4 min", "Video call · 12 min", "Missed voice call" with Call
+back, "No answer". These lines are messages: they are deleted with the
+chat's other messages (SPEC.md, 10 days).
+
+Wide screens (a consultant's computer): the call takes the conversation's
+place; the chat list stays, and the call bar follows to every screen.
+Escape on the call goes back to the chat; it never ends the call.
+
+Not here: recording or video messages (SPEC.md: not recorded), adding
+people (D20), reactions, screen sharing. Photos during a call are the
+camera screen, next.
