@@ -963,7 +963,9 @@ Sources:
   number." Suggestions: "WhatsApp can show suggestions for new chats on
   your Chats tab ... when you have few active chats."
   faq.whatsapp.com/3242937609289432: "Tap Chats. Tap [menu] > New group.
-  ... Search for or select contacts to add to the group."
+  ... Search for or select contacts to add to the group. ... Create a name
+  for the group." "Note: If you don't add a group name, the name will be a
+  list of the group members."
 - **Google Messages** support.google.com/messages/answer/6080324: "Tap
   Start Chat ... In "To," enter the names, phone numbers, or email
   addresses that you'd like to message. You can also pick from your top
@@ -975,21 +977,21 @@ Sources:
   To field. Tap the text field above the keyboard, then type your message."
 - **Microsoft Teams** support.microsoft.com, "Chat with others in Microsoft
   Teams": "Select New message at the top of your list of chats ... Compose
-  your message in the box at the bottom." Group: "Create a group chat the
+  your message in the box at the bottom of the chat." Group: "Create a group chat the
   same way you start a one-on-one chat ... Type the names of the people
-  you'd like to add in the To section." "Manage chats with the Teams mobile
+  you'd like to add in the To section." Its steps also say "Select the down
+  arrow to the far right of To to reveal the Group name section. Type a
+  group name." "Manage chats with the Teams mobile
   app": "When you add another participant to a 1:1 chat, a new chat will
   be created and your chat history won't move over."
 - **Slack** slack.com/help/articles/56387669632147 (Frontline): "To start a
-  new DM, tap the plus sign." The search summary of the same page says
-  "select the names of the people you want to message"; that sentence was
-  not in the rendered text, so it is not counted.
-- **Instagram** help.instagram.com/113882968962608 (read through the search
-  engine's summary only, not rendered: **[WEAKER]**): a group starts by
-  messaging two or more people; "tap Next", then type and send.
-- **Signal** support.signal.org/360007319331 (search summary only,
-  **[WEAKER]**; page about six years old): compose, then "New Group", pick
-  people, name the group, Create.
+  new DM, tap the plus sign." Nothing more on how people are picked in the
+  rendered text, so Slack is not counted below.
+- **Instagram** help.instagram.com/113882968962608 and **Signal**
+  support.signal.org/360007319331 were seen only as a search engine's
+  summary, not rendered or saved, so they are **not counted** below. As
+  summarised: Instagram starts a group by messaging two or more people;
+  Signal has a separate New Group with a name.
 - **Epic Secure Chat** (hospital tip sheet, PDF, read with pdftotext, saved
   in section 15's sources): "If you're sending a message about a specific
   patient, click Attach Patient ... Enter the name of the user or group ...
@@ -999,7 +1001,10 @@ Sources:
 - **TigerConnect** mobile training PDF (2018, from Grey's Downloads): "Tap
   on the compose icon and a "New Message" prompt will be created ... either
   type your co-workers name or scroll down in the selection to send them a
-  message." Roles overview PDF (2022): "compose a message to a Role where
+  message." Groups: "Tap on the compose icon and select Create Group ...
+  Enter a Group Name ... Select users from your directory". Features-iOS
+  PDF: "tap the + sign and enter a group name. Next, select group
+  members." Roles overview PDF (2022): "compose a message to a Role where
   the messages route to the person assigned to that Role at the given
   time" (for example "On Call Hospitalist").
 - **Material 3 search** m3.material.io/components/search/guidelines
@@ -1014,22 +1019,29 @@ Sources:
   with the cursor before a chip selects the entire chip. The chip can then
   be deleted when the user taps the Backspace key again."
 
+Counted: the 7 apps whose saved text says it (WhatsApp, Google, Apple,
+Teams, Slack, Epic, TigerConnect); Slack says nothing past "tap the plus
+sign".
+
 | Question | What they do | Where they agree |
 |---|---|---|
-| How people are found | Type a name: WhatsApp, Google, Apple, Teams, Epic, TigerConnect (6). Pick from a list without typing: Google ("top contacts or your whole contact list"), Apple (contacts), TigerConnect ("scroll down in the selection"), WhatsApp (select contacts). | **Type a name at the top, or scroll a list under it.** Every app with a stated method offers typing. |
-| Before anything is typed | Google: top contacts, then everyone. Epic: the attached patient's care team, suggested. WhatsApp: suggestions, only when there are few chats. M3: suggestions before typing, under labels "like Recent, Contacts". | **People you message most first, then everyone.** The care team only applies when a patient is attached. |
-| Several people | In the same To field: Apple ("each recipient"), Teams ("the same way"), Epic ("as many people as you need"), Google (names, plural), Instagram ("two or more"). A separate New group entry: WhatsApp, Signal. M3: chosen people become input chips in the field, removed with Backspace. | **The same field, 5 of 7.** Chosen people show as chips. |
-| After choosing | Write the first message on the same screen and send: Apple, Google, Teams, Epic, Instagram (after Next). | **Choose, then write and send on the same screen; the chat exists once the first message is sent.** |
-| Naming a group | Signal asks for a name before Create. Teams: optional ("Group name"). Google: optional, and "Only you can see the group name". Others: not stated. | No agreement; optional where stated. |
-| Messaging a role | TigerConnect: a message to a role reaches whoever holds it now. No other app surveyed has this. | One app. Tremulator's spec sends a specialty request as a consult order from the chart, to the on-duty team; Start chat lists people. |
-| A patient on the message | Epic: "Attach Patient" before the To field, optional. None of the others is clinical. | One app. Tremulator: a chat from a chart is tied to that patient; one from Messages is tied to none and can be tied later (PATIENT-LINK). |
-| Adding someone to a one-to-one chat | Teams: a new chat is made; history does not move. | One app stated. Tremulator: added to the same group, with up to 100 recent messages if the adder chooses (GROUPS). |
+| How people are found | Type a name: WhatsApp, Google, Apple, Teams, Epic, TigerConnect. Pick from a list without typing as well: Google ("top contacts or your whole contact list"), Apple (contacts), TigerConnect ("scroll down in the selection"), WhatsApp ("select contacts"). | **Type a name at the top, or scroll a list under it** (all 6 that say). |
+| Before anything is typed | Google offers "top contacts or your whole contact list" (whether they show before typing is not said). Epic: the attached patient's care team, suggested when the To field is clicked. WhatsApp: suggestions, only when there are few chats. M3: "Search suggestions can appear before text is entered", with labels "like Recent, Contacts". | **Suggestions before typing** (M3, Epic). Recent first, then everyone, is our arrangement of Google's two groups. |
+| Several people | In the same To field: Apple ("each recipient"), Teams ("the same way"), Epic ("as many people as you need"), Google (names, plural). A separate group entry: WhatsApp (New group), TigerConnect (Create Group). M3: chosen people become input chips in the field. | **The same field, 4 of 6.** The two clinical apps split: Epic the same field, TigerConnect a separate entry. |
+| After choosing | Write the first message on the same screen and send: Apple, Google, Teams, Epic. WhatsApp and TigerConnect: choosing opens the chat or group, then you write. | **Write on the same screen, 4 of 6.** |
+| Naming a group | Offered by WhatsApp (blank gives "a list of the group members"), TigerConnect ("Enter a Group Name"), Teams (a Group name section revealed by an arrow), Google ("You can name a group when you create it. Only you can see the group name"). Apple, Epic: not stated. | **A name is offered, 4 of 4 that say;** WhatsApp says what happens when it is blank. Whether it is required is stated by none. |
+| Messaging a role | TigerConnect: a message to a role reaches whoever holds it now. No other app counted has this. | One app. Tremulator's spec sends a specialty request as a consult order from the chart, to the on-duty team; Start chat lists people. |
+| A patient on the message | Epic: "Attach Patient" before the To field, optional. None of the others is clinical except TigerConnect, which says nothing here. | One app. Tremulator: a chat from a chart is tied to that patient; one from Messages is tied to none and can be tied later (PATIENT-LINK). |
+| Adding someone to a one-to-one chat | Teams: a new chat is made; history does not move. | One app. Tremulator: added to the same group, with up to 100 recent messages if the adder chooses (GROUPS). |
+| Leaving before sending | Google: "If you'd like to save it as a draft and go back, tap Back." | One app; nobody says the opposite. |
 
 What Scarab takes: Start chat opens a New chat screen. A To field at the top
 takes a name; under it, the people you messaged most recently, then everyone
 on the staff list A to Z, each with initials, name and occupation. Tapping a
 person makes a chip in the To field; tapping more makes a group; Backspace
-or the chip's X removes one. The message box sits at the bottom; sending the
-first message starts the chat. No group name is asked. Not taken: messaging
-a role (one app; a specialty is a consult order); a separate New group entry
-(2 of 7).
+or the chip's X removes one. With two or more, an optional Group name;
+blank, the chat is called by its members' names (WhatsApp). The message box
+sits at the bottom; sending the first message starts the chat. Leaving keeps
+a draft (Google). Not taken: messaging a role (one app; a specialty is a
+consult order); a separate New group entry (WhatsApp and TigerConnect, 2 of
+6, one of them clinical).

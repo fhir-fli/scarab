@@ -170,42 +170,57 @@ Top to bottom:
 - **To**, a field that takes a name; the cursor is in it when the screen
   opens. Chosen people sit in it as chips (Material 3 input chips), each
   with an X. Backspace in the empty field selects the last chip; Backspace
-  again removes it (Material 3).
+  again removes it; Escape or typing lets it go (Material 3). Enter chooses
+  the first match (Material 3: typed text becomes a chip). A screen reader
+  hears each choice, selection and removal.
 - Before anything is typed: **Recent** (people you have a one-to-one chat
   with, newest first), then **Everyone**, A to Z. Typing narrows to names or
   occupations that match, accents and case ignored, without the headings.
   Nobody matches: "No one on the staff list matches "…"."
 - A row: initials, name, occupation (ISCO-08 title, as on the people
   screen), 72 dp. Tapping chooses (the initials turn to a tick, a screen
-  reader hears "chosen") or un-chooses; the typed text clears. Yourself
-  and people who cannot message (registration only) are not listed.
+  reader hears "chosen") or un-chooses; the typed text clears and the
+  cursor goes back to To. Chosen with the keyboard from the full list, the
+  focus stays on the row, to choose the next. Yourself and people who
+  cannot message (registration only) are never listed, Recent included.
+- With two or more chosen: **Group name (optional)**, with "If blank:"
+  and the members' names (WhatsApp's default).
 - Under the list: "To ask a specialty, request a consult from the
   patient's chart." Our wording, so nobody hunts for a specialty here.
-- **Message** box at the bottom, growing to six lines, and Send. Nobody
-  chosen: "Choose who to send it to." Nothing written: "Write a message
-  first." Sending opens the chat.
-- Two or more people make a group; no group name is asked.
-- Our rule, unsourced: one person you already have a chat with that is
-  about no patient: the message goes into that chat, not a new one.
+- **Message** box at the bottom, growing to six lines, and Send. Send is
+  never greyed out (Material 3, UI-EVIDENCE §14); it says what is missing,
+  next to what is missing: "Choose who to send it to." under To, "Write a
+  message first." over the box. Sending opens the chat.
+- Large text on a short screen: pinned to the bottom, the box would cover
+  To, so once it would take more than a third of the screen it sits under
+  To, above the list (our rule).
+- Our rule, unsourced: one person you already have a one-to-one chat with
+  that is about no patient: the message goes into that chat. A group chat
+  is never reused this way.
 
-Kept across a trip to Patients and back (Material 3), as the open
-conversation is.
+Leaving (back, another conversation, another tab) keeps who was chosen and
+what was written; Start chat brings it back (Google keeps a draft on Back).
+Emptied, nothing is kept.
 
-Measured (Flutter's Roboto files): 4 people whole above the message box at
-360x640, 8 at 412x915, 12 at 820x1180, 1 at 640x360 (phone turned). At 200%
-text rows grow to 176-312 px: 2 people whole at 412x915, none at 360x640;
-nothing is cut off. Flow check 343/343 at seven sizes (tool/flow-messages-v2.mjs);
-each of 17 broken copies fails it (tool/break-messages-v2.py).
+Measured (Flutter's Roboto files; tool/flow-messages-v2.mjs): before
+scrolling, 4 people whole at 360x640, 8 at 412x915, 12 at 820x1180, 8 at
+1440x900, 1 at 640x360 (phone turned). At 200% text rows are 144-312 px: 2
+people whole at 412x915, none at 360x640 or 640x360; on the turned phone the
+box sits under To. Nothing is cut off or covered. Flow check 578/578 at
+eight sizes (five, plus three at 200% text); each of 30 broken copies fails
+it (tool/break-messages-v2.py).
 
 Hazards:
-- The wrong person: two staff with similar names. Rows show the
-  occupation; the chip shows the full name. Not marked as "Similar name"
-  the way patients are: no source asks for it, and a wrong recipient is
-  seen in the chat's title before anything clinical follows. Open to
-  Grey.
+- The wrong person. The first message is written on this screen and goes
+  as soon as Send is pressed, before the chat's title is seen; what guards
+  it is the To field, with each person's full name, kept above the box
+  while writing. Rows show the occupation, so two people with the same
+  name can be told apart in the list; the chip shows the name only.
+  Staff with similar names are not marked "Similar name" the way patients
+  are: no source asks for it. Open to Grey.
 - A message sent to nobody or empty: Send says what is missing instead of
-  being greyed out (Material 3: "Don't disable the confirmation button", UI-EVIDENCE §14).
+  being greyed out.
 
-Not drawn: what a chat started from a chart looks like (it would start
-tied to that patient, and could suggest the care team first, as Epic
-does); an outside specialist on the staff list.
+Not drawn: a chat started from a chart (it starts tied to that patient,
+and could suggest the care team first, as Epic does); an outside
+specialist on the staff list.
