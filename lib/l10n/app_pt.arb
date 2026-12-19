@@ -586,7 +586,7 @@
   "syncKindNote": "Nota",
   "syncKindPerson": "Conta de alguém que não está mais neste celular",
   "syncKindOther": "Outro registro",
-  "syncRow": "{kind}, {patient}",
+  "syncRow": "{kind} · Paciente: {patient}",
   "syncSomeone": "alguém que não está mais neste celular",
   "syncWhyForbiddenYou": "O servidor principal não permite que você faça esta alteração.",
   "syncKindYourAccount": "Sua conta",

@@ -586,7 +586,7 @@
   "syncKindNote": "ملاحظة",
   "syncKindPerson": "حساب شخص لم يعد على هذا الهاتف",
   "syncKindOther": "سجل آخر",
-  "syncRow": "{kind}، {patient}",
+  "syncRow": "{kind} · المريض: {patient}",
   "syncSomeone": "شخص لم يعد على هذا الهاتف",
   "syncWhyForbiddenYou": "لا يسمح لك الخادم الرئيسي بإجراء هذا التغيير.",
   "syncKindYourAccount": "حسابك",
