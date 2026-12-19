@@ -195,8 +195,10 @@ void main() {
     final arabic = FontLoader('Noto Naskh Arabic');
     for (final w in ['Regular', 'Bold']) {
       arabic.addFont(
+        // Kept with the tests (OFL 1.1, test/fonts/noto_naskh_arabic):
+        // CI's runner has no Arabic font.
         File(
-          '/usr/share/fonts/truetype/noto/NotoNaskhArabic-$w.ttf',
+          'test/fonts/noto_naskh_arabic/NotoNaskhArabic-$w.ttf',
         ).readAsBytes().then(ByteData.sublistView),
       );
     }
