@@ -397,20 +397,25 @@ returns to the chat with focus on its name.
 Top to bottom:
 
 - **Head**: the chat's picture and name, and under it a person's
-  occupation and specialty or a group's number of people. A group's name
+  occupation and specialty or a group's number of people. A consult is
+  headed by the consult ("Cardiology consult"), the consultant under it
+  (Miami screens review: staff and patient names collide, so the biggest
+  name on the page is never a person who could be the patient). A group's name
   can be changed (7 of 9 apps); everyone is told in the chat (Signal).
   Left blank, the chat takes its members' names.
 - **Patient**: name, number, Similar name, Open chart. Change patient, with
   a confirming tap naming both patients; everyone is told. A chat about no
   patient: Attach a patient, from patient search (PATIENT-LINK.md; Epic
-  attaches while writing a message). A consult's
+  attaches while writing a message). After a change, each earlier message
+  keeps its own patient (FHIR Communication.subject, so it stays in that
+  patient's chart) and carries "About" that patient and number; a photo
+  names its own patient's chart (Miami screens review). A consult's
   patient is the order's: it is changed from the chart, not here (ours).
 - **People**: Add people first, then each person as a New chat row (photo,
   name, occupation and specialty, Similar name), You last. Tapping someone
   shows them, with Message (your own chat with them, or New chat to them)
   and, in a chat of three or more, Remove. A consult's asker and
-  consultant cannot be removed; they can leave (ours: the order binds
-  them).
+  consultant cannot be removed.
 - **Notifications**: Mute for 1 hour, 8 hours, 1 day, 7 days or Always
   (Signal's choices), with a mark on its row (Signal, Apple). A muted chat
   still counts as unread, in its row and the Messages badge (ours; Signal
@@ -423,7 +428,10 @@ Top to bottom:
   groups) and a request not yet accepted; with a confirming tap; everyone
   is told (Teams). The chat then stays, read-only; you are no longer
   counted or listed, and nothing can be marked or muted. Leaving a consult
-  does not sign it off (ours).
+  does not sign it off (ours). The consult's asker and consultant cannot
+  leave until it is signed off, and are told why; the asker can cancel the
+  order in the chart (Miami screens review: the answer to an order must not
+  go unseen).
 
 Add people: New chat's picker under "Add"; people already in the chat are
 marked "In this chat" and cannot be picked. Send recent messages is off
@@ -447,9 +455,19 @@ the prototype lets any member remove, with a confirming tap, everyone
 told; the removed person keeps what they already have until it is
 deleted (Teams, WhatsApp).
 
+Checks: flow 1153/1153 at 8 sizes; 55 broken copies caught.
+
 Escape goes back one level (a dialog, the picker, the details); focus
 lands on what was acted on after every action. Add people's footer is
 pinned only while it takes at most a third of the screen (the box's rule).
 
 Reviewer, 2026-12-19 (fresh, adversarial): 8 prototype findings and 3
 citation corrections, all taken; see the-tinkering DESIGN-LOG.
+
+Miami screens review, 2026-12-19: no clash with the patient or people
+screens. Taken: the consult head, each message's own patient, the consult's
+two parties staying until sign-off. Raised for Grey by Miami: singular
+occupation titles ("Generalist medical practitioner") for both sessions'
+screens, so unchanged here until he decides; Mute "Always" on a consult or
+patient chat could hide an urgent reply (kept as Signal's for now; a muted
+chat still counts as unread).
