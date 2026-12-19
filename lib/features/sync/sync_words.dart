@@ -15,7 +15,7 @@ final syncStatusProvider = Provider<ValueListenable<SyncStatus>?>((ref) {
   return ref.read(sessionProvider.notifier).syncStatus;
 });
 
-/// When the last sync went through, as the sync words say it: the time
+/// When the last sync completed, as the sync words say it: the time
 /// alone today; otherwise the day, with its year, and the time
 /// ([dayAndTime]: a date is never shown without its year). UI-EVIDENCE
 /// §16a: Android's Settings, Joplin, Dynamics 365 and OpenSRP FHIR Core
@@ -35,7 +35,7 @@ String syncWhen(AppLocalizations l, DateTime at, DateTime now) {
 /// The sync words (UI-EVIDENCE §16, §16a): "Syncing" while a sync runs;
 /// "Synced <time>" only when everything on the phone is on the main server
 /// ([SyncStatus.synced]); otherwise "Not synced, last synced <time>", or
-/// "Not synced" when it never went through. Null when the phone has joined
+/// "Not synced" when none has completed. Null when the phone has joined
 /// no main server: nothing is synced and nothing is said.
 String? syncWords(AppLocalizations l, SyncStatus s, DateTime now) {
   if (s.mainServer == null) return null;

@@ -190,9 +190,11 @@ void main() {
     );
     // Her own account's record, named as hers.
     expect(find.text('Your account'), findsOneWidget);
-    // "Not synced" once: no sync of hers has gone through yet.
-    expect(ctl(c).syncStatus!.value.lastReached, isNull);
+    // "Not synced" once: her changes were refused. The sync itself
+    // completed (fhirant #193), so when it last did is said beside it.
+    expect(ctl(c).syncStatus!.value.lastReached, isNotNull);
     expect(find.text('Not synced'), findsOneWidget);
+    expect(find.textContaining('Last synced '), findsOneWidget);
     // Nothing else waiting: said once, with no heading.
     expect(find.text('Nothing else waiting to send.'), findsOneWidget);
     expect(find.textContaining('Waiting to send'), findsNothing);
