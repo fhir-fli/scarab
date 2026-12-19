@@ -1140,3 +1140,122 @@ days left beside each message's time (TigerConnect, Signal); voice and video but
 chat, to the chart. Ours: the line at the top of every chat about how long
 messages are kept, the message bubble's look, and the consult states
 (SPEC.md; no app counted has them).
+
+## 19. Chat details: what widely used apps do
+
+For Tremulator's chat details (GROUPS.md: any member adds people, nobody
+adds themselves, anyone can leave, up to 100 recent messages may be sent to
+someone added; PATIENT-LINK.md: one patient or none, attachable later and
+changeable; SPEC.md: messages kept 10 days, set by the organisation). Read
+2026-12-19. Help pages rendered in headless Brave and saved; PDFs read with
+pdftotext. **[WEAK]** for app help pages. Nine apps: WhatsApp, Signal,
+Teams, Google Messages, Apple Messages, Slack, Telegram, TigerConnect, Epic
+Secure Chat.
+
+Sources:
+- **WhatsApp** "How to add and remove group members"
+  (faq.whatsapp.com/841426356990637, Android): "Group admins can add or
+  remove members from their group. Admins can also allow other members to
+  add people into the group." "Open the WhatsApp group chat, then tap the
+  group subject." "Tap Add or Invite via Link." "Turn on Message history.
+  Select the number of recent messages you'd like to send." "You can send up
+  to 100 messages from the last 14 days." "All members will see a system
+  message notifying them that message history was sent to the new member."
+  "How to exit and delete groups as an admin" (498814665492149): "Tap the
+  member's name. Tap Remove {member} > OK."; "Exit group: To exit the group
+  but keep your chat history." "How to change group admin settings"
+  (526742385997912): "By default, all group members can add others to a
+  group"; "members can edit group settings, including name, icon, and
+  description". "How to turn disappearing messages on or off"
+  (5590979194321336): "Tap the contact's name or group subject" then
+  "Disappearing messages". "About Media" (842274731791640): "Contact info >
+  Media, links and docs".
+- **Signal** "Manage a group" (support.signal.org/360050427692): "Open the
+  group chat and tap on the group name on mobile"; "Scroll to view the
+  group member list"; "Admins may select who can add others"; "Only admins
+  can remove members"; after editing the name, "An alert of the change will
+  be posted in the chat for all group members to see." "Leave a group"
+  (360007060712): "Any member can choose to leave the group." "In-App
+  Notification Options" (360043273491): "Tap the contact name or header to
+  view chat settings. Tap Mute notifications." for "1 hour, 8 hours, 1 day,
+  7 days, Always"; "You will see a mute icon by the contact name or
+  header." Safety number (360007060632): "Tap on the chat header ... Select
+  View Safety Number."
+- **Teams** "Manage chats with the Teams mobile app"
+  (support.microsoft.com, teams/chat): "To view the dashboard ... enter the
+  chat and select the name at the top of the chat"; "Select Edit next to
+  the group's name"; "you can go straight from the dashboard to the
+  relevant person's profile"; "When you add another participant to a 1:1
+  chat, a new chat will be created and your chat history won't move over";
+  "When you leave a group chat, other people are informed that you've
+  left." "Leave or remove someone from a group chat": "Your admin needs to
+  turn on this setting to allow members to remove each other"; "A message
+  in the chat informs everyone that you've removed the person"; "People
+  removed from a chat can see the previous chat history"; "If you're
+  leaving a group because you're receiving too many notifications ... mute
+  the chat". The work add flow: "Choose how much chat history to include."
+  Teams for personal use, chat details: Mute, Find, Start a group chat,
+  Leave the chat.
+- **Google Messages** "Explore group conversations" (support.google.com,
+  messages/answer/9367099): "tap More, Group details, Add people"; "tap the
+  group name and enter the new name"; "Scroll to the list of group
+  participants. On the right of the participant you want to remove, tap
+  More, Remove from group." Leaving: the official page does not say.
+- **Apple Messages** support.apple.com/108303: "Tap the group icons at the
+  top of the thread. In the list of contacts, tap Add"; remove: "tap and
+  hold the person ... Remove from Group, then tap Remove" (four or more
+  people). 102448: "Scroll down and tap Leave this Conversation, then tap
+  Leave Conversation to confirm"; "Hide Alerts" in the same place. Guide
+  iphb10c80fc5: "If you only have one other person in the conversation,
+  you need to start a new group conversation to add someone else."
+- **Slack** "Add people to a direct message" (slack.com/help/1500002969782):
+  "Click the name(s) in the conversation header"; "Select an option to
+  Include conversation history"; "The conversation history you choose to
+  include is moved to a new group DM"; "Members of the DM will be notified
+  automatically". "Understand direct messages": "You can give group DMs a
+  name".
+- **Telegram** FAQ (telegram.org/faq): "Group Info (tap the photo in the top
+  right corner on the group's chat screen)" on iOS, "tap the name in the
+  header" on Android; "Group Info > Add Member".
+- **TigerConnect** Mobile App Training (PDF in Downloads, page "Group
+  Details"): "Tap the orange avatar (iOS) or the information icon (Android)
+  to launch the Group Settings to: Upload a group conversation avatar,
+  Rename the group conversation, Mute the conversation, See a list of
+  attachments, Add more members, Leave the group, Remove members, See a
+  current list of members"; "Leave this Group: Leave the group and the Group
+  conversation will disappear from your Inbox".
+- **Epic Secure Chat** tip sheet (§15's PDF): "In the right sidebar, you
+  can view Conversation Details, which shows conversation participants and
+  when they were last active. You can add participants to the conversation,
+  or leave the conversation. If the highlighted conversation is about a
+  specific patient, a report about that patient also appears." "Attach
+  Patient".
+
+| Question | What they do | Where they agree |
+|---|---|---|
+| How details open | Tap the chat's name or picture at the top: WhatsApp, Signal, Teams, Apple, Slack, Telegram. TigerConnect: an avatar (iOS) or information icon (Android). Google: More, Group details. Epic: a side panel on the desktop. | **Tap the name at the top** (6 of 9; TigerConnect's button is also at the top). |
+| Who is in it | A list of members: WhatsApp, Signal, Teams, Google, Apple, TigerConnect, Epic (with when each was last active). | **The list of people** (7 of 7 that say). |
+| Add people | WhatsApp, Signal, Teams, Google, Apple, Slack, Telegram, TigerConnect, Epic. Who may: everyone by default (WhatsApp under 33 members, Teams, Apple, Google); admins may limit it (WhatsApp, Signal). | **Add from the details** (9 of 9). |
+| Adding to a two-person chat | Teams: "a new chat will be created"; Apple: "start a new group conversation"; Slack: history "moved to a new group DM". | **A new group chat** (3 of 3 that say). |
+| Earlier messages for the newcomer | WhatsApp: turn on Message history, choose how many (up to 100, last 14 days); Teams: "Choose how much chat history to include"; Slack: "Include conversation history". Everyone told: WhatsApp, Slack. | **Chosen while adding** (3 of 3 that say). Already decided for Tremulator (GROUPS.md). |
+| Remove someone | Admins only: WhatsApp, Signal; members only if the organisation's admin allows: Teams; any member: Google, Apple (four or more people); TigerConnect lists it without saying who. Everyone told: Teams. The removed keep what they saw: Teams, WhatsApp. | **Removing is offered** (6 of 6 that say). Who may: **no majority** (3 limit it, 2 do not, 1 unsaid). |
+| Leave | WhatsApp, Signal, Teams, Apple, TigerConnect, Epic. A confirming tap: Apple, Teams. Others told: Teams. Apple only with three others; Teams work pages describe leaving group chats. | **Leave from the details** (6 of 6 that say). |
+| Name the group | WhatsApp, Signal, Teams, Google, Apple, Slack, TigerConnect. Everyone told: Signal. | **Rename a group** (7 of 9). |
+| Mute | In the details: Signal (1 hour to Always), Teams, Apple (Hide Alerts), TigerConnect. Google snoozes from the list. A mute mark by the name: Signal, Apple. | **Mute from the details** (4 of 5 that say). |
+| Shared files | WhatsApp (Media, links and docs), Teams (files), TigerConnect (attachments). | 3 apps. |
+| Message timer | WhatsApp (Disappearing messages, per chat), Signal (admins set the timer). | 2 apps. |
+| The patient | Epic: a report about the patient in the details; Attach Patient. | One app. |
+| Checking keys | Signal: View Safety Number. | One app. |
+
+What Scarab takes: tap the chat's name at the top for its details; the
+people in it, then Add people; adding to a two-person chat starts a new
+group, with the earlier messages left behind; choosing whether to send
+recent messages while adding (GROUPS.md's rule); Leave, with a confirming
+tap, everyone told; a group's name, editable, everyone told; Mute with
+Signal's durations and a mark by the name. Ours: the patient section
+(PATIENT-LINK.md, Epic's report), the line on how long messages are kept
+(SPEC.md; read-only, as the organisation sets it). Not taken: shared files
+(photos live in the chart, SPEC.md), a per-chat timer (the organisation
+sets it), safety numbers (the roster vouches for each key, D2), block (the
+staff list, not strangers). Open for Grey: who may remove someone, as the
+apps split and Tremulator groups have no admins.
