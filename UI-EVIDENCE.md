@@ -1249,8 +1249,8 @@ Sources:
 
 What Scarab takes: tap the chat's name at the top for its details; the
 people in it, then Add people; adding to a two-person chat starts a new
-group, with the earlier messages left behind; choosing whether to send
-recent messages while adding (GROUPS.md's rule); Leave, with a confirming
+group (Teams leaves the history behind, Slack lets you bring it); choosing
+whether to send recent messages while adding, there too (GROUPS.md's rule); Leave, with a confirming
 tap, everyone told; a group's name, editable, everyone told; Mute with
 Signal's durations and a mark by the name. Ours: the patient section
 (PATIENT-LINK.md, Epic's report), the line on how long messages are kept
