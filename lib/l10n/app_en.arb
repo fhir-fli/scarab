@@ -147,7 +147,6 @@
   "setupTitle": "Set up this device",
   "setupBody": "You will be its first user. You can add colleagues after.",
   "setupYourName": "Your name",
-  "screenLockTryAgain": "The phone screen lock was not confirmed. Try again.",
   "setupFailed": "Could not create the account: {detail}",
   "@setupFailed": {
     "placeholders": {
