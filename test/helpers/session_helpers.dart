@@ -177,6 +177,10 @@ class SessionRig {
   /// Each join request's deadline (joinDeadlineProvider).
   Duration joinDeadline = const Duration(seconds: 30);
 
+  /// How long the records sync waits with nothing coming
+  /// (syncStallProvider).
+  Duration syncStall = const Duration(seconds: 30);
+
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
@@ -195,6 +199,7 @@ class SessionRig {
     kdfParamsProvider.overrideWithValue(fastKdf),
     clockProvider.overrideWithValue(() => clock.now),
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
+    syncStallProvider.overrideWith((ref) => syncStall),
     codeScannerProvider.overrideWithValue(
       (onCode, {onRefused}) => Center(
         child: IconButton(

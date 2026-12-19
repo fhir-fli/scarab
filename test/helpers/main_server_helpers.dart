@@ -98,6 +98,72 @@ class MainServerRig {
     }
   }
 
+  /// The people phones have asked to sync as, by person id, with their
+  /// state there: waiting, approved or refused.
+  Future<Map<String, String>> asks() async {
+    final client = AuditForwarder.pinnedClient(certificate);
+    try {
+      final r = await client.get(
+        Uri.parse('$base/admin/phone-people'),
+        headers: {'Authorization': 'Bearer $_admin'},
+      );
+      if (r.statusCode != 200) {
+        throw StateError('no list: ${r.statusCode} ${r.body}');
+      }
+      return {
+        for (final p
+            in (jsonDecode(r.body) as Map<String, dynamic>)['people']
+                as List<dynamic>)
+          (p as Map<String, dynamic>)['person_id'] as String:
+              p['status'] as String,
+      };
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Its administrator approves [personId] on every phone that asked to
+  /// sync as them, as a clinician unless another [role] is given.
+  Future<void> approve(String personId, {String role = 'clinician'}) async {
+    final client = AuditForwarder.pinnedClient(certificate);
+    try {
+      final r = await client.get(
+        Uri.parse('$base/admin/phone-people'),
+        headers: {'Authorization': 'Bearer $_admin'},
+      );
+      final asks = [
+        for (final p
+            in (jsonDecode(r.body) as Map<String, dynamic>)['people']
+                as List<dynamic>)
+          if ((p as Map<String, dynamic>)['person_id'] == personId) p,
+      ];
+      if (asks.isEmpty) throw StateError('$personId has not been asked for');
+      for (final p in asks) {
+        final a = await client.post(
+          Uri.parse('$base/admin/phone-people/approve'),
+          headers: {
+            'Authorization': 'Bearer $_admin',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'person_id': personId,
+            'client_id': p['client_id'],
+            'role': role,
+          }),
+        );
+        if (a.statusCode != 200) {
+          throw StateError('not approved: ${a.statusCode} ${a.body}');
+        }
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Who it recorded as saving each version of [key] (`Type/id`).
+  Future<Map<String, String>> savers(String key) async =>
+      (await db.versionSavers([key]))[key] ?? const {};
+
   /// Stops it; a second call does nothing.
   Future<void> stop() async {
     if (_stopped) return;
@@ -225,12 +291,24 @@ class BrokenMainServer {
 /// waits for it rather than for a fixed time, which a loaded machine can
 /// outlast (two tests failed once under `flutter test -j 4`, 2026-12-16).
 class SlowRoad {
-  SlowRoad._(this._server, this.base, this._held);
+  SlowRoad._(this._server, this.base, this._held, this._waiting);
 
-  static Future<SlowRoad> start(MainServerRig main, Duration hold) async {
+  static Future<SlowRoad> start(
+    MainServerRig main,
+    Duration hold, {
+    bool Function()? holding,
+    bool Function()? swallowing,
+  }) async {
     final held = Completer<void>();
+    final waiting = <Completer<void>>[];
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((phone) async {
+      // A connection that goes nowhere: nothing is answered, not even
+      // the TLS handshake, as on a network that has stalled.
+      if (swallowing?.call() ?? false) {
+        phone.listen((_) {}, onError: (_) {});
+        return;
+      }
       final to = await Socket.connect(
         InternetAddress.loopbackIPv4,
         main.server.port!,
@@ -244,34 +322,54 @@ class SlowRoad {
         onDone: to.destroy,
         onError: (_) => to.destroy(),
       );
+      // Each chunk goes on in the order it came, once its own hold is over
+      // (a chunk let through while an earlier one is held would scramble
+      // the TLS stream).
+      var sent = Future<void>.value();
       to.listen(
-        (bytes) async {
-          if (phoneWrites >= 2) {
+        (bytes) {
+          final wait = phoneWrites >= 2 && (holding?.call() ?? true);
+          if (wait) {
             if (!held.isCompleted) held.complete();
-            await Future<void>.delayed(hold);
+            for (final w in waiting) {
+              if (!w.isCompleted) w.complete();
+            }
+            waiting.clear();
           }
-          try {
-            phone.add(bytes);
-          } on Object {
-            // The phone gave up and closed.
-          }
+          final over = wait ? Future<void>.delayed(hold) : Future<void>.value();
+          sent = sent.then((_) => over).then((_) {
+            try {
+              phone.add(bytes);
+            } on Object {
+              // The phone gave up and closed.
+            }
+          });
         },
-        onDone: phone.destroy,
-        onError: (_) => phone.destroy(),
+        onDone: () => sent.then((_) => phone.destroy()),
+        onError: (_) => sent.then((_) => phone.destroy()),
       );
     });
     return SlowRoad._(
       server,
       'https://127.0.0.1:${server.port}',
       held,
+      waiting,
     );
   }
 
   final ServerSocket _server;
   final Completer<void> _held;
+  final List<Completer<void>> _waiting;
 
   /// Completes once the phone's request is in and its answer held.
   Future<void> get held => _held.future;
+
+  /// Completes when an answer is next held back, from now on.
+  Future<void> nextHold() {
+    final w = Completer<void>();
+    _waiting.add(w);
+    return w.future;
+  }
 
   /// The address to give the phone instead of the main server's.
   final String base;

@@ -2,6 +2,7 @@
 // the-tinkering join-v2, Grey 2026-12-14 "I think join-v2 is ok"), against
 // a real fhirant main server running in this process over https: each
 // answer's message, word for word, and the log of each try.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -191,6 +192,24 @@ void main() {
       expect(e.entity!.single.name!.valueString, main.base);
       expect(e.agent.single.name!.valueString, 'Achieng');
     }
+
+    // Joined, the phone's records sync started; it ends with the session.
+    // Its requests are real and its timers the test's, so both are let run
+    // until the lock has closed the store.
+    var locked = false;
+    unawaited(
+      container
+          .read(sessionProvider.notifier)
+          .lock()
+          .then((_) => locked = true),
+    );
+    for (var i = 0; i < 1500 && !locked; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(locked, isTrue);
   });
 
   testWidgets('the same phone again: already registered', (tester) async {

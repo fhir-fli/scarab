@@ -5,10 +5,17 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart'
     show FhirAntDb, openStoreFile, savedByZoneKey;
 import 'package:fhirant_server/fhirant_server.dart'
-    show AuditForwarder, DeviceInvitation, MainServerSync;
+    show
+        AuditForwarder,
+        DeviceInvitation,
+        FhirAntServer,
+        MainServerSync,
+        PhonePerson,
+        SyncJob;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/sync/records_sync.dart' show WaitingChange;
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
 
@@ -203,10 +210,150 @@ class DeviceStore {
   /// The main server this phone has joined, or null when none.
   Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
 
+  /// When this phone's records last went through to its main server, when
+  /// a sync was last tried, and why that try failed; null when it has
+  /// joined none. Kept in the store, where fhirant keeps the same for a
+  /// ground server's upload to its cloud server (`recordRecordsUpload`),
+  /// so it outlasts the session and the app.
+  Future<
+    ({
+      String mainServer,
+      DateTime? lastReached,
+      DateTime? lastTried,
+      String? lastError,
+    })?
+  >
+  syncState() async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    return (
+      mainServer: joined.receiver,
+      lastReached: joined.recordsLastSuccess,
+      lastTried: joined.recordsLastAttempt,
+      lastError: joined.recordsLastError,
+    );
+  }
+
+  /// Starts a sync of this store's records with the main server this phone
+  /// joined, as [person], the one signed in now (fhirant
+  /// `MainServerSync.startAsPeople`; Grey 2026-12-18: the phone syncs a
+  /// person only while they are signed in, and what others saved waits here
+  /// for them). [person]'s saves go up as them ([savedBy]) and records come
+  /// down as them. Returns the job, or null when a sync already runs on
+  /// this store. Throws [StateError] when the phone has joined no main
+  /// server, and otherwise what `startAsPeople` throws:
+  /// `PersonSignInFailure` when [person] cannot sign in there, an
+  /// `http.ClientException` or I/O error when the main server cannot be
+  /// reached.
+  ///
+  /// [shouldStop] is asked before each write, and the run ends when it
+  /// answers true (job error: fhirant's `SyncStopped`); what went through
+  /// stays done. [person]'s sign-in at the main server is kept in memory
+  /// and used again by the next sync until near its end, so a phone saving
+  /// often stays under the main server's 10 sign-ins a minute
+  /// (`FhirAntServer.authMaxRequests`); [close] drops it.
+  ///
+  /// Every request to the main server is called off when [callOff]
+  /// completes (the phone locked: the session the sync runs for has ended,
+  /// NIST SP 800-63B-4 section 5, "When either timeout expires, the session
+  /// SHALL be terminated"), and when it stalls for [stall]. A request called
+  /// off ends the run; what it wrote stays written, and the next run carries
+  /// on. The worst case from the call-off to the run's end: a
+  /// connection still opening, which only fhirant's 20 s connection limit
+  /// ends (measured 2026-12-17: it covers the TLS handshake too); and a
+  /// 429 from the main server, after which fhirant waits 5 s before trying
+  /// again whatever the call-off (sync_endpoint.dart, read, not run).
+  Future<SyncJob?> syncWithMainServer({
+    required PhonePerson person,
+    required Future<void> callOff,
+    required Duration stall,
+    required bool Function() shouldStop,
+  }) async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) {
+      throw StateError('This phone has joined no main server');
+    }
+    // The client is made with the limits of the run starting now. Only
+    // the session's one RecordsSync calls this, one run at a time, and a
+    // store is opened for one session; fhirant's SyncJobs does not guard
+    // this (startAsPeople makes the client before it takes the lease), so
+    // a second caller would need its own guard (review 2026-12-18).
+    _runLimits = (callOff: callOff, stall: stall);
+    return _sync.startAsPeople(
+      mainServer: joined.receiver,
+      certificate: joined.receiverCertificate,
+      people: [person],
+      shouldStop: shouldStop,
+    );
+  }
+
+  /// The changes saved on this phone that have not gone up to the main
+  /// server yet, each with who saved it and when, read from this store
+  /// alone (fhirant `MainServerSync.waitingToSend`: the main server is not
+  /// asked, so it answers offline). Null when the phone has joined none.
+  Future<List<WaitingChange>?> waitingToSend() async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    final waiting = await _sync.waitingToSend(mainServer: joined.receiver);
+    return [
+      for (final w in waiting)
+        (
+          key: w.key,
+          versionId: w.versionId,
+          savedAt: w.savedAt,
+          savedBy: w.savedBy,
+        ),
+    ];
+  }
+
+  /// This store's one sync with its main server, kept for as long as the
+  /// store is open: it keeps each person's sign-in there between runs,
+  /// which a new one for each run would not (fhirant #183).
+  bool get _syncMade => _runLimits != null;
+
+  late final MainServerSync _sync = MainServerSync(
+    _db,
+    router: _server.createRouter().call,
+    localBase: Uri.parse('http://127.0.0.1'),
+    client: (certificate) {
+      final limits = _runLimits!;
+      return _CalledOff(
+        AuditForwarder.pinnedClient(certificate),
+        limits.callOff,
+        limits.stall,
+      );
+    },
+  );
+
+  /// The call-off and stall limit of the run starting now.
+  ({Future<void> callOff, Duration stall})? _runLimits;
+
+  /// Records a sync's end with [mainServer]: through, or [error] when it
+  /// did not get through (see [syncState]).
+  Future<void> recordSync(String mainServer, {String? error}) =>
+      _db.recordRecordsUpload(mainServer, error: error);
+
+  /// fhirant's own server over this store, whose request handling the
+  /// sync's side here runs through, in this process with no port open
+  /// (MainServerSync's `LocalEndpoint`). Made when first synced, and never
+  /// started, so none of its timers run; its token secret is made for this
+  /// process and signs nothing, since the sync's requests here carry who
+  /// sends them in the request itself.
+  late final FhirAntServer _server = FhirAntServer(
+    _db,
+    breachedPasswords: null,
+    keepStorageFree: false,
+  );
+
   /// Closes the database. Nothing can be read or written after.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    // The sign-ins kept at the main server go with the session: a person
+    // is synced only while signed in (Grey 2026-12-18). The store and its
+    // sync are dropped at the lock anyway; this clears the tokens now
+    // rather than whenever the memory is reused.
+    if (_syncMade) _sync.forget();
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
     try {
@@ -245,6 +392,126 @@ class _Deadline extends http.BaseClient {
   void close() => inner.close();
 }
 
+/// [inner], with each request called off when [callOff] completes, or when
+/// it stalls: no answer within [stall] plus the time its body takes at
+/// [_slowest] bytes a second, or no more of the answer for [stall] once it
+/// has begun (package:http's AbortableRequest: the IO client aborts the
+/// connection, and the answer's body too once it has begun). A request
+/// made after the call-off is refused before it opens a connection. A
+/// stalled request fails saying so; one called off, with
+/// `RequestAbortedException`. Both are `ClientException`s.
+///
+/// The call-off reaches a request only once its connection is open
+/// (io_client.dart); opening one, TLS handshake included, has fhirant's
+/// 20 s limit (AuditForwarder.pinnedClient).
+class _CalledOff extends http.BaseClient {
+  _CalledOff(this.inner, Future<void> callOff, this.stall) {
+    unawaited(
+      callOff.then((_) {
+        _calledOff = true;
+        for (final end in [..._open]) {
+          end();
+        }
+      }),
+    );
+  }
+
+  final http.Client inner;
+  final Duration stall;
+
+  /// The slowest link a body is given time for: 2 KB a second (16 kbit/s).
+  /// Unmeasured: the field's links have not been measured.
+  static const _slowest = 2000;
+
+  var _calledOff = false;
+  final _open = <void Function()>{};
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request is! http.Request) {
+      throw ArgumentError.value(request, 'request', 'only whole requests');
+    }
+    if (_calledOff) throw http.RequestAbortedException(request.url);
+    final abort = Completer<void>();
+    var stalled = false;
+    Timer? timer;
+    void end() {
+      timer?.cancel();
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    void waitAtMost(Duration d) {
+      timer?.cancel();
+      timer = Timer(d, () {
+        stalled = true;
+        end();
+      });
+    }
+
+    void finish() {
+      timer?.cancel();
+      _open.remove(end);
+    }
+
+    Object why(Object e) => stalled && e is http.RequestAbortedException
+        ? http.ClientException(
+            'The main server stopped answering (nothing for '
+            '${stall.inSeconds} s)',
+            request.url,
+          )
+        : e;
+
+    _open.add(end);
+    final body = request.bodyBytes;
+    waitAtMost(stall + Duration(milliseconds: body.length * 1000 ~/ _slowest));
+    final http.StreamedResponse response;
+    try {
+      response = await inner.send(
+        http.AbortableRequest(
+            request.method,
+            request.url,
+            abortTrigger: abort.future,
+          )
+          ..headers.addAll(request.headers)
+          ..followRedirects = request.followRedirects
+          ..bodyBytes = body,
+      );
+    } catch (e, t) {
+      finish();
+      Error.throwWithStackTrace(why(e), t);
+    }
+    waitAtMost(stall);
+    return http.StreamedResponse(
+      response.stream.transform(
+        StreamTransformer.fromHandlers(
+          handleData: (data, sink) {
+            waitAtMost(stall);
+            sink.add(data);
+          },
+          handleError: (error, trace, sink) {
+            finish();
+            sink.addError(why(error), trace);
+          },
+          handleDone: (sink) {
+            finish();
+            sink.close();
+          },
+        ),
+      ),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  @override
+  void close() => inner.close();
+}
+
 /// The record as the person signed in sees it: every read and write a
 /// screen makes, checked against [access] (ACCESS-ROLES.md, "Enforced").
 ///
@@ -262,9 +529,20 @@ class FhirStore {
     required this.personId,
     required this.access,
     required this.onRefused,
+    this.afterWrite,
   });
 
   final DeviceStore _device;
+
+  /// Told after each write here goes through: the session sends it to the
+  /// main server then (Scarab SYNC-PLAN.md S3: a sync after each save).
+  final void Function()? afterWrite;
+
+  Future<T> _write<T>(Future<T> Function() write) async {
+    final done = await _device.savedBy(personId, write);
+    afterWrite?.call();
+    return done;
+  }
 
   /// The person signed in (`DeviceAccount.personId`): every write here is
   /// recorded as saved by them ([DeviceStore.savedBy]).
@@ -329,7 +607,7 @@ class FhirStore {
   /// [DeviceStore.create].
   Future<Resource> create(Resource resource) async {
     _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
-    return _device.savedBy(personId, () => _device.create(resource));
+    return _write(() => _device.create(resource));
   }
 
   /// Stores new [records], each with its own id, all in one transaction:
@@ -342,14 +620,14 @@ class FhirStore {
       }
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
     }
-    return _device.savedBy(personId, () => _device.addAllUnlessHeld(records));
+    return _write(() => _device.addAllUnlessHeld(records));
   }
 
   /// Stores [resource] as the next version of the record with its id. See
   /// [DeviceStore.update].
   Future<Resource> update(Resource resource) async {
     _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
-    return _device.savedBy(personId, () => _device.update(resource));
+    return _write(() => _device.update(resource));
   }
 
   /// Deletes the record; its versions stay in history. False when there was
@@ -359,10 +637,7 @@ class FhirStore {
     required String id,
   }) async {
     _check(Interaction.delete, resourceType, id);
-    return _device.savedBy(
-      personId,
-      () => _device.delete(resourceType: resourceType, id: id),
-    );
+    return _write(() => _device.delete(resourceType: resourceType, id: id));
   }
 
   /// Whether the person may [interaction] on [resourceType]: for a
