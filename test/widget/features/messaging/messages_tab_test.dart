@@ -499,9 +499,8 @@ void main() {
       testWidgets('$label at 200% text: nothing overflows, names wrap '
           'rather than cut off', (tester) async {
         await _pump(tester, size: size, textScale: 2);
-        // Patients' own rows overflow at 200% text (patient_views.dart, not
-        // this change; reported to Miami screens): cleared before Messages.
-        tester.takeException();
+        // Patients first: nothing overflows there either.
+        expect(tester.takeException(), isNull);
         await _openMessages(tester);
         expect(tester.takeException(), isNull);
         final who = tester.widget<Text>(
@@ -770,7 +769,7 @@ void main() {
     testWidgets('360 at 200% text: the consult label and count move under '
         'the last message', (tester) async {
       await _pump(tester, size: _small, textScale: 2);
-      tester.takeException();
+      expect(tester.takeException(), isNull);
       await _openMessages(tester);
       final last = tester.getRect(
         find.descendant(
