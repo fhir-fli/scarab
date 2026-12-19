@@ -112,16 +112,16 @@ Read from `lib/core/fhir/patient_facts.dart` (`searchPatients`,
 | Need | Source | Now |
 |---|---|---|
 | Patients listed before typing | five systems, section 3 | done differently: everyone on the phone is listed, in name order (patients-v15). No "recent" order. |
-| Name, also-known-as, caregiver, number, phone in one box | patients-v1; ICRC adds phone | done: one box; each row shows what matched |
-| Where they live, birth date, sex | ONC 2014 p. 6; Grey 2026-11-22 | done in the same box (patients-v15 has no separate fields) |
+| Name, also-known-as, caregiver, where they live, number, phone in one box | patients-v1; ICRC adds phone | done: one box (`PatientFacts.match`). But a phone row shows no phone and no also-known-as (`RowLayout.rows`), so a hit on either shows nothing that matched until the row is opened; patients-v15's phone rows are the same. |
+| Birth date (any part), age range, sex | ONC 2014 p. 6; Grey 2026-11-22 | **partly**: a 4-digit birth year only (`_matchWord`). No day or month, no age range, no sex. patients-v15 `matchWord` has the same gaps. |
 | Every word typed must match | ONC 2014 p. 24 | done |
-| Estimated ages found by birth year (±5 years, marked) | patients-v1 (5 is unmeasured) | done; the 5 is still unmeasured |
+| Estimated ages found by birth year (±5 years, marked) | patients-v1 (5 is unmeasured) | **partly**: found (±5), and the age reads "about N years". Not marked as found only by an estimate: `SearchHit.estimated` is never read in lib/, where patients-v15 adds "(estimated)". The 5 is still unmeasured. |
 | Similar names marked in results | SAFER 1.2, 1.6; Sopan | done: "Similar name" on the row |
 | Photo in each row | SAFER 2.5; Salmasian 2020; Rzewnicki 2024 | **partly**: the row has the place, but `PatientPhoto.build` (patient_views.dart) draws only initials, with no image branch, and registration writes no `Patient.photo` (grep, 2026-12-18). Grey decided 2026-12-10 that Scarab takes and stores photos. |
-| Full name never cut off; works at 200% text | Sopan; UI-EVIDENCE rule 9 | done in the prototype check (200% text, four widths) |
+| Full name never cut off; works at 200% text | Sopan; UI-EVIDENCE rule 9 | **unmeasured** in Scarab: no test sets 200% text on Patients. patients-v15's flow check ran at 390, 820 and 1440 px without 200% text; its table ran off the screen at 600–760 and 1120–1200 px (fixed in sync-v1). |
 | "New patient" carrying what was typed | SAFER 2.1; patients-v1 | done |
 | Deceased shown | SAFER 2.6 (medium) | **missing**, in patients-v15 too. `Patient.deceased[x]` is not read on this screen. |
-| Names that sound alike or are spelled differently | Mutemaringa 2023 | **stand-in only**: two words match if equal or if their consonants after the first letter are the same. Not tested against Kreyòl, French, Spanish, Arabic or East African names. |
+| Names that sound alike or are spelled differently | Mutemaringa 2023 | **stand-in only**: after folding accents and doubled letters, two words match if equal or if they are the same once vowels, h and y after the first letter are dropped (`similarNames`, `_skel`). Not tested against Kreyòl, French, Spanish, Arabic or East African names. |
 | Every search is recorded (who looked for whom) | ACCESS-ROLES "The log of who looked" | done: DICOM PS3.15 A.5.3.10 Query AuditEvent (`chart_audit.dart`) |
 | Speed with a full phone | bumblebee day: ~1,000 visits | **unmeasured**: no test with 10,000 patients |
 
@@ -151,3 +151,6 @@ Open, one at a time:
    it.
 3. **Speed** with 10,000 patients on the Pixel 7.
 4. **Photos**: taking and storing them (Grey 2026-12-10), and drawing them in the row.
+5. **Search by birth day or month, age range and sex** (section 1, need 3), and showing on a phone row what matched.
+6. **Mark a patient found only by an estimated age**, as patients-v15 does.
+7. **200% text** on Patients, tested in Scarab.
