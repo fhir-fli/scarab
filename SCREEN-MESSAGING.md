@@ -534,13 +534,12 @@ The call, top to bottom:
   voice (Signal). Microphone and camera look as in Signal's CallButton.kt:
   on, a dark button with the plain icon; off (muted, camera off), a light
   button with the icon struck through. Speaker on is light (ours). The
-  buttons are pinned to the foot when the whole call fits; on a sideways
+  call is one screen high with the buttons at its foot; on a sideways
   phone they sit beside the video and the call takes the whole width.
-  Where it cannot fit (large text on a small phone) nothing is pinned: one
-  column that scrolls, title and patient first, then the buttons, then the
-  video, so nothing covers who the call is about (ours; Miami screens
-  review 2026-12-19). The title takes its own row under the back arrow
-  when it has too little room, and never breaks a word.
+  Where it cannot all fit (large text on a small phone) the call scrolls;
+  nothing is pinned over it, so nothing covers who the call is about
+  (Miami screens review 2026-12-19). The title takes its own row under the
+  back arrow when it has too little room, and never breaks a word.
 
 Ending: End ends it at once (no app confirms). "Call ended · 4:12" shows
 for a moment, then the chat. No answer 60 seconds after calling (Signal's RingRTC
