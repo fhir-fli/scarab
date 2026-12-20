@@ -403,12 +403,16 @@ void main() {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
       final achieng = _unlocked(c).account;
-      rig.vault.nextFailure = const VaultCancelled();
+      // Past "Verify it's you", the step's one vault write (the recovery
+      // record, behind the screen lock) is refused. A write shows no
+      // prompt, so it cannot be cancelled; a refusal of any kind reaches
+      // Dart as a VaultFailure (platform_key_vault.dart).
+      rig.vault.nextPutFailure = const VaultFailure('refused');
       final making = _ctl(c).replaceRecoveryCode(
         confirmPin: goodPin,
       );
       await Future.wait([
-        expectLater(making, throwsA(isA<StepUpFailed>())),
+        expectLater(making, throwsA(isA<VaultFailure>())),
         _ctl(c).lock().timeout(const Duration(seconds: 10)),
       ]);
       await _ctl(c)
