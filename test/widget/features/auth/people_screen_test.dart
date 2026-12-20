@@ -183,11 +183,11 @@ void main() {
           )
           .controller
           ?.text,
-      'Generalist Medical Practitioners',
+      'Generalist medical practitioner',
     );
     // Then a nurse, saved and logged.
     await _tap(tester, find.byKey(ValueKey('occupation-${okello.id}-1')));
-    await tester.tap(find.text('Nursing Professionals').last);
+    await tester.tap(find.text('Professional nurse').last);
     await _until(
       tester,
       find.text('Changed. Logged; everyone else on this phone is told.'),
@@ -198,6 +198,15 @@ void main() {
           .occupation
           .code,
       '2221',
+    );
+    // The record keeps the ILO's group title; only the screen says one
+    // person's name for it.
+    expect(
+      (await tester.runAsync(rig.registry.read))!
+          .firstWhere((a) => a.id == okello.id)
+          .occupation
+          .title,
+      'Nursing Professionals',
     );
     await _until(tester, find.byType(SnackBar), gone: true);
 

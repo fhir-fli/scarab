@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/l10n/app_localizations.dart';
 
 /// Types [name] into the name step and taps Next, then chooses their work
 /// ([chooseWork]), which brings up the PIN.
@@ -11,8 +12,8 @@ Future<void> enterName(WidgetTester tester, String name) async {
   await chooseWork(tester);
 }
 
-/// The work step: ticks Clinician and chooses Generalist Medical
-/// Practitioners, then taps Next.
+/// The work step: ticks Clinician and chooses ISCO 2211 by its name in the
+/// screen's language ("Generalist medical practitioner"), then taps Next.
 ///
 /// Pumps without moving the test clock on, as the flows that call it do
 /// (`_until`): a clock moved on here finishes the add-person page's
@@ -29,7 +30,10 @@ Future<void> chooseWork(WidgetTester tester) async {
 
   await tap(find.byKey(const ValueKey('work-role-clinician')));
   await tap(find.byKey(const ValueKey('work-occupation')));
-  await tester.tap(find.text('Generalist Medical Practitioners').last);
+  final l10n = AppLocalizations.of(
+    tester.element(find.byKey(const ValueKey('work-occupation'))),
+  );
+  await tester.tap(find.text(l10n.occ2211).last);
   await tester.pump();
   await tap(find.byKey(const ValueKey('work-next')));
 }

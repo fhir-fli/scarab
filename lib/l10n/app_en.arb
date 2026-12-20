@@ -1355,6 +1355,54 @@
   "occupationLabel": "Occupation",
   "occupationChoose": "Choose",
   "occupationOther": "Another occupation",
+  "occ2211": "Generalist medical practitioner",
+  "@occ2211": {
+    "description": "One person in ISCO-08 group 2211 (\"Generalist Medical Practitioners\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ2212": "Specialist medical practitioner",
+  "@occ2212": {
+    "description": "One person in ISCO-08 group 2212 (\"Specialist Medical Practitioners\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ2221": "Professional nurse",
+  "@occ2221": {
+    "description": "One person in ISCO-08 group 2221 (\"Nursing Professionals\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ2222": "Professional midwife",
+  "@occ2222": {
+    "description": "One person in ISCO-08 group 2222 (\"Midwifery Professionals\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ2240": "Paramedical practitioner",
+  "@occ2240": {
+    "description": "One person in ISCO-08 group 2240 (\"Paramedical Practitioners\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ3221": "Associate professional nurse",
+  "@occ3221": {
+    "description": "One person in ISCO-08 group 3221 (\"Nursing Associate Professionals\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ3258": "Ambulance worker",
+  "@occ3258": {
+    "description": "One person in ISCO-08 group 3258 (\"Ambulance Workers\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ3253": "Community health worker",
+  "@occ3253": {
+    "description": "One person in ISCO-08 group 3253 (\"Community Health Workers\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ3344": "Medical secretary",
+  "@occ3344": {
+    "description": "One person in ISCO-08 group 3344 (\"Medical Secretaries\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ3252": "Medical records technician",
+  "@occ3252": {
+    "description": "One person in ISCO-08 group 3252 (\"Medical Records and Health Information Technicians\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ4132": "Data entry clerk",
+  "@occ4132": {
+    "description": "One person in ISCO-08 group 4132 (\"Data Entry Clerks\", the ILO title, which stays in the record). Singular, for screens."
+  },
+  "occ1342": "Health service manager",
+  "@occ1342": {
+    "description": "One person in ISCO-08 group 1342 (\"Health Services Managers\", the ILO title, which stays in the record). Singular, for screens."
+  },
   "occupationOtherLabel": "Their occupation",
   "occupationOtherSelf": "Your occupation",
   "occupationHintSelf": "Kept in the log with everything you do",

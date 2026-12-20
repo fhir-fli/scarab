@@ -594,7 +594,7 @@ String personLine(
   required int people,
 }) => [
   roleLine(l10n, a, people: people),
-  a.occupation.title,
+  occupationName(l10n, a.occupation),
 ].where((s) => s.isNotEmpty).join(' · ');
 
 /// The line under "Can add people and set PINs". "Give it to someone else
@@ -801,7 +801,7 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(a.occupation.title),
+              Text(occupationName(l10n, a.occupation)),
               Text(accountStatus(l10n, a)),
             ],
           ),
@@ -855,7 +855,10 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
             onSelected: _setOccupation,
             dropdownMenuEntries: [
               for (final o in Occupation.usual)
-                DropdownMenuEntry(value: o.code!, label: o.title),
+                DropdownMenuEntry(
+                  value: o.code!,
+                  label: occupationName(l10n, o),
+                ),
               DropdownMenuEntry(
                 value: _otherOccupation,
                 label: l10n.occupationOther,
