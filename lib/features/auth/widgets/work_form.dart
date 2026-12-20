@@ -162,7 +162,7 @@ class _WorkFormState extends State<WorkForm> {
           onSelected: (v) => setState(() => _choice = v),
           dropdownMenuEntries: [
             for (final o in Occupation.usual)
-              DropdownMenuEntry(value: o.code!, label: o.title),
+              DropdownMenuEntry(value: o.code!, label: occupationName(l10n, o)),
             DropdownMenuEntry(value: _other, label: l10n.occupationOther),
           ],
         ),
@@ -197,6 +197,26 @@ String roleName(AppLocalizations l10n, ScarabRole r) => switch (r) {
   ScarabRole.clinician => l10n.roleClinician,
   ScarabRole.registration => l10n.roleRegistration,
   ScarabRole.protection => l10n.roleProtection,
+};
+
+/// [o]'s name for one person, in the reader's language. ISCO-08 titles name
+/// groups ("Nursing Professionals"); the screen names the person
+/// ("Professional nurse"), and the ILO title stays in the record. Their own
+/// words, and a code with no name here, show as stored.
+String occupationName(AppLocalizations l10n, Occupation o) => switch (o.code) {
+  '2211' => l10n.occ2211,
+  '2212' => l10n.occ2212,
+  '2221' => l10n.occ2221,
+  '2222' => l10n.occ2222,
+  '2240' => l10n.occ2240,
+  '3221' => l10n.occ3221,
+  '3258' => l10n.occ3258,
+  '3253' => l10n.occ3253,
+  '3344' => l10n.occ3344,
+  '3252' => l10n.occ3252,
+  '4132' => l10n.occ4132,
+  '1342' => l10n.occ1342,
+  _ => o.title,
 };
 
 /// What [r] may do, in the reader's language.

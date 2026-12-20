@@ -36,19 +36,19 @@ void main() {
         'occupation alone, no "No role" and no stray dot', () {
       expect(
         personLine(l10n, person(adds: true), people: 1),
-        secretary.title,
+        'Medical secretary',
       );
     });
     test('with two people the ability is named', () {
       expect(
         personLine(l10n, person(adds: true), people: 2),
-        'Adds people · ${secretary.title}',
+        'Adds people · Medical secretary',
       );
     });
     test('someone with no role and no ability: "No role"', () {
       expect(
         personLine(l10n, person(adds: false), people: 2),
-        'No role · ${secretary.title}',
+        'No role · Medical secretary',
       );
     });
     test('roles follow the ability', () {
@@ -58,7 +58,7 @@ void main() {
           person(adds: true, roles: {ScarabRole.clinician}),
           people: 3,
         ),
-        'Adds people, Clinician · ${secretary.title}',
+        'Adds people, Clinician · Medical secretary',
       );
     });
   });

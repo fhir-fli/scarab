@@ -349,7 +349,7 @@ void main() {
     expect(
       find.widgetWithText(
         ListTile,
-        'Clinician · Generalist Medical Practitioners',
+        'Clinician · Generalist medical practitioner',
       ),
       findsOneWidget,
     );
