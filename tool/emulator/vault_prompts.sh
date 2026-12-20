@@ -2,11 +2,16 @@
 # vault_prompts.sh APK OUTDIR
 #
 # Counts the phone's own screen-lock prompts in first setup, sign-in and
-# recovery on a running emulator (phone PIN 1357, three-button nav; see
-# memory notes on the android-36 image). Installs APK fresh, so any setup
-# on the emulator is lost. Writes OUTDIR/prompts.tsv, one line per phase as
-# it ends: phase, prompts. Expected since 2026-12-16 (KeyVault.kt key pair):
-# setup 0, sign-in 1, recovery 1. Before, setup was 2.
+# recovery, and in the biggest actions, on a running emulator (phone PIN
+# 1357, three-button nav; see memory notes on the android-36 image).
+# Installs APK fresh, so any setup on the emulator is lost. Writes
+# OUTDIR/prompts.tsv, one line per phase as it ends: phase, prompts.
+# Expected since the one-prompt sign-in (2026-12-19): setup 0, sign-in 0,
+# then 1 for each of change-own-pin, add-person, set-their-pin, give-role
+# and new-code ("Verify it's you": the Scarab PIN, then the phone's screen
+# lock), and recovery 1. Turning on fingerprint sign-in and joining a main
+# server ask for both too, but need a fingerprint and a camera this script
+# does not drive. Before: sign-in 1 (2026-12-16); setup 2 before that.
 set -u
 APK=$1; OUT=$2; mkdir -p "$OUT"
 export SCARAB_UI_DIR=$OUT/ui
@@ -90,6 +95,52 @@ launch; settle >/dev/null
 $H/pin.sh $PIN >/dev/null
 settle > "$OUT/screen.txt"; grep -q "New patient" "$OUT/screen.txt" || { echo "sign-in did not finish"; exit 1; }
 phase sign-in
+
+# The biggest actions: each asks "Verify it's you".
+wait_screen() { for _ in $(seq 1 10); do $U dump wait | grep -q "$1" && return 0; sleep 2; done
+  echo "never shown: $1"; exit 1; }
+verify() { wait_screen "Verify it's you"; $H/pin.sh "$1" >/dev/null; settle >/dev/null; }
+tap_settle() { $U tap "$1" >/dev/null || { echo "no $1"; exit 1; }; settle >/dev/null; }
+# The account button reads as the initial only.
+tap_settle A; tap_settle Settings; tap_settle "People on this phone"
+tap_settle "Ana (you)"; tap_settle "Change my PIN or password"
+PIN2=582904
+$H/pin.sh $PIN2 >/dev/null; settle >/dev/null; $H/pin.sh $PIN2 >/dev/null
+verify $PIN; PIN=$PIN2
+phase change-own-pin
+
+$A shell input keyevent 4; settle >/dev/null
+tap_settle "Add a person"
+$A shell input tap $(bounds_of android.widget.EditText)
+$A shell input text Ben; $A shell input keyevent 4; settle >/dev/null
+tap_settle Next; tap_settle Clinician; $U tap Next >/dev/null
+wait_screen "Choose their occupation"
+y=$(grep -o "'Choose their occupation' \[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]" <($U dump occ) | grep -oE '[0-9]+' | sed -n '2p;4p' | paste -sd+ | bc)
+$A shell input tap 540 $((y / 2)); settle >/dev/null
+tap_settle "Generalist Medical Practitioners"; tap_settle Next
+$H/pin.sh 604918 >/dev/null; settle >/dev/null; $H/pin.sh 604918 >/dev/null
+verify $PIN
+phase add-person
+
+tap_settle Ben; tap_settle "Set new PIN or password"
+$H/pin.sh 715029 >/dev/null; settle >/dev/null; $H/pin.sh 715029 >/dev/null
+verify $PIN
+phase set-their-pin
+
+tap_settle Registration
+verify $PIN
+phase give-role
+
+$A shell input keyevent 4; settle >/dev/null
+tap_settle "Make a new code"
+verify $PIN
+settle > "$OUT/screen.txt"
+code=$(grep -oE "'[A-Z0-9]{4}(-[A-Z0-9]{4}){5}'" "$OUT/screen.txt" | head -1 | tr -d "'")
+[ -z "$code" ] && { echo "no new recovery code shown"; exit 1; }
+$A shell input tap $(bounds_of android.widget.EditText)
+$A shell input text "${code##*-}"; $A shell input keyevent 4; sleep 2
+$U tap "I have written it down" >/dev/null; settle >/dev/null
+phase new-code
 
 # Recovery with the code.
 launch; settle >/dev/null

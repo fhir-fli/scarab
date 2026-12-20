@@ -80,6 +80,16 @@ import javax.crypto.spec.SecretKeySpec
  * (NIST SP 800-63B-4 §3.2.3, read 2026-11-29: "no more than five consecutive
  * failed authentication attempts"), so the limit holds across prompts.
  *
+ * A third key, for the everyday sign-in (Grey, 2026-12-17: two prompts at
+ * every sign-in is "not a usable design"), asks nothing: AES-256-GCM in the
+ * same hardware, no confirmation, unusable while the phone is locked (API
+ * 35 and up, lockedPhoneRefused). The PIN is then the one thing a sign-in
+ * asks, and what it seals cannot be opened off this phone. It is tied to
+ * the screen-lock pair: whenever that pair is gone or invalidated (the
+ * screen lock was removed or reset), this key is deleted too and its files
+ * read as invalidated, so removing the screen lock still ends access as it
+ * did before.
+ *
  * Removing or resetting the phone's screen lock destroys the key
  * ("irreversibly invalidated once the secure lock screen is disabled",
  * KeyGenParameterSpec.Builder.setUserAuthenticationRequired).
@@ -95,6 +105,7 @@ class KeyVault(
         const val CHANNEL = "scarab/key_vault"
         private const val ALIAS = "scarab_vault_pair"
         private const val BIOMETRIC_ALIAS = "scarab_biometric_key"
+        private const val SIGN_IN_ALIAS = "scarab_sign_in_key"
         private const val PROBE = "scarab_vault_probe"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
@@ -109,6 +120,8 @@ class KeyVault(
         private val OAEP = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
         /** First byte of a screen-lock file: sealed under the key pair. */
         private const val FORMAT_PAIR: Int = 2
+        /** First byte of a sign-in file: sealed under the sign-in key. */
+        private const val FORMAT_SIGN_IN: Int = 3
         private const val AES_KEY_BYTES = 32
         private val NAME = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
@@ -153,13 +166,15 @@ class KeyVault(
                     val prompt = Prompt.from(call)
                     val name = call.argument<String>("name")!!
                     val secret = call.argument<ByteArray>("secret")!!
-                    if (prompt.biometric) putBiometric(name, secret, prompt, result)
+                    if (call.argument<String>("gate") == "unlockedPhone") offMain(result) { putSignIn(name, secret) }
+                    else if (prompt.biometric) putBiometric(name, secret, prompt, result)
                     else offMain(result) { putSealed(name, secret) }
                 }
                 "get" -> {
                     val prompt = Prompt.from(call)
                     val name = call.argument<String>("name")!!
-                    if (prompt.biometric) getBiometric(name, prompt, result) else getSealed(name, prompt, result)
+                    if (call.argument<String>("gate") == "unlockedPhone") offMain(result) { getSignIn(name) }
+                    else if (prompt.biometric) getBiometric(name, prompt, result) else getSealed(name, prompt, result)
                 }
                 "remove" -> {
                     file(call.argument<String>("name")!!).delete()
@@ -354,6 +369,68 @@ class KeyVault(
             } finally {
                 aesKey.fill(0)
             }
+        }
+    }
+
+    /**
+     * Seals [secret] under the sign-in key and stores it under [name]. Asks
+     * nothing. File: FORMAT_SIGN_IN, the iv length, the iv, then the secret
+     * with its tag.
+     */
+    private fun putSignIn(name: String, secret: ByteArray): Any? {
+        screenLockKeyAlive()
+        val key = (keyStore.getKey(SIGN_IN_ALIAS, null) as SecretKey?) ?: generateSignInEither()
+        val aes = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
+        val sealed = aes.doFinal(secret)
+        val iv = aes.iv
+        writeAtomically(name) { out ->
+            out.write(FORMAT_SIGN_IN)
+            out.write(iv.size)
+            out.write(iv)
+            out.write(sealed)
+        }
+        return null
+    }
+
+    /** The secret sealed under the sign-in key as [name], or null. Asks nothing. */
+    private fun getSignIn(name: String): ByteArray? {
+        val f = file(name)
+        if (!f.exists()) return null
+        val bytes = ByteBuffer.wrap(f.readBytes())
+        require(bytes.get().toInt() == FORMAT_SIGN_IN) { "$name is not in the sign-in format" }
+        val iv = ByteArray(bytes.get().toInt() and 0xff).also { bytes.get(it) }
+        val sealed = ByteArray(bytes.remaining()).also { bytes.get(it) }
+        screenLockKeyAlive()
+        val key = keyStore.getKey(SIGN_IN_ALIAS, null) as SecretKey?
+            ?: throw KeyPermanentlyInvalidatedException("sign-in key missing")
+        return try {
+            Cipher.getInstance(TRANSFORMATION).run {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+                doFinal(sealed)
+            }
+        } catch (e: AEADBadTagException) {
+            // Sealed by an earlier sign-in key under the same alias.
+            throw KeyPermanentlyInvalidatedException("sealed by a destroyed key")
+        }
+    }
+
+    /**
+     * Throws KeyPermanentlyInvalidatedException, and deletes the sign-in
+     * key, when the screen-lock pair is gone or invalidated or no screen
+     * lock is set: the sign-in key needs no confirmation, so Android would
+     * not invalidate it when the screen lock is removed. Starting a read
+     * with the private key asks nothing; only using it would.
+     */
+    private fun screenLockKeyAlive() {
+        val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        try {
+            if (!keyguard.isDeviceSecure) throw KeyPermanentlyInvalidatedException("no screen lock")
+            if (privateKey == null) throw KeyPermanentlyInvalidatedException("vault key missing")
+            Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            keyStore.deleteEntry(SIGN_IN_ALIAS)
+            throw e
         }
     }
 
@@ -569,6 +646,29 @@ class KeyVault(
             .setUserAuthenticationRequired(true)
             .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
             .setInvalidatedByBiometricEnrollment(true)
+            .setIsStrongBoxBacked(strongBox)
+            .apply { lockedPhoneRefused() }
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            .apply { init(spec) }
+            .generateKey()
+    }
+
+    private fun generateSignInEither(): SecretKey = try {
+        generateSignIn(strongBox = true)
+    } catch (e: StrongBoxUnavailableException) {
+        generateSignIn(strongBox = false)
+    }
+
+    /** The sign-in key: AES-256-GCM, no confirmation, refused while the phone is locked. */
+    private fun generateSignIn(strongBox: Boolean): SecretKey {
+        val spec = KeyGenParameterSpec.Builder(
+            SIGN_IN_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
             .setIsStrongBoxBacked(strongBox)
             .apply { lockedPhoneRefused() }
             .build()

@@ -596,5 +596,20 @@
   "syncRetriedWhen": "يُرسل مرة أخرى عندما يسجّل {name} الدخول",
   "syncHiddenRefused": "{count, plural, =1{تغيير مرفوض واحد لشخص آخر لا يمكنك فتحه} =2{تغييران مرفوضان لآخرين لا يمكنك فتحهما} few{{count} تغييرات مرفوضة لآخرين لا يمكنك فتحها} many{{count} تغييرًا مرفوضًا لآخرين لا يمكنك فتحها} other{{count} تغيير مرفوض لآخرين لا يمكنك فتحها}}",
   "syncTurnedAway": "لا يسمح لك الخادم الرئيسي بالمزامنة من هذا الهاتف. اطلب ذلك ممن يستطيع إضافة الأشخاص.",
-  "syncFailedBody": "لم تكتمل آخر مزامنة. تُعاد المحاولة بعد الحفظ التالي، أو بزر زامن الآن."
+  "syncFailedBody": "لم تكتمل آخر مزامنة. تُعاد المحاولة بعد الحفظ التالي، أو بزر زامن الآن.",
+  "verifyTitle": "تحقّق من هويتك",
+  "verifyEnterPin": "أدخل رمز PIN الخاص بك في Scarab",
+  "verifyEnterPassword": "أدخل كلمة المرور الخاصة بك في Scarab",
+  "verifyContinue": "متابعة",
+  "verifyClose": "إغلاق",
+  "verifyPhoneFailed": "لم يتم تأكيد قفل الشاشة في هذا الهاتف. لم يتغيّر شيء.",
+  "verifyToChangePin": "لتغيير رمز PIN الخاص بك",
+  "verifyToChangePassword": "لتغيير كلمة المرور الخاصة بك",
+  "verifyToSetPin": "لتعيين رمز PIN لـ {name}",
+  "verifyToSetPassword": "لتعيين كلمة المرور لـ {name}",
+  "verifyToTurnOnBiometric": "لتشغيل الدخول بالبصمة أو الوجه",
+  "verifyToAddPerson": "لإضافة {name}",
+  "verifyToChangeRoles": "لتغيير ما يمكن لـ {name} فعله",
+  "verifyToNewRecoveryCode": "لإنشاء رمز استرداد جديد",
+  "verifyToJoin": "للانضمام إلى خادم رئيسي"
 }

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
+import 'package:scarab/features/auth/screens/verify_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 
 /// Joins this phone to the main server by scanning the code its
@@ -59,8 +60,20 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
     });
     final l10n = context.l10n;
     String? error;
+    final ctl = ref.read(sessionProvider.notifier);
     try {
-      await ref.read(sessionProvider.notifier).joinMainServer(invitation);
+      final done = await verifyItsYou(
+        context,
+        reason: l10n.verifyToJoin,
+        action: (confirm) =>
+            ctl.joinMainServer(invitation, confirmPin: confirm),
+      );
+      // Closed, or the phone's prompt cancelled: back to before the
+      // camera, so the code still in view does not open it again.
+      if (!done) {
+        if (mounted) setState(() => _step = _Step.why);
+        return;
+      }
     } on DeviceJoinFailure catch (e) {
       error = switch (e.status) {
         401 => l10n.joinUsed,

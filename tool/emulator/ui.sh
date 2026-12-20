@@ -27,7 +27,9 @@ s=open(sys.argv[1]).read(); want=sys.argv[2]
 for m in re.finditer(r'<node [^>]*>', s):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n).group(1); d=re.search(r'content-desc="([^"]*)"',n).group(1)
-    if want in (t, d) or d.split('&#10;')[0]==want:
+    # The whole label, or any one of its lines (a row reads its title,
+    # name and subtitle as one label).
+    if want in (t, d) or want in d.split('&#10;'):
         b=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1))))
         print((b[0]+b[2])//2,(b[1]+b[3])//2); break
 PY

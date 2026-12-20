@@ -58,12 +58,26 @@ class MemoryKeyVault implements KeyVault {
   /// When set, the next get or put fails as the platform would.
   Exception? nextFailure;
 
+  /// When set, the next put fails as the platform would; gets go on.
+  Exception? nextPutFailure;
+
+  /// When set, the next put of this name fails as the platform would.
+  String? failPutOf;
+
+  /// When set, a screen-lock get waits for it: the phone's prompt still up.
+  Future<void>? screenLockPromptUp;
+
   /// Names read and the gate each was read through, in order: each one is
   /// a screen-lock or fingerprint prompt on a phone.
   final List<(String, VaultGate)> reads = [];
 
   /// The gate each stored name was put under.
   final Map<String, VaultGate> gates = {};
+
+  /// Whether the screen-lock key pair has been made: as on Android
+  /// (KeyVault.kt), by the first screen-lock store. The sign-in key is
+  /// refused, as "invalidated", until it has.
+  bool screenLockPairMade = false;
 
   /// The tries left that each fingerprint prompt was given.
   final List<int> allowedFailures = [];
@@ -83,6 +97,19 @@ class MemoryKeyVault implements KeyVault {
     VaultGate gate = VaultGate.screenLock,
   }) async {
     _maybeFail();
+    final f = nextPutFailure;
+    if (f != null) {
+      nextPutFailure = null;
+      throw f;
+    }
+    if (name == failPutOf) {
+      failPutOf = null;
+      throw const VaultFailure('disk full');
+    }
+    if (gate == VaultGate.screenLock) screenLockPairMade = true;
+    if (gate == VaultGate.unlockedPhone && !screenLockPairMade) {
+      throw const VaultKeyInvalidated();
+    }
     secrets[name] = Uint8List.fromList(secret);
     gates[name] = gate;
   }
@@ -106,8 +133,28 @@ class MemoryKeyVault implements KeyVault {
     return _read(name, VaultGate.biometric);
   }
 
+  /// Names read behind the screen lock as the check before one of the
+  /// biggest actions ("Verify it's you"), in order.
+  final List<String> verifies = [];
+
   @override
-  Future<Uint8List?> get(String name) => _read(name, VaultGate.screenLock);
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+    bool verify = false,
+  }) {
+    if (gate == VaultGate.biometric) {
+      throw ArgumentError.value(gate, 'gate', 'use getBiometric');
+    }
+    if (verify) verifies.add(name);
+    return _readAfterPrompt(name, gate);
+  }
+
+  Future<Uint8List?> _readAfterPrompt(String name, VaultGate gate) async {
+    final up = screenLockPromptUp;
+    if (gate == VaultGate.screenLock && up != null) await up;
+    return _read(name, gate);
+  }
 
   Future<Uint8List?> _read(String name, VaultGate gate) async {
     _maybeFail();

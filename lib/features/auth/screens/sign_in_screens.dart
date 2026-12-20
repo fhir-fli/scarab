@@ -9,6 +9,7 @@ import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
+import 'package:scarab/features/auth/screens/verify_screen.dart';
 import 'package:scarab/features/auth/session_message_text.dart';
 import 'package:scarab/features/auth/widgets/name_then_pin.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
@@ -382,7 +383,12 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
   });
 
   Future<void> _newCode() async {
-    await ref.read(sessionProvider.notifier).replaceRecoveryCode();
+    final ctl = ref.read(sessionProvider.notifier);
+    await verifyItsYou(
+      context,
+      reason: context.l10n.verifyToNewRecoveryCode,
+      action: (confirm) => ctl.replaceRecoveryCode(confirmPin: confirm),
+    );
     _reload();
   }
 
@@ -482,12 +488,17 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
               label: Text(l10n.peopleAddPerson),
               onPressed: () => _push(
                 AddPersonScreen(
-                  onAdd: (name, work, pin, kind, personId) => ctl.addAccount(
-                    name: name,
-                    work: work,
-                    pin: pin,
-                    kind: kind,
-                    personId: personId,
+                  onAdd: (name, work, pin, kind, personId) => verifyItsYou(
+                    context,
+                    reason: l10n.verifyToAddPerson(name),
+                    action: (confirm) => ctl.addAccount(
+                      name: name,
+                      work: work,
+                      pin: pin,
+                      kind: kind,
+                      personId: personId,
+                      confirmPin: confirm,
+                    ),
                   ),
                 ),
               ),
@@ -671,13 +682,18 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
   int _attempt = 0;
 
   /// Runs [change], tells the person it is logged, and reads again.
-  Future<void> _change(Future<void> Function() change) async {
+  Future<void> _change(Future<Object?> Function() change) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      await change();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.peopleChangeLogged)));
+      // False: "Verify it's you" was closed or its phone prompt cancelled,
+      // so nothing changed and nothing is said.
+      if (await change() != false) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.peopleChangeLogged)),
+        );
+      }
     } on LastWhoAddsPeople {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.peopleNobodyElseCanAdd)),
@@ -705,10 +721,27 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
     } else {
       on ? roles.add(role) : roles.remove(role);
     }
+    final ctl = ref.read(sessionProvider.notifier);
+    if (!SessionController.rolesChangeAsksBoth(
+      a,
+      roles: roles,
+      addsPeople: addsPeople,
+    )) {
+      return _change(
+        () => ctl.setRoles(a.id, roles: roles, addsPeople: addsPeople),
+      );
+    }
     return _change(
-      () => ref
-          .read(sessionProvider.notifier)
-          .setRoles(a.id, roles: roles, addsPeople: addsPeople),
+      () => verifyItsYou(
+        context,
+        reason: context.l10n.verifyToChangeRoles(a.name),
+        action: (confirm) => ctl.setRoles(
+          a.id,
+          roles: roles,
+          addsPeople: addsPeople,
+          confirmPin: confirm,
+        ),
+      ),
     );
   }
 
@@ -850,10 +883,17 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
                   onPressed: () => widget.push(
                     ResetPinScreen(
                       account: a,
-                      onReset: (pin, kind) => ctl.resetPin(
-                        accountId: a.id,
-                        newPin: pin,
-                        kind: kind,
+                      onReset: (pin, kind) => verifyItsYou(
+                        context,
+                        reason: kind == SecretKind.password
+                            ? l10n.verifyToSetPassword(a.name)
+                            : l10n.verifyToSetPin(a.name),
+                        action: (confirm) => ctl.resetPin(
+                          accountId: a.id,
+                          newPin: pin,
+                          kind: kind,
+                          confirmPin: confirm,
+                        ),
                       ),
                     ),
                   ),
@@ -938,9 +978,25 @@ class _ChangePinState extends ConsumerState<ChangePinScreen> {
   Future<void> _change(String pin, SecretKind kind) async {
     final l10n = context.l10n;
     final navigator = Navigator.of(context);
+    final ctl = ref.read(sessionProvider.notifier);
+    final session = ref.read(sessionProvider);
+    final now = session is SessionUnlocked
+        ? session.account.secretKind
+        : SecretKind.pin;
     setState(() => _busy = true);
     try {
-      await ref.read(sessionProvider.notifier).changeOwnPin(pin, kind: kind);
+      final done = await verifyItsYou(
+        context,
+        reason: now == SecretKind.password
+            ? l10n.verifyToChangePassword
+            : l10n.verifyToChangePin,
+        action: (confirm) =>
+            ctl.changeOwnPin(pin, kind: kind, confirmPin: confirm),
+      );
+      if (!done) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       // Pushed from People: go back there. Shown in place of the app when
       // the change was required: the app replaces it once the flag clears.
       if (mounted && navigator.canPop()) navigator.pop();
@@ -992,7 +1048,9 @@ class AddPersonScreen extends ConsumerStatefulWidget {
   /// recovery session, which only such a person may use (Grey 2026-11-25).
   final bool alwaysAddsPeople;
 
-  final Future<void> Function(
+  /// Returns false when nothing was done ("Verify it's you" closed): the
+  /// screen stays.
+  final Future<Object?> Function(
     String name,
     Work work,
     String pin,
@@ -1019,7 +1077,10 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onAdd(name, work, pin, kind, personId);
+      if (await widget.onAdd(name, work, pin, kind, personId) == false) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -1077,7 +1138,10 @@ class ResetPinScreen extends ConsumerStatefulWidget {
   });
 
   final DeviceAccount account;
-  final Future<void> Function(String pin, SecretKind kind) onReset;
+
+  /// Returns false when nothing was done ("Verify it's you" closed): the
+  /// screen stays.
+  final Future<Object?> Function(String pin, SecretKind kind) onReset;
 
   @override
   ConsumerState<ResetPinScreen> createState() => _ResetPinState();
@@ -1091,7 +1155,10 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      await widget.onReset(pin, kind);
+      if (await widget.onReset(pin, kind) == false) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (mounted) {
@@ -1230,7 +1297,15 @@ class _BiometricSettingState extends ConsumerState<_BiometricSetting> {
     final ctl = ref.read(sessionProvider.notifier);
     setState(() => _busy = true);
     try {
-      on ? await ctl.enableBiometric() : await ctl.disableBiometric();
+      if (on) {
+        await verifyItsYou(
+          context,
+          reason: l10n.verifyToTurnOnBiometric,
+          action: (confirm) => ctl.enableBiometric(confirmPin: confirm),
+        );
+      } else {
+        await ctl.disableBiometric();
+      }
     } on VaultCancelled {
       // Dismissed the fingerprint prompt: nothing changed.
     } on Object catch (e) {

@@ -15,6 +15,7 @@ import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/auth/screens/verify_screen.dart';
 import 'package:scarab/features/chart/screens/chart_screen.dart';
 import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
@@ -74,6 +75,32 @@ Future<void> _typePin(WidgetTester tester, String pin) async {
   for (final d in [...pin.split(''), 'OK']) {
     await _tap(tester, find.byKey(ValueKey('pin-key-$d')));
   }
+}
+
+/// Answers "Verify it's you" with [pin] on its own pad, once it is in
+/// view and checked, and waits for it to close unless [stays] (a wrong
+/// PIN keeps it open, with its error).
+Future<void> _verify(
+  WidgetTester tester,
+  _Tour t,
+  String pin, {
+  bool stays = false,
+}) async {
+  await t.at(VerifyScreen);
+  for (final d in [...pin.split(''), 'OK']) {
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(VerifyScreen),
+        matching: find.byKey(ValueKey('pin-key-$d')),
+      ),
+    );
+  }
+  if (stays) {
+    await _until(tester, find.byKey(const ValueKey('verify-error')));
+    return;
+  }
+  await _until(tester, find.byType(VerifyScreen), gone: true);
 }
 
 /// Pumps, letting real work run and animations move on, until [f] shows
@@ -649,6 +676,9 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(ChangePinScreen);
   await _typePin(tester, goodPin);
   await _typePin(tester, goodPin);
+  // "Verify it's you": a wrong PIN first, for its error in each language.
+  await _verify(tester, t, otherPin, stays: true);
+  await _verify(tester, t, goodPin);
   await _until(tester, find.byType(ChangePinScreen), gone: true);
   await t.at(PersonDetail);
   await _back(tester, PersonDetail);
@@ -662,6 +692,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _workStep(tester, t, AddPersonScreen, 'Okello');
   await _typePin(tester, otherPin);
   await _typePin(tester, otherPin);
+  await _verify(tester, t, goodPin);
   await _until(tester, find.byType(AddPersonScreen), gone: true);
   await t.at(PeopleScreen);
   await _tap(tester, find.text('Okello'));
@@ -672,6 +703,8 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
       (w) => w is SwitchListTile && '${w.key}'.contains('role-registration-'),
     ),
   );
+  // A role given asks for both; one taken away would not.
+  await _verify(tester, t, goodPin);
   await _until(tester, find.text(l.peopleChangeLogged));
   await t.at(PersonDetail);
   await _tap(tester, find.byWidgetPredicate((w) => w is DropdownMenu<String>));
@@ -694,6 +727,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await t.at(ResetPinScreen);
   await _typePin(tester, goodPin);
   await _typePin(tester, goodPin);
+  await _verify(tester, t, goodPin);
   await _until(tester, find.byType(ResetPinScreen), gone: true);
   await t.at(PersonDetail);
   await _back(tester, PersonDetail);

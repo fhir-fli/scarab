@@ -596,5 +596,20 @@
   "syncRetriedWhen": "Renvoyée quand {name} se connecte",
   "syncHiddenRefused": "{count, plural, =1{1 modification refusée d'une autre personne que vous ne pouvez pas ouvrir} other{{count} modifications refusées d'autres personnes que vous ne pouvez pas ouvrir}}",
   "syncTurnedAway": "Le serveur principal ne vous permet pas de synchroniser depuis ce téléphone. Demandez à quelqu'un qui peut ajouter des personnes.",
-  "syncFailedBody": "La dernière synchronisation n'a pas abouti. Elle est réessayée après le prochain enregistrement, ou avec Synchroniser."
+  "syncFailedBody": "La dernière synchronisation n'a pas abouti. Elle est réessayée après le prochain enregistrement, ou avec Synchroniser.",
+  "verifyTitle": "Confirmez que c'est vous",
+  "verifyEnterPin": "Saisissez votre code PIN Scarab",
+  "verifyEnterPassword": "Saisissez votre mot de passe Scarab",
+  "verifyContinue": "Continuer",
+  "verifyClose": "Fermer",
+  "verifyPhoneFailed": "Le verrouillage de l'écran de ce téléphone n'a pas été confirmé. Rien n'a été modifié.",
+  "verifyToChangePin": "Pour changer votre code PIN",
+  "verifyToChangePassword": "Pour changer votre mot de passe",
+  "verifyToSetPin": "Pour définir le code PIN de {name}",
+  "verifyToSetPassword": "Pour définir le mot de passe de {name}",
+  "verifyToTurnOnBiometric": "Pour activer la connexion par empreinte ou visage",
+  "verifyToAddPerson": "Pour ajouter {name}",
+  "verifyToChangeRoles": "Pour changer ce que {name} peut faire",
+  "verifyToNewRecoveryCode": "Pour créer un nouveau code de récupération",
+  "verifyToJoin": "Pour rejoindre un serveur principal"
 }

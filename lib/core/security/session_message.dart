@@ -104,3 +104,15 @@ class BiometricTooManyTries extends SessionMessage {
 class BiometricChanged extends SessionMessage {
   const BiometricChanged();
 }
+
+/// Thrown by one of the biggest actions (SessionController, "Actions that
+/// ask for both") when the phone's screen lock and the person's own PIN or
+/// password were not both given. Nothing was changed. [message] says why;
+/// null means the person cancelled the phone's prompt, which shows nothing.
+class StepUpFailed implements Exception {
+  const StepUpFailed(this.message);
+  final SessionMessage? message;
+
+  @override
+  String toString() => 'StepUpFailed($message)';
+}

@@ -54,11 +54,20 @@ class PlatformKeyVault implements KeyVault {
   });
 
   @override
-  Future<Uint8List?> get(String name) => _call<Uint8List>('get', {
-    'name': name,
-    'gate': VaultGate.screenLock.name,
-    ...words.toArgs(VaultGate.screenLock),
-  });
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+    bool verify = false,
+  }) {
+    if (gate == VaultGate.biometric) {
+      throw ArgumentError.value(gate, 'gate', 'use getBiometric');
+    }
+    return _call<Uint8List>('get', {
+      'name': name,
+      'gate': gate.name,
+      if (gate == VaultGate.screenLock) ...words.toArgs(gate, verify: verify),
+    });
+  }
 
   /// Runs for each unmatched fingerprint or face the platform code reports
   /// ('unmatched') while a prompt is up.
@@ -111,6 +120,7 @@ class PlatformKeyVault implements KeyVault {
 class VaultPromptWords {
   const VaultPromptWords({
     this.title = 'Sign in to Scarab',
+    this.verifyTitle = "Verify it's you",
     this.screenLock = 'Use the code that unlocks this phone',
     this.screenLockNote = 'This is not your Scarab PIN or password.',
     this.biometric = 'Use your fingerprint or face',
@@ -119,6 +129,10 @@ class VaultPromptWords {
   });
 
   final String title;
+
+  /// The title of the screen-lock prompt before one of the biggest actions
+  /// (Miami screens 2026-12-19: Google's own title for the same step).
+  final String verifyTitle;
   final String screenLock;
 
   /// Under the screen-lock line: says it is the phone's own unlock. A tester
@@ -133,8 +147,8 @@ class VaultPromptWords {
   /// it stayed open too long (KeyVault.kt, confirm).
   final String retry;
 
-  Map<String, String> toArgs(VaultGate gate) => {
-    'title': title,
+  Map<String, String> toArgs(VaultGate gate, {bool verify = false}) => {
+    'title': verify ? verifyTitle : title,
     'subtitle': gate == VaultGate.biometric ? biometric : screenLock,
     'retry': retry,
     if (gate == VaultGate.biometric) 'cancel': usePin,

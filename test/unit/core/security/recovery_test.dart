@@ -142,7 +142,9 @@ void main() {
       final (c, _) = await _setUp(rig);
       final id = (_state(c) as SessionLocked).accounts.single.id;
       await _ctl(c).unlock(accountId: id, pin: goodPin);
-      await _ctl(c).replaceRecoveryCode();
+      await _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       // The app closes here, with the new code on screen.
       await _ctl(c).lock();
       expect((await rig.registry.readRecovery())!.recorded, isFalse);
@@ -174,7 +176,9 @@ void main() {
       final (c, _) = await _setUp(rig);
       final id = (_state(c) as SessionLocked).accounts.single.id;
       await _ctl(c).unlock(accountId: id, pin: goodPin);
-      final replacing = _ctl(c).replaceRecoveryCode();
+      final replacing = _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       await _ctl(c).lockInBackground();
       await replacing;
       expect((_state(c) as SessionUnlocked).recoveryCode, isNotNull);
@@ -350,16 +354,24 @@ void main() {
       final id = (_state(c) as SessionLocked).accounts.single.id;
       await _recover(c, code);
       expect(
-        () => _ctl(c).resetPin(accountId: id, newPin: otherPin),
+        () =>
+            _ctl(c)
+                .resetPin(confirmPin: goodPin, accountId: id, newPin: otherPin),
         throwsStateError,
       );
       expect(
-        () =>
-            _ctl(c)
-                .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+        () => _ctl(c).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        ),
         throwsStateError,
       );
-      expect(_ctl(c).replaceRecoveryCode, throwsStateError);
+      expect(
+        () => _ctl(c).replaceRecoveryCode(confirmPin: goodPin),
+        throwsStateError,
+      );
       await _ctl(c).lock();
 
       await _ctl(c).unlock(accountId: id, pin: goodPin);
@@ -428,9 +440,15 @@ void main() {
       final (c, oldCode) = await _setUp(rig);
       final achieng = (_state(c) as SessionLocked).accounts.single.id;
       await _ctl(c).unlock(accountId: achieng, pin: goodPin);
-      await _ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-      await _ctl(c).replaceRecoveryCode();
+      await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
+      await _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       final newCode = (_state(c) as SessionUnlocked).recoveryCode!;
       expect(newCode, isNot(oldCode));
       await _ctl(c).recoveryCodeRecorded();

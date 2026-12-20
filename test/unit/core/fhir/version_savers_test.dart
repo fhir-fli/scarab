@@ -111,9 +111,15 @@ void main() {
       final rig = await SessionRig.create();
       final (c, _) = await _phone(rig);
       final achieng = _in(c).account;
-      final okello = await _ctl(
-        c,
-      ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      final okello =
+          await _ctl(
+            c,
+          ).addAccount(
+            confirmPin: goodPin,
+            work: clinicianWork,
+            name: 'Okello',
+            pin: otherPin,
+          );
       expect(
         await _savers(_deviceOf(c), 'Practitioner/${okello.practitionerId}'),
         {'1': achieng.personId},
@@ -143,9 +149,15 @@ void main() {
       final rig = await SessionRig.create();
       final (c, _) = await _phone(rig);
       final achieng = _in(c).account;
-      final okello = await _ctl(
-        c,
-      ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      final okello =
+          await _ctl(
+            c,
+          ).addAccount(
+            confirmPin: goodPin,
+            work: clinicianWork,
+            name: 'Okello',
+            pin: otherPin,
+          );
       await _in(c).store.create(_patient('p1'));
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);

@@ -110,6 +110,7 @@ void main() {
     await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
+    await verifyWith(tester, goodPin);
     await _until(tester, find.byType(AddPersonScreen), gone: true);
     expect(find.textContaining('Adds people, Clinician'), findsOneWidget);
 
@@ -150,6 +151,7 @@ void main() {
     await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
+    await verifyWith(tester, goodPin);
     await _until(tester, find.byType(AddPersonScreen), gone: true);
 
     final accounts = (await tester.runAsync(rig.registry.read))!;
@@ -215,6 +217,7 @@ void main() {
     await _tap(tester, find.text('Okello'));
     await _until(tester, _switch('adds-people', okello.id));
     await _tap(tester, _switch('adds-people', okello.id));
+    await verifyWith(tester, goodPin);
     await _until(
       tester,
       find.text('Changed. Logged; everyone else on this phone is told.'),

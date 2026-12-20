@@ -342,6 +342,7 @@ void main() {
     await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
+    await verifyWith(tester, goodPin);
     // Back on the People screen, with both listed.
     await _until(tester, find.widgetWithText(ListTile, 'Okello'));
     expect(find.text('Their name'), findsNothing);
@@ -483,6 +484,7 @@ void main() {
     await enterName(tester, 'Okello');
     await _typePin(tester, otherPin);
     await _typePin(tester, otherPin);
+    await verifyWith(tester, goodPin);
     await _until(tester, find.widgetWithText(ListTile, 'Okello'));
     await _openMe(tester);
 
@@ -499,6 +501,7 @@ void main() {
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
+    await verifyWith(tester, goodPin);
     await _until(
       tester,
       find.byWidgetPredicate(
@@ -510,6 +513,8 @@ void main() {
     );
     await _pageBack(tester);
     await _until(tester, find.byType(PeopleScreen));
+    // Past the person's page closing, so the back button left is People's.
+    await tester.pump(const Duration(seconds: 1));
     await _pageBack(tester);
     await _leaveSettings(tester);
 
@@ -530,6 +535,7 @@ void main() {
     await _openMe(tester);
     await _until(tester, find.byKey(const ValueKey('biometric-switch')));
     await tester.tap(find.byKey(const ValueKey('biometric-switch')));
+    await verifyWith(tester, goodPin);
     await _until(
       tester,
       find.byWidgetPredicate(
@@ -541,6 +547,8 @@ void main() {
     );
     await _pageBack(tester);
     await _until(tester, find.byType(PeopleScreen));
+    // Past the person's page closing, so the back button left is People's.
+    await tester.pump(const Duration(seconds: 1));
     await _pageBack(tester);
     await _leaveSettings(tester);
 

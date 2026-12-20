@@ -36,7 +36,7 @@ Future<(ProviderContainer, SessionRig)> _phone(MainServerRig main) async {
     pin: goodPin,
   );
   await _ctl(c).recoveryCodeRecorded();
-  await _ctl(c).joinMainServer(await main.invitation());
+  await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
   await _ctl(c).syncIdle();
   return (c, rig);
 }
@@ -196,6 +196,7 @@ void main() {
     main.server.baseUrl = road.base;
     final code = await main.invitation();
     await _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: code.code,

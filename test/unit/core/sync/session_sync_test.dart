@@ -48,6 +48,7 @@ Future<void> _join(
 }) async {
   final code = await main.invitation();
   await _ctl(c).joinMainServer(
+    confirmPin: goodPin,
     address == null
         ? code
         : DeviceInvitation(
@@ -107,6 +108,7 @@ void main() {
     final c = await _phone(rig);
     final achieng = _in(c).account;
     final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
       work: clinicianWork,
       name: 'Okello',
       pin: otherPin,
@@ -115,7 +117,7 @@ void main() {
     await main.approve(achieng.personId);
     await _ctl(c).lock();
     await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
-    await _ctl(c).changeOwnPin('630174');
+    await _ctl(c).changeOwnPin(confirmPin: otherPin, '630174');
     await _in(c).store.create(_patient('by-okello'));
     await _ctl(c).syncIdle();
     // Not approved there yet: his save waits, and his sync says why.
