@@ -422,8 +422,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/fhirant_crypto"
-      ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
-      resolved-ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
+      ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
+      resolved-ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -431,8 +431,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
-      resolved-ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
+      ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
+      resolved-ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -440,8 +440,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/fhirant_logging"
-      ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
-      resolved-ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
+      ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
+      resolved-ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -449,8 +449,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_server"
-      ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
-      resolved-ref: "2e1bd9c6308381f3771c2ea2ce3c138579111feb"
+      ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
+      resolved-ref: bceff773e25ff13ffa12ef82f61d3ecfc90149e6
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
