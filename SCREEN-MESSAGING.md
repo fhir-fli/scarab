@@ -531,8 +531,16 @@ The call, top to bottom:
   Turning the camera on during a voice call makes it a video call
   (Signal, Wire, Telegram) and turns the speaker on (Signal); the other
   person's camera stays as it was. Speaker starts on for video, off for
-  voice (Signal). The buttons stay on screen at every size and text size;
-  on a sideways phone they sit beside the video (ours).
+  voice (Signal). Microphone and camera look as in Signal's CallButton.kt:
+  on, a dark button with the plain icon; off (muted, camera off), a light
+  button with the icon struck through. Speaker on is light (ours). The
+  buttons are pinned to the foot when the whole call fits; on a sideways
+  phone they sit beside the video and the call takes the whole width.
+  Where it cannot fit (large text on a small phone) nothing is pinned: one
+  column that scrolls, title and patient first, then the buttons, then the
+  video, so nothing covers who the call is about (ours; Miami screens
+  review 2026-12-19). The title takes its own row under the back arrow
+  when it has too little room, and never breaks a word.
 
 Ending: End ends it at once (no app confirms). "Call ended · 4:12" shows
 for a moment, then the chat. No answer 60 seconds after calling (Signal's RingRTC
@@ -542,7 +550,8 @@ another call" (Telegram's "Busy").
 
 A second call while on one: a banner, "Incoming call from <name>", with
 Decline and End and answer (WhatsApp's call waiting); in the call bar if
-the call is minimised. Leaving a chat ends its call.
+the call is minimised. The call's own buttons stay while it rings, so
+Mute and End are always there. Leaving a chat ends its call.
 
 The chat records each call as a line in the thread (Signal, Teams):
 "Voice call · 4:12", "Video call · 12:03", "Missed voice call" with Call
