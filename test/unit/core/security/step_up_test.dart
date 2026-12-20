@@ -307,6 +307,30 @@ void main() {
       expect((await _account(rig, me.id)).failures, 0);
     });
 
+    test('wrong PINs at the check carry on into sign-in: the tenth there '
+        'stops the PIN', () async {
+      final rig = await SessionRig.create();
+      final c = await _signedIn(rig);
+      final me = _me(c);
+      for (var i = 0; i < 4; i++) {
+        await expectLater(
+          _ctl(c).replaceRecoveryCode(confirmPin: '111111'),
+          throwsA(isA<StepUpFailed>()),
+        );
+      }
+      expect((await _account(rig, me.id)).failures, 4);
+      await _ctl(c).lock();
+      for (var i = 0; i < 5; i++) {
+        await _ctl(c).unlock(accountId: me.id, pin: '111111');
+      }
+      expect((await _account(rig, me.id)).failures, 9);
+      expect((await _account(rig, me.id)).disabled, isFalse);
+      await _ctl(c).unlock(accountId: me.id, pin: '111111');
+      expect((await _account(rig, me.id)).disabled, isTrue);
+      await _ctl(c).unlock(accountId: me.id, pin: goodPin);
+      expect(_state(c), isA<SessionLocked>());
+    });
+
     test('they add to the wrong PINs at sign-in, and the tenth stops the PIN '
         'and locks', () async {
       final rig = await SessionRig.create();
@@ -335,9 +359,10 @@ void main() {
           ),
         ),
       );
-      // The lock runs once the action's step has ended.
-      await pumpEventQueue();
-      expect(_state(c), isA<SessionLocked>());
+      // The lock runs once the action's step has ended, and its close
+      // waits on the store: waited for, not a fixed number of turns (one
+      // pumpEventQueue was not enough under -j 4, 2026-12-19).
+      await eventually(() => _state(c) is SessionLocked);
       final stopped = await _account(rig, me.id);
       expect(stopped.disabled, isTrue);
       expect(rig.vault.secrets.keys, [RecoveryRecord.vaultName]);
