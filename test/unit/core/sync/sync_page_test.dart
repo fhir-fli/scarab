@@ -59,16 +59,28 @@ void main() {
       pin: goodPin,
     );
     await _ctl(c).recoveryCodeRecorded();
-    await _ctl(c).joinMainServer(await main.invitation());
+    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     await _ctl(c).syncIdle();
     final achieng = _in(c).account;
     await main.approve(achieng.personId);
-    final okello = await _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-    final ruth = await _ctl(
-      c,
-    ).addAccount(work: _registrationWork, name: 'Ruth', pin: _thirdPin);
+    final okello =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
+    final ruth =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: _registrationWork,
+          name: 'Ruth',
+          pin: _thirdPin,
+        );
     await _ctl(c).syncNow();
     await _ctl(c).lock();
     await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
@@ -161,7 +173,7 @@ void main() {
       pin: goodPin,
     );
     await _ctl(c).recoveryCodeRecorded();
-    await _ctl(c).joinMainServer(await main.invitation());
+    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     await _ctl(c).syncIdle();
     final me = _in(c).account.personId;
     final rows = await syncRows(
@@ -215,7 +227,7 @@ void main() {
       pin: goodPin,
     );
     await _ctl(c).recoveryCodeRecorded();
-    await _ctl(c).joinMainServer(await main.invitation());
+    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     await _ctl(c).syncIdle();
     await main.approve(_in(c).account.personId);
     await _ctl(c).syncNow();
@@ -234,7 +246,7 @@ void main() {
       pin: goodPin,
     );
     await _ctl(c).recoveryCodeRecorded();
-    await _ctl(c).joinMainServer(await main.invitation());
+    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     await _in(c).store.create(_patient('p1'));
     await _ctl(c).syncIdle();
     // Not approved when it was saved: it waits. Approved since, with no

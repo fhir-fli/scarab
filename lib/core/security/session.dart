@@ -55,6 +55,25 @@ abstract interface class StoreOpener {
 /// The AAL3 figures are the strictest NIST gives; Grey chose the strongest
 /// recommendation (2026-11-09). HIPAA 45 CFR 164.312(a)(2)(iii) asks for
 /// automatic logoff "after a predetermined time of inactivity".
+///
+/// Actions that ask for both (Grey, 2026-12-19): an everyday sign-in asks
+/// one thing, the PIN or password (or a fingerprint or face). These ask
+/// again for the person's own PIN or password and the phone's screen lock,
+/// each time ([_confirmBoth]):
+/// - change one's own PIN or password ([changeOwnPin]);
+/// - set someone else's ([resetPin]);
+/// - turn on fingerprint or face sign-in ([enableBiometric]);
+/// - add a person ([addAccount]), or give someone a role or the ability to
+///   add people ([setRoles]; taking one away does not ask);
+/// - replace the recovery code ([replaceRecoveryCode]);
+/// - join a main server ([joinMainServer]).
+/// Sources, read 2026-12-19: OWASP MASWE-0023 (step-up for changing a
+/// password, raising a role, showing sensitive data); NIST SP 800-63B-4
+/// §4.1.2.1 (adding a way to sign in needs authentication at the account's
+/// level); Apple Stolen Device Protection (support.apple.com/en-us/120340:
+/// passcode, Face ID, recovery key, device management) and Android Identity
+/// Check (blog.google, 2025-01-23: screen lock, biometrics). Using the
+/// recovery code still asks for the code and the screen lock ([recover]).
 class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Wrong PINs in a row before the PIN stops working.
   static const maxFailures = 10;
@@ -195,13 +214,18 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       return;
     }
 
-    // The phone's screen lock first: until it is confirmed no PIN is tried,
-    // so a dismissed prompt is not a wrong PIN.
-    final (ok, wrapped) = await _vaultGet(current, account.vaultName);
+    // The everyday copy: its hardware key asks nothing, so the PIN is the
+    // one thing asked (Grey, 2026-12-17).
+    final (ok, wrapped) = await _vaultGet(
+      current,
+      account.signInVaultName,
+      gate: VaultGate.unlockedPhone,
+    );
     if (!ok) return;
     if (wrapped == null) {
       // Removed when the PIN was stopped on another run; record it so. The
-      // run may have ended before the fingerprint copy went, so it goes now.
+      // run may have ended before the other copies went, so they go now.
+      await _vault.remove(account.vaultName);
       await _vault.remove(account.biometricVaultName);
       account = await _registry.update(
         account.id,
@@ -251,8 +275,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         // goes with it: NIST SP 800-63B-4 §3.2.10 (read 2026-11-09, see the
         // class comment) says that at the limit "the authenticator SHALL be
         // disabled", and the authenticator is this phone's key.
-        await _vault.remove(account.vaultName);
-        await _vault.remove(account.biometricVaultName);
+        await _removeKeys(account);
         account = await _registry.update(
           account.id,
           (a) => a.copyWith(disabled: true, biometric: false),
@@ -330,13 +353,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Only with one person on the phone: the phone accepts any fingerprint
   /// or face enrolled on it, so it cannot tell two people apart (Grey
   /// agreed, 2026-11-29).
-  Future<void> enableBiometric() async {
+  Future<void> enableBiometric({required String confirmPin}) async {
     final step = _stepStarted();
     try {
       final current = _requireUnlocked();
       if (await biometricOffer() != BiometricOffer.offered) {
         throw StateError('Fingerprint or face sign-in is not available here');
       }
+      await _confirmBoth(current, confirmPin);
       await _vault.put(
         current.account.biometricVaultName,
         current.storeKey,
@@ -562,14 +586,22 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Out of sight since the last [lockInBackground], not yet back.
   var _hidden = false;
 
+  /// How many screen-lock prompts of [_confirmBoth] are open.
+  var _askingPhone = 0;
+
   /// How many recovery codes are being made, each about to be on screen.
   /// A count, not a flag: two asked for at once (a double tap), the first
   /// to fail would clear a flag while the second was still being made
   /// (review of #29).
   var _codesBeingMade = 0;
 
+  /// Also while the phone's own screen-lock prompt asked for by "Verify
+  /// it's you" is up: it may take the screen, which is not a leaving, and
+  /// the person is busy with it. Left during it, the prompt ends cancelled
+  /// and [_confirmBothChecked] locks then.
   bool get _codePending =>
       _codesBeingMade > 0 ||
+      _askingPhone > 0 ||
       switch (state) {
         SessionUnlocked(:final recoveryCode) => recoveryCode != null,
         SessionRecovering(:final recoveryCode) => recoveryCode != null,
@@ -877,12 +909,16 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// Only someone who can add people: the code can set anyone's PIN, and
   /// its paper is kept by whoever wrote it down (Grey, 2026-11-25: those
   /// who add people hold the power to reset).
-  Future<void> replaceRecoveryCode() async {
+  Future<void> replaceRecoveryCode({required String confirmPin}) async {
     final step = _stepStarted();
     try {
       final current = _requireAddsPeople();
+      // Counted from the tap, before "Verify it's you": the old code is
+      // cancelled as soon as the new one is made, and a lock between the
+      // check and the code would hide it.
       _codesBeingMade++;
       try {
+        await _confirmBoth(current, confirmPin);
         await _replaceRecoveryCode(current);
       } finally {
         _codesBeingMade--;
@@ -1099,6 +1135,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required String name,
     required String pin,
     required Work work,
+    required String confirmPin,
     SecretKind kind = SecretKind.pin,
     String? personId,
   }) async {
@@ -1107,6 +1144,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       final current = _requireAddsPeople();
       if (!work.hasARole) throw ArgumentError.value(work, 'work', 'no role');
       _requireGoodPin(pin, kind, name);
+      await _confirmBoth(current, confirmPin);
       final id = _personIdOrNew(personId, await _registry.read());
       final account = await _newAccount(
         current._device,
@@ -1137,12 +1175,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   Future<void> resetPin({
     required String accountId,
     required String newPin,
+    required String confirmPin,
     SecretKind kind = SecretKind.pin,
   }) async {
     final step = _stepStarted();
     try {
       final current = _requireAddsPeople();
       _requireGoodPin(newPin, kind, _nameOf(await _registry.read(), accountId));
+      await _confirmBoth(current, confirmPin);
       final own = accountId == current.account.id;
       final account = await _setPin(
         current.storeKey,
@@ -1165,12 +1205,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// required change.
   Future<void> changeOwnPin(
     String newPin, {
+    required String confirmPin,
     SecretKind kind = SecretKind.pin,
   }) async {
     final step = _stepStarted();
     try {
       final current = _requireUnlocked();
       _requireGoodPin(newPin, kind, current.account.name);
+      await _confirmBoth(current, confirmPin);
       final account = await _setPin(
         current.storeKey,
         current.account.id,
@@ -1189,10 +1231,15 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// 2026-12-13): nobody could add people or set PINs after. Someone whose
   /// PIN has stopped does not count: they cannot sign in.
   /// Nothing is logged when nothing changes.
+  ///
+  /// Giving a role or the ability to add people asks for both
+  /// ([rolesChangeAsksBoth]), so [confirmPin] is needed then; taking them
+  /// away does not ask.
   Future<void> setRoles(
     String accountId, {
     required Set<ScarabRole> roles,
     required bool addsPeople,
+    String? confirmPin,
   }) async {
     final step = _stepStarted();
     try {
@@ -1208,6 +1255,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           roles.length == before.roles.length &&
           roles.containsAll(before.roles)) {
         return;
+      }
+      if (rolesChangeAsksBoth(before, roles: roles, addsPeople: addsPeople)) {
+        if (confirmPin == null) {
+          throw ArgumentError.notNull('confirmPin');
+        }
+        await _confirmBoth(current, confirmPin);
       }
       // Checked again in the write's own turn: two changes at once could
       // each see the other still able to add people (review of #29).
@@ -1229,6 +1282,17 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       _stepEnded(step);
     }
   }
+
+  /// Whether giving [before] exactly [roles] and [addsPeople] raises what
+  /// they can do, and so asks for both (MASWE-0023, "Elevating a user
+  /// role").
+  static bool rolesChangeAsksBoth(
+    DeviceAccount before, {
+    required Set<ScarabRole> roles,
+    required bool addsPeople,
+  }) =>
+      (addsPeople && !before.addsPeople) ||
+      roles.difference(before.roles).isNotEmpty;
 
   /// Changes [accountId]'s occupation. Only someone who can add people can.
   Future<void> setOccupation(String accountId, Occupation occupation) async {
@@ -1264,18 +1328,29 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// closing it under the join left the phone registered there with no
   /// main server kept and nothing logged. One join at a time: a second
   /// while one runs is refused, so the wait covers every join.
-  Future<void> joinMainServer(DeviceInvitation invitation) async {
+  Future<void> joinMainServer(
+    DeviceInvitation invitation, {
+    required String confirmPin,
+  }) async {
     final current = _requireAddsPeople();
     if (_joinUnderWay != null) {
       throw StateError('A join of the main server is already under way');
     }
-    final run = _join(current, invitation);
-    final settled = run.then<void>((_) {}, onError: (Object _) {});
-    _joinUnderWay = settled;
+    // Held from here, before "Verify it's you": a second join asked for
+    // during the check is refused too.
+    final settled = Completer<void>();
+    _joinUnderWay = settled.future;
     try {
-      await run;
+      final step = _stepStarted();
+      try {
+        await _confirmBoth(current, confirmPin);
+      } finally {
+        _stepEnded(step);
+      }
+      await _join(current, invitation);
     } finally {
-      if (identical(_joinUnderWay, settled)) _joinUnderWay = null;
+      settled.complete();
+      _joinUnderWay = null;
     }
     // Joined: the records go up now. Null once the session locked.
     _sync?.request();
@@ -1405,7 +1480,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     final account = (await _registry.read()).firstWhere(
       (a) => a.id == accountId,
     );
-    await _vault.put(account.vaultName, wrapped);
+    await _putPinCopies(account, wrapped);
     return _registry.update(
       accountId,
       (a) => a.copyWith(
@@ -1840,7 +1915,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       accountId: account.id,
       params: account.kdf,
     );
-    await _vault.put(account.vaultName, wrapped);
+    await _putPinCopies(account, wrapped);
     return account;
   }
 
@@ -1911,14 +1986,165 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     });
   }
 
+  /// Stores [account]'s PIN-locked store key twice: for the everyday
+  /// sign-in, which asks nothing more, and behind the screen lock, which the
+  /// biggest actions open ([_confirmBoth]).
+  /// The screen-lock copy first: on Android the sign-in key is made only
+  /// once the screen-lock key pair exists (KeyVault.kt, putSignIn), and
+  /// that pair is made by the first screen-lock store.
+  ///
+  /// The two copies and the account's salt change together or not at all:
+  /// a screen-lock copy under the new PIN beside a sign-in copy and a salt
+  /// for the old would count every PIN wrong at "Verify it's you", so a
+  /// failed second write puts the first back. The sign-in copy, read with
+  /// no prompt, holds the same bytes as the screen-lock copy it replaced
+  /// (review of the one-prompt change, 2026-12-19).
+  Future<void> _putPinCopies(DeviceAccount account, Uint8List wrapped) async {
+    final before = await _vault.get(
+      account.signInVaultName,
+      gate: VaultGate.unlockedPhone,
+    );
+    await _vault.put(account.vaultName, wrapped);
+    try {
+      await _vault.put(
+        account.signInVaultName,
+        wrapped,
+        gate: VaultGate.unlockedPhone,
+      );
+    } on Object {
+      if (before == null) {
+        await _vault.remove(account.vaultName);
+      } else {
+        await _vault.put(account.vaultName, before);
+      }
+      rethrow;
+    }
+  }
+
+  /// Removes every copy of [account]'s store key from the vault.
+  Future<void> _removeKeys(DeviceAccount account) async {
+    await _vault.remove(account.signInVaultName);
+    await _vault.remove(account.vaultName);
+    await _vault.remove(account.biometricVaultName);
+  }
+
+  /// The check before one of the biggest actions (class comment, "Actions
+  /// that ask for both"): the phone's screen lock opens the person's copy
+  /// of the store key behind it, and [pin], their own PIN or password, must
+  /// unlock that copy to the store key this session holds. The screen lock
+  /// comes first, so a dismissed prompt is not a wrong PIN. A wrong PIN
+  /// counts toward the same [maxFailures] as a sign-in, kept on disk before
+  /// it is tried; the last one stops the PIN and locks the session. Throws
+  /// [StepUpFailed]; nothing is changed then.
+  Future<void> _confirmBoth(SessionUnlocked current, String pin) async {
+    try {
+      await _confirmBothChecked(current, pin);
+    } on Object catch (e) {
+      // Not confirmed. Left meanwhile: locked as a leaving would have
+      // locked it ([lockInBackground] waited for this). Still in view: the
+      // limits apply now, from before the action was asked for; a
+      // cancelled prompt shows nobody was there, so it is no activity.
+      // Neither awaited: a lock waits for the running step this is part of.
+      if (_hidden) {
+        unawaited(lock(ended: SessionEnd.background));
+      } else {
+        unawaited(checkLimits());
+      }
+      switch (e) {
+        case VaultCancelled():
+          throw const StepUpFailed(null);
+        case VaultKeyInvalidated():
+          throw const StepUpFailed(VaultKeyGone());
+        case VaultFailure(:final message):
+          throw StepUpFailed(VaultFailed(message));
+      }
+      rethrow;
+    }
+    // Confirmed, but left meanwhile: the action goes on, then the session
+    // locks (a lock waits for it). Not for a recovery code, which stays on
+    // screen until written down, as one made while away does.
+    if (_hidden && _codesBeingMade == 0) {
+      unawaited(lock(ended: SessionEnd.background));
+    }
+  }
+
+  Future<void> _confirmBothChecked(SessionUnlocked current, String pin) async {
+    var account = current.account;
+    final Uint8List? wrapped;
+    _askingPhone++;
+    try {
+      wrapped = await _vault.get(account.vaultName, verify: true);
+    } finally {
+      _askingPhone--;
+    }
+    // The screen lock confirmed: someone is here. No timer was set while
+    // the prompt was up ([checkLimits]); this sets it again.
+    touch();
+    if (wrapped == null) throw const StepUpFailed(VaultKeyGone());
+    account = await _registry.update(
+      account.id,
+      (a) => a.copyWith(failures: a.failures + 1),
+    );
+    final key = await _pinWrap.unwrap(
+      params: account.kdf,
+      wrapped: wrapped,
+      pin: PinRules.normalize(pin, account.secretKind),
+      salt: account.salt,
+      accountId: account.id,
+    );
+    if (key != null && _sameBytes(key, current.storeKey)) {
+      await _registry.update(account.id, (a) => a.copyWith(failures: 0));
+      return;
+    }
+    final stopped = account.failures >= maxFailures;
+    // Written to the log at the next sign-in, as a wrong sign-in PIN is.
+    await _registry.addPending(
+      PendingSignInEvent(
+        kind: stopped
+            ? PendingSignInKind.pinStopped
+            : PendingSignInKind.wrongPin,
+        accountId: account.id,
+        at: _now(),
+      ),
+    );
+    if (!stopped) {
+      throw StepUpFailed(
+        WrongPin(maxFailures - account.failures, kind: account.secretKind),
+      );
+    }
+    await _removeKeys(account);
+    await _registry.update(
+      account.id,
+      (a) => a.copyWith(disabled: true, biometric: false),
+    );
+    final message = PinStopped(
+      account.name,
+      maxFailures,
+      kind: account.secretKind,
+    );
+    // Not awaited: a lock waits for the running step this is part of.
+    unawaited(lock(message: message));
+    throw StepUpFailed(message);
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
+  }
+
   /// Reads [name] from the vault. On a vault error, puts the reason on the
   /// locked screen and returns ok false.
   Future<(bool, Uint8List?)> _vaultGet(
     SessionLocked current,
-    String name,
-  ) async {
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+  }) async {
     try {
-      return (true, await _vault.get(name));
+      return (true, await _vault.get(name, gate: gate));
     } on VaultCancelled {
       state = current.withMessage(const ScreenLockNotConfirmed());
     } on VaultKeyInvalidated {

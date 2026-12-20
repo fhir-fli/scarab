@@ -312,13 +312,16 @@ void main() {
     );
 
     test('dismissing the phone screen lock is not a wrong PIN', () async {
+      // The everyday sign-in no longer asks for it (step_up_test.dart); the
+      // checks before the biggest actions do.
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      await _ctl(c).lock();
-      final id = _onlyAccountId(c);
       rig.vault.nextFailure = const VaultCancelled();
-      await _ctl(c).unlock(accountId: id, pin: goodPin);
-      expect(_state(c), isA<SessionLocked>());
+      await expectLater(
+        _ctl(c).changeOwnPin('402913', confirmPin: goodPin),
+        throwsA(isA<StepUpFailed>()),
+      );
+      expect(_state(c), isA<SessionUnlocked>());
       expect((await rig.registry.read()).single.failures, 0);
     });
 
@@ -358,8 +361,12 @@ void main() {
     test('a colleague added by someone signed in can sign in', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      final okello = await _ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
       final s = _state(c) as SessionUnlocked;
@@ -370,8 +377,12 @@ void main() {
     test("one person's PIN does not open another's account", () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
-      final okello = await _ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
       await _ctl(c).lock();
       await _ctl(c).unlock(accountId: okello.id, pin: goodPin);
       expect(_state(c), isA<SessionLocked>());
@@ -382,9 +393,12 @@ void main() {
       final c = await _withFirstAccount(rig);
       await _ctl(c).lock();
       expect(
-        () =>
-            _ctl(c)
-                .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+        () => _ctl(c).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        ),
         throwsStateError,
       );
     });
@@ -393,10 +407,19 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final achieng = (_state(c) as SessionUnlocked).account;
-      final okello = await _ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      final okello = await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
       // Only someone who can add people resets a PIN (Grey, 2026-11-25).
-      await _ctl(c).setRoles(okello.id, roles: okello.roles, addsPeople: true);
+      await _ctl(c).setRoles(
+        okello.id,
+        roles: okello.roles,
+        addsPeople: true,
+        confirmPin: goodPin,
+      );
       await _ctl(c).lock();
       for (var i = 0; i < 10; i++) {
         await _ctl(c).unlock(accountId: achieng.id, pin: '111111');
@@ -409,7 +432,9 @@ void main() {
       );
 
       await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
-      await _ctl(c).resetPin(accountId: achieng.id, newPin: '402913');
+      await _ctl(
+        c,
+      ).resetPin(confirmPin: otherPin, accountId: achieng.id, newPin: '402913');
       await _ctl(c).lock();
 
       await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);

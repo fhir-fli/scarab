@@ -25,9 +25,17 @@ import Security
 /// no passcode; opening needs the private key, so it asks. Sealed secrets
 /// are files in Application Support/vault, excluded from backup and with
 /// complete file protection.
+///
+/// A second Secure Enclave key, for the everyday sign-in (Grey, 2026-12-17:
+/// two prompts at every sign-in is "not a usable design"), has
+/// `.privateKeyUsage` alone: opening asks nothing, so the Scarab PIN is the
+/// one thing a sign-in asks. It is also `WhenPasscodeSetThisDeviceOnly`, so
+/// removing the passcode deletes it as it deletes the first key. Gate
+/// "unlockedPhone" in the Dart vault.
 final class KeyVault: NSObject {
   static let channel = "scarab/key_vault"
   private static let tag = "dev.fhirfli.scarab.vault".data(using: .utf8)!
+  private static let signInTag = "dev.fhirfli.scarab.signin".data(using: .utf8)!
   private static let algorithm: SecKeyAlgorithm =
     .eciesEncryptionCofactorVariableIVX963SHA256AESGCM
   private static let namePattern = try! NSRegularExpression(
@@ -44,11 +52,11 @@ final class KeyVault: NSObject {
         guard let secret = args["secret"] as? FlutterStandardTypedData else {
           throw VaultError.failure("no secret")
         }
-        try put(name: name, secret: secret.data)
+        try put(name: name, secret: secret.data, signIn: args["gate"] as? String == "unlockedPhone")
         result(nil)
       case "get":
         let name = try validName(args["name"])
-        get(name: name, result: result)
+        get(name: name, signIn: args["gate"] as? String == "unlockedPhone", result: result)
       case "remove":
         let name = try validName(args["name"])
         try? FileManager.default.removeItem(at: try file(name))
@@ -77,8 +85,9 @@ final class KeyVault: NSObject {
     return ["screenLockSet": lockSet, "securityLevel": level, "platform": platform]
   }
 
-  private func put(name: String, secret: Data) throws {
-    let key = try existingKey() ?? makeKey()
+  private func put(name: String, secret: Data, signIn: Bool) throws {
+    let tag = signIn ? KeyVault.signInTag : KeyVault.tag
+    let key = try existingKey(tag: tag) ?? makeKey(tag: tag, signIn: signIn)
     guard let pub = SecKeyCopyPublicKey(key) else {
       throw VaultError.failure("no public key")
     }
@@ -99,7 +108,7 @@ final class KeyVault: NSObject {
     }
   }
 
-  private func get(name: String, result: @escaping FlutterResult) {
+  private func get(name: String, signIn: Bool, result: @escaping FlutterResult) {
     let url: URL
     let sealed: Data
     do {
@@ -117,7 +126,10 @@ final class KeyVault: NSObject {
     // a passcode-bound key when the passcode is removed.
     let context = LAContext()
     context.localizedReason = "Enter this iPhone's passcode to open Scarab"
-    guard let key = try? existingKey(context: context) else {
+    guard
+      let key = try? existingKey(
+        tag: signIn ? KeyVault.signInTag : KeyVault.tag, context: signIn ? nil : context)
+    else {
       result(FlutterError(code: "invalidated", message: "vault key missing", details: nil))
       return
     }
@@ -148,10 +160,10 @@ final class KeyVault: NSObject {
     }
   }
 
-  private func existingKey(context: LAContext? = nil) throws -> SecKey? {
+  private func existingKey(tag: Data, context: LAContext? = nil) throws -> SecKey? {
     var query: [String: Any] = [
       kSecClass as String: kSecClassKey,
-      kSecAttrApplicationTag as String: KeyVault.tag,
+      kSecAttrApplicationTag as String: tag,
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
       kSecReturnRef as String: true,
     ]
@@ -165,13 +177,13 @@ final class KeyVault: NSObject {
     return (item as! SecKey)
   }
 
-  private func makeKey() throws -> SecKey {
+  private func makeKey(tag: Data, signIn: Bool) throws -> SecKey {
     var error: Unmanaged<CFError>?
     guard
       let access = SecAccessControlCreateWithFlags(
         kCFAllocatorDefault,
         kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
-        [.privateKeyUsage, .devicePasscode],
+        signIn ? [.privateKeyUsage] : [.privateKeyUsage, .devicePasscode],
         &error)
     else {
       throw error!.takeRetainedValue() as Error
@@ -181,7 +193,7 @@ final class KeyVault: NSObject {
       kSecAttrKeySizeInBits as String: 256,
       kSecPrivateKeyAttrs as String: [
         kSecAttrIsPermanent as String: true,
-        kSecAttrApplicationTag as String: KeyVault.tag,
+        kSecAttrApplicationTag as String: tag,
         kSecAttrAccessControl as String: access,
       ],
     ]

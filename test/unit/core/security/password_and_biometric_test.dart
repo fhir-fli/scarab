@@ -140,7 +140,9 @@ void main() {
     test('the person may switch from a PIN to a password', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).changeOwnPin(password, kind: SecretKind.password);
+      await ctl(
+        c,
+      ).changeOwnPin(confirmPin: goodPin, password, kind: SecretKind.password);
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       await ctl(c).unlock(accountId: id, pin: password);
@@ -169,7 +171,12 @@ void main() {
       final rig = await SessionRig.create();
       final c = await withPin(rig, biometricsAllowed: false);
       expect(await ctl(c).biometricOffer(), BiometricOffer.turnedOff);
-      await expectLater(ctl(c).enableBiometric(), throwsStateError);
+      await expectLater(
+        ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        ),
+        throwsStateError,
+      );
     });
 
     test('asks for a fingerprint to be added first when none is', () async {
@@ -191,7 +198,9 @@ void main() {
     test('turned on, it signs in without the PIN', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       expect(
@@ -211,7 +220,9 @@ void main() {
       // wiping it threw, after the sign-out was already logged.
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       await ctl(c).unlockWithBiometric(accountId: id);
@@ -232,7 +243,9 @@ void main() {
     test('the PIN still signs in when it is on', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       await ctl(c).unlock(accountId: id, pin: goodPin);
@@ -242,7 +255,9 @@ void main() {
     test('turned off, the biometric copy of the key is gone', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).disableBiometric();
       expect(rig.vault.secrets.containsKey('biometric-$id'), isFalse);
@@ -252,7 +267,9 @@ void main() {
     test('dismissing the prompt with no wrong tries says nothing', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault.nextFailure = const VaultCancelled();
@@ -267,7 +284,9 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await withPin(rig);
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final id = (state(c) as SessionUnlocked).account.id;
         await ctl(c).lock();
         rig.vault
@@ -300,7 +319,9 @@ void main() {
     test("the phone's own lockout needs the PIN", () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault
@@ -315,7 +336,9 @@ void main() {
     test('a new fingerprint on the phone turns it off', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault.nextFailure = const VaultBiometricChanged();
@@ -329,10 +352,16 @@ void main() {
     test('adding a second person turns it off for everyone', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final me = (state(c) as SessionUnlocked).account.id;
-      await ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      await ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
       final accounts = await rig.registry.read();
       expect(accounts.every((a) => !a.biometric), isTrue);
       expect(rig.vault.secrets.containsKey('biometric-$me'), isFalse);
@@ -344,7 +373,9 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await withPin(rig);
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final id = (state(c) as SessionUnlocked).account.id;
         await ctl(c).lock();
         for (var i = 0; i < SessionController.maxFailures; i++) {
@@ -362,7 +393,9 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await withPin(rig);
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final id = (state(c) as SessionUnlocked).account.id;
         await ctl(c).lock();
         // The same device, rebuilt with biometrics off.
@@ -380,7 +413,9 @@ void main() {
     test('each prompt is told how many tries are left', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault
@@ -395,7 +430,9 @@ void main() {
     test('unmatched tries before a match are recorded', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault.unmatched = 2;
@@ -413,7 +450,9 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await withPin(rig);
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final id = (state(c) as SessionUnlocked).account.id;
         await ctl(c).lock();
         rig.vault
@@ -430,7 +469,9 @@ void main() {
     test("the phone's lockout with no tries in the app is recorded", () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       rig.vault.nextFailure = const VaultBiometricLockedOut();
@@ -447,7 +488,9 @@ void main() {
     test('a build with it turned off removes the copy at start', () async {
       final rig = await SessionRig.create();
       final c = await withPin(rig);
-      await ctl(c).enableBiometric();
+      await ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       final id = (state(c) as SessionUnlocked).account.id;
       await ctl(c).lock();
       final off = rig.container(biometricsAllowed: false);
@@ -475,7 +518,9 @@ void main() {
         );
         final code = (state(c) as SessionUnlocked).recoveryCode!;
         await ctl(c).recoveryCodeRecorded();
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final me = (state(c) as SessionUnlocked).account;
         await ctl(c).lock();
         await ctl(c).recover(code);
@@ -512,10 +557,14 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final c = await withPin(rig);
-        await ctl(c).enableBiometric();
+        await ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        );
         final a = (state(c) as SessionUnlocked).account;
         await ctl(c).lock();
-        // As if the app died after removing the PIN copy and before the rest.
+        // As if the app died after removing the PIN copies and before the
+        // rest.
+        await rig.vault.remove(a.signInVaultName);
         await rig.vault.remove(a.vaultName);
         final again = rig.container();
         await ctl(again).start();

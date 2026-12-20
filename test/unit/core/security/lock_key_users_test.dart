@@ -74,7 +74,10 @@ void main() {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
-    await Future.wait([_ctl(c).changeOwnPin(otherPin), _ctl(c).lock()]);
+    await Future.wait([
+      _ctl(c).changeOwnPin(confirmPin: goodPin, otherPin),
+      _ctl(c).lock(),
+    ]);
     await _ctl(c).unlock(accountId: achieng.id, pin: otherPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
     expect(await _logged(c), contains(RecoveryNoticeKind.ownPin));
@@ -84,11 +87,19 @@ void main() {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
-    final okello = await _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    final okello =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
     await Future.wait([
-      _ctl(c).resetPin(accountId: okello.id, newPin: _thirdPin),
+      _ctl(
+        c,
+      ).resetPin(confirmPin: goodPin, accountId: okello.id, newPin: _thirdPin),
       _ctl(c).lock(),
     ]);
     await _ctl(c).unlock(accountId: okello.id, pin: _thirdPin);
@@ -105,10 +116,18 @@ void main() {
     final achieng = _unlocked(c).account;
     // Fingerprint sign-in on: adding a second person turns it off, and
     // logs that too.
-    await _ctl(c).enableBiometric();
-    final added = _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    await _ctl(c).enableBiometric(
+      confirmPin: goodPin,
+    );
+    final added =
+        _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
     await Future.wait([added, _ctl(c).lock()]);
     await _ctl(c).unlock(accountId: (await added).id, pin: otherPin);
     expect(c.read(sessionProvider), isA<SessionUnlocked>());
@@ -127,7 +146,12 @@ void main() {
       'thrown: the people screen shows it not written down', () async {
     final rig = await SessionRig.create();
     final (c, oldCode) = await _withFirstAccount(rig);
-    await Future.wait([_ctl(c).replaceRecoveryCode(), _ctl(c).lock()]);
+    await Future.wait([
+      _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      ),
+      _ctl(c).lock(),
+    ]);
     expect(c.read(sessionProvider), isA<SessionLocked>());
     expect((await rig.registry.readRecovery())!.recorded, isFalse);
     await _ctl(c).recover(oldCode);
@@ -140,7 +164,12 @@ void main() {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
       final achieng = _unlocked(c).account;
-      await Future.wait([_ctl(c).enableBiometric(), _ctl(c).lock()]);
+      await Future.wait([
+        _ctl(c).enableBiometric(
+          confirmPin: goodPin,
+        ),
+        _ctl(c).lock(),
+      ]);
       await _ctl(c).unlockWithBiometric(accountId: achieng.id);
       expect(c.read(sessionProvider), isA<SessionUnlocked>());
       expect(await _logged(c), contains(RecoveryNoticeKind.ownSetting));
@@ -151,14 +180,21 @@ void main() {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
-    final okello = await _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    final okello =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
     await Future.wait([
       _ctl(c).setRoles(
         okello.id,
         roles: {ScarabRole.clinician, ScarabRole.registration},
         addsPeople: false,
+        confirmPin: goodPin,
       ),
       _ctl(c).lock(),
     ]);
@@ -175,7 +211,9 @@ void main() {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
-    await _ctl(c).enableBiometric();
+    await _ctl(c).enableBiometric(
+      confirmPin: goodPin,
+    );
     await Future.wait([_ctl(c).disableBiometric(), _ctl(c).lock()]);
     await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
     expect(_unlocked(c).account.biometric, isFalse);
@@ -189,9 +227,15 @@ void main() {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
-    final okello = await _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    final okello =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
     const nurse = Occupation.isco('2221', 'Nursing Professionals');
     await Future.wait([
       _ctl(c).setOccupation(okello.id, nurse),
@@ -208,10 +252,17 @@ void main() {
   test('notices read as the phone locks are not shown again', () async {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
-    final okello = await _ctl(
-      c,
-    ).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-    await _ctl(c).resetPin(accountId: okello.id, newPin: _thirdPin);
+    final okello =
+        await _ctl(
+          c,
+        ).addAccount(
+          confirmPin: goodPin,
+          work: clinicianWork,
+          name: 'Okello',
+          pin: otherPin,
+        );
+    await _ctl(c)
+        .resetPin(confirmPin: goodPin, accountId: okello.id, newPin: _thirdPin);
     await _ctl(c).lock();
     await _ctl(c).unlock(accountId: okello.id, pin: _thirdPin);
     expect(_unlocked(c).notices, isNotEmpty);
@@ -229,6 +280,7 @@ void main() {
     final (c, _) = await _withFirstAccount(rig);
     final achieng = _unlocked(c).account;
     final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
       work: const Work(
         roles: {ScarabRole.clinician},
         occupation: Occupation.isco('2211', 'Generalist Medical Practitioners'),
@@ -269,7 +321,9 @@ void main() {
     test('a person added as the phone locks can sign in', () async {
       final rig = await SessionRig.create();
       final (c, code) = await _withFirstAccount(rig);
-      await _ctl(c).enableBiometric();
+      await _ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       await _ctl(c).lock();
       await _ctl(c).recover(code);
       await _ctl(c).recoveryCodeRecorded();
@@ -301,13 +355,25 @@ void main() {
   test('a person added while the account file changes: both kept', () async {
     final rig = await SessionRig.create();
     final (c, _) = await _withFirstAccount(rig);
-    final achieng = _unlocked(c).account;
+    // Raised on someone else: the check before adding sets the count of
+    // the person adding back to zero, as a right PIN does.
+    final wanjiru = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: clinicianWork,
+      name: 'Wanjiru',
+      pin: _thirdPin,
+    );
     final raised = await _raiseFailuresUntil(
       c,
-      achieng.id,
-      _ctl(c).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+      wanjiru.id,
+      _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      ),
     );
-    await _expectBothKept(rig, achieng.id, raised);
+    await _expectBothKept(rig, wanjiru.id, raised);
   });
 
   test('a person added in recovery while the account file changes: both '
@@ -338,9 +404,11 @@ void main() {
       final (c, _) = await _withFirstAccount(rig);
       final achieng = _unlocked(c).account;
       rig.vault.nextFailure = const VaultCancelled();
-      final making = _ctl(c).replaceRecoveryCode();
+      final making = _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       await Future.wait([
-        expectLater(making, throwsA(isA<VaultCancelled>())),
+        expectLater(making, throwsA(isA<StepUpFailed>())),
         _ctl(c).lock().timeout(const Duration(seconds: 10)),
       ]);
       await _ctl(c)
@@ -354,7 +422,9 @@ void main() {
     test('while it is being made: it is shown, and opens the store', () async {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
-      final making = _ctl(c).replaceRecoveryCode();
+      final making = _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       rig.clock.advance(SessionController.idleLimit * 2);
       await Future.wait([making, _ctl(c).checkLimits()]);
       final code = _unlocked(c).recoveryCode;
@@ -368,7 +438,9 @@ void main() {
         'passed meanwhile locks at once', () async {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
-      await _ctl(c).replaceRecoveryCode();
+      await _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       rig.clock.advance(SessionController.overallLimit);
       await _ctl(c).checkLimits();
       expect(_unlocked(c).recoveryCode, isNotNull);
@@ -381,7 +453,9 @@ void main() {
         'again from then', () async {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
-      await _ctl(c).replaceRecoveryCode();
+      await _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       rig.clock.advance(SessionController.idleLimit * 2);
       await _ctl(c).checkLimits();
       expect(_unlocked(c).recoveryCode, isNotNull);
@@ -401,12 +475,16 @@ void main() {
       () async {
         final rig = await SessionRig.create();
         final (c, _) = await _withFirstAccount(rig);
-        rig.vault.nextFailure = const VaultCancelled();
-        final making = _ctl(c).replaceRecoveryCode();
-        rig.clock.advance(SessionController.idleLimit * 2);
+        rig.vault.nextPutFailure = const VaultFailure('disk full');
+        final making = _ctl(c).replaceRecoveryCode(
+          confirmPin: goodPin,
+        );
+        // The overall limit: confirming the screen lock is a touch, which
+        // starts the idle limit again.
+        rig.clock.advance(SessionController.overallLimit);
         await _ctl(c).checkLimits();
         expect(c.read(sessionProvider), isA<SessionUnlocked>());
-        await expectLater(making, throwsA(isA<VaultCancelled>()));
+        await expectLater(making, throwsA(isA<VaultFailure>()));
         await eventually(() => c.read(sessionProvider) is SessionLocked);
       },
     );
@@ -419,12 +497,16 @@ void main() {
         'shown', () async {
       final rig = await SessionRig.create();
       final (c, _) = await _withFirstAccount(rig);
-      rig.vault.nextFailure = const VaultCancelled();
-      final first = _ctl(c).replaceRecoveryCode();
-      final second = _ctl(c).replaceRecoveryCode();
+      rig.vault.nextPutFailure = const VaultFailure('disk full');
+      final first = _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
+      final second = _ctl(c).replaceRecoveryCode(
+        confirmPin: goodPin,
+      );
       rig.clock.advance(SessionController.idleLimit * 2);
       await _ctl(c).checkLimits();
-      await expectLater(first, throwsA(isA<VaultCancelled>()));
+      await expectLater(first, throwsA(isA<VaultFailure>()));
       await second;
       expect(_unlocked(c).recoveryCode, isNotNull);
     });

@@ -48,14 +48,21 @@ void main() {
       'sent or kept', () async {
     final rig = await SessionRig.create();
     final c = await _withFirstAccount(rig);
-    final okello = await _ctl(c)
-        .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+    final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: clinicianWork,
+      name: 'Okello',
+      pin: otherPin,
+    );
     expect(okello.addsPeople, isFalse);
     await _ctl(c).lock();
     await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
-    await _ctl(c).changeOwnPin('630174');
+    await _ctl(c).changeOwnPin(confirmPin: otherPin, '630174');
     final code = await main.invitation();
-    await expectLater(_ctl(c).joinMainServer(code), throwsStateError);
+    await expectLater(
+      _ctl(c).joinMainServer(confirmPin: '630174', code),
+      throwsStateError,
+    );
     expect(await _ctl(c).mainServer(), isNull);
     // The code was not spent: it still joins a phone.
     await (await memoryDevice()).joinMainServer(code, deadline: _deadline);
@@ -65,9 +72,13 @@ void main() {
       'others on the phone are not told', () async {
     final rig = await SessionRig.create();
     final c = await _withFirstAccount(rig);
-    final okello = await _ctl(c)
-        .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
-    await _ctl(c).joinMainServer(await main.invitation());
+    final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: clinicianWork,
+      name: 'Okello',
+      pin: otherPin,
+    );
+    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     expect(await _ctl(c).mainServer(), main.base);
     final joins = await _joins(c);
     expect(joins, hasLength(1));
@@ -94,7 +105,10 @@ void main() {
     final rig = await SessionRig.create();
     final c = await _withFirstAccount(rig);
     final code = await main.invitation(pin: List.filled(32, 'ab').join(':'));
-    await expectLater(_ctl(c).joinMainServer(code), throwsA(anything));
+    await expectLater(
+      _ctl(c).joinMainServer(confirmPin: goodPin, code),
+      throwsA(anything),
+    );
     final e = (await _joins(c)).single;
     expect(e.outcome?.valueString, '4');
     expect(e.outcomeDesc?.valueString, contains('Handshake'));
@@ -111,6 +125,7 @@ void main() {
     final made = await main.invitation();
     await expectLater(
       _ctl(c).joinMainServer(
+        confirmPin: goodPin,
         DeviceInvitation(
           mainServer: road.base,
           code: made.code,
@@ -141,6 +156,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -170,6 +186,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -205,6 +222,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -231,6 +249,7 @@ void main() {
       addTearDown(road.stop);
       final made = await main.invitation();
       final first = _ctl(c).joinMainServer(
+        confirmPin: goodPin,
         DeviceInvitation(
           mainServer: road.base,
           code: made.code,
@@ -238,7 +257,7 @@ void main() {
         ),
       );
       await expectLater(
-        _ctl(c).joinMainServer(await main.invitation()),
+        _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation()),
         throwsStateError,
       );
       await first;
@@ -259,6 +278,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -305,6 +325,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -353,6 +374,7 @@ void main() {
     addTearDown(road.stop);
     final made = await main.invitation();
     final join = _ctl(c).joinMainServer(
+      confirmPin: goodPin,
       DeviceInvitation(
         mainServer: road.base,
         code: made.code,
@@ -424,11 +446,14 @@ void main() {
       final code = _unlocked(c).recoveryCode!;
       await _ctl(c).recoveryCodeRecorded();
       final achieng = _unlocked(c).account;
-      if (how == 'fingerprint') await _ctl(c).enableBiometric();
+      if (how == 'fingerprint') {
+        await _ctl(c).enableBiometric(confirmPin: goodPin);
+      }
       final road = await SlowRoad.start(main, const Duration(seconds: 3));
       addTearDown(road.stop);
       final made = await main.invitation();
       final join = _ctl(c).joinMainServer(
+        confirmPin: goodPin,
         DeviceInvitation(
           mainServer: road.base,
           code: made.code,

@@ -53,11 +53,12 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 final Finder _scanner = find.byKey(const ValueKey('fake-scanner'));
 final Finder _problem = find.byKey(const ValueKey('join-problem'));
 
-/// Points the stand-in camera at [text] and lets the join run to its
-/// answer.
+/// Points the stand-in camera at [text], answers "Verify it's you", and
+/// lets the join run to its answer.
 Future<void> _scan(WidgetTester tester, SessionRig rig, String text) async {
   rig.codeToScan = text;
   await _tap(tester, _scanner);
+  await verifyWith(tester, goodPin);
   await _until(tester, find.textContaining('Joining'), gone: true);
 }
 

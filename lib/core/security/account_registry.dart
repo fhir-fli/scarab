@@ -295,6 +295,11 @@ class DeviceAccount {
   /// Where this account's locked store key is kept in the vault.
   String get vaultName => 'account-$id';
 
+  /// Where the copy of the store key the everyday sign-in opens is kept: the
+  /// same PIN-locked copy as [vaultName], under a hardware key that asks
+  /// nothing (VaultGate.unlockedPhone).
+  String get signInVaultName => 'sign-in-$id';
+
   /// Where the copy of the store key opened by fingerprint or face is kept.
   String get biometricVaultName => 'biometric-$id';
 

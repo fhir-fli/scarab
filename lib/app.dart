@@ -163,6 +163,7 @@ BuildContext _withVaultWords(BuildContext context) {
   final l10n = context.l10n;
   PlatformKeyVault.words = VaultPromptWords(
     title: l10n.vaultPromptTitle,
+    verifyTitle: l10n.verifyTitle,
     screenLock: l10n.vaultPromptScreenLock,
     screenLockNote: l10n.vaultPromptScreenLockNote,
     biometric: l10n.vaultPromptBiometric,

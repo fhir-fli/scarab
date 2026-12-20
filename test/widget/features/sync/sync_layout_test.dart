@@ -154,7 +154,7 @@ void main() {
       );
       final ctl = c.read(sessionProvider.notifier);
       final code = (await tester.runAsync(main.invitation))!;
-      await _wait(tester, ctl.joinMainServer(code));
+      await _wait(tester, ctl.joinMainServer(confirmPin: goodPin, code));
       final store = (c.read(sessionProvider) as SessionUnlocked).store;
       await _wait(
         tester,

@@ -136,6 +136,7 @@ void main() {
             await _ctl(
               c,
             ).addAccount(
+              confirmPin: goodPin,
               work: clinicianWork,
               name: 'Okello',
               pin: otherPin,
@@ -156,6 +157,7 @@ void main() {
             _ctl(
               c,
             ).addAccount(
+              confirmPin: goodPin,
               work: clinicianWork,
               name: 'Achieng again',
               pin: otherPin,
@@ -176,6 +178,7 @@ void main() {
             _ctl(
               c,
             ).addAccount(
+              confirmPin: goodPin,
               work: clinicianWork,
               name: 'Okello',
               pin: otherPin,
@@ -201,6 +204,7 @@ void main() {
           await _ctl(
             c,
           ).addAccount(
+            confirmPin: goodPin,
             work: clinicianWork,
             name: 'Okello',
             pin: otherPin,
@@ -223,8 +227,12 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _phone(rig);
       final me = _in(c).account;
-      await _ctl(c)
-          .addAccount(work: clinicianWork, name: 'Okello', pin: otherPin);
+      await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
       final device = await rig.registry.deviceId();
       expect(PersonId.parse(device), device);
 

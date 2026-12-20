@@ -126,7 +126,7 @@ void main() {
     expect(find.byKey(const ValueKey('refused-banner')), findsNothing);
 
     final code = (await tester.runAsync(main.invitation))!;
-    await _wait(tester, ctl(c).joinMainServer(code));
+    await _wait(tester, ctl(c).joinMainServer(confirmPin: goodPin, code));
     await _wait(tester, ctl(c).syncIdle());
     await _wait(tester, open(c).store.create(_patient('p1')));
     await _wait(tester, ctl(c).syncIdle());
@@ -301,13 +301,18 @@ void main() {
       'sent again only when they sign in, and no Try again', (tester) async {
     final c = await setUpPhone(tester);
     final code = (await tester.runAsync(main.invitation))!;
-    await _wait(tester, ctl(c).joinMainServer(code));
+    await _wait(tester, ctl(c).joinMainServer(confirmPin: goodPin, code));
     await _wait(tester, ctl(c).syncIdle());
     final achieng = open(c).account;
     await tester.runAsync(() => main.approve(achieng.personId));
     final okello = await _wait(
       tester,
-      ctl(c).addAccount(work: clinicianWork, name: 'Okello', pin: otherPin),
+      ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      ),
     );
     await _wait(tester, ctl(c).syncNow());
     // Okello, allowed only to read there, saves a patient: refused.

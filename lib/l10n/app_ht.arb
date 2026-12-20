@@ -596,5 +596,20 @@
   "syncRetriedWhen": "Yo voye l ankò lè {name} konekte",
   "syncHiddenRefused": "{count, plural, =1{1 chanjman yo refize, yon lòt moun, ou pa ka louvri} other{{count} chanjman yo refize, lòt moun, ou pa ka louvri}}",
   "syncTurnedAway": "Sèvè prensipal la pa kite ou senkronize sou telefòn sa a. Mande yon moun ki ka ajoute moun.",
-  "syncFailedBody": "Dènye senkronizasyon an pa pase. Yo eseye ankò apre pwochen anrejistreman an, oswa ak Senkronize kounye a."
+  "syncFailedBody": "Dènye senkronizasyon an pa pase. Yo eseye ankò apre pwochen anrejistreman an, oswa ak Senkronize kounye a.",
+  "verifyTitle": "Verifye se ou",
+  "verifyEnterPin": "Antre PIN Scarab ou",
+  "verifyEnterPassword": "Antre modpas Scarab ou",
+  "verifyContinue": "Kontinye",
+  "verifyClose": "Fèmen",
+  "verifyPhoneFailed": "Fèmen ekran telefòn sa a pa t konfime. Anyen pa t chanje.",
+  "verifyToChangePin": "Pou chanje PIN ou",
+  "verifyToChangePassword": "Pou chanje modpas ou",
+  "verifyToSetPin": "Pou mete PIN {name}",
+  "verifyToSetPassword": "Pou mete modpas {name}",
+  "verifyToTurnOnBiometric": "Pou aktive koneksyon ak anprent oswa figi",
+  "verifyToAddPerson": "Pou ajoute {name}",
+  "verifyToChangeRoles": "Pou chanje sa {name} ka fè",
+  "verifyToNewRecoveryCode": "Pou fè yon nouvo kòd rekiperasyon",
+  "verifyToJoin": "Pou rantre nan yon sèvè prensipal"
 }

@@ -596,5 +596,20 @@
   "syncRetriedWhen": "Se vuelve a enviar cuando {name} inicie sesión",
   "syncHiddenRefused": "{count, plural, =1{1 cambio rechazado de otra persona que usted no puede abrir} other{{count} cambios rechazados de otras personas que usted no puede abrir}}",
   "syncTurnedAway": "El servidor principal no le permite sincronizar desde este teléfono. Pida ayuda a alguien que pueda agregar personas.",
-  "syncFailedBody": "La última sincronización no se completó. Se vuelve a intentar después del próximo guardado, o con Sincronizar ahora."
+  "syncFailedBody": "La última sincronización no se completó. Se vuelve a intentar después del próximo guardado, o con Sincronizar ahora.",
+  "verifyTitle": "Verifique que es usted",
+  "verifyEnterPin": "Escriba su PIN de Scarab",
+  "verifyEnterPassword": "Escriba su contraseña de Scarab",
+  "verifyContinue": "Continuar",
+  "verifyClose": "Cerrar",
+  "verifyPhoneFailed": "No se confirmó el bloqueo de pantalla de este teléfono. No se cambió nada.",
+  "verifyToChangePin": "Para cambiar su PIN",
+  "verifyToChangePassword": "Para cambiar su contraseña",
+  "verifyToSetPin": "Para poner el PIN de {name}",
+  "verifyToSetPassword": "Para poner la contraseña de {name}",
+  "verifyToTurnOnBiometric": "Para activar el inicio de sesión con huella o rostro",
+  "verifyToAddPerson": "Para añadir a {name}",
+  "verifyToChangeRoles": "Para cambiar lo que {name} puede hacer",
+  "verifyToNewRecoveryCode": "Para crear un nuevo código de recuperación",
+  "verifyToJoin": "Para unirse a un servidor principal"
 }

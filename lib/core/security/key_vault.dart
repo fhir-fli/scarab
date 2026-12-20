@@ -1,18 +1,25 @@
 import 'dart:typed_data';
 
-/// The phone's own protected storage for small secrets: on Android a key in
-/// the hardware keystore that will only work after the person proves they
-/// can unlock the phone, every time it is used.
+/// The phone's own protected storage for small secrets, sealed by keys in
+/// the phone's security hardware that never leave it.
 ///
-/// Scarab keeps one thing here per account: that account's copy of the
-/// store key, already locked under the account's PIN ([PinWrap]). So
-/// reading it needs both the phone's screen lock (enforced by the phone's
-/// security hardware, which also limits guessing) and the PIN (checked by
-/// the decryption itself). This is the pairing OWASP MASWE-0020 names under
-/// "Resist Credential Guessing": "combine app-defined credentials with a
-/// biometric or device-credential constraint so every attempt also requires
-/// an OS-throttled factor" (mas.owasp.org/MASWE/MASVS-AUTH/MASWE-0020, read
-/// 2026-11-09).
+/// Scarab keeps each account's copy of the store key here, already locked
+/// under the account's PIN ([PinWrap]), twice:
+///
+/// - under [VaultGate.unlockedPhone], for the everyday sign-in: the
+///   hardware key asks nothing but works only while the phone is unlocked,
+///   so the PIN is the one thing asked. A copied file cannot be guessed
+///   off the phone, as only this phone's hardware opens it.
+/// - under [VaultGate.screenLock], for the biggest actions: reading it needs
+///   the phone's screen lock as well as the PIN.
+///
+/// Grey, 2026-12-17: "It should ONLY require double locks for the biggest,
+/// most important things, if it requires it every single time to login,
+/// that's not a usable design." One PIN opening a key held in hardware is
+/// a multi-factor cryptographic authenticator (NIST SP 800-63B-4 §3.1.7.1,
+/// read 2026-12-19); the PIN is its activation secret, entered separately
+/// from unlocking the phone, with at most 10 tries (§3.2.10). Which actions
+/// ask for both: SessionController.stepUpActions.
 ///
 /// A second hardware key opens only after a strong (Android Class 3)
 /// fingerprint or face match, never the screen lock: it holds the copy of
@@ -26,7 +33,8 @@ abstract interface class KeyVault {
   Future<VaultStatus> status();
 
   /// Stores [secret] under [name], encrypted by the hardware key for
-  /// [gate]. Under the screen lock it asks nothing: the secret is sealed
+  /// [gate]. Under [VaultGate.unlockedPhone] it asks nothing. Under the
+  /// screen lock it asks nothing: the secret is sealed
   /// with the public half of a key pair and only the private half, behind
   /// the screen lock, opens it (Grey, 2026-12-16: first setup should not
   /// ask twice). Under [VaultGate.biometric] it asks for the fingerprint or
@@ -37,9 +45,17 @@ abstract interface class KeyVault {
     VaultGate gate = VaultGate.screenLock,
   });
 
-  /// The secret stored under [name], or null when there is none. Asks the
-  /// person to confirm the phone's screen lock.
-  Future<Uint8List?> get(String name);
+  /// The secret stored under [name], or null when there is none. Under
+  /// [VaultGate.screenLock] asks the person to confirm the phone's screen
+  /// lock; under [VaultGate.unlockedPhone] asks nothing. Not for
+  /// [VaultGate.biometric]: that is [getBiometric]. [verify]: the prompt is
+  /// the check before one of the biggest actions, not a sign-in, and is
+  /// titled so.
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+    bool verify = false,
+  });
 
   /// The secret stored under [name] behind the fingerprint-or-face key, or
   /// null when there is none. The phone's prompt allows [allowedFailures]
@@ -62,6 +78,10 @@ abstract interface class KeyVault {
 enum VaultGate {
   /// The phone's own PIN, pattern or password.
   screenLock,
+
+  /// Nothing is asked: the key works while the phone is unlocked, and is
+  /// lost with the phone's screen lock as the [screenLock] key is.
+  unlockedPhone,
 
   /// A strong (Class 3) fingerprint or face match only.
   biometric,
@@ -204,8 +224,11 @@ class NoKeyVault implements KeyVault {
   }) => throw const VaultFailure('No key vault on this platform');
 
   @override
-  Future<Uint8List?> get(String name) =>
-      throw const VaultFailure('No key vault on this platform');
+  Future<Uint8List?> get(
+    String name, {
+    VaultGate gate = VaultGate.screenLock,
+    bool verify = false,
+  }) => throw const VaultFailure('No key vault on this platform');
 
   @override
   Future<Uint8List?> getBiometric(

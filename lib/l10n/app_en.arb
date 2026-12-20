@@ -2344,5 +2344,85 @@
   "syncFailedBody": "The last sync did not go through. It is tried again after the next save, or with Sync now.",
   "@syncFailedBody": {
     "description": "Sync page: why not synced: the last sync failed and nothing is listed below."
+  },
+  "verifyTitle": "Verify it's you",
+  "@verifyTitle": {
+    "description": "Verify it's you screen (before one of the six biggest actions): top bar title. Google's own title for the same step (support.google.com/accounts/answer/7162782); Miami screens 2026-12-19."
+  },
+  "verifyEnterPin": "Enter your Scarab PIN",
+  "@verifyEnterPin": {
+    "description": "Verify it's you screen: above the PIN pad."
+  },
+  "verifyEnterPassword": "Enter your Scarab password",
+  "@verifyEnterPassword": {
+    "description": "Verify it's you screen: above the password field."
+  },
+  "verifyContinue": "Continue",
+  "@verifyContinue": {
+    "description": "Verify it's you screen: button under the password field."
+  },
+  "verifyClose": "Close",
+  "@verifyClose": {
+    "description": "Verify it's you screen: tooltip of the close (X) button."
+  },
+  "verifyPhoneFailed": "This phone's screen lock was not confirmed. Nothing was changed.",
+  "@verifyPhoneFailed": {
+    "description": "Verify it's you screen: the phone's screen-lock prompt failed for a reason other than a cancel."
+  },
+  "verifyToChangePin": "To change your PIN",
+  "@verifyToChangePin": {
+    "description": "Verify it's you screen: under the title, the action it is for."
+  },
+  "verifyToChangePassword": "To change your password",
+  "@verifyToChangePassword": {
+    "description": "Verify it's you screen: under the title, the action it is for."
+  },
+  "verifyToSetPin": "To set {name}'s PIN",
+  "@verifyToSetPin": {
+    "description": "Verify it's you screen: under the title, the action it is for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyToSetPassword": "To set {name}'s password",
+  "@verifyToSetPassword": {
+    "description": "Verify it's you screen: under the title, the action it is for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyToTurnOnBiometric": "To turn on fingerprint or face sign-in",
+  "@verifyToTurnOnBiometric": {
+    "description": "Verify it's you screen: under the title, the action it is for."
+  },
+  "verifyToAddPerson": "To add {name}",
+  "@verifyToAddPerson": {
+    "description": "Verify it's you screen: under the title, the action it is for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyToChangeRoles": "To change what {name} can do",
+  "@verifyToChangeRoles": {
+    "description": "Verify it's you screen: under the title, the action it is for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyToNewRecoveryCode": "To make a new recovery code",
+  "@verifyToNewRecoveryCode": {
+    "description": "Verify it's you screen: under the title, the action it is for."
+  },
+  "verifyToJoin": "To join a main server",
+  "@verifyToJoin": {
+    "description": "Verify it's you screen: under the title, the action it is for."
   }
 }

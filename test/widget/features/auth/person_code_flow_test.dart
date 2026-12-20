@@ -74,6 +74,7 @@ Future<void> _addOkello(WidgetTester tester) async {
   await enterName(tester, 'Okello');
   await _typePin(tester, otherPin);
   await _typePin(tester, otherPin);
+  await verifyWith(tester, goodPin);
 }
 
 void main() {

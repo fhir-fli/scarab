@@ -299,7 +299,9 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _signedIn(rig);
       final me = _unlocked(c).account;
-      await _ctl(c).enableBiometric();
+      await _ctl(c).enableBiometric(
+        confirmPin: goodPin,
+      );
       await _ctl(c).lock();
       await _ctl(c).unlockWithBiometric(accountId: me.id);
       _ctl(c).pageShown(_patient, 'overview');
@@ -499,6 +501,7 @@ void main() {
         me.id,
         roles: {ScarabRole.registration, ScarabRole.clinician},
         addsPeople: true,
+        confirmPin: goodPin,
       );
 
       expect(
