@@ -493,12 +493,14 @@ Starting: Voice call and Video call in the chat's top bar, as now, in a
 chat with one other person. Starting a call during another asks first
 ("End your call with <name> and call <name>?", Wire).
 
-Ringing someone: on a locked phone, or with Scarab closed, the phone's own
-call screen (Apple CallKit; Android's full-screen call screen and
-CallStyle notification), saying only "Incoming call", with the system's
-Answer and Decline. Answering there connects the sound; who is calling
-shows once Scarab is open (LOCK-SCREEN.md: "Opening the EHR shows the
-rest"). With Scarab open: the caller's picture, the chat's title, the
+Ringing someone: on a locked phone, or with Scarab closed, a call screen
+saying only "Incoming call": on iPhone the system's (CallKit), on Android
+Scarab's own full-screen call screen (Android launches it for calling
+apps; refused, a heads-up notification), with Answer and Decline.
+Answering there connects the sound; nothing else of Scarab shows, no back
+arrow, no list beside it; who is calling shows once Scarab is signed in
+(LOCK-SCREEN.md: "Opening the EHR shows the rest"). Ending or declining
+returns to the lock screen. With Scarab open: the caller's picture, the chat's title, the
 person's role or the consult label, the patient, "Video call" or "Voice
 call"; Decline on the left, Answer on the right, and Answer without video
 above them for a video call (Signal). Escape or Back does nothing here: a
@@ -519,26 +521,33 @@ The call, top to bottom:
   camera on it (Signal, Wire, FaceTime). Their camera off: their picture
   and "Camera off".
 - **Weak connection**: a line under the status, "Weak connection: video
-  may freeze", and on a video call Turn off video to keep the sound (Wire's
-  "Turn off other videos"; field links measured weak, GATE2-CALLS-PLAN.md).
+  may freeze", and on a video call Turn off their video, keep the sound
+  (Wire's "Turn off other videos", which stops only theirs; field links
+  measured weak, GATE2-CALLS-PLAN.md). Losing the network: "Reconnecting…",
+  the timer waiting (Signal, Telegram).
 - **Bottom row**, each a round button with its label under it (Wire,
   Telegram): Speaker (Flip in its place is not needed: flip is on your own
   picture), Camera, Mute, End last and red (Signal, Wire, Telegram).
   Turning the camera on during a voice call makes it a video call
-  (Signal, Wire, Telegram); the other person's camera stays as it was.
+  (Signal, Wire, Telegram) and turns the speaker on (Signal); the other
+  person's camera stays as it was. Speaker starts on for video, off for
+  voice (Signal). The buttons stay on screen at every size and text size;
+  on a sideways phone they sit beside the video (ours).
 
 Ending: End ends it at once (no app confirms). "Call ended · 4:12" shows
-for a moment, then the chat. No answer after 60 seconds of ringing (Signal's RingRTC
-timeout): "No answer", with Call again and Back to chat (Signal, Apple). Declined:
+for a moment, then the chat. No answer 60 seconds after calling (Signal's RingRTC
+timeout, counted from when the call is placed): "No answer", with Call again and Back to chat (Signal, Apple). Declined:
 "Declined", the same buttons. The other phone on another call: "On
 another call" (Telegram's "Busy").
 
 A second call while on one: a banner, "Incoming call from <name>", with
-Decline and End and answer (WhatsApp's call waiting).
+Decline and End and answer (WhatsApp's call waiting); in the call bar if
+the call is minimised. Leaving a chat ends its call.
 
 The chat records each call as a line in the thread (Signal, Teams):
-"Voice call · 4 min", "Video call · 12 min", "Missed voice call" with Call
-back, "No answer". These lines are messages: they are deleted with the
+"Voice call · 4:12", "Video call · 12:03", "Missed voice call" with Call
+back, "No answer". The length is ours (Signal's lines carry none); a
+consult's length may matter to the note. These lines are messages: they are deleted with the
 chat's other messages (SPEC.md, 10 days).
 
 Wide screens (a consultant's computer): the call takes the conversation's

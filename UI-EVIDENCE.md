@@ -1306,8 +1306,12 @@ Sources:
   or iOS, tap the back arrow"; "Tap on the picture preview to bring the
   call in focus." "Others may not be able to hear you and the call may
   disconnect when your screen turns off" (a warning string). An
-  unanswered call times out after 60 seconds (signalapp/ringrtc
-  call_manager.rs, TIME_OUT_PERIOD).
+  unanswered call times out 60 seconds after it is placed (signalapp/ringrtc
+  call_manager.rs, TIME_OUT_PERIOD, started in handle_call). Speaker: on
+  when you answer with video, earpiece otherwise
+  (CallSetupActionProcessorDelegate); turning the camera on switches the
+  earpiece to speaker (ConnectedCallActionProcessor,
+  enableSpeakerPhoneIfNeeded).
 - **Wire source.** Control row (OngoingCallScreen.kt CallingControls):
   microphone, camera, speaker, reactions, **hang up last**, each with a
   label under it ("Microphone", "Camera", "Speaker"). Top bar: a collapse
@@ -1379,22 +1383,23 @@ Sources:
 
 | What | Apps | Agreement |
 |---|---|---|
-| Where a call starts | The chat's top bar, voice and video: WhatsApp, Signal, Apple, Teams, Google Meet. | **From the chat** (5 of 5). |
-| Ringing someone else's phone, locked | The system's call screen: Apple (CallKit, always), Android (full-screen intent for calling apps; CallStyle buttons the system labels). | **The phone's own call screen** (platform rule). |
+| Where a call starts | The chat's top bar, voice and video: WhatsApp, Signal, Teams. Google Meet: a Calls list ("On the left, click Calls"). Apple: no source quoted for a chat start. | **From the chat** (3 of 5 sources say so; none says otherwise for a chat app). |
+| Ringing someone else's phone, locked | Apple: the system's call screen (CallKit). Android: the app's own full-screen call screen, launched by a full-screen intent, which Android allows calling apps (source.android.com fsi-limits); if the permission is refused, a heads-up notification for 60 s. CallStyle buttons the system labels. | **iPhone: the system's; Android: Scarab's own, showing only "Incoming call"** (platform rule). |
 | Incoming, in the app | Decline left, Answer right: Signal. Video: "Answer without video": Signal, WhatsApp ("Turn off your video"). | Signal's layout. |
 | Top of the call | Back or collapse arrow, the name, the status: Signal, Wire, Telegram. Back to the chat while the call goes on: Signal (back arrow), WhatsApp (message icon), Apple (another app, green indicator). | **Back arrow, name, status** (3 of 3 sources); **chat reachable during the call** (3 of 3 that say). |
 | Status words | Calling / Connecting, Ringing, a timer: Signal, Wire, Telegram. Reconnecting: Signal. No answer: Signal. Busy: Telegram. Call ended: Telegram. | **Calling…, Ringing…, a timer, Reconnecting…** |
 | Controls | A row at the bottom, **hang up last and red**: Signal, Wire, Telegram. Mute, camera, speaker in all three; labels under the buttons: Wire, Telegram. | **Bottom row: speaker, camera, mute, end** (2 of 3 order speaker first: Signal, Telegram). |
 | Your own picture | Small, over the other person's: Signal, Telegram, FaceTime. Flip camera on it: Signal, Wire, FaceTime ("tap your tile"); Telegram swaps it into the bottom row. | **Flip on your own picture** (3 of 4). |
 | Voice to video | Turn your camera on: Signal, Wire, Telegram. A request the other accepts: WhatsApp. | **Camera button** (3 of 4). |
-| Connection | Good / Fair / Poor / No internet, and turn off other videos: Wire. Signal bars: Telegram. Less data for video: WhatsApp (Data Saver), Signal (Use less data). | 3 apps show or act on it. |
+| Connection | Good / Fair / Poor / No internet, and "Turn off other videos" (other people's video only; CallDetailsSheetContent.kt): Wire. Reconnecting: Signal, Telegram (STATE_RECONNECTING). Signal bars: Telegram. Less data for video: WhatsApp (Data Saver), Signal (Use less data). | 3 apps show or act on it. |
 | A call while on a call | End and answer, or decline: WhatsApp. Calling out ends the other call after a confirm: Wire. | 2 apps. |
 | No answer | No Answer: Signal. Call Again: Apple. A video message: WhatsApp, Apple. | |
 | The chat's record | Outgoing, incoming, missed voice or video call: Signal; past and missed calls, Call back: Teams. | **A line in the chat** (2 of 2). |
 
 What Scarab takes: calls start from the chat's top bar; on a locked
-phone the phone's own call screen rings, saying only "Incoming call"
-(LOCK-SCREEN.md; CallKit and Android allow it); in the app, Decline left
+phone the call screen (the system's on iPhone, Scarab's own on Android)
+says only "Incoming call" and shows nothing else of Scarab, and ending
+the call returns to the lock screen (LOCK-SCREEN.md); in the app, Decline left
 and Answer right, with Answer without video for a video call; at the top a
 back arrow, the chat's title and the status (Calling…, Ringing…, a timer,
 Reconnecting…); the bottom row speaker, camera, mute, end last and red,
@@ -1402,7 +1407,8 @@ each with a label; your own picture small, with flip on it; voice becomes
 video by turning your camera on; the chat stays reachable during the
 call; the chat records each call. Ours: the patient line on the call
 (PATIENT-LINK.md; Grey 2026-12-19, "label consultant and patient in the
-banner/chat"); a weak-connection line, as Wire and Telegram show one and
+banner/chat"); the call's length on its line in the chat (Signal gives
+none; a consult's length may matter to the note); a weak-connection line, as Wire and Telegram show one and
 field links are weak (GATE2-CALLS-PLAN.md). Not taken: video messages
 (calls and their content are not recorded, SPEC.md), reactions, screen
 sharing, adding people (calls are two people, D20).
