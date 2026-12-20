@@ -713,8 +713,12 @@ class KeyVault(
      * Unusable while the phone is locked. Available from API 28, but used
      * from API 35: reported broken on Android 12-14 and fixed in 15
      * (secondary source; unmeasured here). Public key operations are not
-     * restricted by it (setUnlockedDeviceRequired), so it holds back reads
-     * only.
+     * restricted by it (setUnlockedDeviceRequired). A store behind the
+     * screen lock still starts a private-key read first, to find an
+     * invalidated pair (publicKeyForWriting), and that start may be
+     * refused while the phone is locked: unmeasured. Such a refusal
+     * arrives as "failure". Scarab writes only while someone is signed in,
+     * and it locks when sent to the background.
      */
     private fun KeyGenParameterSpec.Builder.lockedPhoneRefused() {
         if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
