@@ -20,7 +20,8 @@ class PinPad extends StatefulWidget {
   /// Called with the PIN when OK is pressed. The pad clears itself.
   final ValueChanged<String> onSubmit;
 
-  /// The submit key's text; the reader's word for OK when null.
+  /// What a screen reader says for the submit key, which shows a check
+  /// mark; the reader's word for OK when null.
   final String? submitLabel;
 
   /// Disables the keys while the caller works.
@@ -65,6 +66,7 @@ class _PinPadState extends State<PinPad> {
       String label,
       VoidCallback? onTap, {
       String? semantics,
+      IconData? icon,
     }) => Padding(
       padding: const EdgeInsets.all(6),
       child: SizedBox.square(
@@ -80,10 +82,12 @@ class _PinPadState extends State<PinPad> {
             label: semantics ?? label,
             // The label alone, not the label and the key's text.
             excludeSemantics: true,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+            child: icon != null
+                ? Icon(icon, size: pinKeySize / 2)
+                : Text(
+                    label,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
           ),
         ),
       ),
@@ -128,9 +132,23 @@ class _PinPadState extends State<PinPad> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  key('⌫', '⌫', _back, semantics: l10n.pinDelete),
+                  key(
+                    '⌫',
+                    '⌫',
+                    _back,
+                    semantics: l10n.pinDelete,
+                    icon: Icons.backspace_outlined,
+                  ),
                   key('0', '0', () => _press('0')),
-                  key('OK', widget.submitLabel ?? l10n.pinOk, _submit),
+                  // An icon, not the word: "موافق" at 200% text and the
+                  // longer submit labels ran out of the round key. The word
+                  // stays as what a screen reader says.
+                  key(
+                    'OK',
+                    widget.submitLabel ?? l10n.pinOk,
+                    _submit,
+                    icon: Icons.check,
+                  ),
                 ],
               ),
             ],

@@ -24,7 +24,11 @@ Future<String> recordRecoveryCode(WidgetTester tester) async {
     code.substring(code.length - 4),
   );
   await tester.pump();
-  await tester.tap(find.byKey(const ValueKey('recovery-code-recorded')));
+  // On a short phone with its system bars the button sits below the fold.
+  final done = find.byKey(const ValueKey('recovery-code-recorded'));
+  await tester.ensureVisible(done);
+  await tester.pump();
+  await tester.tap(done);
   await tester.pump();
   return code;
 }

@@ -473,8 +473,6 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           border: const OutlineInputBorder(),
           labelText: optional ? l.rgOptionalLabel(label) : label,
           helperText: help,
-          errorMaxLines: 3,
-          helperMaxLines: 3,
           errorText: marked || (error != null && _has(error))
               ? (showError && error != null ? _errorText(l, error) : '')
               : null,

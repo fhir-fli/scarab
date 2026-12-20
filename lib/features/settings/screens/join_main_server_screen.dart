@@ -247,30 +247,32 @@ class _JoinState extends ConsumerState<JoinMainServerScreen> {
           automaticallyImplyLeading: !joining,
           title: Text(l10n.joinTitle),
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: across ? 880 : 420),
-              child: across
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: words),
-                        const SizedBox(width: 24),
-                        Expanded(child: camera),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        words,
-                        if (camera != null) ...[
-                          const SizedBox(height: 16),
-                          camera,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: across ? 880 : 420),
+                child: across
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: words),
+                          const SizedBox(width: 24),
+                          Expanded(child: camera),
                         ],
-                      ],
-                    ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          words,
+                          if (camera != null) ...[
+                            const SizedBox(height: 16),
+                            camera,
+                          ],
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
