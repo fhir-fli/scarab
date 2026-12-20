@@ -160,14 +160,16 @@ void main() {
       final rig = await SessionRig.create();
       final c = rig.container();
       await _ctl(c).start();
-      rig.vault.nextFailure = const VaultCancelled();
+      // Setting up shows no prompt, so the write cannot be cancelled; it
+      // can be refused.
+      rig.vault.nextPutFailure = const VaultFailure('disk full');
       await expectLater(
         _ctl(c).createFirstAccount(
           work: clinicianWork,
           name: 'Achieng',
           pin: goodPin,
         ),
-        throwsA(isA<VaultCancelled>()),
+        throwsA(isA<VaultFailure>()),
       );
       expect(rig.storeFile.existsSync(), isFalse);
       expect(rig.accountsFile.existsSync(), isFalse);
