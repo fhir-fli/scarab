@@ -11,9 +11,10 @@ import 'package:scarab/shared/l10n_fhir.dart';
 
 /// The patient banner (NHS CUI patient banner, visit-v44): who this is, in
 /// the facts that identify them and rarely change, and their allergies.
-/// On a phone (the-tinkering visit-v48): back with the photo under it on
-/// the left; the person, then the allergy button, on the right. The menu is
-/// in the chart's bottom bar there.
+/// On a phone (Grey 2026-12-20, shorter than visit-v48): back, photo and
+/// name in one row, the name opening Demographics; under them the facts on
+/// the left and the allergy button on the right. The menu is in the chart's
+/// bottom bar there.
 class ChartBanner extends StatelessWidget {
   const ChartBanner({
     required this.patient,
@@ -21,8 +22,14 @@ class ChartBanner extends StatelessWidget {
     required this.phone,
     required this.onDemographics,
     required this.onAllAllergies,
+    this.maxHeight,
     super.key,
   });
+
+  /// The most a phone's banner may take; past it, the banner scrolls inside
+  /// its own frame. Given by the chart, which sees the keyboard (inside the
+  /// Scaffold the keyboard is already taken off).
+  final double? maxHeight;
 
   final Patient patient;
   final AsyncValue<List<AllergyIntolerance>> allergies;
@@ -124,7 +131,9 @@ class ChartBanner extends StatelessWidget {
       onAll: onAllAllergies,
     );
 
-    return DecoratedBox(
+    // Text set larger than 130% on the phone.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final box = DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         border: Border(bottom: BorderSide(color: scheme.outline, width: 2)),
@@ -154,23 +163,35 @@ class ChartBanner extends StatelessWidget {
                       Expanded(child: phoneName),
                     ],
                   ),
-                  // The facts on the left, the allergies on the right.
+                  // The facts on the left, the allergies on the right; with
+                  // large text, the allergies under the facts, as there is
+                  // no room for two columns.
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: facts),
-                        const SizedBox(width: 8),
-                        // Never cut short: in a long language the warning
-                        // takes a second line.
-                        Flexible(child: allergy),
-                      ],
-                    ),
+                    child: large
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [facts, allergy],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: facts),
+                              const SizedBox(width: 8),
+                              // Never cut short: in a long language the
+                              // warning takes a second line.
+                              Flexible(child: allergy),
+                            ],
+                          ),
                   ),
                 ],
               ),
       ),
+    );
+    if (maxHeight == null) return box;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight!),
+      child: SingleChildScrollView(child: box),
     );
   }
 }
@@ -195,7 +216,7 @@ class _Fact extends StatelessWidget {
   );
 }
 
-/// "Known allergies (n)": red, as an allergy is a safety warning, and a tap
+/// "Allergies (n)": red, as an allergy is a safety warning, and a tap
 /// lists each one with its reactions.
 class _AllergyButton extends StatelessWidget {
   const _AllergyButton({required this.allergies, required this.onAll});

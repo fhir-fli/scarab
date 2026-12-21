@@ -139,9 +139,11 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// the note are one above the other. Dragging the handle changes it.
   double _share = 0.5;
 
-  /// Whether the typing is in the note: with the keyboard up on a phone,
-  /// the note then takes all the room above it.
-  bool _inNote = false;
+  /// Holds focus for the whole note, to tell whether the typing is in it:
+  /// with the keyboard up on a phone, the note then takes all the room
+  /// above it. Asked, not remembered: a note closed while it had focus
+  /// never reports losing it (Focus drops its listener before it lets go).
+  final _noteFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   /// What was typed in the note, kept while the pane is hidden.
   NoteDraft? _made;
@@ -172,6 +174,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _pages?.removeListener(_follow);
     _log.chartClosed(widget.patientId);
     _made?.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -257,6 +260,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           patient: p,
           allergies: ref.watch(allergiesProvider(widget.patientId)),
           phone: phone,
+          // On a phone the banner takes at most 40% of the room between
+          // the status bar and the keyboard: at 200% text it would
+          // otherwise fill the screen (764 points on a 640-point phone)
+          // and leave no chart or note.
+          maxHeight: phone
+              ? 0.4 *
+                    (MediaQuery.sizeOf(context).height -
+                        MediaQuery.paddingOf(context).top -
+                        MediaQuery.viewInsetsOf(context).bottom)
+              : null,
           onDemographics: () => _go(ChartSection.demographics),
           onAllAllergies: () => _go(ChartSection.allergies),
         );
@@ -273,9 +286,8 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           });
         }
         final pane = Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onFocusChange: (inNote) => setState(() => _inNote = inNote),
+          focusNode: _noteFocus,
+          onFocusChange: (_) => setState(() {}),
           child: WritePane(
             key: _paneKey,
             draft: _draft,
@@ -303,37 +315,43 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           );
         } else {
           final typing =
-              phone && _inNote && MediaQuery.viewInsetsOf(context).bottom > 0;
+              phone &&
+              _noteFocus.hasFocus &&
+              MediaQuery.viewInsetsOf(context).bottom > 0;
           final column = !writing
               ? page
               : LayoutBuilder(
                   builder: (context, box) {
-                    final h = box.maxHeight - _handleHeight;
+                    final room = box.maxHeight;
+                    final h = math.max(0, room - _handleHeight).toDouble();
+                    // Typing, or no room for the handle (very large text
+                    // on a small phone): the note takes all of it.
+                    final alone = typing || h == 0;
                     final least = math.min(_paneLeast, h);
-                    final note = typing ? h : (h * _share).clamp(least, h);
+                    final note = (h * _share).clamp(least, h);
                     return Column(
                       children: [
                         // Kept, not rebuilt, while the note has the room.
                         Offstage(
-                          offstage: typing,
+                          offstage: alone,
                           child: SizedBox(
-                            height: typing ? h * (1 - _share) : h - note,
+                            height: alone ? h * (1 - _share) : h - note,
                             child: page,
                           ),
                         ),
                         Offstage(
-                          offstage: typing,
+                          offstage: alone,
                           child: _SplitHandle(
-                            share: note / h,
+                            share: h == 0 ? 1 : note / h,
                             onDrag: (dy) => setState(
                               () => _share = ((note - dy) / h).clamp(0, 1),
                             ),
-                            least: least / h,
+                            least: h == 0 ? 1 : least / h,
                             onStep: (share) => setState(() => _share = share),
                           ),
                         ),
                         SizedBox(
-                          height: typing ? h + _handleHeight : note,
+                          height: alone ? room : note,
                           child: pane,
                         ),
                       ],
@@ -404,17 +422,21 @@ class _SplitHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // The steps a screen reader takes: the least, half, and all.
+    // The steps a screen reader takes: the least, half, and all. Half is
+    // skipped when the least is above it (a small phone); a step that
+    // would not move the note is not offered.
     final up = share < 0.5 ? 0.5 : 1.0;
-    final down = share > 0.5 ? 0.5 : least;
+    final down = share > 0.5 ? math.max(0.5, least) : least;
+    final canUp = up > share + 0.005;
+    final canDown = down < share - 0.005;
     String percent(double s) => '${(s * 100).round()}%';
     return Semantics(
       label: context.l10n.noteSize,
       value: percent(share),
-      increasedValue: percent(up),
-      decreasedValue: percent(down),
-      onIncrease: () => onStep(up),
-      onDecrease: () => onStep(down),
+      increasedValue: canUp ? percent(up) : null,
+      decreasedValue: canDown ? percent(down) : null,
+      onIncrease: canUp ? () => onStep(up) : null,
+      onDecrease: canDown ? () => onStep(down) : null,
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeRow,
         child: GestureDetector(

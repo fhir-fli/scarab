@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -22,7 +24,9 @@ import 'package:scarab/features/chart/screens/orders_screen.dart';
 import 'package:scarab/features/chart/screens/overview_screen.dart';
 import 'package:scarab/features/chart/screens/procedures_screen.dart';
 import 'package:scarab/features/chart/screens/studies_screen.dart';
+import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
+import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -316,6 +320,166 @@ void main() {
       // No menu button in the banner, no floating button over the chart.
       expect(find.byIcon(Icons.menu), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Grey 2026-12-20: a handle between the chart and the note; while
+    // typing on a phone the note takes the room above the keyboard.
+    Future<void> phoneBars(WidgetTester tester) async {
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.view.viewPadding = tester.view.padding;
+      await settle(tester);
+    }
+
+    Future<void> openNote(WidgetTester tester) async {
+      await tester.tap(find.text(l.writeNote).last);
+      await until(tester, find.widgetWithText(Tab, l.tabIntervalHistory));
+      await settle(tester);
+    }
+
+    Finder handle() => find.bySemanticsLabel(l.noteSize);
+    double noteHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(WritePane)).height;
+
+    testWidgets('dragging the handle up gives the note more room, down '
+        'less, never below its least (265)', (tester) async {
+      await open(tester, 390, height: 844);
+      await phoneBars(tester);
+      await openNote(tester);
+      final start = noteHeight(tester);
+      // Past the drag slop first, so the whole 100 counts.
+      final g = await tester.startGesture(tester.getCenter(handle()));
+      await g.moveBy(const Offset(0, -(kTouchSlop + 1)));
+      await g.moveBy(const Offset(0, -100));
+      await g.up();
+      await settle(tester);
+      expect(noteHeight(tester), moreOrLessEquals(start + 100, epsilon: 1));
+      await tester.drag(handle(), const Offset(0, 600));
+      await settle(tester);
+      expect(noteHeight(tester), moreOrLessEquals(265, epsilon: 0.5));
+      // The note's tabs and Sign note are still in sight at its least.
+      final pane = tester.getRect(find.byType(WritePane));
+      for (final f in [find.byType(TabBar), find.text(l.noteSign)]) {
+        final r = tester.getRect(f);
+        expect(
+          r.top >= pane.top - 0.5 && r.bottom <= pane.bottom + 0.5,
+          isTrue,
+          reason: '$f at $r in $pane',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a screen reader steps the note between its least, half and '
+        'all, and is offered only steps that move it', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // A tall phone: the least (265) is under half.
+      await open(tester, 400, height: 1100);
+      await phoneBars(tester);
+      await openNote(tester);
+      var node = tester.getSemantics(handle());
+      expect(node.value, '50%');
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.increase),
+        isTrue,
+      );
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.decrease),
+        isTrue,
+      );
+      tester.semantics.decrease(find.semantics.byLabel(l.noteSize));
+      await settle(tester);
+      expect(noteHeight(tester), moreOrLessEquals(265, epsilon: 0.5));
+      node = tester.getSemantics(handle());
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.decrease),
+        isFalse,
+      );
+      tester.semantics.increase(find.semantics.byLabel(l.noteSize));
+      await settle(tester);
+      tester.semantics.increase(find.semantics.byLabel(l.noteSize));
+      await settle(tester);
+      node = tester.getSemantics(handle());
+      expect(node.value, '100%');
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.increase),
+        isFalse,
+      );
+
+      // A small phone: the least is above half, so the note opens at its
+      // least and there is no smaller step to offer.
+      await open(tester, 360, height: 640);
+      await phoneBars(tester);
+      await openNote(tester);
+      node = tester.getSemantics(handle());
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.decrease),
+        isFalse,
+      );
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.increase),
+        isTrue,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('typing in the note with the keyboard up gives it the room; '
+        'a closed note never keeps the chart hidden', (tester) async {
+      await open(tester, 390, height: 844);
+      await phoneBars(tester);
+      await openNote(tester);
+      await tester.showKeyboard(find.byType(TextField).first);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 363 * 2);
+      addTearDown(tester.view.resetViewInsets);
+      await settle(tester);
+      // The chart is kept but hidden; the banner stays.
+      expect(
+        find.byType(OverviewScreen, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byType(OverviewScreen), findsNothing);
+      expect(find.text('Ramírez, Jefferson').hitTestable(), findsOneWidget);
+      expect(handle().hitTestable(), findsNothing);
+
+      // Closed while typing, the keyboard still up, then opened again
+      // without typing in it: the chart shows.
+      await tester.tap(find.byTooltip(l.closeNote));
+      await settle(tester);
+      await openNote(tester);
+      expect(find.byType(OverviewScreen), findsOneWidget);
+      expect(handle().hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("on a phone the patient's name opens Demographics", (
+      tester,
+    ) async {
+      await open(tester, 390, height: 844);
+      await tester.tap(find.text('Ramírez, Jefferson'));
+      await until(tester, find.byType(DemographicsScreen));
+      await settle(tester);
+      expect(find.byType(DemographicsScreen), findsOneWidget);
+    });
+
+    testWidgets('a small phone at 200% text with the note open draws '
+        'without errors', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, 360, height: 640);
+      await phoneBars(tester);
+      expect(tester.takeException(), isNull);
+      // The banner leaves the chart room: at most 40% of the screen under
+      // the status bar (24).
+      expect(
+        tester.getSize(find.byType(ChartBanner)).height,
+        lessThanOrEqualTo((640 - 24) * 0.4 + 0.5),
+      );
+      await openNote(tester);
+      expect(tester.takeException(), isNull);
+      await tester.showKeyboard(find.byType(TextField).first);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 363 * 2);
+      addTearDown(tester.view.resetViewInsets);
+      await settle(tester);
       expect(tester.takeException(), isNull);
     });
 

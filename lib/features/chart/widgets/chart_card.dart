@@ -118,7 +118,15 @@ class ProblemGroup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(problemWhen(l, c), style: muted),
+                // May wrap: at 200% text on a small phone the date alone
+                // is wider than half the row.
+                Flexible(
+                  child: Text(
+                    problemWhen(l, c),
+                    style: muted,
+                    textAlign: TextAlign.end,
+                  ),
+                ),
               ],
             ),
         ]),
