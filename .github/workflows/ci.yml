@@ -29,47 +29,23 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Format, analyze & test each package
+      - name: Diagnostic only (never merged) - security tests 8 times
         run: |
-          failed=""
-          for d in .; do
-            echo "::group::$d"
-            if ! (
-              # No `set -e` here: bash ignores errexit inside an `if` condition,
-              # subshell included, so only the last command counted and a format
-              # or analyze failure passed (found 2026-10-04). Each step exits.
-              cd "$d" || exit 1
-              flutter pub get || exit 1
-              # The package's own directories only: platform folders hold
-              # third-party Dart the formatter must not judge.
-              for f in lib test example bin tool; do
-                if [ -d "$f" ]; then
-                  dart format --output=none --set-exit-if-changed "$f" || exit 1
-                fi
-              done
-              flutter analyze || exit 1
-              if [ -d test ]; then flutter test || exit 1; fi
-              # A language is added by its translation file alone (ADR-015).
-              if [ -x tool/l10n/add_language_check.sh ]; then
-                tool/l10n/add_language_check.sh || exit 1
-              fi
-            ); then
-              failed="${failed} ${d}"
-              echo "::error::${d} failed"
-            fi
-            echo "::endgroup::"
+          flutter pub get
+          for r in 1 2 3 4 5 6 7 8; do
+            s=$(date +%s)
+            timeout 240 flutter test test/unit/core/security -r expanded > run-$r.log 2>&1
+            code=$?
+            echo "RUN $r exit=$code $(( $(date +%s)-s ))s $(tail -1 run-$r.log | cut -c1-120)"
+            if [ $code -ne 0 ]; then echo "--- last 15 lines of run $r"; tail -15 run-$r.log; fi
           done
-          if [ -n "$failed" ]; then
-            echo "::error::Failing packages:${failed}"
-            exit 1
-          fi
-          echo "All packages passed"
 
   # Fails when a package declares a dependency it does not use, or requires
   # an older version of one of our pub.dev packages than the latest.
