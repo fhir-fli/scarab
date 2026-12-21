@@ -44,7 +44,14 @@ jobs:
           echo "FULL exit=$code"
           grep -c "TRACE" full.log || true
           echo "--- last 80 lines"; tail -80 full.log
-          echo "--- last 60 TRACE lines"; grep "TRACE" full.log | tail -60
+          echo "--- failures"; grep -n -B2 -A40 "\[E\]" full.log | head -300 || true
+          echo "--- step_up lines"; grep -n "step_up_test\|TRACE step" full.log | tail -120 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-log
+          path: full.log
 
   # Fails when a package declares a dependency it does not use, or requires
   # an older version of one of our pub.dev packages than the latest.
