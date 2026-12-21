@@ -167,7 +167,7 @@
   "bannerGender": "Jan",
   "bannerNumber": "Nimewo",
   "bannerDemographics": "Done pèsonèl",
-  "allergiesKnown": "Alèji yo konnen ({count})",
+  "allergiesKnown": "Alèji ({count})",
   "allergiesTitle": "Alèji yo konnen",
   "allergyRecorded": "Anrejistre {date}",
   "allergiesViewAll": "Wè tout alèji yo",

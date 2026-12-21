@@ -167,7 +167,7 @@
   "bannerGender": "Género",
   "bannerNumber": "N.º",
   "bannerDemographics": "Datos personales",
-  "allergiesKnown": "Alergias conocidas ({count})",
+  "allergiesKnown": "Alergias ({count})",
   "allergiesTitle": "Alergias conocidas",
   "allergyRecorded": "Registrada el {date}",
   "allergiesViewAll": "Ver todas las alergias",

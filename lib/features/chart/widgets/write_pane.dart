@@ -470,7 +470,7 @@ class _WritePaneState extends State<WritePane>
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 12, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,

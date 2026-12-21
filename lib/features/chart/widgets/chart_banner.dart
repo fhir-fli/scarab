@@ -130,7 +130,7 @@ class ChartBanner extends StatelessWidget {
         border: Border(bottom: BorderSide(color: scheme.outline, width: 2)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: phone ? 2 : 8),
         child: !phone
             ? Row(
                 children: [
@@ -154,16 +154,17 @@ class ChartBanner extends StatelessWidget {
                       Expanded(child: phoneName),
                     ],
                   ),
+                  // The facts on the left, the allergies on the right.
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Column(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        facts,
-                        const SizedBox(height: 6),
+                        Expanded(child: facts),
+                        const SizedBox(width: 8),
                         // Never cut short: in a long language the warning
                         // takes a second line.
-                        allergy,
+                        Flexible(child: allergy),
                       ],
                     ),
                   ),

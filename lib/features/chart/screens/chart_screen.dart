@@ -93,7 +93,7 @@ const _menuWidth = 160.0;
 
 /// The strip between the chart and the note, holding the drag handle:
 /// Material 3's handle, 32 x 4 (Flutter bottom_sheet.dart _DragHandle).
-const _handleHeight = 24.0;
+const _handleHeight = 16.0;
 
 /// The note's least height when the chart is above it: its title row,
 /// tabs and the save line, with a few lines of the box between.
@@ -470,8 +470,8 @@ class _PhoneBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 2),
         child: BottomAppBar(
-          height: 64,
-          padding: const EdgeInsets.all(8),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           child: Row(
             children: [
               Expanded(

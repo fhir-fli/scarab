@@ -666,7 +666,7 @@
   "bannerGender": "Gender",
   "bannerNumber": "No.",
   "bannerDemographics": "Demographics",
-  "allergiesKnown": "Known allergies ({count})",
+  "allergiesKnown": "Allergies ({count})",
   "@allergiesKnown": {
     "placeholders": {
       "count": {

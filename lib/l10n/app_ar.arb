@@ -167,7 +167,7 @@
   "bannerGender": "الهوية الجندرية",
   "bannerNumber": "رقم",
   "bannerDemographics": "البيانات الشخصية",
-  "allergiesKnown": "حساسية معروفة ({count})",
+  "allergiesKnown": "الحساسية ({count})",
   "allergiesTitle": "حساسية معروفة",
   "allergyRecorded": "سُجّلت في {date}",
   "allergiesViewAll": "عرض كل أنواع الحساسية",
