@@ -209,6 +209,7 @@
   "noteCriticalCare": "Tiempo de cuidados críticos",
   "closeNote": "Cerrar nota",
   "hideNote": "Ocultar nota",
+  "noteSize": "Tamaño de la nota",
   "tabIntervalHistory": "Evolución desde la última nota",
   "tabExam": "Examen físico",
   "tabAssessmentPlan": "Valoración y plan",

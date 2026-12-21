@@ -90,6 +90,14 @@ class ChartNav extends InheritedWidget {
 const _phone = 600.0;
 const _laptop = 1024.0;
 const _menuWidth = 160.0;
+
+/// The strip between the chart and the note, holding the drag handle:
+/// Material 3's handle, 32 x 4 (Flutter bottom_sheet.dart _DragHandle).
+const _handleHeight = 24.0;
+
+/// The note's least height when the chart is above it: its title row,
+/// tabs and the save line, with a few lines of the box between.
+const _paneLeast = 200.0;
 const _chartMax = 1000.0;
 const _paneMin = 440.0;
 
@@ -125,6 +133,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// Null until the first layout: the pane starts open only where it fits
   /// beside the chart.
   bool? _writing;
+
+  /// The note's share of the height under the banner, when the chart and
+  /// the note are one above the other. Dragging the handle changes it.
+  double _share = 0.5;
+
+  /// Whether the typing is in the note: with the keyboard up on a phone,
+  /// the note then takes all the room above it.
+  bool _inNote = false;
 
   /// What was typed in the note, kept while the pane is hidden.
   NoteDraft? _made;
@@ -255,10 +271,15 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
             _follow();
           });
         }
-        final pane = WritePane(
-          key: _paneKey,
-          draft: _draft,
-          onClose: () => setState(() => _writing = false),
+        final pane = Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (inNote) => setState(() => _inNote = inNote),
+          child: WritePane(
+            key: _paneKey,
+            draft: _draft,
+            onClose: () => setState(() => _writing = false),
+          ),
         );
         final menu = _Menu(
           section: _section,
@@ -280,12 +301,44 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
             ],
           );
         } else {
-          final column = Column(
-            children: [
-              Expanded(child: page),
-              if (writing) Expanded(child: pane),
-            ],
-          );
+          final typing =
+              phone && _inNote && MediaQuery.viewInsetsOf(context).bottom > 0;
+          final column = !writing
+              ? page
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final h = box.maxHeight - _handleHeight;
+                    final least = math.min(_paneLeast, h);
+                    final note = typing ? h : (h * _share).clamp(least, h);
+                    return Column(
+                      children: [
+                        // Kept, not rebuilt, while the note has the room.
+                        Offstage(
+                          offstage: typing,
+                          child: SizedBox(
+                            height: typing ? h * (1 - _share) : h - note,
+                            child: page,
+                          ),
+                        ),
+                        Offstage(
+                          offstage: typing,
+                          child: _SplitHandle(
+                            share: note / h,
+                            onDrag: (dy) => setState(
+                              () => _share = ((note - dy) / h).clamp(0, 1),
+                            ),
+                            least: least / h,
+                            onStep: (share) => setState(() => _share = share),
+                          ),
+                        ),
+                        SizedBox(
+                          height: typing ? h + _handleHeight : note,
+                          child: pane,
+                        ),
+                      ],
+                    );
+                  },
+                );
           body = phone
               ? column
               : Row(
@@ -326,6 +379,64 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                 ),
         );
       },
+    );
+  }
+}
+
+/// The strip between the chart and the note: drag it to give one more room.
+/// A screen reader gets it as an adjustable "Note size" that steps between
+/// small, half and all.
+class _SplitHandle extends StatelessWidget {
+  const _SplitHandle({
+    required this.share,
+    required this.least,
+    required this.onDrag,
+    required this.onStep,
+  });
+
+  /// The note's share now, and the least it can have.
+  final double share;
+  final double least;
+  final ValueChanged<double> onDrag;
+  final ValueChanged<double> onStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // The steps a screen reader takes: the least, half, and all.
+    final up = share < 0.5 ? 0.5 : 1.0;
+    final down = share > 0.5 ? 0.5 : least;
+    String percent(double s) => '${(s * 100).round()}%';
+    return Semantics(
+      label: context.l10n.noteSize,
+      value: percent(share),
+      increasedValue: percent(up),
+      decreasedValue: percent(down),
+      onIncrease: () => onStep(up),
+      onDecrease: () => onStep(down),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeRow,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
+          child: ColoredBox(
+            color: scheme.surfaceContainerLow,
+            child: SizedBox(
+              height: _handleHeight,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

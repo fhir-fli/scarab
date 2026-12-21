@@ -209,6 +209,7 @@
   "noteCriticalCare": "Tempo di terapia intensiva",
   "closeNote": "Chiudi nota",
   "hideNote": "Nascondi nota",
+  "noteSize": "Dimensione della nota",
   "tabIntervalHistory": "Decorso dall’ultima nota",
   "tabExam": "Esame obiettivo",
   "tabAssessmentPlan": "Valutazione e piano",

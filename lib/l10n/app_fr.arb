@@ -209,6 +209,7 @@
   "noteCriticalCare": "Temps de soins critiques",
   "closeNote": "Fermer la note",
   "hideNote": "Masquer la note",
+  "noteSize": "Taille de la note",
   "tabIntervalHistory": "Évolution depuis la dernière note",
   "tabExam": "Examen clinique",
   "tabAssessmentPlan": "Évaluation et plan",

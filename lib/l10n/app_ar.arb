@@ -209,6 +209,7 @@
   "noteCriticalCare": "وقت الرعاية الحرجة",
   "closeNote": "إغلاق الملاحظة",
   "hideNote": "إخفاء الملاحظة",
+  "noteSize": "حجم الملاحظة",
   "tabIntervalHistory": "ما استجد منذ الملاحظة السابقة",
   "tabExam": "الفحص السريري",
   "tabAssessmentPlan": "التقييم والخطة",
