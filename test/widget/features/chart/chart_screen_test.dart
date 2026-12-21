@@ -283,8 +283,11 @@ void main() {
       ),
     );
 
-    testWidgets('back over the photo; the person, then allergies, beside '
-        'them; Menu and Write note along the bottom', (tester) async {
+    // Grey 2026-12-20: shorter, less empty space. Back, photo and name in
+    // one row; the facts under them on the left, the allergies on the
+    // right; the name opens Demographics.
+    testWidgets('back, photo and name in a row; facts left, allergies '
+        'right; Menu and Write note along the bottom', (tester) async {
       await open(tester, 390, height: 844);
       final back = rect(find.byTooltip(l.chartBack));
       final photo = rect(find.text('JR'));
@@ -293,11 +296,18 @@ void main() {
       final menu = rect(button(l.chartMenu));
       final write = rect(button(l.writeNote));
 
-      expect(photo.top, greaterThan(back.bottom));
-      expect((photo.center.dx - back.center.dx).abs(), lessThan(14));
+      final dob = rect(find.textContaining(l.bannerDob, findRichText: true));
+      expect(photo.left, greaterThan(back.right));
+      expect((photo.center.dy - back.center.dy).abs(), lessThan(2));
       expect(name.left, greaterThan(photo.right));
-      expect(allergy.top, greaterThan(name.bottom));
-      expect(allergy.left, moreOrLessEquals(name.left, epsilon: 1));
+      expect((name.center.dy - back.center.dy).abs(), lessThan(2));
+      expect(dob.top, greaterThan(back.bottom - 1));
+      expect(allergy.top, greaterThan(back.bottom - 1));
+      expect(allergy.left, greaterThan(dob.right));
+      expect(
+        find.widgetWithText(TextButton, l.bannerDemographics),
+        findsNothing,
+      );
       // The bar is the last thing on the screen, Menu then Write note.
       expect(menu.top, greaterThan(allergy.bottom));
       expect(menu.bottom, greaterThan(844 - 80));
@@ -372,7 +382,7 @@ void main() {
       expect(find.text('Chest clear.'), findsOneWidget);
     });
 
-    testWidgets('the bar is 66 high with a line above, and says whether the '
+    testWidgets('the bar is 54 high with a line above, and says whether the '
         'note is open', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(tester, 390, height: 844);
@@ -380,7 +390,7 @@ void main() {
         of: find.byType(BottomAppBar),
         matching: find.byType(DecoratedBox),
       );
-      expect(tester.getSize(bar.first).height, 66);
+      expect(tester.getSize(bar.first).height, 54);
       final border =
           (tester.widget<DecoratedBox>(bar.first).decoration as BoxDecoration)
                   .border!

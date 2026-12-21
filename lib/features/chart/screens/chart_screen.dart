@@ -95,9 +95,10 @@ const _menuWidth = 160.0;
 /// Material 3's handle, 32 x 4 (Flutter bottom_sheet.dart _DragHandle).
 const _handleHeight = 16.0;
 
-/// The note's least height when the chart is above it: its title row,
-/// tabs and the save line, with a few lines of the box between.
-const _paneLeast = 200.0;
+/// The note's least height when the chart is above it: its title row (48),
+/// tabs (48), four lines of the box with its padding (96 + 24) and the save
+/// line (49), so none of them scrolls out of sight.
+const _paneLeast = 265.0;
 const _chartMax = 1000.0;
 const _paneMin = 440.0;
 

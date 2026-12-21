@@ -171,18 +171,30 @@ Future<void> _workStep(
   await chooseWork(tester);
 }
 
-Future<void> _tap(WidgetTester tester, Finder f) async {
+/// Taps [f]; with [last], its last match (a menu item, not the page title
+/// of the same words). `.last` on a finder throws when nothing is built
+/// yet, so it is taken only after the scroll.
+Future<void> _tap(WidgetTester tester, Finder f, {bool last = false}) async {
   // A long list builds only what is near the screen: scroll to it first.
+  // With the chart menu open, the list to scroll is the menu's, not the
+  // chart's behind it.
   if (f.evaluate().isEmpty) {
+    final drawer = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.byType(Scrollable),
+    );
     await tester.scrollUntilVisible(
       f,
       200,
-      scrollable: find.byType(Scrollable).hitTestable().first,
+      scrollable: drawer.evaluate().isNotEmpty
+          ? drawer.first
+          : find.byType(Scrollable).hitTestable().first,
     );
   }
-  await tester.ensureVisible(f.first);
+  final one = last ? f.last : f.first;
+  await tester.ensureVisible(one);
   await tester.pump();
-  await tester.tap(f.first);
+  await tester.tap(one);
   await tester.pump();
 }
 
@@ -563,7 +575,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
         find.text(sectionLabel(l, s)).evaluate().isEmpty) {
       await _tap(tester, find.byTooltip(l.menuStudyGroups));
     }
-    await _tap(tester, find.text(sectionLabel(l, s)).last);
+    await _tap(tester, find.text(sectionLabel(l, s)), last: true);
     if (s == ChartSection.overview) {
       await t.at(OverviewScreen);
     } else if (const {

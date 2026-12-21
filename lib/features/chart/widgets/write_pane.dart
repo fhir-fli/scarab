@@ -581,7 +581,12 @@ class _WritePaneState extends State<WritePane>
                               ),
                               Expanded(
                                 child: _TallAtLeast(
-                                  height: _boxMin,
+                                  // A short pane (a small phone) keeps
+                                  // the tabs in sight: the box then
+                                  // shows a few lines, not 200 points.
+                                  height: box.maxHeight < _shortPane
+                                      ? _boxLeast
+                                      : _boxMin,
                                   child: TabBarView(
                                     controller: _tabs,
                                     children: [
@@ -623,6 +628,12 @@ class _WritePaneState extends State<WritePane>
 
 /// The note box's least height: visit-v50's textarea, `min-height: 200px`.
 const _boxMin = 200.0;
+
+/// The box's least height in a short pane: four lines of text.
+const _boxLeast = 96.0;
+
+/// A pane shorter than this (above its save line) is short.
+const _shortPane = 360.0;
 
 /// Tells [IntrinsicHeight] its child needs [height], without asking the
 /// child: a [TabBarView] scrolls sideways and cannot say how tall it is.
