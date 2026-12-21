@@ -364,12 +364,14 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     final status = ref.watch(syncStatusProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l.syncTitle)),
-      body: status == null
-          ? const SizedBox.shrink()
-          : ValueListenableBuilder<SyncStatus>(
-              valueListenable: status,
-              builder: (context, s, _) => _page(context, s),
-            ),
+      body: SafeArea(
+        child: status == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<SyncStatus>(
+                valueListenable: status,
+                builder: (context, s, _) => _page(context, s),
+              ),
+      ),
     );
   }
 

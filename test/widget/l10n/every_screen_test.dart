@@ -171,18 +171,30 @@ Future<void> _workStep(
   await chooseWork(tester);
 }
 
-Future<void> _tap(WidgetTester tester, Finder f) async {
+/// Taps [f]; with [last], its last match (a menu item, not the page title
+/// of the same words). `.last` on a finder throws when nothing is built
+/// yet, so it is taken only after the scroll.
+Future<void> _tap(WidgetTester tester, Finder f, {bool last = false}) async {
   // A long list builds only what is near the screen: scroll to it first.
+  // With the chart menu open, the list to scroll is the menu's, not the
+  // chart's behind it.
   if (f.evaluate().isEmpty) {
+    final drawer = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.byType(Scrollable),
+    );
     await tester.scrollUntilVisible(
       f,
       200,
-      scrollable: find.byType(Scrollable).hitTestable().first,
+      scrollable: drawer.evaluate().isNotEmpty
+          ? drawer.first
+          : find.byType(Scrollable).hitTestable().first,
     );
   }
-  await tester.ensureVisible(f.first);
+  final one = last ? f.last : f.first;
+  await tester.ensureVisible(one);
   await tester.pump();
-  await tester.tap(f.first);
+  await tester.tap(one);
   await tester.pump();
 }
 
@@ -285,13 +297,92 @@ class _Tour {
         reason: '$screen in ${shown.toLanguageTag()}',
       );
     }
+    await _clearOfBars(tester, screen, shown);
     seen.add('$screen');
   }
+}
+
+/// The phone's own bars, in logical pixels: a status bar at the top and a
+/// three-button navigation bar at the bottom (Android 36 emulator,
+/// 1080x2220 at 2.75: 24 and 48; measured by Scarab security 2026-12-19,
+/// when Next sat under the navigation bar at 200% text).
+const _statusBar = 24.0;
+const _navigationBar = 48.0;
+
+/// What [_clearOfBars] found under the navigation bar on this tour.
+final _underBar = <String>{};
+
+/// Nothing a person taps may sit under the phone's navigation bar once the
+/// screen is scrolled as far as it goes: each scrolling part of [screen] is
+/// moved to its end, every button is measured, and the scrolling is put
+/// back.
+Future<void> _clearOfBars(
+  WidgetTester tester,
+  Type screen,
+  Locale shown,
+) async {
+  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  final scrollables = find
+      .descendant(
+        of: find.byType(screen).first,
+        matching: find.byType(Scrollable),
+      )
+      .evaluate()
+      .map((e) => (e as StatefulElement).state as ScrollableState)
+      .where((s) => s.position.axis == Axis.vertical)
+      .toList();
+  final before = [for (final s in scrollables) s.position.pixels];
+  for (final s in scrollables) {
+    s.position.jumpTo(s.position.maxScrollExtent);
+  }
+  await tester.pump();
+  final tappable = find.descendant(
+    of: find.byType(screen).first,
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is ButtonStyleButton ||
+          w is IconButton ||
+          w is FloatingActionButton ||
+          w is Checkbox ||
+          w is Switch,
+    ),
+  );
+  for (final e in tappable.evaluate()) {
+    final box = e.renderObject;
+    if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    var r = box.localToGlobal(Offset.zero) & box.size;
+    // What a scrolling part clips away is not on the screen.
+    for (
+      var s = Scrollable.maybeOf(e);
+      s != null;
+      s = Scrollable.maybeOf(s.context)
+    ) {
+      final v = s.context.findRenderObject()! as RenderBox;
+      r = r.intersect(v.localToGlobal(Offset.zero) & v.size);
+    }
+    if (r.isEmpty || r.height <= 0 || r.width <= 0) continue;
+    if (r.bottom > height - _navigationBar + 0.5) {
+      _underBar.add(
+        '${e.widget.runtimeType} at ${r.top.round()}-${r.bottom.round()} of '
+        '${height.round()} on $screen in ${shown.toLanguageTag()}',
+      );
+    }
+  }
+  for (final (i, s) in scrollables.indexed) {
+    if (s.mounted) s.position.jumpTo(before[i]);
+  }
+  await tester.pump();
 }
 
 Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
+  // The phone's bars, as on an Android phone drawn edge to edge.
+  tester.view.padding = const FakeViewPadding(
+    top: _statusBar * 2,
+    bottom: _navigationBar * 2,
+  );
+  tester.view.viewPadding = tester.view.padding;
   addTearDown(tester.view.reset);
   // A phone language the app does not have, so the language comes first.
   tester.platformDispatcher.localesTestValue = const [Locale('sw')];
@@ -484,7 +575,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
         find.text(sectionLabel(l, s)).evaluate().isEmpty) {
       await _tap(tester, find.byTooltip(l.menuStudyGroups));
     }
-    await _tap(tester, find.text(sectionLabel(l, s)).last);
+    await _tap(tester, find.text(sectionLabel(l, s)), last: true);
     if (s == ChartSection.overview) {
       await t.at(OverviewScreen);
     } else if (const {
@@ -834,8 +925,10 @@ void main() {
       testWidgets('every screen, ${locale.toLanguageTag()}, $name', (
         tester,
       ) async {
+        _underBar.clear();
         final seen = await _run(tester, locale, size);
         expect(everyScreen.difference(seen), isEmpty);
+        expect(_underBar, isEmpty, reason: 'under the navigation bar');
       });
     }
   }

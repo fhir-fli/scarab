@@ -11,9 +11,10 @@ import 'package:scarab/shared/l10n_fhir.dart';
 
 /// The patient banner (NHS CUI patient banner, visit-v44): who this is, in
 /// the facts that identify them and rarely change, and their allergies.
-/// On a phone (the-tinkering visit-v48): back with the photo under it on
-/// the left; the person, then the allergy button, on the right. The menu is
-/// in the chart's bottom bar there.
+/// On a phone (Grey 2026-12-20, shorter than visit-v48): back, photo and
+/// name in one row, the name opening Demographics; under them the facts on
+/// the left and the allergy button on the right. The menu is in the chart's
+/// bottom bar there.
 class ChartBanner extends StatelessWidget {
   const ChartBanner({
     required this.patient,
@@ -21,8 +22,14 @@ class ChartBanner extends StatelessWidget {
     required this.phone,
     required this.onDemographics,
     required this.onAllAllergies,
+    this.maxHeight,
     super.key,
   });
+
+  /// The most a phone's banner may take; past it, the banner scrolls inside
+  /// its own frame. Given by the chart, which sees the keyboard (inside the
+  /// Scaffold the keyboard is already taken off).
+  final double? maxHeight;
 
   final Patient patient;
   final AsyncValue<List<AllergyIntolerance>> allergies;
@@ -54,9 +61,11 @@ class ChartBanner extends StatelessWidget {
       onPressed: () => context.router.maybePop(),
       icon: const Icon(Icons.arrow_back),
     );
+    // On a phone the photo sits beside back, in the name's row.
+    final side = phone ? 40.0 : 52.0;
     final photo = Container(
-      width: 52,
-      height: 52,
+      width: side,
+      height: side,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
@@ -67,49 +76,70 @@ class ChartBanner extends StatelessWidget {
         style: text.titleMedium?.copyWith(color: scheme.onPrimaryContainer),
       ),
     );
+    final nameText = Text(
+      bannerName(l, patient),
+      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    );
+    final facts = Wrap(
+      spacing: 14,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (birth != null) _Fact(l.bannerDob, patient.birthDate!.valueString!),
+        // An age only from a full date: a year or month alone leaves
+        // it a year uncertain.
+        if (birth != null && patient.birthDate!.valueString!.length == 10)
+          _Fact('', l.bannerAge(yearsOld(birth))),
+        if (about != null)
+          _Fact('', l.ptAbout(l.ptAge(about.count, about.unit.name))),
+        if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
+        if (gender != null) _Fact(l.bannerGender, gender),
+        for (final id in patient.identifier ?? <Identifier>[])
+          if (id.value?.valueString case final v?) _Fact(l.bannerNumber, v),
+        if (!phone)
+          TextButton(
+            onPressed: onDemographics,
+            child: Text(l.bannerDemographics),
+          ),
+      ],
+    );
     final who = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          bannerName(l, patient),
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      children: [nameText, facts],
+    );
+    // A phone has no room for the Demographics link on a line of its own:
+    // the name opens Demographics, as tapping the patient header does in
+    // Epic Haiku, and the arrow says it can be tapped.
+    final phoneName = Semantics(
+      button: true,
+      hint: l.bannerDemographics,
+      child: InkWell(
+        onTap: onDemographics,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Flexible(child: nameText),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
+          ),
         ),
-        Wrap(
-          spacing: 14,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (birth != null)
-              _Fact(l.bannerDob, patient.birthDate!.valueString!),
-            // An age only from a full date: a year or month alone leaves
-            // it a year uncertain.
-            if (birth != null && patient.birthDate!.valueString!.length == 10)
-              _Fact('', l.bannerAge(yearsOld(birth))),
-            if (about != null)
-              _Fact('', l.ptAbout(l.ptAge(about.count, about.unit.name))),
-            if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
-            if (gender != null) _Fact(l.bannerGender, gender),
-            for (final id in patient.identifier ?? <Identifier>[])
-              if (id.value?.valueString case final v?) _Fact(l.bannerNumber, v),
-            TextButton(
-              onPressed: onDemographics,
-              child: Text(l.bannerDemographics),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
     final allergy = _AllergyButton(
       allergies: allergies,
       onAll: onAllAllergies,
     );
 
-    return DecoratedBox(
+    // Text set larger than 130% on the phone.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final box = DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         border: Border(bottom: BorderSide(color: scheme.outline, width: 2)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: phone ? 2 : 8),
         child: !phone
             ? Row(
                 children: [
@@ -121,26 +151,47 @@ class ChartBanner extends StatelessWidget {
                   Flexible(child: allergy),
                 ],
               )
-            : Row(
+            : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(children: [back, const SizedBox(height: 6), photo]),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        who,
-                        const SizedBox(height: 6),
-                        // Never cut short: in a long language the warning
-                        // takes a second line.
-                        allergy,
-                      ],
-                    ),
+                  Row(
+                    children: [
+                      back,
+                      const SizedBox(width: 4),
+                      photo,
+                      const SizedBox(width: 10),
+                      Expanded(child: phoneName),
+                    ],
+                  ),
+                  // The facts on the left, the allergies on the right; with
+                  // large text, the allergies under the facts, as there is
+                  // no room for two columns.
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: large
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [facts, allergy],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: facts),
+                              const SizedBox(width: 8),
+                              // Never cut short: in a long language the
+                              // warning takes a second line.
+                              Flexible(child: allergy),
+                            ],
+                          ),
                   ),
                 ],
               ),
       ),
+    );
+    if (maxHeight == null) return box;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight!),
+      child: SingleChildScrollView(child: box),
     );
   }
 }
@@ -165,7 +216,7 @@ class _Fact extends StatelessWidget {
   );
 }
 
-/// "Known allergies (n)": red, as an allergy is a safety warning, and a tap
+/// "Allergies (n)": red, as an allergy is a safety warning, and a tap
 /// lists each one with its reactions.
 class _AllergyButton extends StatelessWidget {
   const _AllergyButton({required this.allergies, required this.onAll});

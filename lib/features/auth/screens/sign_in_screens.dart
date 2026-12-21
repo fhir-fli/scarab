@@ -504,60 +504,62 @@ class _PeopleState extends ConsumerState<PeopleScreen> {
               ),
             )
           : null,
-      body: FutureBuilder(
-        future: _accounts,
-        builder: (context, snap) {
-          final accounts = snap.data ?? const <DeviceAccount>[];
-          return LayoutBuilder(
-            builder: (context, box) {
-              final wide = box.maxWidth >= _sideBySide;
-              final list = ListView(
-                padding: const EdgeInsets.only(bottom: 88),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _recoveryCard(addsPeople: addsPeople),
-                  ),
-                  if (!addsPeople)
+      body: SafeArea(
+        child: FutureBuilder(
+          future: _accounts,
+          builder: (context, snap) {
+            final accounts = snap.data ?? const <DeviceAccount>[];
+            return LayoutBuilder(
+              builder: (context, box) {
+                final wide = box.maxWidth >= _sideBySide;
+                final list = ListView(
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Text(
-                        l10n.peopleCannotAddPeople,
-                        textAlign: TextAlign.center,
-                      ),
+                      padding: const EdgeInsets.all(16),
+                      child: _recoveryCard(addsPeople: addsPeople),
                     ),
-                  for (final a in accounts)
-                    ListTile(
-                      key: ValueKey('person-${a.id}'),
-                      leading: CircleAvatar(child: Text(initialsOf(a.name))),
-                      title: Text(
-                        a.id == me?.id ? l10n.peopleYou(a.name) : a.name,
+                    if (!addsPeople)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          l10n.peopleCannotAddPeople,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                      subtitle: Text(
-                        personLine(l10n, a, people: accounts.length),
+                    for (final a in accounts)
+                      ListTile(
+                        key: ValueKey('person-${a.id}'),
+                        leading: CircleAvatar(child: Text(initialsOf(a.name))),
+                        title: Text(
+                          a.id == me?.id ? l10n.peopleYou(a.name) : a.name,
+                        ),
+                        subtitle: Text(
+                          personLine(l10n, a, people: accounts.length),
+                        ),
+                        selected: wide && a.id == _open,
+                        onTap: () => _openPerson(a, accounts, wide: wide),
                       ),
-                      selected: wide && a.id == _open,
-                      onTap: () => _openPerson(a, accounts, wide: wide),
+                  ],
+                );
+                if (!wide) return list;
+                final open = accounts.where((a) => a.id == _open).firstOrNull;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: _sideBySide / 2, child: list),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      child: open == null
+                          ? Center(child: Text(l10n.peopleChoosePerson))
+                          : _detail(open, accounts),
                     ),
-                ],
-              );
-              if (!wide) return list;
-              final open = accounts.where((a) => a.id == _open).firstOrNull;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: _sideBySide / 2, child: list),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    child: open == null
-                        ? Center(child: Text(l10n.peopleChoosePerson))
-                        : _detail(open, accounts),
-                  ),
-                ],
-              );
-            },
-          );
-        },
+                  ],
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -637,17 +639,19 @@ class _PersonPageState extends ConsumerState<_PersonPage> {
       final a = all.where((x) => x.id == widget.accountId).firstOrNull;
       return Scaffold(
         appBar: AppBar(title: Text(a?.name ?? '')),
-        body: a == null
-            ? const SizedBox.shrink()
-            : PersonDetail(
-                account: a,
-                everyone: all,
-                onChanged: _reload,
-                push: (screen) async {
-                  await widget.push(screen);
-                  _reload();
-                },
-              ),
+        body: SafeArea(
+          child: a == null
+              ? const SizedBox.shrink()
+              : PersonDetail(
+                  account: a,
+                  everyone: all,
+                  onChanged: _reload,
+                  push: (screen) async {
+                    await widget.push(screen);
+                    _reload();
+                  },
+                ),
+        ),
       );
     },
   );
@@ -1101,31 +1105,33 @@ class _AddPersonState extends ConsumerState<AddPersonScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.peopleAddPerson)),
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(context.l10n.addPersonBody, textAlign: TextAlign.center),
-          if (_biometricOn(ref.watch(sessionProvider))) ...[
-            const SizedBox(height: 8),
-            Text(
-              context.l10n.addPersonBiometricOff,
-              key: const ValueKey('add-person-biometric-off'),
-              textAlign: TextAlign.center,
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.l10n.addPersonBody, textAlign: TextAlign.center),
+            if (_biometricOn(ref.watch(sessionProvider))) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.l10n.addPersonBiometricOff,
+                key: const ValueKey('add-person-biometric-off'),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            const SizedBox(height: 12),
+            _message(context, _error),
+            NameThenPin(
+              nameLabel: context.l10n.addPersonTheirName,
+              forSelf: false,
+              offerAddsPeople: !widget.alwaysAddsPeople,
+              alwaysAddsPeople: widget.alwaysAddsPeople,
+              onChosen: _add,
+              busy: _busy,
             ),
           ],
-          const SizedBox(height: 12),
-          _message(context, _error),
-          NameThenPin(
-            nameLabel: context.l10n.addPersonTheirName,
-            forSelf: false,
-            offerAddsPeople: !widget.alwaysAddsPeople,
-            alwaysAddsPeople: widget.alwaysAddsPeople,
-            onChosen: _add,
-            busy: _busy,
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -1178,24 +1184,26 @@ class _ResetPinState extends ConsumerState<ResetPinScreen> {
     appBar: AppBar(
       title: Text(context.l10n.resetPinTitle(widget.account.name)),
     ),
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.l10n.resetPinBody(widget.account.name),
-            textAlign: TextAlign.center,
-          ),
-          _message(context, _error),
-          const SizedBox(height: 16),
-          NewPinForm(
-            onChosen: _reset,
-            busy: _busy,
-            name: widget.account.name,
-            initialKind: widget.account.secretKind,
-          ),
-        ],
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.l10n.resetPinBody(widget.account.name),
+              textAlign: TextAlign.center,
+            ),
+            _message(context, _error),
+            const SizedBox(height: 16),
+            NewPinForm(
+              onChosen: _reset,
+              busy: _busy,
+              name: widget.account.name,
+              initialKind: widget.account.secretKind,
+            ),
+          ],
+        ),
       ),
     ),
   );

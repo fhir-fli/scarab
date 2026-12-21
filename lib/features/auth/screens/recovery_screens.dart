@@ -249,60 +249,62 @@ class RecoveryScreen extends ConsumerWidget {
         automaticallyImplyLeading: false,
         title: Text(l10n.recoveryTitle),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(l10n.recoveryBody),
-          const SizedBox(height: 8),
-          for (final a in session.accounts)
-            ActionCard(
-              title: a.name,
-              subtitle: _status(l10n, a),
-              action: TextButton(
-                key: ValueKey('recovery-set-pin-${a.id}'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ResetPinScreen(
-                      account: a,
-                      onReset: (pin, kind) => ctl.recoverySetPin(
-                        accountId: a.id,
-                        newPin: pin,
-                        kind: kind,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(l10n.recoveryBody),
+            const SizedBox(height: 8),
+            for (final a in session.accounts)
+              ActionCard(
+                title: a.name,
+                subtitle: _status(l10n, a),
+                action: TextButton(
+                  key: ValueKey('recovery-set-pin-${a.id}'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ResetPinScreen(
+                        account: a,
+                        onReset: (pin, kind) => ctl.recoverySetPin(
+                          accountId: a.id,
+                          newPin: pin,
+                          kind: kind,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                child: Text(l10n.peopleSetNewPin),
-              ),
-            ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('recovery-add-person'),
-            icon: const Icon(Icons.person_add_alt),
-            label: Text(l10n.peopleAddPerson),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AddPersonScreen(
-                  alwaysAddsPeople: true,
-                  onAdd: (name, work, pin, kind, personId) =>
-                      ctl.recoveryAddAccount(
-                        name: name,
-                        work: work,
-                        pin: pin,
-                        kind: kind,
-                        personId: personId,
-                      ),
+                  child: Text(l10n.peopleSetNewPin),
                 ),
               ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('recovery-add-person'),
+              icon: const Icon(Icons.person_add_alt),
+              label: Text(l10n.peopleAddPerson),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AddPersonScreen(
+                    alwaysAddsPeople: true,
+                    onAdd: (name, work, pin, kind, personId) =>
+                        ctl.recoveryAddAccount(
+                          name: name,
+                          work: work,
+                          pin: pin,
+                          kind: kind,
+                          personId: personId,
+                        ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const ValueKey('recovery-finish'),
-            onPressed: () => ctl.lock(message: const RecoveryFinished()),
-            child: Text(l10n.recoveryFinish),
-          ),
-        ],
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const ValueKey('recovery-finish'),
+              onPressed: () => ctl.lock(message: const RecoveryFinished()),
+              child: Text(l10n.recoveryFinish),
+            ),
+          ],
+        ),
       ),
     );
   }

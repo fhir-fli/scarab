@@ -666,7 +666,7 @@
   "bannerGender": "Gender",
   "bannerNumber": "No.",
   "bannerDemographics": "Demographics",
-  "allergiesKnown": "Known allergies ({count})",
+  "allergiesKnown": "Allergies ({count})",
   "@allergiesKnown": {
     "placeholders": {
       "count": {
@@ -740,6 +740,10 @@
   "hideNote": "Hide note",
   "@hideNote": {
     "description": "The phone bar's note button while the note is open; hides it, keeping what was typed."
+  },
+  "noteSize": "Note size",
+  "@noteSize": {
+    "description": "Screen-reader name of the handle between the chart and the note; dragging it gives one of them more room."
   },
   "tabIntervalHistory": "Interval history",
   "tabExam": "Physical exam",

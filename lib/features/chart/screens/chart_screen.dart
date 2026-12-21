@@ -90,6 +90,15 @@ class ChartNav extends InheritedWidget {
 const _phone = 600.0;
 const _laptop = 1024.0;
 const _menuWidth = 160.0;
+
+/// The strip between the chart and the note, holding the drag handle:
+/// Material 3's handle, 32 x 4 (Flutter bottom_sheet.dart _DragHandle).
+const _handleHeight = 16.0;
+
+/// The note's least height when the chart is above it: its title row (48),
+/// tabs (48), four lines of the box with its padding (96 + 24) and the save
+/// line (49), so none of them scrolls out of sight.
+const _paneLeast = 265.0;
 const _chartMax = 1000.0;
 const _paneMin = 440.0;
 
@@ -126,6 +135,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// beside the chart.
   bool? _writing;
 
+  /// The note's share of the height under the banner, when the chart and
+  /// the note are one above the other. Dragging the handle changes it.
+  double _share = 0.5;
+
+  /// Holds focus for the whole note, to tell whether the typing is in it:
+  /// with the keyboard up on a phone, the note then takes all the room
+  /// above it. Asked, not remembered: a note closed while it had focus
+  /// never reports losing it (Focus drops its listener before it lets go).
+  final _noteFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+
   /// What was typed in the note, kept while the pane is hidden.
   NoteDraft? _made;
   NoteDraft get _draft => _made ??= NoteDraft(
@@ -155,6 +174,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _pages?.removeListener(_follow);
     _log.chartClosed(widget.patientId);
     _made?.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -240,6 +260,16 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           patient: p,
           allergies: ref.watch(allergiesProvider(widget.patientId)),
           phone: phone,
+          // On a phone the banner takes at most 40% of the room between
+          // the status bar and the keyboard: at 200% text it would
+          // otherwise fill the screen (764 points on a 640-point phone)
+          // and leave no chart or note.
+          maxHeight: phone
+              ? 0.4 *
+                    (MediaQuery.sizeOf(context).height -
+                        MediaQuery.paddingOf(context).top -
+                        MediaQuery.viewInsetsOf(context).bottom)
+              : null,
           onDemographics: () => _go(ChartSection.demographics),
           onAllAllergies: () => _go(ChartSection.allergies),
         );
@@ -255,10 +285,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
             _follow();
           });
         }
-        final pane = WritePane(
-          key: _paneKey,
-          draft: _draft,
-          onClose: () => setState(() => _writing = false),
+        final pane = Focus(
+          focusNode: _noteFocus,
+          onFocusChange: (_) => setState(() {}),
+          child: WritePane(
+            key: _paneKey,
+            draft: _draft,
+            onClose: () => setState(() => _writing = false),
+          ),
         );
         final menu = _Menu(
           section: _section,
@@ -280,12 +314,50 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
             ],
           );
         } else {
-          final column = Column(
-            children: [
-              Expanded(child: page),
-              if (writing) Expanded(child: pane),
-            ],
-          );
+          final typing =
+              phone &&
+              _noteFocus.hasFocus &&
+              MediaQuery.viewInsetsOf(context).bottom > 0;
+          final column = !writing
+              ? page
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final room = box.maxHeight;
+                    final h = math.max(0, room - _handleHeight).toDouble();
+                    // Typing, or no room for the handle (very large text
+                    // on a small phone): the note takes all of it.
+                    final alone = typing || h == 0;
+                    final least = math.min(_paneLeast, h);
+                    final note = (h * _share).clamp(least, h);
+                    return Column(
+                      children: [
+                        // Kept, not rebuilt, while the note has the room.
+                        Offstage(
+                          offstage: alone,
+                          child: SizedBox(
+                            height: alone ? h * (1 - _share) : h - note,
+                            child: page,
+                          ),
+                        ),
+                        Offstage(
+                          offstage: alone,
+                          child: _SplitHandle(
+                            share: h == 0 ? 1 : note / h,
+                            onDrag: (dy) => setState(
+                              () => _share = ((note - dy) / h).clamp(0, 1),
+                            ),
+                            least: h == 0 ? 1 : least / h,
+                            onStep: (share) => setState(() => _share = share),
+                          ),
+                        ),
+                        SizedBox(
+                          height: alone ? room : note,
+                          child: pane,
+                        ),
+                      ],
+                    );
+                  },
+                );
           body = phone
               ? column
               : Row(
@@ -330,6 +402,68 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   }
 }
 
+/// The strip between the chart and the note: drag it to give one more room.
+/// A screen reader gets it as an adjustable "Note size" that steps between
+/// small, half and all.
+class _SplitHandle extends StatelessWidget {
+  const _SplitHandle({
+    required this.share,
+    required this.least,
+    required this.onDrag,
+    required this.onStep,
+  });
+
+  /// The note's share now, and the least it can have.
+  final double share;
+  final double least;
+  final ValueChanged<double> onDrag;
+  final ValueChanged<double> onStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // The steps a screen reader takes: the least, half, and all. Half is
+    // skipped when the least is above it (a small phone); a step that
+    // would not move the note is not offered.
+    final up = share < 0.5 ? 0.5 : 1.0;
+    final down = share > 0.5 ? math.max(0.5, least) : least;
+    final canUp = up > share + 0.005;
+    final canDown = down < share - 0.005;
+    String percent(double s) => '${(s * 100).round()}%';
+    return Semantics(
+      label: context.l10n.noteSize,
+      value: percent(share),
+      increasedValue: canUp ? percent(up) : null,
+      decreasedValue: canDown ? percent(down) : null,
+      onIncrease: canUp ? () => onStep(up) : null,
+      onDecrease: canDown ? () => onStep(down) : null,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeRow,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
+          child: ColoredBox(
+            color: scheme.surfaceContainerLow,
+            child: SizedBox(
+              height: _handleHeight,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The phone's bottom bar: "Menu" opens the chart menu; "Write note" opens
 /// the note and reads "Hide note" while it is open (what was typed is
 /// kept). Icon and word on both: an unlabelled menu icon is used less
@@ -359,8 +493,8 @@ class _PhoneBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: 2),
         child: BottomAppBar(
-          height: 64,
-          padding: const EdgeInsets.all(8),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           child: Row(
             children: [
               Expanded(

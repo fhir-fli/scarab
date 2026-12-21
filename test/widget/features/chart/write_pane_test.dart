@@ -476,18 +476,34 @@ void main() {
     }
   });
 
-  testWidgets('on a small phone (360 x 640) the box keeps room to write in '
-      'and the pane scrolls to Sign note, in every language', (tester) async {
+  // Grey 2026-12-20 (the tabs scrolled out of sight): on a small phone the
+  // pane opens tall enough for its tabs, four lines of box and Sign note,
+  // all in sight without scrolling.
+  testWidgets('on a small phone (360 x 640) the tabs, the box and Sign note '
+      'are all in sight, in every language', (tester) async {
     final store = await demoStore(tester);
     for (final locale in AppLocalizations.supportedLocales) {
       final x = lookupAppLocalizations(locale);
       await open(tester, store, 360, height: 640, locale: locale);
+      // The phone's own bars: status 24 at the top, three-button
+      // navigation 48 at the bottom.
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.view.viewPadding = tester.view.padding;
+      await settle(tester);
+      final pane = tester.getRect(find.byType(WritePane));
       final r = tester.getRect(find.byType(TabBarView));
-      expect(r.height, greaterThanOrEqualTo(200), reason: '$locale: $r');
+      // Four lines of text (96) and the box's padding (12 above, 12 below).
+      expect(r.height, greaterThanOrEqualTo(120), reason: '$locale: $r');
       await tester.enterText(box(0), 'Words.');
       await settle(tester);
-      await tester.ensureVisible(find.text(x.noteSign));
-      await tester.pump();
+      for (final f in [find.byType(TabBar), find.text(x.noteSign)]) {
+        final s = tester.getRect(f);
+        expect(
+          s.top >= pane.top - 0.5 && s.bottom <= pane.bottom + 0.5,
+          isTrue,
+          reason: '$locale: $f at $s in $pane',
+        );
+      }
       await tester.tap(find.text(x.noteSign));
       await tester.pump();
       expect(find.text(x.noteSignConfirm), findsOneWidget, reason: '$locale');
