@@ -25,7 +25,9 @@ class MainServerRig {
 
   /// Starts one. Stop it with [stop].
   static Future<MainServerRig> start() async {
-    final db = FhirAntDb(NativeDatabase.memory());
+    // As a real main server keeps them (fhirant bin/server.dart): who saved
+    // each version is in the version itself, not a version_savers row.
+    final db = FhirAntDb(NativeDatabase.memory())..savesSaverInVersion = true;
     await db.initialize();
     final server = FhirAntServer(
       db,

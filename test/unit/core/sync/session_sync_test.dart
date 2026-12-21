@@ -8,6 +8,7 @@
 // terminated").
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show localSavedByUrl;
 import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,8 +84,22 @@ void main() {
     await main.approve(achieng.personId);
     await _in(c).store.create(_patient('p1'));
     await _ctl(c).syncIdle();
-    expect(await _above(main, 'p1'), isNotNull);
+    final above = await _above(main, 'p1');
     expect(await main.savers('Patient/p1'), {'1': achieng.personId});
+    // Kept as a real main server keeps it (fhirant bin/server.dart,
+    // savesSaverInVersion): in the version itself, with no version_savers
+    // row.
+    expect(
+      [
+        for (final e in above!.meta?.extension_ ?? <FhirExtension>[])
+          if (e.url.valueString == localSavedByUrl) e.valueX?.toString(),
+      ],
+      [achieng.personId],
+    );
+    final rows = await main.db
+        .customSelect('SELECT COUNT(*) AS n FROM version_savers')
+        .getSingle();
+    expect(rows.read<int>('n'), 0);
     final status = _ctl(c).syncStatus!.value;
     expect(status.problem, isNull);
     expect(status.mainServer, main.base);
