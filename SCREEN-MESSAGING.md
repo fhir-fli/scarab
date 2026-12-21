@@ -571,7 +571,9 @@ camera screen, next.
 What it has to do: in a chat about a patient, take a photo (or, rarely, a
 short video) that is saved straight to that patient's chart as FHIR Media
 and linked from the consult order when the chat is a consult; the chat
-carries a link, not the picture; nothing is saved on the phone (SPEC.md,
+carries a link, not the picture; nothing goes to the phone's gallery or
+files, and the only copy on the phone is the chart's own, in Scarab's
+encrypted store (SPEC.md,
 Grey 2026-12-16; PHOTOS-AND-DATA.md; F16). Evidence: UI-EVIDENCE §21
 (WhatsApp, Google Messages, Teams, Signal, Apple; Epic Secure Chat and
 Haiku, Connect Care, TigerConnect; HIMSS-SIIM; four institutions'
@@ -597,14 +599,15 @@ The camera, top to bottom:
 Review (always, before anything is saved: 5 of 5):
 
 - The picture large; under it the ones already taken this time, each with
-  Remove; Retake and Add another (Epic, WhatsApp, Signal).
+  Remove; Add another (Epic, WhatsApp, Signal) and Retake (ours). Retake
+  opens the camera with Keep it, back to the review unchanged.
 - "What it shows (optional)", one line (Signal "Add a message", Epic
   "Description"); it becomes the photo's description in the chart and its
   line in the chat.
 - If the organisation asks for consent (on here; each organisation sets
   it, as with leaving and removing): "Did the patient agree to the
   photo?" Yes / Could not ask (for example, unconscious). One answer is
-  required. Help: "If they said no, discard the photo." (No agreement
+  required, and asked again whenever a photo is added or retaken. Help: "If they said no, discard the photo." (No agreement
   across institutions on whether consent is needed; HIMSS-SIIM records
   "Consent to share" per image; NHS Scotland: the app should require it.)
 - **Save to chart and send** (filled) and **Discard** ("Discard 2
@@ -612,7 +615,15 @@ Review (always, before anything is saved: 5 of 5):
 
 From the chart: the patient's chart photos, newest first, each with what
 it shows, who took it and when; choose one or more, then Send. No phone
-gallery anywhere.
+gallery anywhere. In a consult chat, a chart photo sent is linked to the
+consult order too (ours; SPEC.md says it for new photos). Not offered
+while photos taken this time wait for review (sending would leave them).
+An empty chart says so and has no Send.
+
+Photos taken and not yet saved belong to their chat: leaving it (another
+chat, a tab, a call) keeps them there, and the chat says "1 photo taken,
+not saved yet" with Review. Nothing taken is dropped without Discard's
+question.
 
 In the chat: the photo as a picture in the bubble (read from the chart
 copy on this phone), its line, and "In <name>'s chart"; tapping it opens
@@ -622,7 +633,11 @@ message, D5).
 
 Camera not allowed: "Scarab can't use the camera. Allow it in the
 phone's settings: Apps, Scarab, Permissions, Camera." From the chart
-still works (Signal's own wording: "Allow access to your camera").
+still works (ours; Signal says "Allow access to your camera" on its call
+screen).
+
+A short screen turned sideways: the camera's picture on the left, held
+in place, the words and controls beside it (ours).
 
 Not in the first version: drawing, text or blur on the photo (consumer
 only; NYU: not altered to avoid consent); choosing quality; a warning on

@@ -1516,13 +1516,13 @@ Sources:
 
 | What | Apps and systems | Agreement |
 |---|---|---|
-| Where the camera starts | A camera button by the message box: WhatsApp, Teams, Signal, Apple. Behind Attach: Google Messages, WhatsApp, Epic Secure Chat (Send Media), TigerConnect (toolbox). Clinical capture opens from the patient's chart: Haiku, Connect Care. | **Camera by the box** (4); clinical capture **tied to the patient** (3 of 3 clinical). |
+| Where the camera starts | A camera button by the message box: WhatsApp, Teams, Signal, Apple. Behind Attach: Google Messages, WhatsApp, Epic Secure Chat (Send Media), TigerConnect (toolbox). Clinical capture opens from the patient's chart: Haiku, Connect Care. | **Camera by the box** (4); clinical capture **tied to the patient** (2 of 3 clinical: Haiku, Connect Care; TigerConnect also offers the camera roll). |
 | Photo or video | One camera, choose Photo or Video: Teams (swipe), Apple; WhatsApp's camera takes both. | 3 of 3 that say. |
 | A look before sending | Review, then Send: Signal ("Add a message", Send), Teams (edit, Send), Apple (Done or send), Epic Haiku ("Use Photo", then Save), WhatsApp (quality, send). | **Always a review step** (5 of 5). |
-| Words with it | Caption or message: Signal, Apple, Teams ("Type a message"). Description: Epic Haiku (with Document Type). Naming and categorising: Connect Care. | **A text line with the photo** (5). |
+| Words with it | Caption or message: Signal, Apple **[UNVERIFIED]**. Description: Epic Haiku (with Document Type). Naming and categorising: Connect Care. (Teams's page says only that the camera sits next to the Type a message box.) | **A text line with the photo** (4, one unverified). |
 | More than one | Epic Haiku ("add another picture"); WhatsApp ("select up to 100"); Signal ("Select other photos"). | 3. |
 | An existing picture | The phone's gallery: WhatsApp, Google Messages, Signal, TigerConnect ("camera roll"). **The patient's chart**: Epic Secure Chat ("Attach Image From Chart"), Connect Care ("select from the patient chart media objects"). | Consumer apps: gallery; **clinical: the chart** (2 of 2). |
-| Kept on the phone? | Not saved on the device: Google Messages (stated). Never in a photo library: HIMSS-SIIM, MFT, NHS Scotland. TigerConnect images not in the record (Baptist). | Ours already decided (SPEC.md). |
+| Kept on the phone? | Not saved on the device: Google Messages (stated). Never in a photo library: HIMSS-SIIM, MFT, NHS Scotland. TigerConnect images not in the record (Baptist). | Ours already decided: never the gallery (SPEC.md); on the phone only in Scarab's own encrypted store, as the chart's copy (PHOTOS-AND-DATA.md). |
 | Drawing on it | Draw, text, blur: Signal; "edit": Teams. None in the clinical guides read. NYU: not altered "to achieve anonymity". | Consumer only. |
 | Consent | Varies: verbal or written (UAMS), written (USF), generally not for clinical care (NYU), verbal always (Baptist), the app should require it (NHS Scotland). HIMSS-SIIM: "Consent to share (yes/no)" on each image. | **No agreement on whether; agreement that each organisation decides.** |
 | Sensitive or gruesome | A warning before it shows, set by the person taking it: HIMSS-SIIM. | 1 source (a whitepaper). |
@@ -1532,10 +1532,16 @@ patient (4 apps; Epic and Connect Care tie capture to the patient), and
 the patient's name and number on the camera screen itself, since the
 photo goes into that chart (ours: wrong-patient filing is this screen's
 error, as Similar name elsewhere); Photo or Video on the same camera
-(3); a review before anything is saved or sent, with Retake, Add another
-(3) and a line saying what it shows (5); the patient's chart, not the
+(3); a review before anything is saved or sent, with Add another (3:
+Epic, WhatsApp, Signal), Retake (ours: no source read names it) and a
+line saying what it shows (4); the patient's chart, not the
 phone's gallery, as the place to pick an existing picture (Epic, Connect
-Care); nothing saved on the phone (Google Messages, SPEC.md). Consent:
+Care); nothing in the phone's gallery or files: the only copy on the
+phone is the chart's own, in Scarab's encrypted store (SPEC.md,
+PHOTOS-AND-DATA.md; Google Messages keeps in-app photos off the device).
+Corrected 2026-12-20 after a fresh review: the text line was counted 5
+with Teams, tied-to-the-patient 3 of 3, and Retake was credited to
+Epic, WhatsApp and Signal. Consent:
 the organisation decides whether the app asks (no agreement); when it
 asks, one required question, "Did the patient agree?", with "Yes" or
 "Could not ask", stored with the photo (HIMSS-SIIM "Consent to share",
