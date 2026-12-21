@@ -565,3 +565,67 @@ Escape on the call goes back to the chat; it never ends the call.
 Not here: recording or video messages (SPEC.md: not recorded), adding
 people (D20), reactions, screen sharing. Photos during a call are the
 camera screen, next.
+
+## 11. Taking a photo for the chart (prototype: the-tinkering messages-v7)
+
+What it has to do: in a chat about a patient, take a photo (or, rarely, a
+short video) that is saved straight to that patient's chart as FHIR Media
+and linked from the consult order when the chat is a consult; the chat
+carries a link, not the picture; nothing is saved on the phone (SPEC.md,
+Grey 2026-12-16; PHOTOS-AND-DATA.md; F16). Evidence: UI-EVIDENCE §21
+(WhatsApp, Google Messages, Teams, Signal, Apple; Epic Secure Chat and
+Haiku, Connect Care, TigerConnect; HIMSS-SIIM; four institutions'
+policies).
+
+Starting: the camera button by the message box, only in a chat about a
+patient (as now). On a wide screen the camera takes the conversation's
+place beside the list; on a phone it fills the screen.
+
+The camera, top to bottom:
+
+- **Top**: Close ("Close the camera. Nothing is saved."), the title
+  "Photo for the chart", and the patient: "For: <name> · <number>",
+  Similar name (ours: a photo filed to the wrong chart is this screen's
+  error; Epic and Connect Care start capture from the patient's chart).
+  Under it: "It goes to the chart, never to this phone's gallery."
+- **Middle**: what the camera sees, with Flip camera.
+- **Bottom**: Photo or Video (Teams, Apple); the round shutter in the
+  middle (Take photo; for video Start recording, then Stop, with the time
+  running); on its left From the chart (where consumer apps put the
+  gallery: Epic "Attach Image From Chart", Connect Care).
+
+Review (always, before anything is saved: 5 of 5):
+
+- The picture large; under it the ones already taken this time, each with
+  Remove; Retake and Add another (Epic, WhatsApp, Signal).
+- "What it shows (optional)", one line (Signal "Add a message", Epic
+  "Description"); it becomes the photo's description in the chart and its
+  line in the chat.
+- If the organisation asks for consent (on here; each organisation sets
+  it, as with leaving and removing): "Did the patient agree to the
+  photo?" Yes / Could not ask (for example, unconscious). One answer is
+  required. Help: "If they said no, discard the photo." (No agreement
+  across institutions on whether consent is needed; HIMSS-SIIM records
+  "Consent to share" per image; NHS Scotland: the app should require it.)
+- **Save to chart and send** (filled) and **Discard** ("Discard 2
+  photos? They are not saved anywhere.").
+
+From the chart: the patient's chart photos, newest first, each with what
+it shows, who took it and when; choose one or more, then Send. No phone
+gallery anywhere.
+
+In the chat: the photo as a picture in the bubble (read from the chart
+copy on this phone), its line, and "In <name>'s chart"; tapping it opens
+it in the chart. Offline: saved to the chart on this phone and the
+message "Not sent yet", both going when the network is back (as for any
+message, D5).
+
+Camera not allowed: "Scarab can't use the camera. Allow it in the
+phone's settings: Apps, Scarab, Permissions, Camera." From the chart
+still works (Signal's own wording: "Allow access to your camera").
+
+Not in the first version: drawing, text or blur on the photo (consumer
+only; NYU: not altered to avoid consent); choosing quality; a warning on
+sensitive or gruesome photos (HIMSS-SIIM; one source, for Grey); the
+phone's gallery. Open before the build: how the consent answer is stored
+in FHIR (no element in R4B Media; no guide found).
