@@ -130,7 +130,8 @@ scarab's records.
       screen and its data
 - [x] Opened before `runApp` (`device_store.dart`): SQLCipher via sqlite3mc,
       a 32-byte random key kept in the platform keystore, the file under the
-      documents directory, opened through fhirant_db `openStoreFile`
+      documents directory, opened through fhirant_db `openStoreFileRawKey`
+      (the raw key, no key derivation; 2026-12-20)
 - [x] Ids made on the device (store-assigned UUID v4; ARCHITECTURE §3 item 1)
 - [x] Every provider, service and screen moved off `FhirClient`; the client
       and `fhir_r4_at_rest` removed
