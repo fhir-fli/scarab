@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart'
-    show FhirAntDb, openStoreFile, savedByZoneKey;
+    show FhirAntDb, openStoreFileRawKey, savedByZoneKey;
 import 'package:fhirant_server/fhirant_server.dart'
     show
         AuditForwarder,
@@ -40,12 +41,19 @@ class DeviceStore {
     if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
   }
 
-  /// Opens the encrypted store [file] under [passphrase]: SQLCipher through
-  /// sqlite3mc, opened by fhirant_db's `openStoreFile`, the one place a
-  /// store's cipher, journal and sync level are set, with SQLite on its own
-  /// isolate. A wrong passphrase fails here.
-  static Future<DeviceStore> openFile(File file, String passphrase) async {
-    final db = FhirAntDb(openStoreFile(file, passphrase));
+  /// Opens the encrypted store [file] under [key]: SQLCipher through
+  /// sqlite3mc, opened by fhirant_db's `openStoreFileRawKey`, the one place
+  /// a store's cipher, journal and sync level are set, with SQLite on its
+  /// own isolate. A wrong key fails here.
+  ///
+  /// The key is the store's 32 random bytes, used as they are, with no key
+  /// derivation: SQLCipher's PBKDF2 (256,000 rounds) is there to slow the
+  /// guessing of a passphrase a person chose, and 256 random bits leave
+  /// nothing to guess (SQLCipher API, "Raw Key Data (Without Key
+  /// Derivation)"). It cost 112-113 ms of each open on a laptop, against
+  /// 4 ms raw (2026-12-19, five opens each).
+  static Future<DeviceStore> openFile(File file, Uint8List key) async {
+    final db = FhirAntDb(openStoreFileRawKey(file, key));
     try {
       // The first statement reads the file: a wrong key fails here.
       await db.initialize();

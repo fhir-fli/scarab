@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb, openStoreFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/account_registry.dart';
@@ -196,10 +197,33 @@ void main() {
       await expectLater(
         FileStoreOpener(
           rig.storeFile,
-        ).open(base64Url.encode(List.filled(32, 7))),
+        ).open(Uint8List.fromList(List.filled(32, 7))),
         throwsA(anything),
       );
     });
+
+    // The store key is used as its own 32 bytes, with no key derivation
+    // (DeviceStore.openFile): the store opens under those bytes raw, and
+    // not under the same bytes as a passphrase, which SQLCipher would
+    // stretch into another key.
+    test(
+      'opens under the store key itself, not a passphrase made of it',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await _withFirstAccount(rig);
+        final key = Uint8List.fromList((_state(c) as SessionUnlocked).storeKey);
+        await _ctl(c).lock();
+
+        final raw = await FileStoreOpener(rig.storeFile).open(key);
+        await raw.close();
+
+        final asPassphrase = FhirAntDb(
+          openStoreFile(rig.storeFile, base64Url.encode(key)),
+        );
+        await expectLater(asPassphrase.initialize(), throwsA(anything));
+        await asPassphrase.close();
+      },
+    );
 
     test('opens again under the PIN, with what was written', () async {
       final rig = await SessionRig.create();

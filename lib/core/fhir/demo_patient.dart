@@ -22,8 +22,8 @@ class DemoStoreOpener implements StoreOpener {
   final List<String> bundles;
 
   @override
-  Future<DeviceStore> open(String passphrase) async {
-    final store = await inner.open(passphrase);
+  Future<DeviceStore> open(Uint8List storeKey) async {
+    final store = await inner.open(storeKey);
     try {
       for (final b in bundles) {
         await loadDemoPatient(store, b);
