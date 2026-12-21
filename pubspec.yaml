@@ -78,7 +78,8 @@ dev_dependencies:
 
 # SQLite is built from the SQLite3 Multiple Ciphers source, so the store is
 # encrypted at rest with the same cipher configuration as fhirant
-# (fhirant_db `applyStoreCipher`).
+# (fhirant_db `applyStoreCipherRawKey`: the same cipher settings as
+# `applyStoreCipher`, keyed by the raw store key).
 hooks:
   user_defines:
     sqlite3:
