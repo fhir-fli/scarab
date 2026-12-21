@@ -1540,9 +1540,9 @@ the organisation decides whether the app asks (no agreement); when it
 asks, one required question, "Did the patient agree?", with "Yes" or
 "Could not ask", stored with the photo (HIMSS-SIIM "Consent to share",
 NHS Scotland 5.2). How that is stored in FHIR is unknown: no
-implementation guide found defines it (search 2026-12-20: HL7 R4B Media
-has no consent element; nothing in IPS, AU Core or the Consent
-Management guide); to be settled before the build. Not taken in the first
+element for it in R4B Media (read in the R4B 4.3.0 package), and one web
+search on 2026-12-20 found no implementation guide that defines it; to
+be settled before the build. Not taken in the first
 version: drawing, text or blur on the photo (consumer only, and NYU
 forbids altering it to avoid consent); quality choice (ours: the chart
 keeps what the camera took); the sensitive-image warning (one source;
