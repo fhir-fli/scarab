@@ -29,7 +29,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -39,7 +39,7 @@ jobs:
       - name: Diagnostic only (never merged) - security tests 8 times
         run: |
           flutter pub get
-          for r in 1 2 3 4 5 6 7 8; do
+          for r in $(seq 1 14); do
             s=$(date +%s)
             code=0
             timeout -k 10 240 flutter test test/unit/core/security -r expanded > run-$r.log 2>&1 || code=$?
