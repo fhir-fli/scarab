@@ -172,6 +172,18 @@ final List<_Action> _actions = [
   ),
 ];
 
+/// Waits until the action asked for "Verify it's you" and the phone's
+/// prompt is up (the fake vault's read is waiting on it). A fixed number of
+/// event-loop turns was not enough: on GitHub's runners the action had not
+/// reached the prompt yet, the test sent the app to the background first,
+/// and the lock waited for the action while the action waited for the
+/// prompt the test was holding (CI hangs on #61 and #63, 2026-12-21;
+/// reproduced here with a 50 ms delay planted before the prompt).
+Future<void> _promptUp(SessionRig rig) => eventually(
+  () => rig.vault.verifies.isNotEmpty,
+  reason: "the phone's prompt never came up",
+);
+
 void main() {
   group('the everyday sign-in', () {
     test('asks the phone for nothing: the PIN is the one thing', () async {
@@ -496,7 +508,7 @@ void main() {
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       await _ctl(c).lockInBackground();
       expect(_state(c), isA<SessionUnlocked>());
       await _ctl(c).cameToForeground();
@@ -515,7 +527,7 @@ void main() {
         ..screenLockPromptUp = prompt.future
         ..nextFailure = null;
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       await _ctl(c).lockInBackground();
       expect(_state(c), isA<SessionUnlocked>());
       rig.vault.nextFailure = const VaultCancelled();
@@ -532,7 +544,7 @@ void main() {
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       await _ctl(c).lockInBackground();
       prompt.complete();
       await making;
@@ -547,7 +559,7 @@ void main() {
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
       final making = _ctl(c).enableBiometric(confirmPin: otherPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       await _ctl(c).lockInBackground();
       prompt.complete();
       await expectLater(making, throwsA(isA<StepUpFailed>()));
@@ -562,7 +574,7 @@ void main() {
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       rig.clock.advance(SessionController.idleLimit * 2);
       rig.vault.nextFailure = const VaultCancelled();
       prompt.complete();
@@ -581,7 +593,7 @@ void main() {
         code: 'unused',
       );
       final first = _ctl(c).joinMainServer(code, confirmPin: goodPin);
-      await pumpEventQueue();
+      await _promptUp(rig);
       await expectLater(
         _ctl(c).joinMainServer(code, confirmPin: goodPin),
         throwsStateError,
@@ -600,7 +612,7 @@ void main() {
         final prompt = Completer<void>();
         rig.vault.screenLockPromptUp = prompt.future;
         final making = _ctl(c).enableBiometric(confirmPin: goodPin);
-        await pumpEventQueue();
+        await _promptUp(rig);
         rig.clock.advance(SessionController.idleLimit * 2);
         await _ctl(c).checkLimits();
         expect(_state(c), isA<SessionUnlocked>());
