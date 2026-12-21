@@ -32,12 +32,12 @@ dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
-      ref: 971516189e7cd74be6b25c06d7ccf4f7cc683f58
+      ref: 53e31c03adfab1a69889b4c58560f37d4e155bc3
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_server
-      ref: 971516189e7cd74be6b25c06d7ccf4f7cc683f58
+      ref: 53e31c03adfab1a69889b4c58560f37d4e155bc3
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -64,7 +64,7 @@ dev_dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_crypto
-      ref: 971516189e7cd74be6b25c06d7ccf4f7cc683f58
+      ref: 53e31c03adfab1a69889b4c58560f37d4e155bc3
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4
@@ -78,7 +78,8 @@ dev_dependencies:
 
 # SQLite is built from the SQLite3 Multiple Ciphers source, so the store is
 # encrypted at rest with the same cipher configuration as fhirant
-# (fhirant_db `applyStoreCipher`).
+# (fhirant_db `applyStoreCipherRawKey`: the same cipher settings as
+# `applyStoreCipher`, keyed by the raw store key).
 hooks:
   user_defines:
     sqlite3:
