@@ -54,9 +54,11 @@ class ChartBanner extends StatelessWidget {
       onPressed: () => context.router.maybePop(),
       icon: const Icon(Icons.arrow_back),
     );
+    // On a phone the photo sits beside back, in the name's row.
+    final side = phone ? 40.0 : 52.0;
     final photo = Container(
-      width: 52,
-      height: 52,
+      width: side,
+      height: side,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
@@ -67,36 +69,55 @@ class ChartBanner extends StatelessWidget {
         style: text.titleMedium?.copyWith(color: scheme.onPrimaryContainer),
       ),
     );
+    final nameText = Text(
+      bannerName(l, patient),
+      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    );
+    final facts = Wrap(
+      spacing: 14,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (birth != null) _Fact(l.bannerDob, patient.birthDate!.valueString!),
+        // An age only from a full date: a year or month alone leaves
+        // it a year uncertain.
+        if (birth != null && patient.birthDate!.valueString!.length == 10)
+          _Fact('', l.bannerAge(yearsOld(birth))),
+        if (about != null)
+          _Fact('', l.ptAbout(l.ptAge(about.count, about.unit.name))),
+        if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
+        if (gender != null) _Fact(l.bannerGender, gender),
+        for (final id in patient.identifier ?? <Identifier>[])
+          if (id.value?.valueString case final v?) _Fact(l.bannerNumber, v),
+        if (!phone)
+          TextButton(
+            onPressed: onDemographics,
+            child: Text(l.bannerDemographics),
+          ),
+      ],
+    );
     final who = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          bannerName(l, patient),
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      children: [nameText, facts],
+    );
+    // A phone has no room for the Demographics link on a line of its own:
+    // the name opens Demographics, as tapping the patient header does in
+    // Epic Haiku, and the arrow says it can be tapped.
+    final phoneName = Semantics(
+      button: true,
+      hint: l.bannerDemographics,
+      child: InkWell(
+        onTap: onDemographics,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Flexible(child: nameText),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
+          ),
         ),
-        Wrap(
-          spacing: 14,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (birth != null)
-              _Fact(l.bannerDob, patient.birthDate!.valueString!),
-            // An age only from a full date: a year or month alone leaves
-            // it a year uncertain.
-            if (birth != null && patient.birthDate!.valueString!.length == 10)
-              _Fact('', l.bannerAge(yearsOld(birth))),
-            if (about != null)
-              _Fact('', l.ptAbout(l.ptAge(about.count, about.unit.name))),
-            if (l.genderOf(patient) case final sex?) _Fact(l.bannerSex, sex),
-            if (gender != null) _Fact(l.bannerGender, gender),
-            for (final id in patient.identifier ?? <Identifier>[])
-              if (id.value?.valueString case final v?) _Fact(l.bannerNumber, v),
-            TextButton(
-              onPressed: onDemographics,
-              child: Text(l.bannerDemographics),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
     final allergy = _AllergyButton(
       allergies: allergies,
@@ -121,16 +142,24 @@ class ChartBanner extends StatelessWidget {
                   Flexible(child: allergy),
                 ],
               )
-            : Row(
+            : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(children: [back, const SizedBox(height: 6), photo]),
-                  const SizedBox(width: 10),
-                  Expanded(
+                  Row(
+                    children: [
+                      back,
+                      const SizedBox(width: 4),
+                      photo,
+                      const SizedBox(width: 10),
+                      Expanded(child: phoneName),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        who,
+                        facts,
                         const SizedBox(height: 6),
                         // Never cut short: in a long language the warning
                         // takes a second line.
