@@ -1412,3 +1412,138 @@ none; a consult's length may matter to the note); a weak-connection line, as Wir
 field links are weak (GATE2-CALLS-PLAN.md). Not taken: video messages
 (calls and their content are not recorded, SPEC.md), reactions, screen
 sharing, adding people (calls are two people, D20).
+
+## 21. Taking a photo in a chat: what widely used apps and clinical systems do
+
+For Tremulator's photos (SPEC.md: taken inside the EHR, saved straight to
+the patient's chart as FHIR Media, never to the phone's gallery; the chat
+carries a link; short video possible but rare; files not about a patient
+are not in the first version; evidence PHOTOS-AND-DATA.md). Read
+2026-12-20. Help pages rendered in headless Brave **[WEAK]**: WhatsApp,
+Google Messages, Microsoft Teams, Signal, Apple (search summaries of the
+iPhone and iPad guides; the page itself redirected, so **[UNVERIFIED]**).
+Signal Android's own strings (signalapp/Signal-Android main,
+app/src/main/res/values/strings.xml). Clinical systems from their own
+guides: Epic Secure Chat Quick Start Guide (Epic, 2018–2019), Epic
+Haiku/Canto guides (Houston Methodist "Capture and Review Patient Photos
+and Media", created 11/5/2020; Washington University "Haiku for Android
+Quick Start Guide v17"), Alberta Health Services Connect Care Manual
+"Attaching Media (Objects) to Charts" (manual.connect-care.ca, read
+2026-12-20), TigerConnect (training guides; Baptist Health South Florida
+FAQ). Guidance: HIMSS-SIIM Enterprise Imaging Community whitepaper
+(Petersilge 2022, J Digit Imaging 35:385, PMID 35146611, full text read,
+PMC9156602) **[MODERATE]**; institutional policies (UAMS Administrative
+Guide 2.1.26, revised 02/23/2022; USF Health "Photography, Videos, and
+Audio Recordings of Patients" 2024; NYU Langone Photography Policy,
+reissued 3/1/2025) **[WEAK]**, one institution each.
+
+Sources:
+- **WhatsApp** "How to send media, contacts, or location" (faq.whatsapp.com
+  453914586839706, Android): "To take a photo or video, tap" the camera;
+  "To attach a photo or video, press and hold" attach; under attach,
+  "Camera to take a new photo or video with your camera" and "Gallery to
+  select an existing photo or video from your phone"; "tap ... Standard
+  quality or HD quality before" sending.
+- **Google Messages** "Send photos, videos, or voice messages"
+  (support.google.com/messages 6159880): "On the left of the text box, tap
+  Attach"; "Tap Gallery, Camera, GIFs, or Files"; "(Optional for images)
+  Tap the HD or HD+ button"; **"Photos or recordings that you take in
+  Google Messages aren't saved on your device."**
+- **Teams** (personal) "Take photos and videos to share": "Select the
+  camera button next to the Type a message window"; "Swipe to select the
+  type of photo or video"; "Select the Capture button"; "Use the options on
+  the screen to edit your photo or video"; "select Send".
+- **Signal** "View-once media" (360038443071): attach, choose, "switch to
+  the view-once icon", Send. "Broadcast Media" (360044640011): "Tap the
+  camera icon", "Capture an image or select media", "add a caption".
+  Source strings: the review screen has "Add a message" and "Send"
+  (MediaReviewFragment); the editor has "Draw", "Write text", "Blur",
+  "Blur faces" (ImageEditorHud); leaving edits asks "Discard changes?
+  You'll lose any changes you've made to this photo."
+- **Apple Messages** (iPhone and iPad User Guides, search summaries, not
+  read on the page): from a conversation, the camera; choose Photo or
+  Video; take it; Done adds it to the message so a comment can be added,
+  or send it straight away.
+- **Epic Secure Chat** (Quick Start Guide, "Send an image from your
+  phone"): "A Send Media pop-up appears with options to either take a new
+  photo or attach an existing image"; "Take Photo ... Capture the image
+  ... Press Send"; "Attach Image From Chart". On the desktop: "You can
+  send an image from the patient's chart as part of a secure chat
+  message ... A list of images within the patient's chart appears."
+- **Epic Haiku/Canto** (Houston Methodist; WashU v17): from the patient's
+  chart, "Capture Clinical Media"; "After taking a picture. Tap Use
+  Photo"; "Select a Document Type, if necessary, add a Description. When
+  complete you can add another picture or save"; review in Media Manager:
+  search by "Document type", "The user who imported the file", "Keywords
+  from the image's description", "The date".
+- **Connect Care (Alberta, Epic)**: Haiku and Canto "should be the only
+  tools used to gather and attach photographic images"; capture starts
+  "when Haiku or Canto are opened to a specific patient chart"; secure
+  chat: "Select a patient to attach to the message", then "the image icon
+  just to the right of the message text box ... select from the patient
+  chart media objects"; "Adherence to object naming and categorizing can
+  make it much easier for other Connect Care users to find attached
+  objects".
+- **TigerConnect** (training guide): the message toolbox offers "Upload a
+  picture from your camera roll" and "Take a picture using your device
+  camera". Baptist Health South Florida FAQ: "TigerConnect images are not
+  saved to the EHR legal medical record"; "If there is a need to record
+  the image to the EHR ... please use the EHR Camera app instead";
+  "Verbal consent should be obtained regardless of whether the patient
+  consented at time of registration".
+- **HIMSS-SIIM whitepaper** (PMID 35146611): "the photograph should not be
+  stored in a photo library on the personal device"; sensitive images
+  (areas "typically covered by undergarments") get "a viewer warning or
+  role-based access"; gruesome images "a viewer warning"; consent "that
+  addresses each potential use case ... is the cornerstone"; The Joint
+  Commission expects informed consent when images are "used for purposes
+  other than the indemnification, diagnosis or treatment of the patient";
+  "Metadata requirements for clinical photographs have yet to be
+  defined"; its proposed list (Table 1, "provocative and aspirational")
+  includes operator, body part, laterality, date and time, "Gruesome/
+  sensitive", "Consent to share (yes/no)", video or still.
+- **Consent rules differ by institution.** UAMS 2.1.26: patients "should be
+  asked to provide consent ... for treatment purposes. Verbal or written
+  consent". USF Health: "Patient written consent is required prior to
+  taking a photograph". NYU Langone: "Patient Consent is generally not
+  required, but may be obtained, for clinical" photography; "consent is
+  always required for any video recording"; "A patient's image may not be
+  altered in any way to achieve anonymity and avoid the need for
+  consent". NHS Scotland (PHOTOS-AND-DATA.md, section 5.2): "Apps should
+  require users to be registered, patient details to be recorded, consent
+  to be obtained". Cambron 2019 (PMID 31793894): consent documented for
+  31.8% of 362 videos taken with an EHR-linked app.
+
+| What | Apps and systems | Agreement |
+|---|---|---|
+| Where the camera starts | A camera button by the message box: WhatsApp, Teams, Signal, Apple. Behind Attach: Google Messages, WhatsApp, Epic Secure Chat (Send Media), TigerConnect (toolbox). Clinical capture opens from the patient's chart: Haiku, Connect Care. | **Camera by the box** (4); clinical capture **tied to the patient** (3 of 3 clinical). |
+| Photo or video | One camera, choose Photo or Video: Teams (swipe), Apple; WhatsApp's camera takes both. | 3 of 3 that say. |
+| A look before sending | Review, then Send: Signal ("Add a message", Send), Teams (edit, Send), Apple (Done or send), Epic Haiku ("Use Photo", then Save), WhatsApp (quality, send). | **Always a review step** (5 of 5). |
+| Words with it | Caption or message: Signal, Apple, Teams ("Type a message"). Description: Epic Haiku (with Document Type). Naming and categorising: Connect Care. | **A text line with the photo** (5). |
+| More than one | Epic Haiku ("add another picture"); WhatsApp ("select up to 100"); Signal ("Select other photos"). | 3. |
+| An existing picture | The phone's gallery: WhatsApp, Google Messages, Signal, TigerConnect ("camera roll"). **The patient's chart**: Epic Secure Chat ("Attach Image From Chart"), Connect Care ("select from the patient chart media objects"). | Consumer apps: gallery; **clinical: the chart** (2 of 2). |
+| Kept on the phone? | Not saved on the device: Google Messages (stated). Never in a photo library: HIMSS-SIIM, MFT, NHS Scotland. TigerConnect images not in the record (Baptist). | Ours already decided (SPEC.md). |
+| Drawing on it | Draw, text, blur: Signal; "edit": Teams. None in the clinical guides read. NYU: not altered "to achieve anonymity". | Consumer only. |
+| Consent | Varies: verbal or written (UAMS), written (USF), generally not for clinical care (NYU), verbal always (Baptist), the app should require it (NHS Scotland). HIMSS-SIIM: "Consent to share (yes/no)" on each image. | **No agreement on whether; agreement that each organisation decides.** |
+| Sensitive or gruesome | A warning before it shows, set by the person taking it: HIMSS-SIIM. | 1 source (a whitepaper). |
+
+What Scarab takes: a camera button by the message box in a chat about a
+patient (4 apps; Epic and Connect Care tie capture to the patient), and
+the patient's name and number on the camera screen itself, since the
+photo goes into that chart (ours: wrong-patient filing is this screen's
+error, as Similar name elsewhere); Photo or Video on the same camera
+(3); a review before anything is saved or sent, with Retake, Add another
+(3) and a line saying what it shows (5); the patient's chart, not the
+phone's gallery, as the place to pick an existing picture (Epic, Connect
+Care); nothing saved on the phone (Google Messages, SPEC.md). Consent:
+the organisation decides whether the app asks (no agreement); when it
+asks, one required question, "Did the patient agree?", with "Yes" or
+"Could not ask", stored with the photo (HIMSS-SIIM "Consent to share",
+NHS Scotland 5.2). How that is stored in FHIR is unknown: no
+implementation guide found defines it (search 2026-12-20: HL7 R4B Media
+has no consent element; nothing in IPS, AU Core or the Consent
+Management guide); to be settled before the build. Not taken in the first
+version: drawing, text or blur on the photo (consumer only, and NYU
+forbids altering it to avoid consent); quality choice (ours: the chart
+keeps what the camera took); the sensitive-image warning (one source;
+noted for Grey).
