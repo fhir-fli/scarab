@@ -29,6 +29,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A green run takes 26-36 min (2026-12-20/21). On 2026-12-21 (#61) all
+    # 819 tests passed but flutter test never exited, and the job ran 70
+    # min until cancelled; with no limit it would have run GitHub's 360.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
