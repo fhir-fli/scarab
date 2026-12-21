@@ -825,23 +825,38 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     AuditEvent Function(String deviceId)? logout,
   ) async {
     final stepsRan = _steps.isNotEmpty;
+    // ignore: avoid_print
+    print('TRACE close-start ${DateTime.now().toIso8601String()}');
     try {
       await _logWrites;
+      // ignore: avoid_print
+      print('TRACE close-logwrites-done ${DateTime.now().toIso8601String()}');
+
       if (logout != null) {
         await store.create(logout(await _registry.deviceId()));
         await _registry.writeOpenSession(null);
       }
     } finally {
       await _stepsDone();
+      // ignore: avoid_print
+      print('TRACE close-stepsdone ${DateTime.now().toIso8601String()}');
       storeKey.fillRange(0, storeKey.length, 0);
       // The sign-in screen lists the people as the lock read them; a step
       // that ended since (a person added, fingerprint sign-in turned on)
       // changed them, and signing in with the old list found no such
       // person or no fingerprint (review of #27).
       if (stepsRan) await _relist();
+      // ignore: avoid_print
+      print('TRACE close-relisted ${DateTime.now().toIso8601String()}');
       await _joinUnderWay;
+      // ignore: avoid_print
+      print('TRACE close-join-done ${DateTime.now().toIso8601String()}');
       await syncStopped;
+      // ignore: avoid_print
+      print('TRACE close-sync-stopped ${DateTime.now().toIso8601String()}');
       await store.close();
+      // ignore: avoid_print
+      print('TRACE close-store-closed ${DateTime.now().toIso8601String()}');
     }
   }
 

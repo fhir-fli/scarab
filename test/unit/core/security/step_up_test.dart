@@ -495,13 +495,41 @@ void main() {
       final c = await _signedIn(rig);
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
+      // ignore: avoid_print
+      print(
+        'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
+      // ignore: avoid_print
+      print('TRACE step before: await _ctl(c).lockInBackground();');
       await _ctl(c).lockInBackground();
+      // ignore: avoid_print
+      print('TRACE step after: await _ctl(c).lockInBackground();');
       expect(_state(c), isA<SessionUnlocked>());
+      // ignore: avoid_print
+      print('TRACE step before: await _ctl(c).cameToForeground();');
       await _ctl(c).cameToForeground();
+      // ignore: avoid_print
+      print('TRACE step after: await _ctl(c).cameToForeground();');
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print('TRACE step before: await making;');
       await making;
+      // ignore: avoid_print
+      print('TRACE step after: await making;');
       expect(_me(c).biometric, isTrue);
       expect(_state(c), isA<SessionUnlocked>());
     });
@@ -514,14 +542,50 @@ void main() {
       rig.vault
         ..screenLockPromptUp = prompt.future
         ..nextFailure = null;
+      // ignore: avoid_print
+      print(
+        'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
+      // ignore: avoid_print
+      print('TRACE step before: await _ctl(c).lockInBackground();');
       await _ctl(c).lockInBackground();
+      // ignore: avoid_print
+      print('TRACE step after: await _ctl(c).lockInBackground();');
       expect(_state(c), isA<SessionUnlocked>());
       rig.vault.nextFailure = const VaultCancelled();
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
       await expectLater(making, throwsA(isA<StepUpFailed>()));
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await eventually(() => _state(c) is SessionLocked);',
+      );
       await eventually(() => _state(c) is SessionLocked);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await eventually(() => _state(c) is SessionLocked);',
+      );
       expect(_state(c), isA<SessionLocked>());
     });
 
@@ -531,12 +595,44 @@ void main() {
       final c = await _signedIn(rig);
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
+      // ignore: avoid_print
+      print(
+        'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
+      // ignore: avoid_print
+      print('TRACE step before: await _ctl(c).lockInBackground();');
       await _ctl(c).lockInBackground();
+      // ignore: avoid_print
+      print('TRACE step after: await _ctl(c).lockInBackground();');
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print('TRACE step before: await making;');
       await making;
+      // ignore: avoid_print
+      print('TRACE step after: await making;');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await eventually(() => _state(c) is SessionLocked);',
+      );
       await eventually(() => _state(c) is SessionLocked);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await eventually(() => _state(c) is SessionLocked);',
+      );
       final me = (await rig.registry.read()).single;
       expect(me.biometric, isTrue);
     });
@@ -546,12 +642,48 @@ void main() {
       final c = await _signedIn(rig);
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
+      // ignore: avoid_print
+      print(
+        'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: otherPin)',
+      );
       final making = _ctl(c).enableBiometric(confirmPin: otherPin);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: otherPin)',
+      );
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
+      // ignore: avoid_print
+      print('TRACE step before: await _ctl(c).lockInBackground();');
       await _ctl(c).lockInBackground();
+      // ignore: avoid_print
+      print('TRACE step after: await _ctl(c).lockInBackground();');
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
       await expectLater(making, throwsA(isA<StepUpFailed>()));
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await eventually(() => _state(c) is SessionLocked);',
+      );
       await eventually(() => _state(c) is SessionLocked);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await eventually(() => _state(c) is SessionLocked);',
+      );
       expect((await rig.registry.read()).single.biometric, isFalse);
     });
 
@@ -561,13 +693,53 @@ void main() {
       final c = await _signedIn(rig);
       final prompt = Completer<void>();
       rig.vault.screenLockPromptUp = prompt.future;
+      // ignore: avoid_print
+      print(
+        'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
       final making = _ctl(c).enableBiometric(confirmPin: goodPin);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+      );
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: rig.clock.advance(SessionController.idleLimit * 2);',
+      );
       rig.clock.advance(SessionController.idleLimit * 2);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: rig.clock.advance(SessionController.idleLimit * 2);',
+      );
       rig.vault.nextFailure = const VaultCancelled();
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
       await expectLater(making, throwsA(isA<StepUpFailed>()));
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await expectLater(making, throwsA(isA<StepUpFailed>()));',
+      );
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await eventually(() => _state(c) is SessionLocked);',
+      );
       await eventually(() => _state(c) is SessionLocked);
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await eventually(() => _state(c) is SessionLocked);',
+      );
       expect(_state(c), isA<SessionLocked>());
     });
 
@@ -581,15 +753,31 @@ void main() {
         code: 'unused',
       );
       final first = _ctl(c).joinMainServer(code, confirmPin: goodPin);
+      // ignore: avoid_print
+      print('TRACE step before: await pumpEventQueue();');
       await pumpEventQueue();
+      // ignore: avoid_print
+      print('TRACE step after: await pumpEventQueue();');
       await expectLater(
         _ctl(c).joinMainServer(code, confirmPin: goodPin),
         throwsStateError,
       );
       expect(rig.vault.verifies, hasLength(1));
       rig.vault.nextFailure = const VaultCancelled();
+      // ignore: avoid_print
+      print('TRACE step before: prompt.complete();');
       prompt.complete();
+      // ignore: avoid_print
+      print('TRACE step after: prompt.complete();');
+      // ignore: avoid_print
+      print(
+        'TRACE step before: await expectLater(first, throwsA(isA<StepUpFailed>()));',
+      );
       await expectLater(first, throwsA(isA<StepUpFailed>()));
+      // ignore: avoid_print
+      print(
+        'TRACE step after: await expectLater(first, throwsA(isA<StepUpFailed>()));',
+      );
     });
 
     test(
@@ -599,16 +787,60 @@ void main() {
         final c = await _signedIn(rig);
         final prompt = Completer<void>();
         rig.vault.screenLockPromptUp = prompt.future;
+        // ignore: avoid_print
+        print(
+          'TRACE step before: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+        );
         final making = _ctl(c).enableBiometric(confirmPin: goodPin);
+        // ignore: avoid_print
+        print(
+          'TRACE step after: final making = _ctl(c).enableBiometric(confirmPin: goodPin);',
+        );
+        // ignore: avoid_print
+        print('TRACE step before: await pumpEventQueue();');
         await pumpEventQueue();
+        // ignore: avoid_print
+        print('TRACE step after: await pumpEventQueue();');
+        // ignore: avoid_print
+        print(
+          'TRACE step before: rig.clock.advance(SessionController.idleLimit * 2);',
+        );
         rig.clock.advance(SessionController.idleLimit * 2);
+        // ignore: avoid_print
+        print(
+          'TRACE step after: rig.clock.advance(SessionController.idleLimit * 2);',
+        );
+        // ignore: avoid_print
+        print('TRACE step before: await _ctl(c).checkLimits();');
         await _ctl(c).checkLimits();
+        // ignore: avoid_print
+        print('TRACE step after: await _ctl(c).checkLimits();');
         expect(_state(c), isA<SessionUnlocked>());
+        // ignore: avoid_print
+        print('TRACE step before: prompt.complete();');
         prompt.complete();
+        // ignore: avoid_print
+        print('TRACE step after: prompt.complete();');
+        // ignore: avoid_print
+        print('TRACE step before: await making;');
         await making;
+        // ignore: avoid_print
+        print('TRACE step after: await making;');
         expect(_me(c).biometric, isTrue);
+        // ignore: avoid_print
+        print(
+          'TRACE step before: rig.clock.advance(SessionController.idleLimit);',
+        );
         rig.clock.advance(SessionController.idleLimit);
+        // ignore: avoid_print
+        print(
+          'TRACE step after: rig.clock.advance(SessionController.idleLimit);',
+        );
+        // ignore: avoid_print
+        print('TRACE step before: await _ctl(c).checkLimits();');
         await _ctl(c).checkLimits();
+        // ignore: avoid_print
+        print('TRACE step after: await _ctl(c).checkLimits();');
         expect(_state(c), isA<SessionLocked>());
       },
     );

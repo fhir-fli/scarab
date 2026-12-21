@@ -29,47 +29,22 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Format, analyze & test each package
+      - name: Diagnostic only (never merged) - full suite, traced
         run: |
-          failed=""
-          for d in .; do
-            echo "::group::$d"
-            if ! (
-              # No `set -e` here: bash ignores errexit inside an `if` condition,
-              # subshell included, so only the last command counted and a format
-              # or analyze failure passed (found 2026-10-04). Each step exits.
-              cd "$d" || exit 1
-              flutter pub get || exit 1
-              # The package's own directories only: platform folders hold
-              # third-party Dart the formatter must not judge.
-              for f in lib test example bin tool; do
-                if [ -d "$f" ]; then
-                  dart format --output=none --set-exit-if-changed "$f" || exit 1
-                fi
-              done
-              flutter analyze || exit 1
-              if [ -d test ]; then flutter test || exit 1; fi
-              # A language is added by its translation file alone (ADR-015).
-              if [ -x tool/l10n/add_language_check.sh ]; then
-                tool/l10n/add_language_check.sh || exit 1
-              fi
-            ); then
-              failed="${failed} ${d}"
-              echo "::error::${d} failed"
-            fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then
-            echo "::error::Failing packages:${failed}"
-            exit 1
-          fi
-          echo "All packages passed"
+          flutter pub get
+          code=0
+          timeout -k 10 2100 flutter test -r expanded > full.log 2>&1 || code=$?
+          echo "FULL exit=$code"
+          grep -c "TRACE" full.log || true
+          echo "--- last 80 lines"; tail -80 full.log
+          echo "--- last 60 TRACE lines"; grep "TRACE" full.log | tail -60
 
   # Fails when a package declares a dependency it does not use, or requires
   # an older version of one of our pub.dev packages than the latest.
