@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
@@ -294,7 +293,7 @@ void main() {
     test('a read sent just before the close finishes', () async {
       final store = await DeviceStore.openFile(
         File('${dir.path}/s.db'),
-        Uint8List.fromList(List.filled(32, 7)),
+        'passphrase',
       );
       final reads = [for (var i = 0; i < 5; i++) store.mainServer()];
       await store.close();
@@ -304,7 +303,7 @@ void main() {
     test('a read sent after the close is refused', () async {
       final store = await DeviceStore.openFile(
         File('${dir.path}/s.db'),
-        Uint8List.fromList(List.filled(32, 7)),
+        'passphrase',
       );
       await store.close();
       await expectLater(store.mainServer(), throwsStateError);

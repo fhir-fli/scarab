@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart'
-    show FhirAntDb, openStoreFileRawKey, savedByZoneKey;
+    show FhirAntDb, openStoreFile, savedByZoneKey;
 import 'package:fhirant_server/fhirant_server.dart'
     show
         AuditForwarder,
@@ -41,22 +40,12 @@ class DeviceStore {
     if (++openNow > mostOpenAtOnce) mostOpenAtOnce = openNow;
   }
 
-  /// Opens the encrypted store [file] under [key]: SQLCipher through
-  /// sqlite3mc, opened by fhirant_db's `openStoreFileRawKey`, the one place
-  /// a store's cipher, journal and sync level are set, with SQLite on its
-  /// own isolate. A wrong key fails here.
-  ///
-  /// The key is the store's 32 random bytes, used as they are, with no key
-  /// derivation: SQLCipher's PBKDF2 (256,000 rounds) is there to slow the
-  /// guessing of a passphrase a person chose, and 256 random bits leave
-  /// nothing to guess (SQLCipher API, "Raw Key Data (Without Key
-  /// Derivation)"). On the Android emulator (Pixel 3a, API 36, debug
-  /// build), reopening a store took a median 145 ms under a passphrase made
-  /// of the key and 9 ms under the raw key, ten opens each
-  /// (integration_test/store_open_time_test.dart; results in
-  /// tool/timing/store_open_emulator_2026-12-20.tsv).
-  static Future<DeviceStore> openFile(File file, Uint8List key) async {
-    final db = FhirAntDb(openStoreFileRawKey(file, key));
+  /// Opens the encrypted store [file] under [passphrase]: SQLCipher through
+  /// sqlite3mc, opened by fhirant_db's `openStoreFile`, the one place a
+  /// store's cipher, journal and sync level are set, with SQLite on its own
+  /// isolate. A wrong passphrase fails here.
+  static Future<DeviceStore> openFile(File file, String passphrase) async {
+    final db = FhirAntDb(openStoreFile(file, passphrase));
     try {
       // The first statement reads the file: a wrong key fails here.
       await db.initialize();

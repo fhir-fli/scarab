@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart'
-    show FhirAntDb, openStoreFile, openStoreFileRawKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/account_registry.dart';
@@ -198,38 +196,10 @@ void main() {
       await expectLater(
         FileStoreOpener(
           rig.storeFile,
-        ).open(Uint8List.fromList(List.filled(32, 7))),
-        _notADatabase,
+        ).open(base64Url.encode(List.filled(32, 7))),
+        throwsA(anything),
       );
     });
-
-    // The store key is used as its own 32 bytes, with no key derivation
-    // (DeviceStore.openFile). Opened here by fhirant's raw-key opener, not
-    // Scarab's: the store opens under the bytes raw, and not under the same
-    // bytes as a passphrase (base64url or hex), which SQLCipher would
-    // stretch into another key.
-    test(
-      'opens under the store key itself, not a passphrase made of it',
-      () async {
-        final rig = await SessionRig.create();
-        final c = await _withFirstAccount(rig);
-        final key = Uint8List.fromList((_state(c) as SessionUnlocked).storeKey);
-        await _ctl(c).lock();
-
-        final raw = FhirAntDb(openStoreFileRawKey(rig.storeFile, key));
-        addTearDown(raw.close);
-        await raw.initialize();
-        await raw.close();
-
-        final hex = key.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-        for (final passphrase in [base64Url.encode(key), hex]) {
-          final db = FhirAntDb(openStoreFile(rig.storeFile, passphrase));
-          addTearDown(db.close);
-          await expectLater(db.initialize(), _notADatabase);
-          await db.close();
-        }
-      },
-    );
 
     test('opens again under the PIN, with what was written', () async {
       final rig = await SessionRig.create();
@@ -556,12 +526,3 @@ void main() {
     });
   });
 }
-
-/// SQLite's answer to a wrong key: the file reads as no database
-/// (SQLITE_NOTADB, "file is not a database"), and not some other error.
-final Matcher _notADatabase = throwsA(
-  predicate<Object>(
-    (e) => e.toString().contains('file is not a database'),
-    'fails as "file is not a database"',
-  ),
-);

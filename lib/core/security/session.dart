@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -26,11 +27,9 @@ import 'package:scarab/core/sync/records_sync.dart';
 
 export 'package:scarab/core/security/session_message.dart';
 
-/// Opens the device's store under its key, and destroys it.
+/// Opens the device's store under a passphrase, and destroys it.
 abstract interface class StoreOpener {
-  /// Opens the store under [storeKey], its 32 random bytes, used as they
-  /// are (fhirant_db openStoreFileRawKey).
-  Future<DeviceStore> open(Uint8List storeKey);
+  Future<DeviceStore> open(String passphrase);
 
   /// Deletes the store's files. Used only when making the first account
   /// fails part-way, before any record exists.
@@ -861,7 +860,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// 3.54.0 (its CHANGELOG, 3.7.1).
   Future<void> _closed() => _closing.then<void>((_) {}, onError: (Object _) {});
 
-  Future<DeviceStore> _open(Uint8List storeKey) => _opener.open(storeKey);
+  Future<DeviceStore> _open(List<int> storeKey) =>
+      _opener.open(_passphrase(storeKey));
 
   /// The person has written the recovery code down; it is not shown again.
   Future<void> recoveryCodeRecorded() async {
@@ -2195,6 +2195,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   static Uint8List _randomBytes(int n) =>
       Uint8List.fromList(List<int>.generate(n, (_) => _random.nextInt(256)));
+
+  static String _passphrase(List<int> storeKey) => base64Url.encode(storeKey);
 
   static String _uuid() {
     final b = _randomBytes(16);
