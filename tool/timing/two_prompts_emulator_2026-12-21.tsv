@@ -4,3 +4,5 @@ unfixed	21:25:59.592	PLANT awaited one answered ok=true
 fixed	21:36:53.531	PLANT two asked
 fixed	21:36:53.548	PLANT awaited one answered ok=false
 fixed	21:37:01.028	PLANT other one answered ok=true
+fixed, second asked as the first was answered	22:05:33.557	PLANT first answered ok=true
+fixed, second asked as the first was answered	22:05:40.781	PLANT one right after answered ok=true
