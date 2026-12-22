@@ -18,11 +18,6 @@ import 'package:scarab/features/settings/screens/settings_screen.dart';
 
 import '../../../helpers/helpers.dart';
 
-// TEMPORARY trace for the CI-only hang (PR #73); removed before merge.
-void _trace(String s) =>
-    // ignore: avoid_print
-    print('[join-trace ${DateTime.now().toIso8601String()}] $s');
-
 Future<void> _until(
   WidgetTester tester,
   Finder finder, {
@@ -34,9 +29,45 @@ Future<void> _until(
     );
     await tester.pump(const Duration(milliseconds: 20));
     if (finder.evaluate().isEmpty == gone) return;
-    if (i % 250 == 249) _trace('still waiting for $finder');
   }
   fail('${gone ? 'Never went' : 'Never showed'}: $finder');
+}
+
+/// Runs [work] in the test's own zone and lets real time and the test's
+/// clock both move until it ends. Once joined, the phone's sync runs on
+/// the test's clock and can hold the store; [WidgetTester.runAsync] alone
+/// moves only real time, so a read inside it can wait on that sync forever
+/// (seen on Flutter 3.50.4, where it hung every run).
+Future<T> _whileRunning<T>(
+  WidgetTester tester,
+  Future<T> Function() work,
+) async {
+  late T value;
+  Object? error;
+  StackTrace? stack;
+  var done = false;
+  unawaited(
+    work().then(
+      (v) {
+        value = v;
+        done = true;
+      },
+      onError: (Object e, StackTrace s) {
+        error = e;
+        stack = s;
+        done = true;
+      },
+    ),
+  );
+  for (var i = 0; i < 1500 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  if (!done) fail('Never finished');
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
+  return value;
 }
 
 Future<void> _typePin(WidgetTester tester, String pin) async {
@@ -81,11 +112,8 @@ void main() {
   late MainServerRig main;
 
   Future<ProviderContainer> setUpPhone(WidgetTester tester) async {
-    _trace('setUpPhone start');
     rig = (await tester.runAsync(SessionRig.create))!;
-    _trace('rig made');
     main = (await tester.runAsync(MainServerRig.start))!;
-    _trace('main server up');
     addTearDown(() => tester.runAsync(main.stop));
     await tester.pumpWidget(
       ProviderScope(
@@ -94,17 +122,11 @@ void main() {
       ),
     );
     await _until(tester, find.text('Set up this device'));
-    _trace('set-up page');
     await enterName(tester, 'Achieng');
-    _trace('name entered');
     await _typePin(tester, goodPin);
-    _trace('pin 1');
     await _typePin(tester, goodPin);
-    _trace('pin 2');
     await recordRecoveryCode(tester);
-    _trace('recovery code recorded');
     await _until(tester, find.byType(PatientListHubScreen));
-    _trace('patients page');
     return ProviderScope.containerOf(
       tester.element(find.byType(PatientListHubScreen)),
     );
@@ -197,9 +219,10 @@ void main() {
     // refused, one joined.
     final store =
         (container.read(sessionProvider) as SessionUnlocked).deviceStore;
-    final events = (await tester.runAsync(
+    final events = (await _whileRunning(
+      tester,
       () => store.search(resourceType: 'AuditEvent'),
-    ))!.cast<AuditEvent>().where(SignInAudit.isJoin).toList();
+    )).cast<AuditEvent>().where(SignInAudit.isJoin).toList();
     expect(
       events.map((e) => e.outcome?.valueString).toList()..sort(),
       ['0', '4', '4'],

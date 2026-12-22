@@ -58,9 +58,7 @@ jobs:
                 fi
               done
               flutter analyze || exit 1
-              flutter --version
-              # TEMPORARY (PR #73): only the join test, traced; restored before merge.
-              timeout 900 flutter test --reporter expanded test/widget/features/settings/join_main_server_test.dart || exit 1
+              if [ -d test ]; then flutter test || exit 1; fi
               # A language is added by its translation file alone (ADR-015).
               if [ -x tool/l10n/add_language_check.sh ]; then
                 tool/l10n/add_language_check.sh || exit 1
