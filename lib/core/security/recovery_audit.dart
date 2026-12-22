@@ -115,7 +115,8 @@ abstract final class RecoveryAudit {
           'ownPin' => RecoveryNoticeKind.ownPin,
           'biometricOn' || 'biometricOff' => RecoveryNoticeKind.ownSetting,
           'rolesChanged' ||
-          'occupationChanged' => RecoveryNoticeKind.workChangedBy,
+          'occupationChanged' ||
+          'specialtyChanged' => RecoveryNoticeKind.workChangedBy,
           _ => RecoveryNoticeKind.other,
         },
         at: event.recorded.valueDateTime?.toLocal(),

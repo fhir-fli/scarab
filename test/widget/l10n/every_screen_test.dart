@@ -798,7 +798,13 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _verify(tester, t, goodPin);
   await _until(tester, find.text(l.peopleChangeLogged));
   await t.at(PersonDetail);
-  await _tap(tester, find.byWidgetPredicate((w) => w is DropdownMenu<String>));
+  // The occupation's drop-down: the specialty's is under it.
+  await _tap(
+    tester,
+    find.byWidgetPredicate(
+      (w) => w is DropdownMenu<String> && '${w.key}'.contains('occupation-'),
+    ),
+  );
   await tester.tap(find.text(l.occupationOther).last);
   await tester.pump();
   await _until(tester, find.byKey(const ValueKey('occupation-words')));

@@ -1,3 +1,6 @@
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/fhir/specialty.dart';
+
 /// What a person does on this phone: their roles in Scarab, and their
 /// occupation (ACCESS-ROLES.md, "Roles"; screens: the-tinkering people-v1,
 /// accepted 2026-12-13).
@@ -92,18 +95,41 @@ class Occupation {
   bool sameAs(Occupation other) => other.code == code && other.title == title;
 }
 
+/// [o] as PractitionerRole.code carries it: the ISCO-08 code and the ILO's
+/// title, or only the person's own words as text when it has no code (R4B
+/// CodeableConcept.text, the human language representation of the concept
+/// as the user entered it: `StructureDefinition-CodeableConcept.json`).
+CodeableConcept occupationConcept(Occupation o) => switch (o.code) {
+  final code? => CodeableConcept(
+    coding: [
+      Coding(
+        system: FhirUri(Occupation.system),
+        code: FhirCode(code),
+        display: FhirString(o.title),
+      ),
+    ],
+  ),
+  null => CodeableConcept(text: FhirString(o.title)),
+};
+
 /// What a person does, as given when they are added or changed: their
-/// roles, whether they can add people, and their occupation.
+/// roles, whether they can add people, their occupation, and their
+/// specialty if they have one.
 class Work {
   const Work({
     required this.roles,
     required this.occupation,
     this.addsPeople = false,
+    this.specialty,
   });
 
   final Set<ScarabRole> roles;
   final Occupation occupation;
   final bool addsPeople;
+
+  /// Optional (Grey 2026-12-18, via Tremulator: staff rows show
+  /// "occupation · specialty").
+  final Specialty? specialty;
 
   /// Adding someone needs a role; being able to add people counts (people-v1).
   bool get hasARole => addsPeople || roles.isNotEmpty;

@@ -33,6 +33,43 @@ Future<void> _until(
   fail('${gone ? 'Never went' : 'Never showed'}: $finder');
 }
 
+/// Runs [work] in the test's own zone and lets real time and the test's
+/// clock both move until it ends. Once joined, the phone's sync runs on
+/// the test's clock and can hold the store; [WidgetTester.runAsync] alone
+/// moves only real time, so a read inside it can wait on that sync forever
+/// (seen on Flutter 3.50.4, where it hung every run).
+Future<T> _whileRunning<T>(
+  WidgetTester tester,
+  Future<T> Function() work,
+) async {
+  late T value;
+  Object? error;
+  StackTrace? stack;
+  var done = false;
+  unawaited(
+    work().then(
+      (v) {
+        value = v;
+        done = true;
+      },
+      onError: (Object e, StackTrace s) {
+        error = e;
+        stack = s;
+        done = true;
+      },
+    ),
+  );
+  for (var i = 0; i < 1500 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  if (!done) fail('Never finished');
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
+  return value;
+}
+
 Future<void> _typePin(WidgetTester tester, String pin) async {
   for (final d in [...pin.split(''), 'OK']) {
     final key = find.byKey(ValueKey('pin-key-$d'));
@@ -182,9 +219,10 @@ void main() {
     // refused, one joined.
     final store =
         (container.read(sessionProvider) as SessionUnlocked).deviceStore;
-    final events = (await tester.runAsync(
+    final events = (await _whileRunning(
+      tester,
       () => store.search(resourceType: 'AuditEvent'),
-    ))!.cast<AuditEvent>().where(SignInAudit.isJoin).toList();
+    )).cast<AuditEvent>().where(SignInAudit.isJoin).toList();
     expect(
       events.map((e) => e.outcome?.valueString).toList()..sort(),
       ['0', '4', '4'],

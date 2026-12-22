@@ -294,6 +294,17 @@ void main() {
     );
   });
 
+  test('whose work (occupation and specialty): yours, by name, or no '
+      'longer on this phone', () {
+    final names = {'me': 'Achieng', 'ok': 'Okello'};
+    expect(workWords(l, 'me', 'me', names), 'Your work');
+    expect(workWords(l, 'ok', 'me', names), "Okello's work");
+    expect(
+      workWords(l, 'gone', 'me', names),
+      'Work of someone no longer on this phone',
+    );
+  });
+
   test('each kind Scarab writes in words; any other, Other record', () {
     expect(kindWords(l, 'Patient'), 'Registration');
     expect(kindWords(l, 'RelatedPerson'), 'Caregiver');

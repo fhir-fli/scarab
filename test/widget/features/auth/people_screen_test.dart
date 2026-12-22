@@ -124,6 +124,67 @@ void main() {
     );
   });
 
+  testWidgets('someone who can add people gives a person a specialty on '
+      'their page: saved, logged, and on their row', (tester) async {
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: rig.overrides().cast(),
+        child: const ScarabApp(),
+      ),
+    );
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
+    await _until(tester, find.byType(PatientListHubScreen));
+    await openPeople(tester);
+    await _until(tester, find.text('Add a person'));
+    await _tap(tester, find.text('Add a person'));
+    await _until(tester, find.byType(AddPersonScreen));
+    await enterName(tester, 'Okello');
+    await _typePin(tester, otherPin);
+    await _typePin(tester, otherPin);
+    await verifyWith(tester, goodPin);
+    await _until(tester, find.byType(AddPersonScreen), gone: true);
+    final okello = (await tester.runAsync(rig.registry.read))!.firstWhere(
+      (a) => a.name == 'Okello',
+    );
+    expect(okello.specialty, isNull);
+
+    await _tap(tester, find.byKey(ValueKey('person-${okello.id}')));
+    final field = find.descendant(
+      of: find.byKey(ValueKey('specialty-${okello.id}-0')),
+      matching: find.byType(TextField),
+    );
+    await _until(tester, field);
+    await _tap(tester, field);
+    await tester.enterText(field, 'cardiology');
+    await tester.pump(const Duration(seconds: 1));
+    await _tap(tester, find.widgetWithText(MenuItemButton, 'Cardiology').last);
+    await _until(
+      tester,
+      find.text('Changed. Logged; everyone else on this phone is told.'),
+    );
+    final now = (await tester.runAsync(rig.registry.read))!.firstWhere(
+      (a) => a.id == okello.id,
+    );
+    expect(now.specialty?.code, '394579002');
+    // The row, and the line under their name on their page.
+    await _until(
+      tester,
+      find.text('Clinician · Generalist medical practitioner · Cardiology'),
+    );
+    await _until(
+      tester,
+      find.text('Generalist medical practitioner · Cardiology'),
+    );
+  });
+
   testWidgets('wide: list and person side by side; someone who can add '
       'people gives that, then '
       'gives up their own, and the switches follow', (tester) async {

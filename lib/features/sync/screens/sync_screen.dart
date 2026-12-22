@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:fhir_r4/fhir_r4.dart' show Patient, Resource;
+import 'package:fhir_r4/fhir_r4.dart' show Patient, PractitionerRole, Resource;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
@@ -132,6 +132,19 @@ String accountWords(
   return name == null ? l.syncKindPerson : l.syncKindAccountOf(name);
 }
 
+/// Whose work a PractitionerRole change is (their occupation and
+/// specialty), named as [accountWords] names an account.
+String workWords(
+  AppLocalizations l,
+  String? accountOf,
+  String me,
+  Map<String, String> names,
+) {
+  if (accountOf == me) return l.syncKindYourWork;
+  final name = names[accountOf];
+  return name == null ? l.syncKindWorkGone : l.syncKindWorkOf(name);
+}
+
 /// One change shown on the Sync page: what it is, whose patient, who saved
 /// it and when; for a refused one, the main server's status and answer.
 @immutable
@@ -222,9 +235,24 @@ Future<SyncRows> syncRows(
       return null;
     }
     final (patientId, patientName) = await patientOf(type, id);
-    final account = type == 'Practitioner' && accountOf != null
-        ? await accountOf(id)
-        : null;
+    final account = accountOf == null
+        ? null
+        : switch (type) {
+            'Practitioner' => await accountOf(id),
+            // Whose work it is: the person its Practitioner is.
+            'PractitionerRole' => switch (await _quietRead(store, type, id)) {
+              final PractitionerRole r? => switch (r
+                  .practitioner
+                  ?.reference
+                  ?.valueString
+                  ?.split('/')) {
+                ['Practitioner', final pid] => await accountOf(pid),
+                _ => null,
+              },
+              _ => null,
+            },
+            _ => null,
+          };
     return SyncRow(
       key: key,
       versionId: versionId,
@@ -551,15 +579,21 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       (personId == null ? null : _names[personId]) ?? l.syncSomeone;
 
   /// What a change is, in words: whose account, for an account's record.
-  String _kindOf(AppLocalizations l, SyncRow r) =>
-      r.resourceType == 'Practitioner'
-      ? accountWords(
-          l,
-          r.accountOf,
-          ref.read(fhirStoreProvider).personId,
-          _names,
-        )
-      : kindWords(l, r.resourceType);
+  String _kindOf(AppLocalizations l, SyncRow r) => switch (r.resourceType) {
+    'Practitioner' => accountWords(
+      l,
+      r.accountOf,
+      ref.read(fhirStoreProvider).personId,
+      _names,
+    ),
+    'PractitionerRole' => workWords(
+      l,
+      r.accountOf,
+      ref.read(fhirStoreProvider).personId,
+      _names,
+    ),
+    _ => kindWords(l, r.resourceType),
+  };
 
   Widget _changeTile(BuildContext context, SyncRow r, String saved) {
     final l = context.l10n;

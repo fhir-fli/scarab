@@ -162,9 +162,14 @@ void main() {
     await tester.pump();
     await _wait(tester, ctl(c).syncIdle());
     await _until(tester, find.textContaining('Refused by the main server'));
-    // Hers: the patient, and her own Practitioner record.
+    // Hers: the patient, her own Practitioner record and her
+    // PractitionerRole (her occupation and any specialty).
     final refused = ctl(c).syncStatus!.value.refused;
-    expect(refused, hasLength(2));
+    expect(
+      {for (final r in refused) r.key.split('/').first},
+      {'Patient', 'Practitioner', 'PractitionerRole'},
+    );
+    expect(refused, hasLength(3));
     final refusal = refused.singleWhere((r) => r.key == 'Patient/p1');
     final card = find.byKey(
       ValueKey('refused-Patient/p1/${refusal.versionId}'),
@@ -191,14 +196,37 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Her own account's record, named as hers.
+    // Her own account's record and her work (occupation, specialty),
+    // named as hers.
     expect(find.text('Your account'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Your work'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(SyncScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Your work'), findsOneWidget);
+    expect(find.text('Other record'), findsNothing);
     // "Not synced" once: her changes were refused. The sync itself
     // completed (fhirant #193), so when it last did is said beside it.
     expect(ctl(c).syncStatus!.value.lastReached, isNotNull);
     expect(find.text('Not synced'), findsOneWidget);
     expect(find.textContaining('Last synced '), findsOneWidget);
     // Nothing else waiting: said once, with no heading.
+    await tester.scrollUntilVisible(
+      find.text('Nothing else waiting to send.'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(SyncScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Nothing else waiting to send.'), findsOneWidget);
     expect(find.textContaining('Waiting to send'), findsNothing);
     // The main server's own answer only under Details.
@@ -223,8 +251,9 @@ void main() {
     await _until(tester, find.byType(PatientListHubScreen));
     await _settle(tester);
     await _until(tester, find.byKey(const ValueKey('refused-banner')));
+    // The patient, her account and her work.
     expect(
-      find.textContaining('The main server refused 2 changes.'),
+      find.textContaining('The main server refused 3 changes.'),
       findsOneWidget,
     );
     // On Lists and the Messages list too.

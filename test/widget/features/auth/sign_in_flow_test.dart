@@ -101,6 +101,23 @@ Future<void> _openMe(WidgetTester tester) async {
   await _until(tester, find.byType(PersonDetail));
 }
 
+/// Scrolls the open person's page until [f] is built: the page is a list
+/// that builds only what is near the screen, and the PIN button sits under
+/// the roles, occupation and specialty.
+Future<void> _scrollPersonTo(WidgetTester tester, Finder f) async {
+  await _until(tester, find.byType(PersonDetail));
+  await tester.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(PersonDetail),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+}
+
 String? get _message =>
     (find
                 .byKey(const ValueKey('session-message'))
@@ -383,7 +400,7 @@ void main() {
     expect(find.text('Add a person'), findsNothing);
     expect(find.byKey(const ValueKey('make-recovery-code')), findsNothing);
     await _openMe(tester);
-    await _until(tester, find.text('Change my PIN or password'));
+    await _scrollPersonTo(tester, find.text('Change my PIN or password'));
     expect(
       find.text(
         'Ask someone who can add people on this phone to change roles.',
@@ -596,7 +613,7 @@ void main() {
     await _setUp(tester, biometricsAllowed: false);
     await openPeople(tester);
     await _openMe(tester);
-    await _until(tester, find.text('Change my PIN or password'));
+    await _scrollPersonTo(tester, find.text('Change my PIN or password'));
     await tester.pump();
     expect(find.byKey(const ValueKey('biometric-switch')), findsNothing);
     expect(find.byKey(const ValueKey('biometric-note')), findsNothing);

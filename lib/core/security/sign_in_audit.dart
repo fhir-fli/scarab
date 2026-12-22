@@ -1,4 +1,5 @@
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/roles.dart';
@@ -182,6 +183,16 @@ abstract final class SignInAudit {
                   o.code == null ? o.title : '${o.code} ${o.title}',
                 ),
               ),
+          // A FHIR string may not be empty: no specialty is written `none`.
+          if (change == AccountChange.specialtyChanged ||
+              (change == AccountChange.added && target.specialty != null))
+            AuditEventDetail(
+              type: FhirString(specialtyDetailType),
+              valueX: FhirString(switch (target.specialty) {
+                final s? => '${s.code} ${s.english}',
+                null => 'none',
+              }),
+            ),
         ],
       ),
     ],
@@ -234,6 +245,10 @@ abstract final class SignInAudit {
 
   /// `entity.detail.type` for the person's occupation after the change.
   static const occupationDetailType = 'scarab-occupation';
+
+  /// `entity.detail.type` for the person's specialty after the change:
+  /// the SNOMED CT code and English term, or `none`.
+  static const specialtyDetailType = 'scarab-specialty';
 
   static const lifecycleSystem =
       'http://terminology.hl7.org/CodeSystem/dicom-audit-lifecycle';
@@ -368,6 +383,9 @@ enum AccountChange {
   /// Their occupation was changed.
   occupationChanged,
 
+  /// Their specialty was given, changed or taken away.
+  specialtyChanged,
+
   /// Fingerprint or face sign-in was turned on.
   biometricOn,
 
@@ -386,6 +404,7 @@ class AuditPerson {
     this.roles = const {},
     this.addsPeople = false,
     this.occupation,
+    this.specialty,
   });
 
   AuditPerson.of(DeviceAccount account)
@@ -396,6 +415,7 @@ class AuditPerson {
         roles: account.roles,
         addsPeople: account.addsPeople,
         occupation: account.occupation,
+        specialty: account.specialty,
       );
 
   final String practitionerId;
@@ -408,6 +428,9 @@ class AuditPerson {
 
   /// Their occupation, or null when not known.
   final Occupation? occupation;
+
+  /// Their specialty, or null when they have none or it is not known.
+  final Specialty? specialty;
 
   /// `addsPeople` and the role codes, in a fixed order.
   List<String> get roleCodes => [
