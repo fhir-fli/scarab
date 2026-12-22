@@ -30,6 +30,11 @@ settle() {
   for _ in 1 2 3 4 5 6; do
     sleep 4
     out=$($U dump cur)
+    # Right after boot the emulator's System UI can stall and Android asks
+    # whether to close it; waiting lets it recover (seen 2026-12-21).
+    if echo "$out" | grep -q "isn't responding"; then
+      $U tap Wait >/dev/null; continue
+    fi
     if echo "$out" | grep -q "Use the code that unlocks this phone"; then
       count=$((count + 1)); sleep 1
       $A shell input text $PHONE_PIN; $A shell input keyevent 66; continue
