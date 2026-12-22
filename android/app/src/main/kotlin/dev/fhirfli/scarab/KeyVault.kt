@@ -510,6 +510,9 @@ class KeyVault(
         }
     }
 
+    /** Whether a prompt from [confirm] is open and not yet answered. */
+    private var prompting = false
+
     /**
      * Asks for the phone's screen lock, or a strong fingerprint or face match,
      * then runs [use] with the unlocked cipher. Answers [result] exactly once.
@@ -532,16 +535,45 @@ class KeyVault(
         retried: Boolean = false,
         use: (Cipher) -> Any?,
     ) {
-        val cipher = fresh()
         if (words.biometric && words.allowed <= 0) {
             result.error("biometricLockedOut", "no tries left", null)
             return
         }
+        // One prompt at a time. androidx.biometric keeps one callback per
+        // activity: a second BiometricPrompt made while the first is up
+        // takes the first one's answer, and the first call is never
+        // answered (review of #71; measured on the emulator 2026-12-21 with
+        // two reads planted at once). The second is answered as a person
+        // who cancelled; the first goes on.
+        if (prompting && !retried) {
+            result.error("cancelled", "another prompt is open", null)
+            return
+        }
+        val cipher = fresh()
+        prompting = true
+        try {
+            show(cipher, fresh, words, result, retried, use)
+        } catch (e: Exception) {
+            prompting = false
+            throw e
+        }
+    }
+
+    /** [confirm] once one prompt may open: builds it and shows it. */
+    private fun show(
+        cipher: Cipher,
+        fresh: () -> Cipher,
+        words: Prompt,
+        result: MethodChannel.Result,
+        retried: Boolean,
+        use: (Cipher) -> Any?,
+    ) {
         var failures = 0
         var answered = false
         fun answer(block: () -> Unit) {
             if (answered) return
             answered = true
+            prompting = false
             block()
         }
         lateinit var prompt: BiometricPrompt
@@ -559,13 +591,19 @@ class KeyVault(
                             retried -> result.error("expired", "the vault operation was dropped twice", null)
                             // After the first prompt has closed (500 ms, as the
                             // library found the second prompt needs).
-                            else -> android.os.Handler(activity.mainLooper).postDelayed({
-                                try {
-                                    confirm(fresh, words.again(failures), result, retried = true, use = use)
-                                } catch (e2: Exception) {
-                                    result.error("failure", "${e2.javaClass.simpleName}: ${e2.message}", null)
-                                }
-                            }, 500)
+                            // Held as open across the wait, so no other
+                            // prompt starts before the second one.
+                            else -> {
+                                prompting = true
+                                android.os.Handler(activity.mainLooper).postDelayed({
+                                    try {
+                                        confirm(fresh, words.again(failures), result, retried = true, use = use)
+                                    } catch (e2: Exception) {
+                                        prompting = false
+                                        result.error("failure", "${e2.javaClass.simpleName}: ${e2.message}", null)
+                                    }
+                                }, 500)
+                            }
                         }
                     }
                 }

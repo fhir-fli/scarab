@@ -79,6 +79,11 @@ class PlatformKeyVault implements KeyVault {
     required int allowedFailures,
     required Future<void> Function() onUnmatched,
   }) async {
+    // One fingerprint prompt at a time, as the phone allows one prompt
+    // (KeyVault.kt confirm). A second call here would take the open
+    // prompt's counter and, when refused, clear it, so the open prompt's
+    // unmatched tries were no longer written (review of #72).
+    if (_onUnmatched != null) throw const VaultCancelled();
     _onUnmatched = onUnmatched;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'unmatched') await _onUnmatched?.call();
