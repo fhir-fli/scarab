@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/chart_audit.dart';
@@ -180,7 +181,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         pin,
         kind,
         id,
-        Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+        Work(
+          roles: work.roles,
+          occupation: work.occupation,
+          specialty: work.specialty,
+          addsPeople: true,
+        ),
         // Nobody else is signed in: the new person saves their own record.
         savedBy: id,
       );
@@ -1103,7 +1109,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         pin,
         kind,
         id,
-        Work(roles: work.roles, occupation: work.occupation, addsPeople: true),
+        Work(
+          roles: work.roles,
+          occupation: work.occupation,
+          specialty: work.specialty,
+          addsPeople: true,
+        ),
         // Nobody else is signed in: the new person saves their own record.
         savedBy: id,
       );
@@ -1303,11 +1314,49 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         (a) => a.id == accountId,
       );
       if (before.occupation.sameAs(occupation)) return;
+      await current._device.savedBy(
+        current.account.personId,
+        () => _saveRole(
+          current._device,
+          before.practitionerId,
+          occupation,
+          before.specialty,
+        ),
+      );
       final account = await _registry.update(
         accountId,
         (a) => a.copyWith(occupation: occupation),
       );
       await _recordChange(current, account, AccountChange.occupationChanged);
+    } finally {
+      _stepEnded(step);
+    }
+  }
+
+  /// Changes [accountId]'s specialty, or takes it away (null). Only someone
+  /// who can add people can, as for the occupation.
+  Future<void> setSpecialty(String accountId, Specialty? specialty) async {
+    final step = _stepStarted();
+    try {
+      final current = _requireAddsPeople();
+      final before = (await _registry.read()).firstWhere(
+        (a) => a.id == accountId,
+      );
+      if (before.specialty == specialty) return;
+      await current._device.savedBy(
+        current.account.personId,
+        () => _saveRole(
+          current._device,
+          before.practitionerId,
+          before.occupation,
+          specialty,
+        ),
+      );
+      final account = await _registry.update(
+        accountId,
+        (a) => a.copyWith(specialty: () => specialty),
+      );
+      await _recordChange(current, account, AccountChange.specialtyChanged);
     } finally {
       _stepEnded(step);
     }
@@ -1882,6 +1931,48 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     ) as Practitioner;
   }
 
+  /// The person's PractitionerRole, written or brought up to date: their
+  /// occupation in PractitionerRole.code and their specialty, if any, in
+  /// PractitionerRole.specialty, for the Practitioner [practitionerId]
+  /// (R4B `StructureDefinition-PractitionerRole.json`, the resource's
+  /// definition: a set of roles, locations, specialties and services a
+  /// practitioner may perform). One per person on this phone; the account
+  /// keeps the same two for its log entries. A role already there, from
+  /// this phone or another, keeps everything else it holds; only these are
+  /// set.
+  Future<void> _saveRole(
+    DeviceStore store,
+    String practitionerId,
+    Occupation occupation,
+    Specialty? specialty,
+  ) async {
+    final found = await store.search(
+      resourceType: 'PractitionerRole',
+      parameters: {
+        'practitioner': ['Practitioner/$practitionerId'],
+      },
+    );
+    final json = found.isEmpty
+        ? <String, dynamic>{'resourceType': 'PractitionerRole'}
+        : found.first.toJson();
+    json['active'] = true;
+    json['practitioner'] = Reference(
+      reference: FhirString('Practitioner/$practitionerId'),
+    ).toJson();
+    json['code'] = [occupationConcept(occupation).toJson()];
+    if (specialty == null) {
+      json.remove('specialty');
+    } else {
+      json['specialty'] = [specialty.toCodeableConcept().toJson()];
+    }
+    final role = PractitionerRole.fromJson(json);
+    if (found.isEmpty) {
+      await store.create(role);
+    } else {
+      await store.update(role);
+    }
+  }
+
   Future<DeviceAccount> _newAccount(
     DeviceStore store,
     List<int> storeKey,
@@ -1892,10 +1983,16 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     Work work, {
     required String savedBy,
   }) async {
-    final practitioner = await store.savedBy(
-      savedBy,
-      () => _practitionerFor(store, personId, name),
-    );
+    final practitioner = await store.savedBy(savedBy, () async {
+      final p = await _practitionerFor(store, personId, name);
+      await _saveRole(
+        store,
+        p.id!.valueString!,
+        work.occupation,
+        work.specialty,
+      );
+      return p;
+    });
     final account = DeviceAccount(
       id: _uuid(),
       name: name,
@@ -1905,6 +2002,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       kdf: _kdf,
       roles: Set.unmodifiable(work.roles),
       occupation: work.occupation,
+      specialty: work.specialty,
       addsPeople: work.addsPeople,
       secretKind: kind,
     );

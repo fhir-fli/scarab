@@ -1359,6 +1359,22 @@
   "occupationLabel": "Occupation",
   "occupationChoose": "Choose",
   "occupationOther": "Another occupation",
+  "specialtyLabel": "Specialty (optional)",
+  "@specialtyLabel": {
+    "description": "Label of the optional specialty drop-down on a person's work (SNOMED CT medical specialties)."
+  },
+  "specialtySection": "Specialty",
+  "@specialtySection": {
+    "description": "Heading above the specialty on a person's page."
+  },
+  "specialtyNone": "No specialty",
+  "@specialtyNone": {
+    "description": "The drop-down choice for a person with no specialty."
+  },
+  "specialtyHint": "Type to search",
+  "@specialtyHint": {
+    "description": "Helper under the specialty drop-down: typing filters the list."
+  },
   "occ2211": "Generalist medical practitioner",
   "@occ2211": {
     "description": "One person in ISCO-08 group 2211 (\"Generalist Medical Practitioners\", the ILO title, which stays in the record). Singular, for screens."

@@ -15,6 +15,7 @@ import 'package:scarab/features/auth/widgets/name_then_pin.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
+import 'package:scarab/features/auth/widgets/specialty_field.dart';
 import 'package:scarab/features/auth/widgets/work_form.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -588,8 +589,10 @@ String roleLine(AppLocalizations l10n, DeviceAccount a, {required int people}) {
   return a.addsPeople ? '' : l10n.peopleNoRole;
 }
 
-/// A person's line on People: their roles, then their occupation. The
-/// roles part may be empty (roleLine), and then the occupation stands alone.
+/// A person's line on People: their roles, then their occupation, then
+/// their specialty if they have one (Grey 2026-12-18: "occupation ·
+/// specialty"). The roles part may be empty (roleLine), and then the
+/// occupation leads.
 String personLine(
   AppLocalizations l10n,
   DeviceAccount a, {
@@ -597,6 +600,7 @@ String personLine(
 }) => [
   roleLine(l10n, a, people: people),
   occupationName(l10n, a.occupation),
+  ?specialtyName(l10n, a.specialty),
 ].where((s) => s.isNotEmpty).join(' · ');
 
 /// The line under "Can add people and set PINs". "Give it to someone else
@@ -805,7 +809,12 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(occupationName(l10n, a.occupation)),
+              Text(
+                [
+                  occupationName(l10n, a.occupation),
+                  ?specialtyName(l10n, a.specialty),
+                ].join(' · '),
+              ),
               Text(accountStatus(l10n, a)),
             ],
           ),
@@ -868,6 +877,24 @@ class _PersonDetailState extends ConsumerState<PersonDetail> {
                 label: l10n.occupationOther,
               ),
             ],
+          ),
+        ),
+        section(l10n.specialtySection),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SpecialtyField(
+            key: ValueKey('specialty-${a.id}-$_attempt'),
+            value: a.specialty,
+            enabled: canChange,
+            // The one already held, picked again, changes nothing and
+            // is not reported as a change (review 2026-12-21).
+            onSelected: (s) => s == a.specialty
+                ? null
+                : _change(
+                    () => ref
+                        .read(sessionProvider.notifier)
+                        .setSpecialty(widget.account.id, s),
+                  ),
           ),
         ),
         if (self) _BiometricSetting(me: a, people: widget.everyone.length),

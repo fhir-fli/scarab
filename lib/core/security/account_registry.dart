@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/pin_wrap.dart';
@@ -197,6 +198,7 @@ class DeviceAccount {
     required this.kdf,
     required this.roles,
     required this.occupation,
+    this.specialty,
     this.failures = 0,
     this.disabled = false,
     this.acknowledged = const [],
@@ -221,6 +223,10 @@ class DeviceAccount {
     occupation: Occupation.fromJson(
       json['occupation'] as Map<String, dynamic>,
     ),
+    specialty: switch (json['specialty']) {
+      final Map<String, dynamic> s => Specialty.fromJson(s),
+      _ => null,
+    },
     failures: json['failures'] as int,
     disabled: json['disabled'] as bool,
     acknowledged: [
@@ -254,6 +260,9 @@ class DeviceAccount {
 
   /// Their occupation, named in every log entry about what they did.
   final Occupation occupation;
+
+  /// Their specialty, if they have one; also on their PractitionerRole.
+  final Specialty? specialty;
 
   /// Wrong PINs since the last right one.
   final int failures;
@@ -311,6 +320,7 @@ class DeviceAccount {
     List<String>? acknowledged,
     Set<ScarabRole>? roles,
     Occupation? occupation,
+    Specialty? Function()? specialty,
     bool? addsPeople,
     bool? mustChangePin,
     SecretKind? secretKind,
@@ -325,6 +335,7 @@ class DeviceAccount {
     kdf: kdf ?? this.kdf,
     roles: roles ?? this.roles,
     occupation: occupation ?? this.occupation,
+    specialty: specialty == null ? this.specialty : specialty(),
     failures: failures ?? this.failures,
     disabled: disabled ?? this.disabled,
     acknowledged: acknowledged ?? this.acknowledged,
@@ -347,6 +358,7 @@ class DeviceAccount {
         if (roles.contains(r)) r.name,
     ],
     'occupation': occupation.toJson(),
+    'specialty': ?specialty?.toJson(),
     'failures': failures,
     'disabled': disabled,
     'acknowledged': acknowledged,

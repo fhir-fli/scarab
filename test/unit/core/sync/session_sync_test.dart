@@ -13,6 +13,8 @@ import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/specialty.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 
 import '../../../helpers/helpers.dart';
@@ -112,6 +114,51 @@ void main() {
     expect(
       _ctl(c).syncStatus!.value.lastReached!.isBefore(reached!),
       isFalse,
+    );
+  });
+
+  test('a person added with a specialty: their Practitioner and '
+      'PractitionerRole go up as whoever added them, and nothing is '
+      'refused', () async {
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId);
+    final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: Work(
+        roles: const {ScarabRole.clinician},
+        occupation: const Occupation.isco('2221', 'Nursing Professionals'),
+        specialty: Specialty.byCode('394579002'),
+      ),
+      name: 'Okello',
+      pin: otherPin,
+    );
+    await _ctl(c).setSpecialty(okello.id, Specialty.byCode('394537008'));
+    await _ctl(c).syncNow();
+    await _ctl(c).syncIdle();
+    final status = _ctl(c).syncStatus!.value;
+    expect(status.refused, isEmpty);
+    expect(status.problem, isNull);
+    final here = (await _in(c).deviceStore.search(
+      resourceType: 'PractitionerRole',
+      parameters: {
+        'practitioner': ['Practitioner/${okello.practitionerId}'],
+      },
+    )).single;
+    final role = await main.db.getResource(
+      R4ResourceType.PractitionerRole,
+      here.id!.valueString!,
+    ) as PractitionerRole?;
+    expect(role, isNotNull);
+    expect(
+      role!.specialty!.single.coding!.single.code!.valueString,
+      '394537008',
+    );
+    expect(
+      (await main.savers('PractitionerRole/${role.id!.valueString}')).values,
+      everyElement(achieng.personId),
     );
   });
 

@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/roles.dart';
+import 'package:scarab/features/auth/widgets/specialty_field.dart';
 import 'package:scarab/l10n/l10n.dart';
 
-/// "Your work" or "Their work": roles as check boxes and occupation as a
-/// drop-down, between the name and the PIN (the-tinkering people-v1,
+/// "Your work" or "Their work": roles as check boxes, occupation as a
+/// drop-down and the optional specialty under it, between the name and
+/// the PIN (the-tinkering people-v1,
 /// accepted 2026-12-13). Material 3 checkbox list items and outlined
 /// drop-down (Flutter CheckboxListTile, DropdownMenu).
 class WorkForm extends StatefulWidget {
@@ -51,6 +54,7 @@ class _WorkFormState extends State<WorkForm> {
         ? widget.initial?.occupation.title
         : null,
   );
+  late Specialty? _specialty = widget.initial?.specialty;
   bool _tried = false;
 
   @override
@@ -74,6 +78,7 @@ class _WorkFormState extends State<WorkForm> {
       Work(
         roles: {..._roles},
         occupation: occupation,
+        specialty: _specialty,
         addsPeople: _addsPeople || widget.alwaysAddsPeople,
       ),
     );
@@ -181,6 +186,13 @@ class _WorkFormState extends State<WorkForm> {
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        SpecialtyField(
+          key: const ValueKey('work-specialty'),
+          value: _specialty,
+          enabled: !widget.busy,
+          onSelected: (s) => setState(() => _specialty = s),
+        ),
         const SizedBox(height: 16),
         FilledButton(
           key: const ValueKey('work-next'),

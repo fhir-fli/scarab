@@ -162,9 +162,14 @@ void main() {
     await tester.pump();
     await _wait(tester, ctl(c).syncIdle());
     await _until(tester, find.textContaining('Refused by the main server'));
-    // Hers: the patient, and her own Practitioner record.
+    // Hers: the patient, her own Practitioner record and her
+    // PractitionerRole (her occupation and any specialty).
     final refused = ctl(c).syncStatus!.value.refused;
-    expect(refused, hasLength(2));
+    expect(
+      {for (final r in refused) r.key.split('/').first},
+      {'Patient', 'Practitioner', 'PractitionerRole'},
+    );
+    expect(refused, hasLength(3));
     final refusal = refused.singleWhere((r) => r.key == 'Patient/p1');
     final card = find.byKey(
       ValueKey('refused-Patient/p1/${refusal.versionId}'),
