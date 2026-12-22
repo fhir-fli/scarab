@@ -2374,6 +2374,23 @@
       }
     }
   },
+  "syncKindYourWork": "Your work",
+  "@syncKindYourWork": {
+    "description": "Kind of change: the signed-in person's occupation and specialty (their PractitionerRole)."
+  },
+  "syncKindWorkOf": "{name}'s work",
+  "@syncKindWorkOf": {
+    "description": "Kind of change: another person's occupation and specialty on this phone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "syncKindWorkGone": "Work of someone no longer on this phone",
+  "@syncKindWorkGone": {
+    "description": "Kind of change: the occupation and specialty of someone whose account is no longer on this phone."
+  },
   "syncHideDetails": "Hide details",
   "@syncHideDetails": {
     "description": "Button: hide the main server's own answer again."
