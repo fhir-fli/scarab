@@ -18,6 +18,11 @@ import 'package:scarab/features/settings/screens/settings_screen.dart';
 
 import '../../../helpers/helpers.dart';
 
+// TEMPORARY trace for the CI-only hang (PR #73); removed before merge.
+void _trace(String s) =>
+    // ignore: avoid_print
+    print('[join-trace ${DateTime.now().toIso8601String()}] $s');
+
 Future<void> _until(
   WidgetTester tester,
   Finder finder, {
@@ -29,6 +34,7 @@ Future<void> _until(
     );
     await tester.pump(const Duration(milliseconds: 20));
     if (finder.evaluate().isEmpty == gone) return;
+    if (i % 250 == 249) _trace('still waiting for $finder');
   }
   fail('${gone ? 'Never went' : 'Never showed'}: $finder');
 }
@@ -75,8 +81,11 @@ void main() {
   late MainServerRig main;
 
   Future<ProviderContainer> setUpPhone(WidgetTester tester) async {
+    _trace('setUpPhone start');
     rig = (await tester.runAsync(SessionRig.create))!;
+    _trace('rig made');
     main = (await tester.runAsync(MainServerRig.start))!;
+    _trace('main server up');
     addTearDown(() => tester.runAsync(main.stop));
     await tester.pumpWidget(
       ProviderScope(
@@ -85,11 +94,17 @@ void main() {
       ),
     );
     await _until(tester, find.text('Set up this device'));
+    _trace('set-up page');
     await enterName(tester, 'Achieng');
+    _trace('name entered');
     await _typePin(tester, goodPin);
+    _trace('pin 1');
     await _typePin(tester, goodPin);
+    _trace('pin 2');
     await recordRecoveryCode(tester);
+    _trace('recovery code recorded');
     await _until(tester, find.byType(PatientListHubScreen));
+    _trace('patients page');
     return ProviderScope.containerOf(
       tester.element(find.byType(PatientListHubScreen)),
     );
