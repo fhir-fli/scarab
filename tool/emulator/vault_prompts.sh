@@ -59,6 +59,29 @@ for m in re.finditer(r'<node [^>]*>', open(sys.argv[1]).read()):
         print((b[0]+b[2])//2,(b[1]+b[3])//2); break
 PY
 }
+hint_of() { # centre of the first node whose hint is $1
+  $U dump hint >/dev/null
+  python3 -I - "$SCARAB_UI_DIR/hint.xml" "$1" <<'PY'
+import re,sys
+for m in re.finditer(r'<node [^>]*>', open(sys.argv[1]).read()):
+    n=m.group(0)
+    if f'hint="{sys.argv[2]}"' in n:
+        b=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1))))
+        print((b[0]+b[2])//2,(b[1]+b[3])//2); break
+PY
+}
+# The work form: a role, then the occupation drop-down (found by its
+# label, Occupation), then Next, which may sit below the fold.
+work() {
+  $U tap "$1" >/dev/null || { echo "no role $1"; exit 1; }; settle >/dev/null
+  local xy; xy=$(hint_of Occupation); [ -z "$xy" ] && { echo "no occupation drop-down"; exit 1; }
+  $A shell input tap $xy; settle >/dev/null
+  $U tap "Generalist medical practitioner" >/dev/null || { echo "no occupation entry"; exit 1; }
+  settle >/dev/null
+  $U tap Next >/dev/null || { $A shell input swipe 540 1800 540 600; sleep 2; $U tap Next >/dev/null; } \
+    || { echo "no Next under the work form"; exit 1; }
+  settle >/dev/null
+}
 
 $A shell svc power stayon true
 $A uninstall dev.fhirfli.scarab >/dev/null 2>&1
@@ -69,16 +92,8 @@ launch
 settle >/dev/null; $A shell input tap $(bounds_of android.widget.EditText)
 $A shell input text Ana; $A shell input keyevent 4; settle >/dev/null
 $U tap Next >/dev/null; settle >/dev/null
-wait_for() { for _ in $(seq 1 10); do $U dump wait | grep -q "$1" && return 0; sleep 2; done
-  echo "never shown: $1"; exit 1; }
-# The occupation chooser is offered once Next is pressed with a role chosen.
-$U tap Clinician >/dev/null; settle >/dev/null
-$U tap Next >/dev/null; wait_for "Choose your occupation"
-# The chooser's label is not its tap target: tap across the row.
-y=$(grep -o "'Choose your occupation' \[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]" <($U dump occ) | grep -oE '[0-9]+' | sed -n '2p;4p' | paste -sd+ | bc)
-$A shell input tap 540 $((y / 2)); settle >/dev/null
-$U tap "Generalist Medical Practitioners" >/dev/null; settle >/dev/null
-$U tap Next >/dev/null; settle >/dev/null
+# The first person is a clinician (no role starts ticked).
+work Clinician
 $H/pin.sh $PIN >/dev/null; settle >/dev/null
 $H/pin.sh $PIN >/dev/null
 settle > "$OUT/screen.txt"
@@ -113,11 +128,7 @@ $A shell input keyevent 4; settle >/dev/null
 tap_settle "Add a person"
 $A shell input tap $(bounds_of android.widget.EditText)
 $A shell input text Ben; $A shell input keyevent 4; settle >/dev/null
-tap_settle Next; tap_settle Clinician; $U tap Next >/dev/null
-wait_screen "Choose their occupation"
-y=$(grep -o "'Choose their occupation' \[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]" <($U dump occ) | grep -oE '[0-9]+' | sed -n '2p;4p' | paste -sd+ | bc)
-$A shell input tap 540 $((y / 2)); settle >/dev/null
-tap_settle "Generalist Medical Practitioners"; tap_settle Next
+tap_settle Next; work Clinician
 $H/pin.sh 604918 >/dev/null; settle >/dev/null; $H/pin.sh 604918 >/dev/null
 verify $PIN
 phase add-person
