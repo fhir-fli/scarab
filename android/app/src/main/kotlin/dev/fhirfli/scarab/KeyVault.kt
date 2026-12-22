@@ -610,6 +610,18 @@ class KeyVault(
                 }
             }
             .build()
+        // Left before the prompt could show: androidx.biometric 1.1.0's
+        // authenticate then logs "Called after onSaveInstanceState()" and
+        // returns without ever calling back (BiometricPrompt.authenticateInternal,
+        // read in its classes), so the step waited for ever and the lock
+        // waited on the step. Measured on the emulator 2026-12-21 with a
+        // 3 s gap planted before the prompt: locked, then no one could sign
+        // in until the app was stopped. Answered as the person leaving
+        // during the prompt is: cancelled.
+        if (activity.supportFragmentManager.isStateSaved) {
+            answer { result.error("cancelled", "the app was left before the prompt showed", null) }
+            return
+        }
         prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
 
