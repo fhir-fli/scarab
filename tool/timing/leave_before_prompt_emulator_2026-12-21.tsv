@@ -1,0 +1,7 @@
+build	step	result
+unfixed+3s-delay	prompt-after-leaving	library-refused
+unfixed+3s-delay	locked	yes
+unfixed+3s-delay	sign-in-old-pin	no
+fixed+3s-delay	prompt-after-leaving	not-refused
+fixed+3s-delay	locked	yes
+fixed+3s-delay	sign-in-old-pin	yes
