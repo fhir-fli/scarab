@@ -359,7 +359,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Whether the sign-in screen may ask [account] for their fingerprint or
   /// face: allowed here, turned on, the only person on the phone, its PIN
-  /// not stopped, and under the limit of unmatched tries.
+  /// not stopped nor at the limit of wrong tries, and under the limit of
+  /// unmatched tries. At the limit with no stop recorded, the app ended
+  /// while the stop removed the keys; the fingerprint copy may be left,
+  /// and must not open the store: at the limit the authenticator is
+  /// disabled (NIST SP 800-63B-4 §3.2.10, read 2026-11-09, quoted where
+  /// the stop removes the keys in [unlock]; review of #75).
   bool biometricReady(DeviceAccount account) {
     final current = state;
     final accounts = current is SessionLocked
@@ -368,6 +373,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return _biometricsAllowed &&
         account.biometric &&
         !account.disabled &&
+        account.failures < maxFailures &&
         accounts.length == 1 &&
         account.biometricFailures < maxBiometricFailures;
   }
