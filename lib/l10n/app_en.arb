@@ -2545,5 +2545,9 @@
         "type": "String"
       }
     }
+  },
+  "msgRecoveryKeyMissing": "This phone can no longer check the recovery code. This is not because of wrong tries. Anyone whose PIN or password still works can sign in with it. If nobody can, the records on this phone cannot be opened, and the phone has to be set up again.",
+  "@msgRecoveryKeyMissing": {
+    "description": "The phone lost the key the recovery code opens, with no wrong tries to explain it. Wording: Miami screens 2026-12-22."
   }
 }

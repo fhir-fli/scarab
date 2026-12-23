@@ -635,5 +635,6 @@
   "msgPinKeyMissing": "Ce téléphone ne peut plus vérifier le PIN de {name}. Ce n'est pas dû à des essais incorrects. Demandez à une personne qui peut ajouter des personnes sur ce téléphone d'en définir un nouveau, ou utilisez le code de récupération.",
   "msgPinKeyMissingAlone": "Ce téléphone ne peut plus vérifier le PIN de {name}. Ce n'est pas dû à des essais incorrects. Utilisez le code de récupération.",
   "msgPasswordKeyMissing": "Ce téléphone ne peut plus vérifier le mot de passe de {name}. Ce n'est pas dû à des essais incorrects. Demandez à une personne qui peut ajouter des personnes sur ce téléphone d'en définir un nouveau, ou utilisez le code de récupération.",
-  "msgPasswordKeyMissingAlone": "Ce téléphone ne peut plus vérifier le mot de passe de {name}. Ce n'est pas dû à des essais incorrects. Utilisez le code de récupération."
+  "msgPasswordKeyMissingAlone": "Ce téléphone ne peut plus vérifier le mot de passe de {name}. Ce n'est pas dû à des essais incorrects. Utilisez le code de récupération.",
+  "msgRecoveryKeyMissing": "Ce téléphone ne peut plus vérifier le code de récupération. Ce n'est pas dû à des essais incorrects. Toute personne dont le PIN ou le mot de passe fonctionne encore peut se connecter avec. Si personne ne le peut, les dossiers de ce téléphone ne peuvent pas être ouverts, et le téléphone doit être configuré à nouveau."
 }

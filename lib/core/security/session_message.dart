@@ -53,6 +53,12 @@ class WrongRecoveryCode extends SessionMessage {
   final int left;
 }
 
+/// This phone no longer holds the key the recovery code opens, with fewer
+/// than the limit of wrong codes tried: no wrong code caused it.
+class RecoveryKeyMissing extends SessionMessage {
+  const RecoveryKeyMissing();
+}
+
 /// The recovery code stopped working after [tries] wrong ones.
 class RecoveryCodeStopped extends SessionMessage {
   const RecoveryCodeStopped(this.tries);

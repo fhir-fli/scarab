@@ -1022,6 +1022,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
     final (ok, wrapped) = await _vaultGet(current, RecoveryRecord.vaultName);
     if (!ok) return;
+    if (wrapped == null && record.failures < maxFailures) {
+      // Gone with no stop recorded, as for a PIN (unlock): the try that
+      // stops the code is counted on disk before its key goes. Nothing is
+      // changed (review of #75).
+      state = current.withMessage(const RecoveryKeyMissing());
+      return;
+    }
     if (wrapped == null) {
       await _registry.writeRecovery(record.copyWith(disabled: true));
       state = current.withMessage(const RecoveryCodeStopped(maxFailures));
