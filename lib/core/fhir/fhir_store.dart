@@ -10,6 +10,7 @@ import 'package:fhirant_server/fhirant_server.dart'
         AuditForwarder,
         DeviceInvitation,
         FhirAntServer,
+        LiveEvent,
         MainServerSync,
         PhonePerson,
         SyncJob;
@@ -296,11 +297,43 @@ class DeviceStore {
     // a second caller would need its own guard (review 2026-12-18).
     _runLimits = (callOff: callOff, stall: stall);
     _runClient = null;
-    return _sync.startAsPeople(
+    // Run in a zone of its own, so the client it makes is the one
+    // [lastSyncUnreached] reads, and not one live updates make (review of
+    // the live-updates change, 2026-12-22).
+    return runZoned(
+      () => _sync.startAsPeople(
+        mainServer: joined.receiver,
+        certificate: joined.receiverCertificate,
+        people: [person],
+        shouldStop: shouldStop,
+      ),
+      zoneValues: {_syncRun: true},
+    );
+  }
+
+  /// Live updates for [person], the one signed in now, from the main server
+  /// this phone joined (fhirant `MainServerSync.live`, #203): each record
+  /// they may read there, written, changed or deleted, taken into this
+  /// store as it happens, after one sync as them. Null when the phone has
+  /// joined none. Cancelling the stream closes the socket; its cancel
+  /// completes once nothing of it is writing. Its requests (sign-in,
+  /// Subscription, binding token) are called off when [callOff] completes
+  /// and stall-limited by [stall], as a sync's are; the socket itself ends
+  /// with the cancel. [close] ends it too (LiveClosed).
+  Future<Stream<LiveEvent>?> live({
+    required PhonePerson person,
+    required Future<void> callOff,
+    required Duration stall,
+  }) async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    // The client fhirant makes for live updates takes the limits of the
+    // session's runs: the same call-off (the lock) and stall limit.
+    _runLimits ??= (callOff: callOff, stall: stall);
+    return _sync.live(
       mainServer: joined.receiver,
       certificate: joined.receiverCertificate,
-      people: [person],
-      shouldStop: shouldStop,
+      person: person,
     );
   }
 
@@ -366,13 +399,19 @@ class DeviceStore {
     localBase: Uri.parse('http://127.0.0.1'),
     client: (certificate) {
       final limits = _runLimits!;
-      return _runClient = _CalledOff(
+      final client = _CalledOff(
         AuditForwarder.pinnedClient(certificate),
         limits.callOff,
         limits.stall,
       );
+      // Only [syncWithMainServer]'s run is the one whose reach is shown.
+      if (Zone.current[_syncRun] == true) _runClient = client;
+      return client;
     },
   );
+
+  /// Marks the zone [syncWithMainServer] starts its run in.
+  static final Object _syncRun = Object();
 
   /// The call-off and stall limit of the run starting now.
   ({Future<void> callOff, Duration stall})? _runLimits;
