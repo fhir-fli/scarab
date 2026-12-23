@@ -229,6 +229,25 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       gate: VaultGate.unlockedPhone,
     );
     if (!ok) return;
+    if (wrapped == null && account.failures < maxFailures) {
+      // Gone with no stop recorded: the try that stops a PIN is counted
+      // on disk before its keys are removed, so this was not wrong tries
+      // (an iPhone backup restored on another phone brings the account
+      // list back without the keys). Nothing is removed or disabled: the
+      // recovery code and a new PIN still work. Logged as a failed
+      // sign-in.
+      await _registry.addPending(
+        PendingSignInEvent(
+          kind: PendingSignInKind.keyMissing,
+          accountId: account.id,
+          at: _now(),
+        ),
+      );
+      state = current.withMessage(
+        PinKeyMissing(account.name, kind: account.secretKind),
+      );
+      return;
+    }
     if (wrapped == null) {
       // Removed when the PIN was stopped on another run; record it so. The
       // run may have ended before the other copies went, so they go now.
@@ -1865,6 +1884,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           deviceId: await _registry.deviceId(),
           outcome: switch (e.kind) {
             PendingSignInKind.wrongPin => SignInOutcome.wrongPin,
+            PendingSignInKind.keyMissing => SignInOutcome.keyMissing,
             PendingSignInKind.pinStopped => SignInOutcome.pinStopped,
             PendingSignInKind.wrongBiometric => SignInOutcome.wrongBiometric,
             PendingSignInKind.biometricStopped =>

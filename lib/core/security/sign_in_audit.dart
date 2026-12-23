@@ -30,7 +30,8 @@ import 'package:scarab/core/security/roles.dart';
 /// - sign-out: the same type, subtype 110123 "Logout"
 ///   (`audit-event-example-logout.json`);
 /// - outcome (`audit-event-outcome`): 0 success, 4 "Minor failure" for a
-///   wrong PIN, 8 "Serious failure" for the wrong PIN that stopped it;
+///   wrong PIN, 8 "Serious failure" for the wrong PIN that stopped it and
+///   for a sign-in key the phone no longer holds;
 /// - a person added, a PIN set, an occupation changed: type 110113
 ///   "Security Alert", subtype 110137 "User security Attributes Changed",
 ///   as the recovery events are (`RecoveryAudit`), so each person on the
@@ -96,8 +97,12 @@ abstract final class SignInAudit {
       SignInOutcome.wrongPin ||
       SignInOutcome.wrongBiometric => AuditEventOutcome.value4,
       SignInOutcome.pinStopped ||
-      SignInOutcome.biometricStopped => AuditEventOutcome.value8,
+      SignInOutcome.biometricStopped ||
+      SignInOutcome.keyMissing => AuditEventOutcome.value8,
     },
+    outcomeDesc: outcome == SignInOutcome.keyMissing
+        ? FhirString('This phone no longer holds the key for this sign-in')
+        : null,
     agent: [user(person)],
     source: sourceOf(deviceId),
     entity: [_method(method)],
@@ -321,6 +326,11 @@ enum SignInOutcome {
   pinStopped,
   wrongBiometric,
   biometricStopped,
+
+  /// The phone no longer holds the key the PIN opens, with no stop
+  /// recorded: 8 "Serious failure", an unexpected error, not a wrong try
+  /// (`audit-event-outcome`).
+  keyMissing,
 }
 
 /// How the person signed in, recorded in each sign-in event as HL7

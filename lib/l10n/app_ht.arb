@@ -631,5 +631,9 @@
   "verifyToAddPerson": "Pou ajoute {name}",
   "verifyToChangeRoles": "Pou chanje sa {name} ka fè",
   "verifyToNewRecoveryCode": "Pou fè yon nouvo kòd rekiperasyon",
-  "verifyToJoin": "Pou rantre nan yon sèvè prensipal"
+  "verifyToJoin": "Pou rantre nan yon sèvè prensipal",
+  "msgPinKeyMissing": "Telefòn sa a pa ka verifye PIN {name} ankò. Se pa akoz esè ki pa bon. Mande yon moun ki ka ajoute moun sou telefòn sa a mete yon nouvo PIN, oswa sèvi ak kòd rekiperasyon an.",
+  "msgPinKeyMissingAlone": "Telefòn sa a pa ka verifye PIN {name} ankò. Se pa akoz esè ki pa bon. Sèvi ak kòd rekiperasyon an.",
+  "msgPasswordKeyMissing": "Telefòn sa a pa ka verifye modpas {name} ankò. Se pa akoz esè ki pa bon. Mande yon moun ki ka ajoute moun sou telefòn sa a mete yon nouvo modpas, oswa sèvi ak kòd rekiperasyon an.",
+  "msgPasswordKeyMissingAlone": "Telefòn sa a pa ka verifye modpas {name} ankò. Se pa akoz esè ki pa bon. Sèvi ak kòd rekiperasyon an."
 }

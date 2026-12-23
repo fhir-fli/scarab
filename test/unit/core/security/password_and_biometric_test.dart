@@ -563,9 +563,14 @@ void main() {
         final a = (state(c) as SessionUnlocked).account;
         await ctl(c).lock();
         // As if the app died after removing the PIN copies and before the
-        // rest.
+        // rest. The try that stops a PIN is counted on disk before any
+        // copy goes.
         await rig.vault.remove(a.signInVaultName);
         await rig.vault.remove(a.vaultName);
+        await rig.registry.update(
+          a.id,
+          (x) => x.copyWith(failures: SessionController.maxFailures),
+        );
         final again = rig.container();
         await ctl(again).start();
         await ctl(again).unlock(accountId: a.id, pin: goodPin);

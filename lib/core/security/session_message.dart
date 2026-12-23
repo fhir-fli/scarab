@@ -35,6 +35,18 @@ class NoRecoveryCode extends SessionMessage {
   const NoRecoveryCode();
 }
 
+/// This phone no longer holds the key [name]'s PIN or password opens, with
+/// fewer than the limit of wrong tries made: no wrong try caused it. Seen
+/// when the account list came back without its keys (an iPhone backup
+/// restored on another phone; the keys never leave the phone they were
+/// made on). The recovery code, or a new PIN set by someone who can add
+/// people, still works.
+class PinKeyMissing extends SessionMessage {
+  const PinKeyMissing(this.name, {this.kind = SecretKind.pin});
+  final String name;
+  final SecretKind kind;
+}
+
 /// A wrong recovery code; [left] tries remain.
 class WrongRecoveryCode extends SessionMessage {
   const WrongRecoveryCode(this.left);

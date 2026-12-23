@@ -123,6 +123,51 @@ void main() {
       expect(failed, [...List.filled(9, '4'), '8']);
     });
 
+    test('a sign-in key the phone no longer holds, with no wrong tries: a '
+        'true message, nothing removed or disabled, a serious failure '
+        'logged', () async {
+      final rig = await SessionRig.create();
+      final c = await _withFirstAccount(rig);
+      final achieng = (_state(c) as SessionUnlocked).account;
+      final okello = await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
+      await _ctl(c).lock();
+      // As after an iPhone backup is restored on another phone: the
+      // account list is back, the keys are not.
+      await rig.vault.remove(achieng.signInVaultName);
+      final kept = {...rig.vault.secrets.keys};
+      for (var i = 0; i < 2; i++) {
+        await _ctl(c).unlock(accountId: achieng.id, pin: goodPin);
+        final message = (_state(c) as SessionLocked).message;
+        expect(message, isA<PinKeyMissing>());
+        expect((message! as PinKeyMissing).name, 'Achieng');
+      }
+      final after = (await rig.registry.read()).firstWhere(
+        (a) => a.id == achieng.id,
+      );
+      expect(after.disabled, isFalse);
+      expect(after.failures, 0);
+      expect(rig.vault.secrets.keys.toSet(), kept);
+      await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
+      final failed = [
+        for (final e in await _events(c))
+          if (_isLogin(e) && e.outcome?.valueString != '0') e,
+      ];
+      expect([for (final e in failed) e.outcome?.valueString], ['8', '8']);
+      expect(
+        [for (final e in failed) _who(e)],
+        everyElement('Practitioner/${achieng.practitionerId}'),
+      );
+      expect(
+        failed.first.outcomeDesc?.valueString,
+        'This phone no longer holds the key for this sign-in',
+      );
+    });
+
     test('how each session ended is recorded', () async {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);

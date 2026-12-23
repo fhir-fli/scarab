@@ -2509,5 +2509,41 @@
   "verifyToJoin": "To join a main server",
   "@verifyToJoin": {
     "description": "Verify it's you screen: under the title, the action it is for."
+  },
+  "msgPinKeyMissing": "This phone can no longer check {name}'s PIN. This is not because of wrong tries. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "@msgPinKeyMissing": {
+    "description": "The phone lost the key a PIN opens, with no wrong tries to explain it (an iPhone backup restored on another phone). Wording: Miami screens 2026-12-22.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgPinKeyMissingAlone": "This phone can no longer check {name}'s PIN. This is not because of wrong tries. Use the recovery code.",
+  "@msgPinKeyMissingAlone": {
+    "description": "As msgPinKeyMissing, when nobody else on the phone who can add people can sign in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgPasswordKeyMissing": "This phone can no longer check {name}'s password. This is not because of wrong tries. Ask someone who can add people on this phone to set a new one, or use the recovery code.",
+  "@msgPasswordKeyMissing": {
+    "description": "As msgPinKeyMissing, for a password.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "msgPasswordKeyMissingAlone": "This phone can no longer check {name}'s password. This is not because of wrong tries. Use the recovery code.",
+  "@msgPasswordKeyMissingAlone": {
+    "description": "As msgPinKeyMissingAlone, for a password.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
