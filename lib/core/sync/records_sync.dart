@@ -164,18 +164,15 @@ class SyncStatus {
 /// a sync that reached the main server, the open socket brings down each
 /// record as it changes there. fhirant never reconnects by itself; here,
 /// when they end:
-/// - the line broke, a number was skipped, or the sync it runs failed
-///   (gap, heartbeatsMissed, serverClosed, syncFailed): opened again after
-///   a short wait that grows, with some randomness, as Socket.IO's client
-///   does by default (1 s doubling to at most 5 s, randomization 0.5, no
-///   limit on tries; socket.io/docs/v4/client-options, read 2026-12-22);
-///   the network coming back opens them at once;
-/// - the main server could not be reached (unreachable, fhirant #205):
-///   as a broken line;
+/// - the line broke, a number was skipped, the sync it runs failed, or
+///   the main server could not be reached (gap, heartbeatsMissed,
+///   serverClosed, syncFailed, unreachable): opened again after a wait
+///   that grows, with some randomness, from Socket.IO's client defaults
+///   (1 s doubling, randomization 0.5, no limit on tries) to at most 64 s
+///   ([reopenWait]); the network coming back starts the waits again;
 /// - the main server said no, or the person's access ended (refused,
-///   accessEnded): another try would be refused the same way, and
-///   retrying every 5 s would spend the main server's 10 sign-ins a
-///   minute, so they open again only after a sync that reached it, or the
+///   accessEnded): another try would be refused the same way, and would
+///   spend the main server's 10 sign-ins a minute, so they open again only after a sync that reached it, or the
 ///   network coming back;
 /// - closed here (LiveClosed): not opened again.
 /// A save is sent at once as before; one made while an update is being
@@ -192,7 +189,7 @@ class RecordsSync {
     Stream<void>? wake,
     this._live,
     Duration Function(int tries)? reopenAfter,
-  }) : _reopenAfter = reopenAfter ?? _socketIoWait {
+  }) : _reopenAfter = reopenAfter ?? _reopenWait {
     _woken = wake?.listen((_) {
       _liveTries = 0;
       request();
@@ -211,19 +208,33 @@ class RecordsSync {
   /// [tries]th end in a row that another try may mend.
   final Duration Function(int tries) _reopenAfter;
 
-  /// Socket.IO's client defaults: reconnectionDelay 1000 ms, doubled each
-  /// try, randomizationFactor 0.5, at most reconnectionDelayMax 5000 ms
+  /// Socket.IO's client defaults for the start and the randomness:
+  /// reconnectionDelay 1000 ms, doubled each try, randomizationFactor 0.5
   /// (socket.io/docs/v4/client-options, read 2026-12-22: "1st attempt
-  /// 500-1500 ms, 2nd 1000-3000 ms, 3rd 2000-5000 ms", then 5000 ms).
-  static Duration _socketIoWait(int tries) => socketIoWait(tries, _random);
+  /// 500-1500 ms, 2nd 1000-3000 ms"). The most is [maxReopenWait], not
+  /// Socket.IO's 5000 ms: a reopen may sign in again, and the main server
+  /// allows 10 sign-ins a minute from one address, counting failed ones
+  /// (fhirant authMaxRequests, shelf_rate_limiter counts every request;
+  /// FHIRant session 2026-12-22). Capped at 5 s, retries reach 12 a
+  /// minute.
+  static Duration _reopenWait(int tries) => reopenWait(tries, _random);
 
-  /// [_socketIoWait] with the randomness given, for tests.
+  /// Google Cloud's typical most for a truncated exponential backoff,
+  /// "32 or 64 seconds" (docs.cloud.google.com/model-armor/retry-strategy,
+  /// read 2026-12-22). With 64 s, at most 7 tries fall in the first
+  /// minute (0.5 + 1 + 2 + 4 + 8 + 16 + 32 s at the shortest), then about
+  /// one a minute.
+  static const maxReopenWait = Duration(seconds: 64);
+
+  /// [_reopenWait] with the randomness given, for tests.
   @visibleForTesting
-  static Duration socketIoWait(int tries, Random random) {
+  static Duration reopenWait(int tries, Random random) {
     final ms = 1000.0 * (1 << min(tries, 20));
     final deviation = random.nextDouble() * 0.5 * ms;
     final jittered = random.nextBool() ? ms - deviation : ms + deviation;
-    return Duration(milliseconds: min(jittered, 5000).round());
+    return Duration(
+      milliseconds: min(jittered, maxReopenWait.inMilliseconds).round(),
+    );
   }
 
   static final _random = Random();
@@ -244,6 +255,12 @@ class RecordsSync {
   /// completes once nothing of them writes (fhirant), so [stop] waits for
   /// it before the store closes.
   Future<void>? _liveEnding;
+
+  /// What the Sync page reads after an update or a live sync
+  /// ([_afterLive]), one after another; [stop] waits for it, so nothing
+  /// reads or writes the store after it closes (second review of live
+  /// updates, 2026-12-22).
+  Future<void> _liveAfter = Future.value();
 
   Timer? _reopen;
   var _liveTries = 0;
@@ -363,6 +380,7 @@ class RecordsSync {
     _liveRun = null;
     await run?.cancel();
     await _liveEnding;
+    await _liveAfter;
     await _running;
   }
 
@@ -398,10 +416,10 @@ class RecordsSync {
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
-      if (job == null && _liveRun != null) {
+      if (job == null && (_liveRun != null || _liveEnding != null)) {
         // Live updates hold the lease, taking an update or running their
-        // own sync: sent once that ends (the person's own sync sends
-        // their changes too).
+        // own sync, or are ending and waiting for those to stop: sent once
+        // that ends (the person's own sync sends their changes too).
         _sendAfterTaken = true;
         _status.value = _from(before, running: false, last: _status.value);
         return;
@@ -530,9 +548,9 @@ class RecordsSync {
         _status.value = _with(_status.value, live: true);
       case LiveSynced(:final report):
         _liveTries = 0;
-        unawaited(_afterLive(report, synced: true));
+        _queueAfterLive(report, synced: true);
       case LiveApplied(:final report):
-        unawaited(_afterLive(report, synced: false));
+        _queueAfterLive(report, synced: false);
       case LiveSyncNeeded() || LiveClosed():
         // Their last event. Cancelled now, as fhirant's own `await for`
         // break does: the cancel completes once the sync they ran and the
@@ -546,6 +564,23 @@ class RecordsSync {
           _liveEnded(e);
         });
     }
+  }
+
+  void _queueAfterLive(SyncReport report, {required bool synced}) {
+    _liveAfter = _liveAfter.then(
+      (_) => _afterLive(report, synced: synced).catchError((
+        Object e,
+        StackTrace s,
+      ) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: s,
+            library: 'scarab live updates',
+          ),
+        );
+      }),
+    );
   }
 
   /// After live updates ran their sync ([synced]) or took an update: a

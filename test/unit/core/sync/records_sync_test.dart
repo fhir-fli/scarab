@@ -21,6 +21,7 @@ import 'package:fhirant_server/fhirant_server.dart'
         PhonePerson,
         SyncJob,
         SyncReport;
+import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/sync/records_sync.dart';
 
@@ -57,6 +58,16 @@ class _Fake {
   /// Holds each live open until completed.
   Completer<void>? holdOpen;
 
+  /// The try count each reopen wait was asked for, in order.
+  final List<int> waits = [];
+
+  /// The network coming back: add to it to fire.
+  final wake = StreamController<void>.broadcast();
+
+  /// Holds each read of the sync state until completed.
+  Completer<void>? holdState;
+  Object? throwOnState;
+
   RecordsSync sync({Duration reopenAfter = Duration.zero}) => RecordsSync(
     live: (person, callOff) async {
       await holdOpen?.future;
@@ -69,15 +80,24 @@ class _Fake {
       lives.add(c);
       return c.stream;
     },
-    reopenAfter: (_) => reopenAfter,
-    state: () async => joined == null
-        ? null
-        : (
-            mainServer: joined!,
-            lastReached: null,
-            lastTried: null,
-            lastError: null,
-          ),
+    reopenAfter: (tries) {
+      waits.add(tries);
+      return reopenAfter;
+    },
+    wake: wake.stream,
+    state: () async {
+      await holdState?.future;
+      // ignore: only_throw_errors
+      if (throwOnState case final e?) throw e;
+      return joined == null
+          ? null
+          : (
+              mainServer: joined!,
+              lastReached: null,
+              lastTried: null,
+              lastError: null,
+            );
+    },
     person: _person,
     start: (person, callOff, shouldStop) async {
       starts++;
@@ -391,6 +411,80 @@ void main() {
       });
     }
 
+    test('each reopen waits longer; their sync, or the network coming '
+        'back, starts the waits again', () async {
+      final f = _Fake();
+      final s = f.sync();
+      await s.openLiveNow();
+      Future<void> breakLine() async {
+        final live = f.lives.last
+          ..add(const LiveSyncNeeded(LiveSyncReason.gap, 'gap'));
+        await live.close();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      await breakLine();
+      await breakLine();
+      await breakLine();
+      expect(f.waits, [0, 1, 2]);
+      f.lives.last.add(LiveSynced(SyncReport()));
+      await pumpEventQueue();
+      await breakLine();
+      expect(f.waits, [0, 1, 2, 0]);
+      await breakLine();
+      f.wake.add(null);
+      await pumpEventQueue();
+      await breakLine();
+      expect(f.waits, [0, 1, 2, 0, 1, 0]);
+      f.release.complete();
+      await s.stop();
+    });
+
+    test('what is read after an update: stop waits for it, and a fault in '
+        'it is reported, not thrown', () async {
+      final errors = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      addTearDown(() => FlutterError.onError = before);
+      final f = _Fake();
+      final s = f.sync();
+      await s.openLiveNow();
+      f.holdState = Completer<void>();
+      f.lives.last.add(LiveApplied(const ['Patient/p1'], _emptyReport));
+      await pumpEventQueue();
+      var stopped = false;
+      final stopping = s.stop().then((_) => stopped = true);
+      await pumpEventQueue();
+      expect(stopped, isFalse);
+      f.throwOnState = StateError('store closed');
+      f.holdState!.complete();
+      await stopping;
+      expect(errors.single.exception, isA<StateError>());
+    });
+
+    test('a save while live updates end, waiting for what they write: no '
+        'problem shown, and it goes up once they have ended', () async {
+      final f = _Fake()
+        ..release.complete()
+        ..holdCancel = Completer<void>();
+      final s = f.sync(reopenAfter: const Duration(seconds: 10));
+      await s.openLiveNow();
+      final live = f.lives.last
+        ..add(const LiveSyncNeeded(LiveSyncReason.refused, 'no'));
+      unawaited(live.close());
+      await pumpEventQueue();
+      s.request();
+      await s.idle;
+      expect(f.starts, 1);
+      expect(f.recorded, isEmpty);
+      expect(s.status.value.problem, isNull);
+      f.holdCancel!.complete();
+      await pumpEventQueue();
+      await s.idle;
+      expect(f.starts, 2);
+      await s.stop();
+    });
+
     test('ended on their own while a sync of theirs still writes: stop '
         'waits for it before the store closes', () async {
       final f = _Fake()..holdCancel = Completer<void>();
@@ -545,17 +639,19 @@ void main() {
       expect(f.lives, hasLength(1));
     });
 
-    test("the wait before opening again is Socket.IO's: 500-1500 ms, then "
-        '1000-3000 ms, 2000-5000 ms, and at most 5000 ms', () {
+    test("the wait before opening again starts as Socket.IO's (500-1500 ms, "
+        'then 1000-3000 ms), doubles, and is at most 64 s', () {
       final random = Random(7);
       for (var i = 0; i < 2000; i++) {
         int ms(int tries) =>
-            RecordsSync.socketIoWait(tries, random).inMilliseconds;
+            RecordsSync.reopenWait(tries, random).inMilliseconds;
         expect(ms(0), inInclusiveRange(500, 1500));
         expect(ms(1), inInclusiveRange(1000, 3000));
-        expect(ms(2), inInclusiveRange(2000, 5000));
-        expect(ms(3), inInclusiveRange(4000, 5000));
-        expect(ms(40), lessThanOrEqualTo(5000));
+        expect(ms(2), inInclusiveRange(2000, 6000));
+        expect(ms(5), inInclusiveRange(16000, 48000));
+        expect(ms(6), inInclusiveRange(32000, 64000));
+        expect(ms(7), inInclusiveRange(64000, 64000));
+        expect(ms(40), 64000);
       }
     });
   });
