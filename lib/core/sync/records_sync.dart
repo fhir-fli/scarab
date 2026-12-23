@@ -172,8 +172,8 @@ class SyncStatus {
 ///   ([reopenWait]); the network coming back starts the waits again;
 /// - the main server said no, or the person's access ended (refused,
 ///   accessEnded): another try would be refused the same way, and would
-///   spend the main server's 10 sign-ins a minute, so they open again only after a sync that reached it, or the
-///   network coming back;
+///   spend the main server's 10 sign-ins a minute, so they open again
+///   only after a sync that reached it, or the network coming back;
 /// - closed here (LiveClosed): not opened again.
 /// A save is sent at once as before; one made while an update is being
 /// taken (the store's sync lease held) goes up once it is taken.
@@ -273,6 +273,17 @@ class RecordsSync {
   /// taken: it goes up once that is taken.
   var _sendAfterTaken = false;
 
+  /// Completes when a save held for live updates ([_sendAfterTaken]) has
+  /// been asked for, so [idle] waits for it too.
+  Completer<void>? _heldSent;
+
+  void _sendHeld() {
+    _sendAfterTaken = false;
+    request();
+    _heldSent?.complete();
+    _heldSent = null;
+  }
+
   /// The network's news; ends with [stop].
   StreamSubscription<void>? _woken;
 
@@ -371,6 +382,8 @@ class RecordsSync {
   Future<void> stop() async {
     _stopped = true;
     _reopen?.cancel();
+    _heldSent?.complete();
+    _heldSent = null;
     unawaited(_woken?.cancel());
     if (!_callOff.isCompleted) _callOff.complete();
     // fhirant: the cancel completes once nothing of it is writing and the
@@ -385,9 +398,16 @@ class RecordsSync {
   }
 
   /// Completes once no sync runs, nor one more is due.
+  /// A save held while live updates take an update counts as one due.
   Future<void> get idle async {
-    for (var r = _running; r != null; r = _running) {
-      await r;
+    while (true) {
+      if (_running case final r?) {
+        await r;
+      } else if (_heldSent case final h? when !_stopped) {
+        await h.future;
+      } else {
+        return;
+      }
     }
   }
 
@@ -421,6 +441,7 @@ class RecordsSync {
         // own sync, or are ending and waiting for those to stop: sent once
         // that ends (the person's own sync sends their changes too).
         _sendAfterTaken = true;
+        _heldSent ??= Completer<void>();
         _status.value = _from(before, running: false, last: _status.value);
         return;
       }
@@ -592,8 +613,7 @@ class RecordsSync {
     final read = ++_liveReads;
     bool stale() => _stopped || _running != null || read != _liveReads;
     if (_sendAfterTaken || report.retryLater.isNotEmpty) {
-      _sendAfterTaken = false;
-      request();
+      _sendHeld();
       return;
     }
     if (stale()) return;
@@ -636,10 +656,7 @@ class RecordsSync {
     if (_stopped) return;
     // A save held for an update being taken goes up now: no update will
     // be taken to send it.
-    if (_sendAfterTaken) {
-      _sendAfterTaken = false;
-      request();
-    }
+    if (_sendAfterTaken) _sendHeld();
     switch (end) {
       case LiveClosed():
         return;

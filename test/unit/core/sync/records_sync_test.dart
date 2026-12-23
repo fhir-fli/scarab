@@ -474,7 +474,7 @@ void main() {
       unawaited(live.close());
       await pumpEventQueue();
       s.request();
-      await s.idle;
+      await pumpEventQueue();
       expect(f.starts, 1);
       expect(f.recorded, isEmpty);
       expect(s.status.value.problem, isNull);
@@ -511,14 +511,18 @@ void main() {
         final s = f.sync();
         await s.openLiveNow();
         s.request();
-        await s.idle;
+        await pumpEventQueue();
         expect(f.starts, 1);
+        // A held save is one due: idle waits for it.
+        var idle = false;
+        final waiting = s.idle.then((_) => idle = true);
+        await pumpEventQueue();
+        expect(idle, isFalse);
         f.lives.last.add(
           const LiveSyncNeeded(LiveSyncReason.accessEnded, 'ended'),
         );
         await f.lives.last.close();
-        await pumpEventQueue();
-        await s.idle;
+        await waiting;
         expect(f.starts, 2);
         await s.stop();
       },
@@ -560,7 +564,6 @@ void main() {
         LiveApplied(const [], SyncReport()..retryLater.add('Patient/p1')),
       );
       await pumpEventQueue();
-      await s.idle;
       expect(f.starts, 1);
       await s.stop();
     });
@@ -585,13 +588,12 @@ void main() {
       // The fake's start finds a sync running (null), as a save's does
       // while an update is being taken.
       s.request();
-      await s.idle;
+      await pumpEventQueue();
       expect(f.starts, 1);
       expect(s.status.value.problem, isNull);
       expect(f.recorded, isEmpty);
       f.lives.last.add(LiveApplied(const ['Patient/p2'], _emptyReport));
       await pumpEventQueue();
-      await s.idle;
       expect(f.starts, 2);
       await s.stop();
     });
