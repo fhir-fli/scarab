@@ -163,6 +163,29 @@ void main() {
     );
   });
 
+  test('a person added, with nothing else saved: their Practitioner goes '
+      'up by itself', () async {
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId);
+    final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: clinicianWork,
+      name: 'Okello',
+      pin: otherPin,
+    );
+    await _ctl(c).syncIdle();
+    expect(
+      await main.db.getResource(
+        R4ResourceType.Practitioner,
+        okello.practitionerId,
+      ),
+      isNotNull,
+    );
+  });
+
   test(
     'a changed occupation goes up by itself, with nothing else saved',
     () async {
