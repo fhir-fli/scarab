@@ -232,6 +232,10 @@ class SessionRig {
   /// Whether the phone has a network (networkUpProvider).
   bool networkUp = true;
 
+  /// Whether the records sync opens live updates (liveUpdatesProvider).
+  /// Widget tests on the test's fake clock turn them off.
+  bool liveUpdates = true;
+
   /// The network coming back (networkBackProvider): add to it to fire.
   final networkBack = StreamController<void>.broadcast();
 
@@ -254,6 +258,7 @@ class SessionRig {
     clockProvider.overrideWithValue(() => clock.now),
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
     syncStallProvider.overrideWith((ref) => syncStall),
+    liveUpdatesProvider.overrideWithValue(liveUpdates),
     networkUpProvider.overrideWithValue(() async => networkUp),
     networkBackProvider.overrideWithValue(networkBack.stream),
     codeScannerProvider.overrideWithValue(

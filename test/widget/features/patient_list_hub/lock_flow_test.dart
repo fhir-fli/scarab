@@ -89,7 +89,9 @@ void main() {
   /// Achieng on a phone joined to [main], one patient saved; she is not
   /// approved there, so what she saved waits.
   Future<ProviderContainer> setUpPhone(WidgetTester tester) async {
-    rig = (await tester.runAsync(SessionRig.create))!;
+    // This screen's test, on the fake clock: live updates (their socket
+    // and timers) are tested in session_sync_test.dart.
+    rig = (await tester.runAsync(SessionRig.create))!..liveUpdates = false;
     main = (await tester.runAsync(MainServerRig.start))!;
     addTearDown(() => tester.runAsync(main.stop));
     await tester.pumpWidget(

@@ -93,7 +93,9 @@ void main() {
 
   /// Achieng signed in on a new phone; nothing joined yet.
   Future<ProviderContainer> setUpPhone(WidgetTester tester) async {
-    rig = (await tester.runAsync(SessionRig.create))!;
+    // This screen's test, on the fake clock: live updates (their socket
+    // and timers) are tested in session_sync_test.dart.
+    rig = (await tester.runAsync(SessionRig.create))!..liveUpdates = false;
     main = (await tester.runAsync(MainServerRig.start))!;
     addTearDown(() => tester.runAsync(main.stop));
     await tester.pumpWidget(
