@@ -229,6 +229,25 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       gate: VaultGate.unlockedPhone,
     );
     if (!ok) return;
+    if (wrapped == null && account.failures < maxFailures) {
+      // Gone with no stop recorded: the try that stops a PIN is counted
+      // on disk before its keys are removed, so this was not wrong tries
+      // (an iPhone backup restored on another phone brings the account
+      // list back without the keys). Nothing is removed or disabled: the
+      // recovery code and a new PIN still work. Logged as a failed
+      // sign-in.
+      await _registry.addPending(
+        PendingSignInEvent(
+          kind: PendingSignInKind.keyMissing,
+          accountId: account.id,
+          at: _now(),
+        ),
+      );
+      state = current.withMessage(
+        PinKeyMissing(account.name, kind: account.secretKind),
+      );
+      return;
+    }
     if (wrapped == null) {
       // Removed when the PIN was stopped on another run; record it so. The
       // run may have ended before the other copies went, so they go now.
@@ -340,7 +359,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// Whether the sign-in screen may ask [account] for their fingerprint or
   /// face: allowed here, turned on, the only person on the phone, its PIN
-  /// not stopped, and under the limit of unmatched tries.
+  /// not stopped nor at the limit of wrong tries, and under the limit of
+  /// unmatched tries. At the limit with no stop recorded, the app ended
+  /// while the stop removed the keys; the fingerprint copy may be left,
+  /// and must not open the store: at the limit the authenticator is
+  /// disabled (NIST SP 800-63B-4 §3.2.10, read 2026-11-09, quoted where
+  /// the stop removes the keys in [unlock]; review of #75).
   bool biometricReady(DeviceAccount account) {
     final current = state;
     final accounts = current is SessionLocked
@@ -349,6 +373,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return _biometricsAllowed &&
         account.biometric &&
         !account.disabled &&
+        account.failures < maxFailures &&
         accounts.length == 1 &&
         account.biometricFailures < maxBiometricFailures;
   }
@@ -997,6 +1022,13 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
     final (ok, wrapped) = await _vaultGet(current, RecoveryRecord.vaultName);
     if (!ok) return;
+    if (wrapped == null && record.failures < maxFailures) {
+      // Gone with no stop recorded, as for a PIN (unlock): the try that
+      // stops the code is counted on disk before its key goes. Nothing is
+      // changed (review of #75).
+      state = current.withMessage(const RecoveryKeyMissing());
+      return;
+    }
     if (wrapped == null) {
       await _registry.writeRecovery(record.copyWith(disabled: true));
       state = current.withMessage(const RecoveryCodeStopped(maxFailures));
@@ -1876,6 +1908,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           deviceId: await _registry.deviceId(),
           outcome: switch (e.kind) {
             PendingSignInKind.wrongPin => SignInOutcome.wrongPin,
+            PendingSignInKind.keyMissing => SignInOutcome.keyMissing,
             PendingSignInKind.pinStopped => SignInOutcome.pinStopped,
             PendingSignInKind.wrongBiometric => SignInOutcome.wrongBiometric,
             PendingSignInKind.biometricStopped =>

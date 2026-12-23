@@ -23,12 +23,19 @@ String sessionMessageText(
     alone
         ? l10n.msgPinStoppedAlone(name, tries)
         : l10n.msgPinStopped(name, tries),
+  PinKeyMissing(:final name, kind: SecretKind.password) =>
+    alone
+        ? l10n.msgPasswordKeyMissingAlone(name)
+        : l10n.msgPasswordKeyMissing(name),
+  PinKeyMissing(:final name) =>
+    alone ? l10n.msgPinKeyMissingAlone(name) : l10n.msgPinKeyMissing(name),
   RecoveryCodeMalformed(:final length) => l10n.msgRecoveryCodeMalformed(
     length,
   ),
   NoRecoveryCode() => l10n.msgNoRecoveryCode,
   WrongRecoveryCode(:final left) => l10n.msgWrongRecoveryCode(left),
   RecoveryCodeStopped(:final tries) => l10n.msgRecoveryCodeStopped(tries),
+  RecoveryKeyMissing() => l10n.msgRecoveryKeyMissing,
   RecoveryEnded() => l10n.msgRecoveryEnded,
   RecoveryFinished() => l10n.msgRecoveryFinished,
   SignedOutAfter(:final hours) => l10n.msgSignedOutAfter(hours),

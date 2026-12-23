@@ -21,10 +21,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // App-private storage, never the user-visible documents folder.
   final dir = await getApplicationSupportDirectory();
+  // The records and the account list live together in scarab_data, which
+  // the iPhone keeps out of its backups (AppDelegate.swift), as it keeps
+  // the keys (KeyVault.swift): a backup restored on another phone would
+  // bring them back without the keys that open them. Android backs up
+  // nothing of the app (AndroidManifest.xml, data_extraction_rules.xml).
+  final data = Directory('${dir.path}/scarab_data')
+    ..createSync(recursive: true);
   final rules = await PinRules.load(rootBundle);
-  final StoreOpener opener = FileStoreOpener(
-    File('${dir.path}/scarab_data/scarab.db'),
-  );
+  final StoreOpener opener = FileStoreOpener(File('${data.path}/scarab.db'));
 
   runApp(
     ProviderScope(
@@ -32,7 +37,7 @@ Future<void> main() async {
       overrides: [
         keyVaultProvider.overrideWithValue(_vault(dir)),
         accountRegistryProvider.overrideWithValue(
-          AccountRegistry(File('${dir.path}/accounts.json')),
+          AccountRegistry(File('${data.path}/accounts.json')),
         ),
         storeOpenerProvider.overrideWithValue(
           scarabDemo

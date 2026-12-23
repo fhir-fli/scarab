@@ -338,8 +338,16 @@ void main() {
         final fresh = rig.container();
         await _ctl(fresh).start();
         await _ctl(fresh).unlock(accountId: id, pin: goodPin);
+        // Still locked: the PIN's key went at the stop, and nothing in the
+        // list brings it back. With the count reset the phone cannot tell
+        // this from a key lost another way, so it says the key is missing
+        // (PinKeyMissing) and leaves the list as it found it.
         expect(_state(fresh), isA<SessionLocked>());
-        expect((await rig.registry.read()).single.disabled, isTrue);
+        expect(
+          (_state(fresh) as SessionLocked).message,
+          isA<PinKeyMissing>(),
+        );
+        expect(rig.vault.secrets.keys, [RecoveryRecord.vaultName]);
       },
     );
 

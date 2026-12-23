@@ -631,5 +631,10 @@
   "verifyToAddPerson": "Para adicionar {name}",
   "verifyToChangeRoles": "Para mudar o que {name} pode fazer",
   "verifyToNewRecoveryCode": "Para criar um novo código de recuperação",
-  "verifyToJoin": "Para entrar em um servidor principal"
+  "verifyToJoin": "Para entrar em um servidor principal",
+  "msgPinKeyMissing": "Este telefone não consegue mais verificar o PIN de {name}. Isso não aconteceu por causa de tentativas erradas. Peça a alguém que possa adicionar pessoas neste telefone que defina um novo, ou use o código de recuperação.",
+  "msgPinKeyMissingAlone": "Este telefone não consegue mais verificar o PIN de {name}. Isso não aconteceu por causa de tentativas erradas. Use o código de recuperação.",
+  "msgPasswordKeyMissing": "Este telefone não consegue mais verificar a senha de {name}. Isso não aconteceu por causa de tentativas erradas. Peça a alguém que possa adicionar pessoas neste telefone que defina uma nova, ou use o código de recuperação.",
+  "msgPasswordKeyMissingAlone": "Este telefone não consegue mais verificar a senha de {name}. Isso não aconteceu por causa de tentativas erradas. Use o código de recuperação.",
+  "msgRecoveryKeyMissing": "Este telefone não consegue mais verificar o código de recuperação. Isso não aconteceu por causa de tentativas erradas. Quem tiver um PIN ou uma senha que ainda funcione pode entrar com ele. Se ninguém puder, os registros deste telefone não podem ser abertos, e o telefone precisa ser configurado de novo."
 }

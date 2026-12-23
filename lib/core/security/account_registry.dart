@@ -432,6 +432,10 @@ enum PendingSignInKind {
   /// The wrong PIN that stopped the PIN.
   pinStopped,
 
+  /// A PIN tried when the phone no longer holds the key it opens, with no
+  /// stop recorded (session.dart, PinKeyMissing).
+  keyMissing,
+
   /// A fingerprint or face not matched.
   wrongBiometric,
 

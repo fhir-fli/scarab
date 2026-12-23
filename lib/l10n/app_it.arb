@@ -631,5 +631,10 @@
   "verifyToAddPerson": "Per aggiungere {name}",
   "verifyToChangeRoles": "Per cambiare cosa può fare {name}",
   "verifyToNewRecoveryCode": "Per creare un nuovo codice di recupero",
-  "verifyToJoin": "Per unirti a un server principale"
+  "verifyToJoin": "Per unirti a un server principale",
+  "msgPinKeyMissing": "Questo telefono non può più verificare il PIN di {name}. Non dipende da tentativi errati. Chieda a chi può aggiungere persone su questo telefono di impostarne uno nuovo, oppure usi il codice di recupero.",
+  "msgPinKeyMissingAlone": "Questo telefono non può più verificare il PIN di {name}. Non dipende da tentativi errati. Usi il codice di recupero.",
+  "msgPasswordKeyMissing": "Questo telefono non può più verificare la password di {name}. Non dipende da tentativi errati. Chieda a chi può aggiungere persone su questo telefono di impostarne una nuova, oppure usi il codice di recupero.",
+  "msgPasswordKeyMissingAlone": "Questo telefono non può più verificare la password di {name}. Non dipende da tentativi errati. Usi il codice di recupero.",
+  "msgRecoveryKeyMissing": "Questo telefono non può più verificare il codice di recupero. Non dipende da tentativi errati. Chi ha un PIN o una password che funziona ancora può accedere con quello. Se nessuno può, le cartelle su questo telefono non si possono aprire e il telefono va configurato di nuovo."
 }

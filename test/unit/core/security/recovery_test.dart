@@ -303,6 +303,27 @@ void main() {
       );
     });
 
+    test('its key missing with no wrong codes: says so, and changes '
+        'nothing (review of #75)', () async {
+      final rig = await SessionRig.create();
+      final (c, code) = await _setUp(rig);
+      await rig.vault.remove(RecoveryRecord.vaultName);
+      for (var i = 0; i < 2; i++) {
+        await _ctl(c).recover(code);
+        expect(
+          (_state(c) as SessionLocked).message,
+          isA<RecoveryKeyMissing>(),
+        );
+        expect(
+          englishText((_state(c) as SessionLocked).message),
+          startsWith('This phone can no longer check the recovery code.'),
+        );
+      }
+      final record = (await rig.registry.readRecovery())!;
+      expect(record.disabled, isFalse);
+      expect(record.failures, 0);
+    });
+
     test('a dismissed screen-lock prompt is not a wrong code', () async {
       final rig = await SessionRig.create();
       final (c, code) = await _setUp(rig);

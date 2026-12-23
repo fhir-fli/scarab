@@ -551,6 +551,35 @@ void main() {
       },
     );
 
+    test(
+      'the app ended mid-stop with the fingerprint copy left: the '
+      'fingerprint is not offered, and the next PIN try finishes the stop',
+      () async {
+        final rig = await SessionRig.create();
+        final c = await withPin(rig);
+        await ctl(c).enableBiometric(confirmPin: goodPin);
+        final a = (state(c) as SessionUnlocked).account;
+        await ctl(c).lock();
+        // The tenth wrong try is on disk and the sign-in copy is gone; the
+        // app ended before the fingerprint copy went (review of #75).
+        await rig.vault.remove(a.signInVaultName);
+        await rig.registry.update(
+          a.id,
+          (x) => x.copyWith(failures: SessionController.maxFailures),
+        );
+        final again = rig.container();
+        await ctl(again).start();
+        final now = (await rig.registry.read()).single;
+        expect(ctl(again).biometricReady(now), isFalse);
+        await ctl(again).unlockWithBiometric(accountId: a.id);
+        expect(state(again), isA<SessionLocked>());
+        expect((await rig.registry.read()).single.failures, 10);
+        await ctl(again).unlock(accountId: a.id, pin: goodPin);
+        expect(rig.vault.secrets.containsKey(a.biometricVaultName), isFalse);
+        expect((await rig.registry.read()).single.disabled, isTrue);
+      },
+    );
+
     // Finding 6.
     test(
       'a PIN found stopped on a later run removes the biometric copy',
@@ -563,9 +592,14 @@ void main() {
         final a = (state(c) as SessionUnlocked).account;
         await ctl(c).lock();
         // As if the app died after removing the PIN copies and before the
-        // rest.
+        // rest. The try that stops a PIN is counted on disk before any
+        // copy goes.
         await rig.vault.remove(a.signInVaultName);
         await rig.vault.remove(a.vaultName);
+        await rig.registry.update(
+          a.id,
+          (x) => x.copyWith(failures: SessionController.maxFailures),
+        );
         final again = rig.container();
         await ctl(again).start();
         await ctl(again).unlock(accountId: a.id, pin: goodPin);
