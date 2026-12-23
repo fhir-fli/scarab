@@ -1199,6 +1199,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
         work,
         savedBy: current.account.personId,
       );
+      // Their Practitioner and PractitionerRole go up now, as whoever
+      // added them, like any other save (SYNC-PLAN S3).
+      _sync?.request();
       await _endBiometricsForSharing(current);
       await _registry.add(account);
       await _recordChange(current, account, AccountChange.added);
@@ -1355,6 +1358,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           before.specialty,
         ),
       );
+      // The changed PractitionerRole goes up now, like any other save.
+      _sync?.request();
       final account = await _registry.update(
         accountId,
         (a) => a.copyWith(occupation: occupation),
@@ -1384,6 +1389,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           specialty,
         ),
       );
+      // The changed PractitionerRole goes up now, like any other save.
+      _sync?.request();
       final account = await _registry.update(
         accountId,
         (a) => a.copyWith(specialty: () => specialty),
