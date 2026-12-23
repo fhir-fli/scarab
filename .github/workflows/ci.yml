@@ -106,6 +106,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle's downloads kept between runs (~/.gradle/caches and
+          # wrapper, keyed on the Gradle files): Maven Central answered
+          # 429 Too Many Requests to the osv job twice on 2026-12-23 (runs
+          # 51229560000 and its rerun), and a cached library is not asked
+          # for again.
+          cache: gradle
 
       - name: List the Android libraries in the release APK
         run: tool/android_release_lock.sh .dart_tool/osv/android
@@ -140,6 +146,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle's downloads kept between runs (~/.gradle/caches and
+          # wrapper, keyed on the Gradle files): Maven Central answered
+          # 429 Too Many Requests to the osv job twice on 2026-12-23 (runs
+          # 51229560000 and its rerun), and a cached library is not asked
+          # for again.
+          cache: gradle
       # Every packaging path (APK and app bundle, release and profile)
       # must stop when there is no key, never fall back to the debug key.
       - name: Release and profile builds stop without the key
