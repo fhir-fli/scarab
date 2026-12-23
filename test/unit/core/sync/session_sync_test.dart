@@ -135,8 +135,9 @@ void main() {
       name: 'Okello',
       pin: otherPin,
     );
+    // No syncNow: adding a person and changing their specialty each
+    // start a sync, as a save does.
     await _ctl(c).setSpecialty(okello.id, Specialty.byCode('394537008'));
-    await _ctl(c).syncNow();
     await _ctl(c).syncIdle();
     final status = _ctl(c).syncStatus!.value;
     expect(status.refused, isEmpty);
@@ -161,6 +162,46 @@ void main() {
       everyElement(achieng.personId),
     );
   });
+
+  test(
+    'a changed occupation goes up by itself, with nothing else saved',
+    () async {
+      final rig = await SessionRig.create();
+      final c = await _phone(rig);
+      final achieng = _in(c).account;
+      await _join(c, main);
+      await main.approve(achieng.personId);
+      final okello = await _ctl(c).addAccount(
+        confirmPin: goodPin,
+        work: clinicianWork,
+        name: 'Okello',
+        pin: otherPin,
+      );
+      await _ctl(c).syncIdle();
+      await _ctl(c).setOccupation(
+        okello.id,
+        const Occupation.isco('2221', 'Nursing Professionals'),
+      );
+      await _ctl(c).syncIdle();
+      final here = (await _in(c).deviceStore.search(
+        resourceType: 'PractitionerRole',
+        parameters: {
+          'practitioner': ['Practitioner/${okello.practitionerId}'],
+        },
+      )).single;
+      final role = await main.db.getResource(
+        R4ResourceType.PractitionerRole,
+        here.id!.valueString!,
+      ) as PractitionerRole?;
+      expect(
+        [
+          for (final c in role!.code!)
+            ...?c.coding?.map((x) => x.code?.valueString),
+        ],
+        contains('2221'),
+      );
+    },
+  );
 
   test('only the person signed in is synced: what another saved waits on '
       'the phone, shown with who saved it, until they sign in', () async {
