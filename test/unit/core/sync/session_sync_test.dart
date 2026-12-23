@@ -7,9 +7,12 @@
 // SP 800-63B-4 session management: an ended session "SHALL be
 // terminated").
 
+import 'dart:async';
+
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show localSavedByUrl;
 import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
@@ -61,6 +64,15 @@ Future<void> _join(
           ),
   );
   await _ctl(c).syncIdle();
+}
+
+/// Waits until [done] answers true, up to 20 s.
+Future<void> _until(FutureOr<bool> Function() done, String what) async {
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (!await done()) {
+    if (DateTime.now().isAfter(end)) fail('Never: $what');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
 }
 
 Future<Resource?> _above(MainServerRig main, String id) =>
@@ -161,6 +173,73 @@ void main() {
       (await main.savers('PractitionerRole/${role.id!.valueString}')).values,
       everyElement(achieng.personId),
     );
+  });
+
+  test('live updates: a record written at the main server reaches the '
+      'phone with nothing saved on the phone', () async {
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId);
+    // Approved: the next sync reaches the main server and opens them.
+    await _ctl(c).syncNow();
+    await _ctl(c).syncIdle();
+    await _until(() => _ctl(c).syncStatus!.value.live, 'live updates bound');
+    await main.putPatient('from-above', 'Okot');
+    await _until(
+      () async =>
+          await _in(c).deviceStore.read(
+            resourceType: 'Patient',
+            id: 'from-above',
+          ) !=
+          null,
+      'the record from the main server here',
+    );
+  });
+
+  test('live updates for a read-only person too (fhirant #204)', () async {
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId, role: 'readonly');
+    await _ctl(c).syncNow();
+    await _ctl(c).syncIdle();
+    await _until(() => _ctl(c).syncStatus!.value.live, 'live updates bound');
+    await main.putPatient('read-only-sees', 'Okot');
+    await _until(
+      () async =>
+          await _in(c).deviceStore.read(
+            resourceType: 'Patient',
+            id: 'read-only-sees',
+          ) !=
+          null,
+      'the record from the main server here',
+    );
+  });
+
+  test('live updates end with the lock, before the store closes: nothing '
+      'fails after', () async {
+    final errors = <FlutterErrorDetails>[];
+    final before = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    addTearDown(() => FlutterError.onError = before);
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId);
+    await _ctl(c).syncNow();
+    await _ctl(c).syncIdle();
+    await _until(() => _ctl(c).syncStatus!.value.live, 'live updates bound');
+    await _ctl(c).lock();
+    expect(_ctl(c).syncStatus, isNull);
+    // Written after the lock: nothing takes it (the store is closed, and
+    // taking it would throw on a closed store).
+    await main.putPatient('after-lock', 'Okot');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(errors, isEmpty);
   });
 
   test('a person added, with nothing else saved: their Practitioner goes '

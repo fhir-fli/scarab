@@ -1818,6 +1818,10 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       refusedChanges: store.refusedChanges,
       unreached: () => store.lastSyncUnreached,
       wake: ref.read(networkBackProvider),
+      live: ref.read(liveUpdatesProvider)
+          ? (person, callOff) =>
+                store.live(person: person, callOff: callOff, stall: stall)
+          : null,
     );
   }
 
@@ -2522,6 +2526,11 @@ enum SendReach {
   /// The phone has no network.
   noNetwork,
 }
+
+/// Whether the records sync opens live updates from the main server
+/// (SYNC-PLAN F2). Off only in widget tests of other screens, whose fake
+/// clock cannot carry a live socket (their timers outlive the test).
+final liveUpdatesProvider = Provider<bool>((ref) => true);
 
 /// How long the records sync waits on the main server with nothing
 /// coming before it calls the request off, ending the sync with that

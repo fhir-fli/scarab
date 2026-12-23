@@ -134,7 +134,10 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
-      final rig = (await tester.runAsync(SessionRig.create))!;
+      // This screen's test, on the fake clock: live updates (their socket
+      // and timers) are tested in session_sync_test.dart.
+      final rig = (await tester.runAsync(SessionRig.create))!
+        ..liveUpdates = false;
       final main = (await tester.runAsync(MainServerRig.start))!;
       addTearDown(() => tester.runAsync(main.stop));
       await tester.pumpWidget(
