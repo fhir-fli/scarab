@@ -297,11 +297,17 @@ class DeviceStore {
     // a second caller would need its own guard (review 2026-12-18).
     _runLimits = (callOff: callOff, stall: stall);
     _runClient = null;
-    return _sync.startAsPeople(
-      mainServer: joined.receiver,
-      certificate: joined.receiverCertificate,
-      people: [person],
-      shouldStop: shouldStop,
+    // Run in a zone of its own, so the client it makes is the one
+    // [lastSyncUnreached] reads, and not one live updates make (review of
+    // the live-updates change, 2026-12-22).
+    return runZoned(
+      () => _sync.startAsPeople(
+        mainServer: joined.receiver,
+        certificate: joined.receiverCertificate,
+        people: [person],
+        shouldStop: shouldStop,
+      ),
+      zoneValues: {_syncRun: true},
     );
   }
 
@@ -393,13 +399,19 @@ class DeviceStore {
     localBase: Uri.parse('http://127.0.0.1'),
     client: (certificate) {
       final limits = _runLimits!;
-      return _runClient = _CalledOff(
+      final client = _CalledOff(
         AuditForwarder.pinnedClient(certificate),
         limits.callOff,
         limits.stall,
       );
+      // Only [syncWithMainServer]'s run is the one whose reach is shown.
+      if (Zone.current[_syncRun] == true) _runClient = client;
+      return client;
     },
   );
+
+  /// Marks the zone [syncWithMainServer] starts its run in.
+  static final Object _syncRun = Object();
 
   /// The call-off and stall limit of the run starting now.
   ({Future<void> callOff, Duration stall})? _runLimits;

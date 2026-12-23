@@ -170,11 +170,13 @@ class SyncStatus {
 ///   does by default (1 s doubling to at most 5 s, randomization 0.5, no
 ///   limit on tries; socket.io/docs/v4/client-options, read 2026-12-22);
 ///   the network coming back opens them at once;
-/// - the main server refused, or the person's access ended (refused,
-///   accessEnded): another try would most likely be refused the same
-///   way (a person not yet approved there, or turned away), so they open
-///   again only after a sync that reached the main server, or the network
-///   coming back;
+/// - the person's access ended (accessEnded): opened again only after a
+///   sync that reached the main server, or the network coming back;
+/// - refused: as a broken line, at most 4 times in a row (SignalR's
+///   default), then as accessEnded. fhirant 73ab18d also says refused when
+///   it cannot reach the main server while binding, which another try may
+///   mend; retrying a real refusal every 5 s would spend the main server's
+///   10 sign-ins a minute;
 /// - closed here (LiveClosed): not opened again.
 /// A save is sent at once as before; one made while an update is being
 /// taken (the store's sync lease held) goes up once it is taken.
@@ -234,10 +236,32 @@ class RecordsSync {
   /// The live updates open now; cancelled by [stop], dropped when they end.
   // ignore: cancel_subscriptions
   StreamSubscription<LiveEvent>? _liveRun;
-  var _liveOpening = false;
-  LiveEvent? _liveEnd;
+
+  /// Live updates being opened (the store asked for them), or null.
+  Future<void>? _liveOpening;
+
+  /// The cancel of live updates that ended (their last event): it
+  /// completes once nothing of them writes (fhirant), so [stop] waits for
+  /// it before the store closes.
+  Future<void>? _liveEnding;
+
   Timer? _reopen;
   var _liveTries = 0;
+
+  /// Refused ends in a row. fhirant 73ab18d reports a main server it cannot
+  /// reach while binding as refused too, so a refusal is tried again, but
+  /// at most [_refusedTries] times in a row; then only the next sync that
+  /// reaches the main server opens them.
+  var _refusedInARow = 0;
+
+  /// SignalR's default number of reconnect tries before it stops
+  /// (learn.microsoft.com, ASP.NET Core SignalR JavaScript client, read
+  /// 2026-12-22: "After four failed attempts, it stops trying").
+  static const _refusedTries = 4;
+
+  /// Each status read after live updates gets a number; only the latest
+  /// writes the status.
+  var _liveReads = 0;
 
   /// A save's sync found the store's sync lease held by an update being
   /// taken: it goes up once that is taken.
@@ -345,9 +369,11 @@ class RecordsSync {
     if (!_callOff.isCompleted) _callOff.complete();
     // fhirant: the cancel completes once nothing of it is writing and the
     // store's sync lease is released.
+    await _liveOpening;
     final run = _liveRun;
     _liveRun = null;
     await run?.cancel();
+    await _liveEnding;
     await _running;
   }
 
@@ -457,21 +483,34 @@ class RecordsSync {
     );
     // Reached the main server: live updates open, if they are not.
     if (job != null && job.error == null && !unreached) {
+      _refusedInARow = 0;
       unawaited(_openLive());
     }
   }
 
   /// Opens live updates, unless they are open or opening, or this session
   /// has ended.
-  Future<void> _openLive() async {
+  Future<void> _openLive() {
     final live = _live;
-    if (live == null || _stopped || _liveRun != null || _liveOpening) return;
+    if (live == null || _stopped || _liveRun != null) return Future.value();
+    if (_liveOpening != null || _liveEnding != null) return Future.value();
     _reopen?.cancel();
-    _liveOpening = true;
+    final opening = _liveOpening = _open(live);
+    return opening.whenComplete(() => _liveOpening = null);
+  }
+
+  Future<void> _open(
+    Future<Stream<LiveEvent>?> Function(PhonePerson, Future<void>) live,
+  ) async {
     try {
       final stream = await live(_person, _callOff.future);
-      if (stream == null || _stopped) return;
-      _liveEnd = null;
+      if (stream == null) return;
+      if (_stopped) {
+        // Made as the session ended: listened to and cancelled at once, so
+        // fhirant ends it and closes its clients.
+        await stream.listen((_) {}).cancel();
+        return;
+      }
       _liveRun = stream.listen(
         _onLive,
         onError: (Object e, StackTrace s) => FlutterError.reportError(
@@ -481,7 +520,8 @@ class RecordsSync {
             library: 'scarab live updates',
           ),
         ),
-        onDone: _liveEnded,
+        // Ended with no last event (not fhirant's way): as a broken line.
+        onDone: () => _liveEnded(null),
       );
     } on Object catch (e, s) {
       // Could not be opened (the store's join could not be read): tried
@@ -493,8 +533,6 @@ class RecordsSync {
           library: 'scarab live updates',
         ),
       );
-    } finally {
-      _liveOpening = false;
     }
   }
 
@@ -504,11 +542,22 @@ class RecordsSync {
         _status.value = _with(_status.value, live: true);
       case LiveSynced(:final report):
         _liveTries = 0;
+        _refusedInARow = 0;
         unawaited(_afterLive(report, synced: true));
       case LiveApplied(:final report):
         unawaited(_afterLive(report, synced: false));
       case LiveSyncNeeded() || LiveClosed():
-        _liveEnd = e;
+        // Their last event. Cancelled now, as fhirant's own `await for`
+        // break does: the cancel completes once the sync they ran and the
+        // update being taken have stopped, which the stream's end does
+        // not wait for; [stop] waits for it.
+        final run = _liveRun;
+        _liveRun = null;
+        if (run == null) return;
+        _liveEnding = run.cancel().whenComplete(() {
+          _liveEnding = null;
+          _liveEnded(e);
+        });
     }
   }
 
@@ -518,17 +567,19 @@ class RecordsSync {
   /// again, unless a sync runs, which reads it as it ends.
   Future<void> _afterLive(SyncReport report, {required bool synced}) async {
     if (_stopped) return;
+    final read = ++_liveReads;
+    bool stale() => _stopped || _running != null || read != _liveReads;
     if (_sendAfterTaken || report.retryLater.isNotEmpty) {
       _sendAfterTaken = false;
       request();
       return;
     }
-    if (_running != null) return;
+    if (stale()) return;
     final state = await _state();
-    if (state == null || _stopped || _running != null) return;
+    if (state == null || stale()) return;
     final (toSend, unread) = await _readToSend();
     final refused = await _readRefused();
-    if (_stopped || _running != null) return;
+    if (stale()) return;
     final last = _status.value;
     var problem = last.problem;
     if (synced) {
@@ -536,10 +587,10 @@ class RecordsSync {
           ? 'The changes waiting on this phone could not be read: $unread'
           : _notThroughReport(report, _mine(toSend));
       await _record(state.mainServer, error: problem);
-      if (_stopped || _running != null) return;
+      if (stale()) return;
     }
     final after = await _state() ?? state;
-    if (_stopped || _running != null) return;
+    if (stale()) return;
     _status.value = SyncStatus(
       mainServer: after.mainServer,
       lastReached: after.lastReached,
@@ -557,17 +608,24 @@ class RecordsSync {
     );
   }
 
-  void _liveEnded() {
+  void _liveEnded(LiveEvent? end) {
     _liveRun = null;
     _status.value = _with(_status.value, live: false);
     if (_stopped) return;
-    switch (_liveEnd) {
+    // A save held for an update being taken goes up now: no update will
+    // be taken to send it.
+    if (_sendAfterTaken) {
+      _sendAfterTaken = false;
+      request();
+    }
+    switch (end) {
       case LiveClosed():
         return;
-      case LiveSyncNeeded(
-        reason: LiveSyncReason.refused || LiveSyncReason.accessEnded,
-      ):
+      case LiveSyncNeeded(reason: LiveSyncReason.accessEnded):
         // Opened again by the next sync that reaches the main server.
+        return;
+      case LiveSyncNeeded(reason: LiveSyncReason.refused)
+          when ++_refusedInARow > _refusedTries:
         return;
       case _:
         _reopen?.cancel();

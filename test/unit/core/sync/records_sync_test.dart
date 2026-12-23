@@ -54,8 +54,12 @@ class _Fake {
   Completer<void>? holdCancel;
   int cancels = 0;
 
+  /// Holds each live open until completed.
+  Completer<void>? holdOpen;
+
   RecordsSync sync({Duration reopenAfter = Duration.zero}) => RecordsSync(
     live: (person, callOff) async {
+      await holdOpen?.future;
       final c = StreamController<LiveEvent>(
         onCancel: () async {
           cancels++;
@@ -363,7 +367,7 @@ void main() {
       });
     }
 
-    for (final reason in [LiveSyncReason.refused, LiveSyncReason.accessEnded]) {
+    for (final reason in [LiveSyncReason.accessEnded]) {
       test('ended with ${reason.name}: not opened again by itself', () async {
         final f = _Fake();
         final s = f.sync();
@@ -381,6 +385,77 @@ void main() {
         await s.stop();
       });
     }
+
+    test('refused (fhirant also says so for a main server it cannot reach): '
+        'opened again 4 times in a row, then no more by itself', () async {
+      final f = _Fake();
+      final s = f.sync();
+      await s.openLiveNow();
+      for (var i = 0; i < 6; i++) {
+        final live = f.lives.last;
+        if (live.isClosed) break;
+        live.add(const LiveSyncNeeded(LiveSyncReason.refused, 'refused'));
+        await live.close();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(f.lives, hasLength(5));
+      await s.stop();
+    });
+
+    test('ended on their own while a sync of theirs still writes: stop '
+        'waits for it before the store closes', () async {
+      final f = _Fake()..holdCancel = Completer<void>();
+      final s = f.sync(reopenAfter: const Duration(seconds: 1));
+      await s.openLiveNow();
+      final live = f.lives.last
+        ..add(const LiveSyncNeeded(LiveSyncReason.serverClosed, 'closed'));
+      unawaited(live.close());
+      await pumpEventQueue();
+      expect(f.cancels, 1);
+      var stopped = false;
+      final stopping = s.stop().then((_) => stopped = true);
+      await pumpEventQueue();
+      expect(stopped, isFalse);
+      f.holdCancel!.complete();
+      await stopping;
+      expect(f.lives, hasLength(1));
+    });
+
+    test(
+      'a save held for an update goes up when live updates end instead',
+      () async {
+        final f = _Fake()..release.complete();
+        final s = f.sync();
+        await s.openLiveNow();
+        s.request();
+        await s.idle;
+        expect(f.starts, 1);
+        f.lives.last.add(
+          const LiveSyncNeeded(LiveSyncReason.accessEnded, 'ended'),
+        );
+        await f.lives.last.close();
+        await pumpEventQueue();
+        await s.idle;
+        expect(f.starts, 2);
+        await s.stop();
+      },
+    );
+
+    test('stopped while they are being opened: opened, then cancelled at '
+        'once, and stop waits for it', () async {
+      final f = _Fake()..holdOpen = Completer<void>();
+      final s = f.sync();
+      unawaited(s.openLiveNow());
+      await pumpEventQueue();
+      var stopped = false;
+      final stopping = s.stop().then((_) => stopped = true);
+      await pumpEventQueue();
+      expect(stopped, isFalse);
+      f.holdOpen!.complete();
+      await stopping;
+      expect(f.lives, hasLength(1));
+      expect(f.cancels, 1);
+    });
 
     test('closed here (signed out): not opened again', () async {
       final f = _Fake();
