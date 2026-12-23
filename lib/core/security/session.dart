@@ -1811,6 +1811,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       refusedChanges: store.refusedChanges,
       unreached: () => store.lastSyncUnreached,
       wake: ref.read(networkBackProvider),
+      live: (person, callOff) =>
+          store.live(person: person, callOff: callOff, stall: stall),
     );
   }
 

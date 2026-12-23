@@ -186,6 +186,34 @@ class MainServerRig {
     }
   }
 
+  /// Writes Patient/[id] with family name [family] at the main server
+  /// through its REST API, as someone there would, so its live updates go
+  /// out (as fhirant's live_phone_test writes).
+  Future<void> putPatient(String id, String family) async {
+    final client = AuditForwarder.pinnedClient(certificate);
+    try {
+      final r = await client.put(
+        Uri.parse('$base/Patient/$id'),
+        headers: {
+          'Authorization': 'Bearer $_admin',
+          'Content-Type': 'application/fhir+json',
+        },
+        body: jsonEncode({
+          'resourceType': 'Patient',
+          'id': id,
+          'name': [
+            {'family': family},
+          ],
+        }),
+      );
+      if (r.statusCode != 200 && r.statusCode != 201) {
+        throw StateError('Patient not written: ${r.statusCode} ${r.body}');
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   /// Who it recorded as saving each version of [key] (`Type/id`).
   Future<Map<String, String>> savers(String key) async =>
       (await db.versionSavers([key]))[key] ?? const {};

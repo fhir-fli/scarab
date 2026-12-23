@@ -5,9 +5,22 @@
 // lock closes the store only after).
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:fhirant_server/fhirant_server.dart'
-    show PersonSignInFailure, PersonSignInReason, PhonePerson, SyncJob;
+    show
+        LiveApplied,
+        LiveClosed,
+        LiveConnected,
+        LiveEvent,
+        LiveSyncNeeded,
+        LiveSyncReason,
+        LiveSynced,
+        PersonSignInFailure,
+        PersonSignInReason,
+        PhonePerson,
+        SyncJob,
+        SyncReport;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/sync/records_sync.dart';
 
@@ -33,7 +46,26 @@ class _Fake {
   Object? throwOnToSend;
   List<RefusedChange> refused = const [];
 
-  RecordsSync sync() => RecordsSync(
+  /// Each live updates opened, newest last.
+  final List<StreamController<LiveEvent>> lives = [];
+
+  /// Completes each live cancel; held open until completed, to show stop
+  /// waits for it.
+  Completer<void>? holdCancel;
+  int cancels = 0;
+
+  RecordsSync sync({Duration reopenAfter = Duration.zero}) => RecordsSync(
+    live: (person, callOff) async {
+      final c = StreamController<LiveEvent>(
+        onCancel: () async {
+          cancels++;
+          await holdCancel?.future;
+        },
+      );
+      lives.add(c);
+      return c.stream;
+    },
+    reopenAfter: (_) => reopenAfter,
     state: () async => joined == null
         ? null
         : (
@@ -292,4 +324,177 @@ void main() {
     await s.idle;
     expect(s.status.value.running, isFalse);
   });
+
+  group('live updates', () {
+    test('bound: shown as live; ended by a broken line: shown as not, and '
+        'opened again', () async {
+      final f = _Fake();
+      final s = f.sync();
+      await s.openLiveNow();
+      expect(f.lives, hasLength(1));
+      f.lives.last.add(const LiveConnected());
+      await pumpEventQueue();
+      expect(s.status.value.live, isTrue);
+      f.lives.last.add(
+        const LiveSyncNeeded(LiveSyncReason.serverClosed, 'closed'),
+      );
+      await f.lives.last.close();
+      await pumpEventQueue();
+      expect(s.status.value.live, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(f.lives, hasLength(2));
+      await s.stop();
+    });
+
+    for (final reason in [
+      LiveSyncReason.gap,
+      LiveSyncReason.heartbeatsMissed,
+      LiveSyncReason.syncFailed,
+    ]) {
+      test('ended with ${reason.name}: opened again', () async {
+        final f = _Fake();
+        final s = f.sync();
+        await s.openLiveNow();
+        f.lives.last.add(LiveSyncNeeded(reason, reason.name));
+        await f.lives.last.close();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(f.lives, hasLength(2));
+        await s.stop();
+      });
+    }
+
+    for (final reason in [LiveSyncReason.refused, LiveSyncReason.accessEnded]) {
+      test('ended with ${reason.name}: not opened again by itself', () async {
+        final f = _Fake();
+        final s = f.sync();
+        await s.openLiveNow();
+        f.lives.last.add(LiveSyncNeeded(reason, reason.name));
+        await f.lives.last.close();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(f.lives, hasLength(1));
+        // Nor by a sync that did not reach the main server.
+        f.release.complete();
+        s.request();
+        await s.idle;
+        await pumpEventQueue();
+        expect(f.lives, hasLength(1));
+        await s.stop();
+      });
+    }
+
+    test('closed here (signed out): not opened again', () async {
+      final f = _Fake();
+      final s = f.sync();
+      await s.openLiveNow();
+      f.lives.last.add(const LiveClosed());
+      await f.lives.last.close();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(f.lives, hasLength(1));
+      await s.stop();
+    });
+
+    test('a record kept here because it changed here goes up once an '
+        'update is taken', () async {
+      final f = _Fake()..release.complete();
+      final s = f.sync();
+      await s.openLiveNow();
+      f.lives.last.add(
+        LiveApplied(const [], SyncReport()..retryLater.add('Patient/p1')),
+      );
+      await pumpEventQueue();
+      await s.idle;
+      expect(f.starts, 1);
+      await s.stop();
+    });
+
+    test('an update taken with nothing waiting starts no sync, and the Sync '
+        'page is read again', () async {
+      final f = _Fake()..release.complete();
+      final s = f.sync();
+      await s.openLiveNow();
+      f.lives.last.add(LiveApplied(const ['Patient/p1'], _emptyReport));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(f.starts, 0);
+      expect(s.status.value.mainServer, 'https://main.example');
+      await s.stop();
+    });
+
+    test('a save while live updates hold the store shows no problem, and '
+        'goes up after the update is taken', () async {
+      final f = _Fake()..release.complete();
+      final s = f.sync();
+      await s.openLiveNow();
+      // The fake's start finds a sync running (null), as a save's does
+      // while an update is being taken.
+      s.request();
+      await s.idle;
+      expect(f.starts, 1);
+      expect(s.status.value.problem, isNull);
+      expect(f.recorded, isEmpty);
+      f.lives.last.add(LiveApplied(const ['Patient/p2'], _emptyReport));
+      await pumpEventQueue();
+      await s.idle;
+      expect(f.starts, 2);
+      await s.stop();
+    });
+
+    test(
+      'after the live sync ran, what it did is shown and recorded',
+      () async {
+        final f = _Fake();
+        final s = f.sync();
+        await s.openLiveNow();
+        f.lives.last.add(LiveSynced(SyncReport()));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(f.recorded, [null]);
+        expect(s.status.value.problem, isNull);
+        await s.stop();
+      },
+    );
+
+    test('stop cancels live updates and waits for the cancel; nothing opens '
+        'after', () async {
+      final f = _Fake()..holdCancel = Completer<void>();
+      final s = f.sync(reopenAfter: const Duration(milliseconds: 20));
+      await s.openLiveNow();
+      var stopped = false;
+      final stopping = s.stop().then((_) => stopped = true);
+      await pumpEventQueue();
+      expect(f.cancels, 1);
+      expect(stopped, isFalse);
+      f.holdCancel!.complete();
+      await stopping;
+      await s.openLiveNow();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(f.lives, hasLength(1));
+    });
+
+    test('a broken line while stopping opens nothing', () async {
+      final f = _Fake();
+      final s = f.sync(reopenAfter: const Duration(milliseconds: 20));
+      await s.openLiveNow();
+      final live = f.lives.last
+        ..add(const LiveSyncNeeded(LiveSyncReason.serverClosed, 'closed'));
+      unawaited(live.close());
+      await s.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(f.lives, hasLength(1));
+    });
+
+    test("the wait before opening again is Socket.IO's: 500-1500 ms, then "
+        '1000-3000 ms, 2000-5000 ms, and at most 5000 ms', () {
+      final random = Random(7);
+      for (var i = 0; i < 2000; i++) {
+        int ms(int tries) =>
+            RecordsSync.socketIoWait(tries, random).inMilliseconds;
+        expect(ms(0), inInclusiveRange(500, 1500));
+        expect(ms(1), inInclusiveRange(1000, 3000));
+        expect(ms(2), inInclusiveRange(2000, 5000));
+        expect(ms(3), inInclusiveRange(4000, 5000));
+        expect(ms(40), lessThanOrEqualTo(5000));
+      }
+    });
+  });
 }
+
+final _emptyReport = SyncReport();

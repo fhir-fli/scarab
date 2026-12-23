@@ -1,8 +1,21 @@
 import 'dart:async';
 import 'dart:io' show SocketException, TlsException;
+import 'dart:math' show Random, min;
 
 import 'package:fhirant_server/fhirant_server.dart'
-    show PersonSignInFailure, PersonSignInReason, PhonePerson, SyncJob;
+    show
+        LiveApplied,
+        LiveClosed,
+        LiveConnected,
+        LiveEvent,
+        LiveSyncNeeded,
+        LiveSyncReason,
+        LiveSynced,
+        PersonSignInFailure,
+        PersonSignInReason,
+        PhonePerson,
+        SyncJob,
+        SyncReport;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 
@@ -64,7 +77,12 @@ class SyncStatus {
     this.toSend = const [],
     this.refused = const [],
     this.settled = const [],
+    this.live = false,
   });
+
+  /// Whether live updates from the main server are coming in now: the
+  /// socket is bound (fhirant LiveConnected) and has not ended.
+  final bool live;
 
   /// The main server this phone joined, or null when it has joined none
   /// (then nothing is synced).
@@ -135,12 +153,31 @@ class SyncStatus {
 /// The records sync of one signed-in session (Scarab SYNC-PLAN.md S3): a
 /// sync with the main server when the session opens and after each save,
 /// as the person signed in (Grey 2026-12-18: a person is synced only while
-/// signed in); no timer (SYNC-PLAN S3). Also each time [wake] fires: the
-/// network coming back, S3's "catch up on reconnect". A save while a sync
-/// runs is sent by one more sync right after, since the running one may
-/// have read past it. Ended with the session by [stop]: the session's
-/// requests are called off, and the store is closed only once the sync has
-/// ended.
+/// signed in); no sync on a timer (SYNC-PLAN S3). Also each time [wake]
+/// fires: the network coming back, S3's "catch up on reconnect". A save
+/// while a sync runs is sent by one more sync right after, since the
+/// running one may have read past it. Ended with the session by [stop]:
+/// the session's requests are called off, live updates are cancelled, and
+/// the store is closed only once both have ended.
+///
+/// Live updates (SYNC-PLAN F2, fhirant `MainServerSync.live`, #203): after
+/// a sync that reached the main server, the open socket brings down each
+/// record as it changes there. fhirant never reconnects by itself; here,
+/// when they end:
+/// - the line broke, a number was skipped, or the sync it runs failed
+///   (gap, heartbeatsMissed, serverClosed, syncFailed): opened again after
+///   a short wait that grows, with some randomness, as Socket.IO's client
+///   does by default (1 s doubling to at most 5 s, randomization 0.5, no
+///   limit on tries; socket.io/docs/v4/client-options, read 2026-12-22);
+///   the network coming back opens them at once;
+/// - the main server refused, or the person's access ended (refused,
+///   accessEnded): another try would most likely be refused the same
+///   way (a person not yet approved there, or turned away), so they open
+///   again only after a sync that reached the main server, or the network
+///   coming back;
+/// - closed here (LiveClosed): not opened again.
+/// A save is sent at once as before; one made while an update is being
+/// taken (the store's sync lease held) goes up once it is taken.
 class RecordsSync {
   RecordsSync({
     required this._state,
@@ -151,9 +188,60 @@ class RecordsSync {
     required this._refusedChanges,
     required this._unreached,
     Stream<void>? wake,
-  }) {
-    _woken = wake?.listen((_) => request());
+    this._live,
+    Duration Function(int tries)? reopenAfter,
+  }) : _reopenAfter = reopenAfter ?? _socketIoWait {
+    _woken = wake?.listen((_) {
+      _liveTries = 0;
+      request();
+    });
   }
+
+  /// Opens live updates for the person, or null when the phone has joined
+  /// no main server; cancelled when the future given completes.
+  final Future<Stream<LiveEvent>?> Function(
+    PhonePerson person,
+    Future<void> callOff,
+  )?
+  _live;
+
+  /// How long to wait before opening live updates again after the
+  /// [tries]th end in a row that another try may mend.
+  final Duration Function(int tries) _reopenAfter;
+
+  /// Socket.IO's client defaults: reconnectionDelay 1000 ms, doubled each
+  /// try, randomizationFactor 0.5, at most reconnectionDelayMax 5000 ms
+  /// (socket.io/docs/v4/client-options, read 2026-12-22: "1st attempt
+  /// 500-1500 ms, 2nd 1000-3000 ms, 3rd 2000-5000 ms", then 5000 ms).
+  static Duration _socketIoWait(int tries) => socketIoWait(tries, _random);
+
+  /// [_socketIoWait] with the randomness given, for tests.
+  @visibleForTesting
+  static Duration socketIoWait(int tries, Random random) {
+    final ms = 1000.0 * (1 << min(tries, 20));
+    final deviation = random.nextDouble() * 0.5 * ms;
+    final jittered = random.nextBool() ? ms - deviation : ms + deviation;
+    return Duration(milliseconds: min(jittered, 5000).round());
+  }
+
+  static final _random = Random();
+
+  /// Opens live updates now, as a sync that reached the main server does:
+  /// for tests, whose fake syncs reach nothing.
+  @visibleForTesting
+  Future<void> openLiveNow() => _openLive();
+
+  /// The live updates open now; cancelled by [stop], dropped when they end.
+  // ignore: cancel_subscriptions
+  StreamSubscription<LiveEvent>? _liveRun;
+  var _liveOpening = false;
+  LiveEvent? _liveEnd;
+  Timer? _reopen;
+  var _liveTries = 0;
+
+  /// A save's sync found the store's sync lease held by an update being
+  /// taken: it goes up once that is taken.
+  var _sendAfterTaken = false;
 
   /// The network's news; ends with [stop].
   StreamSubscription<void>? _woken;
@@ -252,8 +340,14 @@ class RecordsSync {
   /// completes once the sync running now, if any, has ended. Never fails.
   Future<void> stop() async {
     _stopped = true;
+    _reopen?.cancel();
     unawaited(_woken?.cancel());
     if (!_callOff.isCompleted) _callOff.complete();
+    // fhirant: the cancel completes once nothing of it is writing and the
+    // store's sync lease is released.
+    final run = _liveRun;
+    _liveRun = null;
+    await run?.cancel();
     await _running;
   }
 
@@ -289,6 +383,14 @@ class RecordsSync {
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
+      if (job == null && _liveRun != null) {
+        // Live updates hold the lease, taking an update or running their
+        // own sync: sent once that ends (the person's own sync sends
+        // their changes too).
+        _sendAfterTaken = true;
+        _status.value = _from(before, running: false, last: _status.value);
+        return;
+      }
       if (job == null) {
         problem = 'Another sync of this phone is still running.';
         // Tried again with the next save or sign-in.
@@ -351,8 +453,142 @@ class RecordsSync {
       toSend: List.unmodifiable(toSend ?? const <WaitingChange>[]),
       refused: List.unmodifiable(refused),
       settled: List.unmodifiable(report?.conflicts ?? const <String>[]),
+      live: _status.value.live,
+    );
+    // Reached the main server: live updates open, if they are not.
+    if (job != null && job.error == null && !unreached) {
+      unawaited(_openLive());
+    }
+  }
+
+  /// Opens live updates, unless they are open or opening, or this session
+  /// has ended.
+  Future<void> _openLive() async {
+    final live = _live;
+    if (live == null || _stopped || _liveRun != null || _liveOpening) return;
+    _reopen?.cancel();
+    _liveOpening = true;
+    try {
+      final stream = await live(_person, _callOff.future);
+      if (stream == null || _stopped) return;
+      _liveEnd = null;
+      _liveRun = stream.listen(
+        _onLive,
+        onError: (Object e, StackTrace s) => FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: s,
+            library: 'scarab live updates',
+          ),
+        ),
+        onDone: _liveEnded,
+      );
+    } on Object catch (e, s) {
+      // Could not be opened (the store's join could not be read): tried
+      // again after the next sync that reaches the main server.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'scarab live updates',
+        ),
+      );
+    } finally {
+      _liveOpening = false;
+    }
+  }
+
+  void _onLive(LiveEvent e) {
+    switch (e) {
+      case LiveConnected():
+        _status.value = _with(_status.value, live: true);
+      case LiveSynced(:final report):
+        _liveTries = 0;
+        unawaited(_afterLive(report, synced: true));
+      case LiveApplied(:final report):
+        unawaited(_afterLive(report, synced: false));
+      case LiveSyncNeeded() || LiveClosed():
+        _liveEnd = e;
+    }
+  }
+
+  /// After live updates ran their sync ([synced]) or took an update: a
+  /// save that waited, or a record kept here because it changed here
+  /// (fhirant `retryLater`), goes up now; what the Sync page reads is read
+  /// again, unless a sync runs, which reads it as it ends.
+  Future<void> _afterLive(SyncReport report, {required bool synced}) async {
+    if (_stopped) return;
+    if (_sendAfterTaken || report.retryLater.isNotEmpty) {
+      _sendAfterTaken = false;
+      request();
+      return;
+    }
+    if (_running != null) return;
+    final state = await _state();
+    if (state == null || _stopped || _running != null) return;
+    final (toSend, unread) = await _readToSend();
+    final refused = await _readRefused();
+    if (_stopped || _running != null) return;
+    final last = _status.value;
+    var problem = last.problem;
+    if (synced) {
+      problem = unread != null
+          ? 'The changes waiting on this phone could not be read: $unread'
+          : _notThroughReport(report, _mine(toSend));
+      await _record(state.mainServer, error: problem);
+      if (_stopped || _running != null) return;
+    }
+    final after = await _state() ?? state;
+    if (_stopped || _running != null) return;
+    _status.value = SyncStatus(
+      mainServer: after.mainServer,
+      lastReached: after.lastReached,
+      lastTried: after.lastTried,
+      problem: problem,
+      unreached: !synced && last.unreached,
+      awaitingApproval: !synced && last.awaitingApproval,
+      turnedAway: !synced && last.turnedAway,
+      toSend: List.unmodifiable(toSend ?? last.toSend),
+      refused: List.unmodifiable(refused),
+      settled: List.unmodifiable(
+        synced ? report.conflicts : last.settled,
+      ),
+      live: _status.value.live,
     );
   }
+
+  void _liveEnded() {
+    _liveRun = null;
+    _status.value = _with(_status.value, live: false);
+    if (_stopped) return;
+    switch (_liveEnd) {
+      case LiveClosed():
+        return;
+      case LiveSyncNeeded(
+        reason: LiveSyncReason.refused || LiveSyncReason.accessEnded,
+      ):
+        // Opened again by the next sync that reaches the main server.
+        return;
+      case _:
+        _reopen?.cancel();
+        _reopen = Timer(_reopenAfter(_liveTries++), _openLive);
+    }
+  }
+
+  static SyncStatus _with(SyncStatus s, {required bool live}) => SyncStatus(
+    mainServer: s.mainServer,
+    running: s.running,
+    lastReached: s.lastReached,
+    lastTried: s.lastTried,
+    problem: s.problem,
+    unreached: s.unreached,
+    awaitingApproval: s.awaitingApproval,
+    turnedAway: s.turnedAway,
+    toSend: s.toSend,
+    refused: s.refused,
+    settled: s.settled,
+    live: live,
+  );
 
   /// The changes not yet sent, or null when the phone has joined no main
   /// server; and why they could not be read, when they could not (a record
@@ -394,8 +630,11 @@ class RecordsSync {
   /// of theirs is refused or held (sync-v1, Grey 2026-12-18). Changes
   /// others on the phone saved wait for them as decided, and fail no run.
   /// The reasons come from this run's report.
-  String? _notThrough(SyncJob job, Set<String> left) {
-    final r = job.report;
+  String? _notThrough(SyncJob job, Set<String> left) =>
+      _notThroughReport(job.report, left);
+
+  /// As [_notThrough], from a sync's [r]eport.
+  String? _notThroughReport(SyncReport r, Set<String> left) {
     final person = [
       for (final p in r.people.values)
         if (!p.signedIn) '${p.name}: ${p.why ?? 'not signed in'}',
@@ -447,5 +686,6 @@ class RecordsSync {
     toSend: last.toSend,
     refused: last.refused,
     settled: last.settled,
+    live: last.live,
   );
 }

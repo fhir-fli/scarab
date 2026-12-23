@@ -10,6 +10,7 @@ import 'package:fhirant_server/fhirant_server.dart'
         AuditForwarder,
         DeviceInvitation,
         FhirAntServer,
+        LiveEvent,
         MainServerSync,
         PhonePerson,
         SyncJob;
@@ -301,6 +302,32 @@ class DeviceStore {
       certificate: joined.receiverCertificate,
       people: [person],
       shouldStop: shouldStop,
+    );
+  }
+
+  /// Live updates for [person], the one signed in now, from the main server
+  /// this phone joined (fhirant `MainServerSync.live`, #203): each record
+  /// they may read there, written, changed or deleted, taken into this
+  /// store as it happens, after one sync as them. Null when the phone has
+  /// joined none. Cancelling the stream closes the socket; its cancel
+  /// completes once nothing of it is writing. Its requests (sign-in,
+  /// Subscription, binding token) are called off when [callOff] completes
+  /// and stall-limited by [stall], as a sync's are; the socket itself ends
+  /// with the cancel. [close] ends it too (LiveClosed).
+  Future<Stream<LiveEvent>?> live({
+    required PhonePerson person,
+    required Future<void> callOff,
+    required Duration stall,
+  }) async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    // The client fhirant makes for live updates takes the limits of the
+    // session's runs: the same call-off (the lock) and stall limit.
+    _runLimits ??= (callOff: callOff, stall: stall);
+    return _sync.live(
+      mainServer: joined.receiver,
+      certificate: joined.receiverCertificate,
+      person: person,
     );
   }
 
