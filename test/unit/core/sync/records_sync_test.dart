@@ -353,7 +353,9 @@ void main() {
     for (final reason in [
       LiveSyncReason.gap,
       LiveSyncReason.heartbeatsMissed,
+      LiveSyncReason.serverClosed,
       LiveSyncReason.syncFailed,
+      LiveSyncReason.unreachable,
     ]) {
       test('ended with ${reason.name}: opened again', () async {
         final f = _Fake();
@@ -367,7 +369,10 @@ void main() {
       });
     }
 
-    for (final reason in [LiveSyncReason.accessEnded]) {
+    for (final reason in [
+      LiveSyncReason.refused,
+      LiveSyncReason.accessEnded,
+    ]) {
       test('ended with ${reason.name}: not opened again by itself', () async {
         final f = _Fake();
         final s = f.sync();
@@ -385,22 +390,6 @@ void main() {
         await s.stop();
       });
     }
-
-    test('refused (fhirant also says so for a main server it cannot reach): '
-        'opened again 4 times in a row, then no more by itself', () async {
-      final f = _Fake();
-      final s = f.sync();
-      await s.openLiveNow();
-      for (var i = 0; i < 6; i++) {
-        final live = f.lives.last;
-        if (live.isClosed) break;
-        live.add(const LiveSyncNeeded(LiveSyncReason.refused, 'refused'));
-        await live.close();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(f.lives, hasLength(5));
-      await s.stop();
-    });
 
     test('ended on their own while a sync of theirs still writes: stop '
         'waits for it before the store closes', () async {

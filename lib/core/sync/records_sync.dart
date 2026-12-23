@@ -170,13 +170,13 @@ class SyncStatus {
 ///   does by default (1 s doubling to at most 5 s, randomization 0.5, no
 ///   limit on tries; socket.io/docs/v4/client-options, read 2026-12-22);
 ///   the network coming back opens them at once;
-/// - the person's access ended (accessEnded): opened again only after a
-///   sync that reached the main server, or the network coming back;
-/// - refused: as a broken line, at most 4 times in a row (SignalR's
-///   default), then as accessEnded. fhirant 73ab18d also says refused when
-///   it cannot reach the main server while binding, which another try may
-///   mend; retrying a real refusal every 5 s would spend the main server's
-///   10 sign-ins a minute;
+/// - the main server could not be reached (unreachable, fhirant #205):
+///   as a broken line;
+/// - the main server said no, or the person's access ended (refused,
+///   accessEnded): another try would be refused the same way, and
+///   retrying every 5 s would spend the main server's 10 sign-ins a
+///   minute, so they open again only after a sync that reached it, or the
+///   network coming back;
 /// - closed here (LiveClosed): not opened again.
 /// A save is sent at once as before; one made while an update is being
 /// taken (the store's sync lease held) goes up once it is taken.
@@ -247,17 +247,6 @@ class RecordsSync {
 
   Timer? _reopen;
   var _liveTries = 0;
-
-  /// Refused ends in a row. fhirant 73ab18d reports a main server it cannot
-  /// reach while binding as refused too, so a refusal is tried again, but
-  /// at most [_refusedTries] times in a row; then only the next sync that
-  /// reaches the main server opens them.
-  var _refusedInARow = 0;
-
-  /// SignalR's default number of reconnect tries before it stops
-  /// (learn.microsoft.com, ASP.NET Core SignalR JavaScript client, read
-  /// 2026-12-22: "After four failed attempts, it stops trying").
-  static const _refusedTries = 4;
 
   /// Each status read after live updates gets a number; only the latest
   /// writes the status.
@@ -483,7 +472,6 @@ class RecordsSync {
     );
     // Reached the main server: live updates open, if they are not.
     if (job != null && job.error == null && !unreached) {
-      _refusedInARow = 0;
       unawaited(_openLive());
     }
   }
@@ -542,7 +530,6 @@ class RecordsSync {
         _status.value = _with(_status.value, live: true);
       case LiveSynced(:final report):
         _liveTries = 0;
-        _refusedInARow = 0;
         unawaited(_afterLive(report, synced: true));
       case LiveApplied(:final report):
         unawaited(_afterLive(report, synced: false));
@@ -621,11 +608,11 @@ class RecordsSync {
     switch (end) {
       case LiveClosed():
         return;
-      case LiveSyncNeeded(reason: LiveSyncReason.accessEnded):
-        // Opened again by the next sync that reaches the main server.
-        return;
-      case LiveSyncNeeded(reason: LiveSyncReason.refused)
-          when ++_refusedInARow > _refusedTries:
+      case LiveSyncNeeded(
+        reason: LiveSyncReason.refused || LiveSyncReason.accessEnded,
+      ):
+        // The main server said no: opened again by the next sync that
+        // reaches it.
         return;
       case _:
         _reopen?.cancel();
