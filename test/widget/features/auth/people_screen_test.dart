@@ -165,7 +165,13 @@ void main() {
     await _tap(tester, field);
     await tester.enterText(field, 'cardiology');
     await tester.pump(const Duration(seconds: 1));
-    await _tap(tester, find.widgetWithText(MenuItemButton, 'Cardiology').last);
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.text('Cardiology'),
+      ),
+    );
     await _until(
       tester,
       find.text('Changed. Logged; everyone else on this phone is told.'),
