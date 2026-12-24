@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/specialties.dart';
 import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/roles.dart';
@@ -48,6 +49,22 @@ Finder get _field => find.descendant(
   matching: find.byType(TextField),
 );
 
+/// How many specialties the open list holds (built or not).
+int _listed(WidgetTester tester) =>
+    (tester.widget<ListView>(find.byType(ListView)).childrenDelegate
+            as SliverChildBuilderDelegate)
+        .childCount!;
+
+/// The names the open list shows, in order (only the rows built: the list
+/// builds the rows in view).
+List<String> _shown() => [
+  for (final t
+      in find
+          .descendant(of: find.byType(ListView), matching: find.byType(Text))
+          .evaluate())
+    (t.widget as Text).data!,
+];
+
 const _nurse = Work(
   roles: {ScarabRole.clinician},
   occupation: Occupation.isco('2221', 'Nursing Professionals'),
@@ -75,7 +92,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(_field).controller!.text, 'No specialty');
+    // Empty, with "No specialty" as the hint.
+    expect(tester.widget<TextField>(_field).controller!.text, '');
+    expect(
+      tester.widget<TextField>(_field).decoration!.hintText,
+      'No specialty',
+    );
     expect(find.text('Specialty (optional)'), findsOneWidget);
 
     // Nothing chosen: the work has no specialty.
@@ -89,21 +111,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(_field, 'cardio');
     await tester.pumpAndSettle();
-    final entries = find.byType(MenuItemButton);
-    final shown = [
-      for (final e in entries.evaluate())
-        for (final t
-            in find
-                .descendant(
-                  of: find.byWidget(e.widget),
-                  matching: find.byType(Text),
-                )
-                .evaluate())
-          (t.widget as Text).data,
-    ];
-    expect(shown, contains('Cardiology'));
-    expect(shown, isNot(contains('Dermatology')));
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Cardiology').last);
+    expect(_shown(), contains('Cardiology'));
+    expect(_shown(), isNot(contains('Dermatology')));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.text('Cardiology'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('work-next')));
     await tester.tap(find.byKey(const ValueKey('work-next')));
@@ -170,26 +185,202 @@ void main() {
     await tester.ensureVisible(_field);
     await tester.tap(_field);
     await tester.pumpAndSettle();
-    List<String> shownFor() => [
-      for (final e in find.byType(MenuItemButton).evaluate())
-        for (final t
-            in find
-                .descendant(
-                  of: find.byWidget(e.widget),
-                  matching: find.byType(Text),
-                )
-                .evaluate())
-          (t.widget as Text).data!,
-    ];
+    List<String> shownFor() => _shown();
     // The built-in filter found none of these (review 2026-12-21).
     await tester.enterText(_field, 'pediatria');
     await tester.pumpAndSettle();
     expect(shownFor(), contains('Especialidad de pediatría general'));
-    // Pediatría and pediátrica: 32 names, where exact accents found 2.
     await tester.enterText(_field, 'pediatr');
     await tester.pumpAndSettle();
+    // Pediatría and pediátrica: 32 names, where exact accents found 2.
+    // Only the rows in view are built, so count what the search returns.
+    expect(_listed(tester), greaterThanOrEqualTo(32));
+    await tester.enterText(_field, 'neurologia pedi');
+    await tester.pumpAndSettle();
     expect(shownFor(), contains('Neurología pediátrica'));
-    expect(shownFor().length, greaterThanOrEqualTo(32));
+  });
+
+  testWidgets('an empty box lists every specialty, building only the rows '
+      'in view', (tester) async {
+    await _pumpForm(tester, initial: _nurse);
+    await tester.ensureVisible(_field);
+    await tester.tap(_field);
+    await tester.pumpAndSettle();
+    final shown = _shown();
+    final sorted = [
+      for (final x in specialties) x.english,
+    ]..sort((a, b) => foldForSearch(a).compareTo(foldForSearch(b)));
+    expect(_listed(tester), 267);
+    expect(shown, sorted.take(shown.length).toList());
+    // Lazily built: a few rows, not 267 (the drop-down built all 267 and
+    // took seconds to open, Grey 2026-12-23).
+    expect(shown.length, lessThan(30));
+  });
+
+  testWidgets('the clear button takes the specialty away; leaving the box '
+      'without picking puts the name back', (tester) async {
+    var picked = Specialty.byCode('394579002');
+    var calls = 0;
+    late StateSetter set;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              set = setState;
+              return Column(
+                children: [
+                  // Above the box: the open list sits under it.
+                  const TextField(key: ValueKey('other')),
+                  SpecialtyField(
+                    value: picked,
+                    onSelected: (s) => setState(() {
+                      calls++;
+                      picked = s;
+                    }),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField).last;
+    expect(tester.widget<TextField>(box).controller!.text, 'Cardiology');
+
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    await tester.enterText(box, 'derm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('other')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).controller!.text, 'Cardiology');
+    expect(calls, 0);
+
+    await tester.tap(find.byKey(const ValueKey('specialty-clear')));
+    await tester.pumpAndSettle();
+    expect(picked, isNull);
+    expect(calls, 1);
+    expect(tester.widget<TextField>(box).controller!.text, '');
+    expect(find.byKey(const ValueKey('specialty-clear')), findsNothing);
+    set(() {});
+  });
+
+  Future<void> pumpAlone(
+    WidgetTester tester, {
+    required Specialty? value,
+    required ValueChanged<Specialty?> onSelected,
+    bool enabled = true,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Column(
+            children: [
+              const TextField(key: ValueKey('other')),
+              SpecialtyField(
+                value: value,
+                enabled: enabled,
+                onSelected: onSelected,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('picking the specialty already held closes the list each '
+      'time', (tester) async {
+    // The first name in the list, so its row is in view untyped: the box
+    // still showing the held name lists everything.
+    final first =
+        ([...specialties]..sort(
+              (a, b) =>
+                  foldForSearch(a.english).compareTo(foldForSearch(b.english)),
+            ))
+            .first;
+    var held = first;
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                const TextField(key: ValueKey('other')),
+                SpecialtyField(
+                  value: held,
+                  onSelected: (s) => setState(() {
+                    calls++;
+                    held = s!;
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField).last;
+    for (var round = 1; round <= 3; round++) {
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ListView),
+          matching: find.text(first.english),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ListView), findsNothing, reason: 'round $round');
+      expect(calls, round, reason: 'round $round');
+    }
+  });
+
+  testWidgets('switched off: no list, no clear button', (tester) async {
+    await pumpAlone(
+      tester,
+      value: Specialty.byCode('394579002'),
+      enabled: false,
+      onSelected: (_) => fail('changed while switched off'),
+    );
+    await tester.tap(find.byType(TextField).last, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(ListView), findsNothing);
+    expect(find.byKey(const ValueKey('specialty-clear')), findsNothing);
+  });
+
+  testWidgets('a code not in the list still shows its English name; the '
+      'empty box shows "No specialty"', (tester) async {
+    await pumpAlone(
+      tester,
+      value: const Specialty('999999999', 'Made-up specialty'),
+      onSelected: (_) {},
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      'Made-up specialty',
+    );
+    await pumpAlone(tester, value: null, onSelected: (_) {});
+    final empty = tester.widget<TextField>(find.byType(TextField).last);
+    expect(empty.controller!.text, '');
+    // A resting label hides the hint; this one stays up so the hint shows.
+    expect(
+      empty.decoration!.floatingLabelBehavior,
+      FloatingLabelBehavior.always,
+    );
+    expect(find.text('No specialty'), findsOneWidget);
   });
 
   test('folding: accents off, case off, other scripts kept', () {
