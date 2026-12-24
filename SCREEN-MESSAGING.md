@@ -644,3 +644,48 @@ only; NYU: not altered to avoid consent); choosing quality; a warning on
 sensitive or gruesome photos (HIMSS-SIIM; one source, for Grey); the
 phone's gallery. Open before the build: how the consent answer is stored
 in FHIR (no element in R4B Media; no guide found).
+
+## 12. To-do list (proposed; prototype to come: the-tinkering messages-v10)
+
+What it has to do: show each clinician the follow-ups that are theirs, apart from chats
+(Grey 2026-12-23: "ok, separate list"). First items, from the photo consent plan
+(tremulator docs/PHOTO-CONSENT-STORAGE.md, accepted 2026-12-22):
+- Co-sign: a photo taken with no one able to agree names an attending, who co-signs
+  within a set time (OpenEvidence ruling 5; no hard stop before the photo).
+- Tell the patient: once the patient can decide or a decision-maker is found, they are
+  told of the photo and offered the chance to object (OpenEvidence ruling 2). The item has
+  an owner, fires when capacity returns or before discharge, and closes as agreed,
+  objected, died, discharged unasked, or capacity never regained.
+Later items (not drawn): co-signing notes and orders (the-tinkering DESIGN-LOG, notes
+entry: co-signature "Not drawn").
+
+Where to-act items live in widely used apps (pages saved 2026-12-23):
+- Epic: In Basket is "Epic's communication hub, where you can send and receive messages
+  and work through tasks"; "an order that requires your signature" arrives there, in
+  Cosign folders (University of Massachusetts and TriHealth In Basket guides). On the
+  phone (Haiku, Houston Methodist guide 2022), In Basket is an activity reached "from the
+  tabs on the bottom of the screen"; the folder shows the unread count, "red if any of the
+  unread messages are high priority"; a message with a due date that has passed "appears
+  as overdue"; "Only the person who has responsibility for a message can mark it as done."
+- Microsoft Teams: the Activity feed, apart from chats; a red circle on Activity when
+  something is new; "When a message reminder becomes due, it can also appear in your
+  Activity feed"; items kept 30 days.
+- Slack: "Use the Activity tab on desktop or mobile to quickly review all of your
+  notifications"; reminders are one of its filters; cleared items stay findable under
+  "Cleared notifications".
+- GitHub: the notifications inbox (web and GitHub Mobile); "Done: Marks a notification as
+  completed and removes the notification from your inbox", Done items kept 3 months;
+  default filters include "assigned" and "requested to review".
+- Todoist: Today lists dated tasks; overdue tasks sit in their own Overdue section with
+  "Reschedule"; priority 1 tasks show "at the top of your Today view in red".
+- Google Tasks: due dates and notifications; tasks can be assigned in Chat spaces.
+- TigerConnect: its three guides (Grey's downloads) have no tasks (searched: task, to-do,
+  co-sign, reminder; "Inbox" found, so the text was readable).
+Navigation: Material 3 navigation bars hold "three to five destinations"; Apple: "aim for
+a default list of five or fewer". Scarab has three (Patients, Lists, Messages), so a
+fourth, To-do, fits.
+
+FHIR (R4B, read from the package): each item is a Task. owner = the responsible
+clinician ("Responsible individual"); for = the patient; focus = the Consent (co-sign:
+code "approve", "Activate/approve the focal resource") or the Media; restriction.period
+end = due by; status and statusReason record how it closed.
