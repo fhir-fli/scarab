@@ -360,7 +360,7 @@ void main() {
       await _typePin(tester, goodPin);
       await _until(
         tester,
-        find.textContaining('the records on this phone could not be opened'),
+        find.textContaining('records on this phone could not be opened'),
       );
       final key = tester.widget<FilledButton>(
         find.byKey(const ValueKey('pin-key-1')),

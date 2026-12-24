@@ -101,9 +101,9 @@ void _expectUnopened(ProviderContainer c, List<FlutterErrorDetails> seen) {
   expect((s as SessionLocked).message, isA<StoreUnopened>());
   expect(
     englishText(s.message),
-    'That was right, but the records on this phone could not be opened. '
-    'Try again. If it happens again, ask whoever looks after this phone '
-    'for help.',
+    'The records on this phone could not be opened. This is not because '
+    'of a wrong try. Try again. If it happens again, ask whoever looks '
+    'after this phone for help.',
   );
   expect(seen, isNotEmpty, reason: 'the failure is reported');
   expect(seen.last.library, 'scarab sign-in');

@@ -14,7 +14,7 @@
   "msgSignedOutAfter": "Sessão encerrada após {hours} horas. Entre de novo.",
   "msgLockedIdle": "Bloqueado após {minutes} minutos sem uso.",
   "msgScreenLockNotConfirmed": "O bloqueio de tela do telefone não foi confirmado.",
-  "msgStoreUnopened": "Estava correto, mas não foi possível abrir os registros deste telefone. Tente novamente. Se acontecer de novo, peça ajuda a quem cuida deste telefone.",
+  "msgStoreUnopened": "Não foi possível abrir os registros deste telefone. Isso não aconteceu por causa de uma tentativa errada. Tente novamente. Se acontecer de novo, peça ajuda a quem cuida deste telefone.",
   "msgVaultKeyGone": "O bloqueio de tela deste telefone foi removido ou redefinido, então a chave que protegia os registros não existe mais.",
   "msgVaultFailed": "O armazenamento de chaves do telefone falhou: {detail}",
   "pinNotDigits": "Use apenas dígitos.",

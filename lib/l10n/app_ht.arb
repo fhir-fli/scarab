@@ -14,7 +14,7 @@
   "msgSignedOutAfter": "Ou dekonekte apre {hours} èdtan. Konekte ankò.",
   "msgLockedIdle": "Fèmen apre {minutes} minit san pèsonn pa sèvi avè l.",
   "msgScreenLockNotConfirmed": "Kadna ekran telefòn nan pa t konfime.",
-  "msgStoreUnopened": "Sa te kòrèk, men dosye ki sou telefòn sa a pa t ka louvri. Eseye ankò. Si sa rive ankò, mande moun ki okipe telefòn sa a pou ede w.",
+  "msgStoreUnopened": "Dosye ki sou telefòn sa a pa t ka louvri. Se pa akoz yon esè ki pa bon. Eseye ankò. Si sa rive ankò, mande moun ki okipe telefòn sa a pou ede w.",
   "msgVaultKeyGone": "Yo retire oswa chanje kadna ekran telefòn sa a, kidonk kle ki te pwoteje dosye yo pa la ankò.",
   "msgVaultFailed": "Depo kle telefòn nan echwe: {detail}",
   "pinNotDigits": "Sèvi ak chif sèlman.",

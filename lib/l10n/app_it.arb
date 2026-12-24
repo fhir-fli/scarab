@@ -14,7 +14,7 @@
   "msgSignedOutAfter": "Disconnesso dopo {hours} ore. Acceda di nuovo.",
   "msgLockedIdle": "Bloccato dopo {minutes} minuti di inattività.",
   "msgScreenLockNotConfirmed": "Il blocco schermo del telefono non è stato confermato.",
-  "msgStoreUnopened": "Era corretto, ma non è stato possibile aprire i dati di questo telefono. Riprova. Se succede di nuovo, chiedi aiuto a chi si occupa di questo telefono.",
+  "msgStoreUnopened": "Non è stato possibile aprire le cartelle su questo telefono. Non dipende da un tentativo errato. Riprova. Se succede di nuovo, chiedi aiuto a chi si occupa di questo telefono.",
   "msgVaultKeyGone": "Il blocco schermo di questo telefono è stato rimosso o reimpostato, quindi la chiave che proteggeva le cartelle non esiste più.",
   "msgVaultFailed": "L'archivio chiavi del telefono non ha funzionato: {detail}",
   "pinNotDigits": "Usi solo cifre.",
