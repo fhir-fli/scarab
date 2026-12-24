@@ -17,6 +17,9 @@ dependencies:
   cryptography: ^2.9.0
   # Haitian Creole's own text for the Apple-style widgets (lib/l10n/flutter_text).
   cupertino_ui: ^1.1.7
+  # The store's change stream (DeviceStore.changes): drift is what
+  # fhirant_db's database is built on.
+  drift: ^2.29.0
   fhir_r4: ^0.17.0
   # The device's own FHIR store: the same encrypted SQLite store, schema and
   # search the fhirant server uses (bumblebee ARCHITECTURE §2). Not published,
@@ -57,7 +60,6 @@ dependencies:
 dev_dependencies:
   auto_route_generator: ^10.4.0
   build_runner: ^2.11.1
-  drift: ^2.29.0
   # A real fhirant main server over https in the join test: its TLS
   # identity. The same fhirant commit as fhirant_db and fhirant_server.
   fhirant_crypto:

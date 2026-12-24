@@ -30,6 +30,7 @@ import 'package:fhirant_crypto/fhirant_crypto.dart'
     show certificateDer, generateTlsIdentity;
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:fhirant_server/fhirant_server.dart';
+import 'package:http/http.dart' as http;
 
 const _secret = 'a-device-test-secret-of-at-least-thirty-two-bytes';
 
@@ -138,6 +139,79 @@ Future<void> main(List<String> args) async {
     }
   });
 
+  // The main server limits how fast one client writes (429); a write it
+  // turns away for that waits as it asks (Retry-After) and goes again.
+  Future<http.Response> limited(Future<http.Response> Function() send) async {
+    for (;;) {
+      final res = await send();
+      if (res.statusCode != 429) return res;
+      final wait = int.tryParse(res.headers['retry-after'] ?? '') ?? 1;
+      await Future<void>.delayed(Duration(seconds: wait));
+    }
+  }
+
+  Future<int> put(Map<String, dynamic> r) async {
+    final res = await limited(
+      () => client.put(
+        Uri.parse('$direct/${r['resourceType']}/${r['id']}'),
+        headers: auth('application/fhir+json'),
+        body: jsonEncode(r),
+      ),
+    );
+    if (res.statusCode >= 300) {
+      _log('put-refused\t${r['resourceType']}/${r['id']}\t${res.statusCode}');
+    }
+    return res.statusCode;
+  }
+
+  Future<int> seed({
+    required int patients,
+    required int notes,
+    required int labs,
+    required int meds,
+  }) async {
+    final all = <Map<String, dynamic>>[
+      for (var i = 0; i < patients; i++)
+        _patient('seed-$i', 'Seed${i.toString().padLeft(3, '0')}'),
+      _patient('big', 'Bigchart'),
+      for (var i = 0; i < notes; i++) _note('big-note-$i', 'big', i),
+      for (var i = 0; i < labs; i++) _lab('big-lab-$i', 'big', i),
+      for (var i = 0; i < meds; i++) _med('big-med-$i', 'big', i),
+    ];
+    // In transactions of 100, so the main server's write limit is met.
+    var n = 0;
+    for (var i = 0; i < all.length; i += 100) {
+      final part = all.sublist(i, (i + 100).clamp(0, all.length));
+      final res = await limited(
+        () => client.post(
+          Uri.parse(direct),
+          headers: auth('application/fhir+json'),
+          body: jsonEncode({
+            'resourceType': 'Bundle',
+            'type': 'transaction',
+            'entry': [
+              for (final r in part)
+                {
+                  'resource': r,
+                  'request': {
+                    'method': 'PUT',
+                    'url': '${r['resourceType']}/${r['id']}',
+                  },
+                },
+            ],
+          }),
+        ),
+      );
+      if (res.statusCode < 300) {
+        n += part.length;
+      } else {
+        _log('seed-refused\t$i\t${res.statusCode}\t${res.body}');
+      }
+    }
+    _log('seed\t$n of ${all.length} written');
+    return n;
+  }
+
   final control = await HttpServer.bind(
     InternetAddress.loopbackIPv4,
     controlPort,
@@ -175,6 +249,37 @@ Future<void> main(List<String> args) async {
             }),
           );
           status = r.statusCode;
+        case ('POST', '/put'):
+          // A resource as JSON, written at the main server as it is.
+          final json = await utf8.decoder.bind(req).join();
+          status = await put(jsonDecode(json) as Map<String, dynamic>);
+        case ('POST', '/seed'):
+          // A full phone (Miami screens, 2026-12-23): PATIENTS patients,
+          // and one chart, Patient/big, with NOTES notes, LABS lab results
+          // and MEDS medicines.
+          final q = req.uri.queryParameters;
+          final t = Stopwatch()..start();
+          final n = await seed(
+            patients: int.parse(q['patients'] ?? '200'),
+            notes: int.parse(q['notes'] ?? '100'),
+            labs: int.parse(q['labs'] ?? '300'),
+            meds: int.parse(q['meds'] ?? '50'),
+          );
+          body = '$n written in ${t.elapsedMilliseconds} ms';
+        case ('POST', '/burst'):
+          // N patients, GAP ms apart, as a sync brings in a burst; answered
+          // at once, written after.
+          final q = req.uri.queryParameters;
+          final n = int.parse(q['n'] ?? '20');
+          final gap = int.parse(q['gap'] ?? '100');
+          final tag = q['tag'] ?? 'burst';
+          unawaited(() async {
+            for (var i = 0; i < n; i++) {
+              await put(_patient('$tag-$i', 'Burst$tag$i'));
+              await Future<void>.delayed(Duration(milliseconds: gap));
+            }
+            _log('burst\t$tag\t$n written');
+          }());
         case ('POST', '/cut'):
           cut = true;
           for (final s in open.toList()) {
@@ -201,3 +306,85 @@ Future<void> main(List<String> args) async {
 
   _log('listening\tserver $serverPort phone $phonePort control $controlPort');
 }
+
+Map<String, dynamic> _patient(String id, String family) => {
+  'resourceType': 'Patient',
+  'id': id,
+  'name': [
+    {
+      'family': family,
+      'given': ['Test'],
+    },
+  ],
+};
+
+/// A day in 2026 for item [i], so items spread over the year.
+String _day(int i) =>
+    DateTime.utc(2026).add(Duration(days: i % 350)).toIso8601String();
+
+Map<String, dynamic> _note(String id, String patient, int i) => {
+  'resourceType': 'DocumentReference',
+  'id': id,
+  'status': 'current',
+  'docStatus': 'final',
+  'type': {
+    'coding': [
+      {
+        'system': 'http://loinc.org',
+        'code': '11506-3',
+        'display': 'Progress note',
+      },
+    ],
+  },
+  'subject': {'reference': 'Patient/$patient'},
+  'date': _day(i),
+  'content': [
+    {
+      'attachment': {
+        'contentType': 'text/plain',
+        'data': base64Encode(utf8.encode('Progress note $i. Seen.')),
+      },
+    },
+  ],
+};
+
+Map<String, dynamic> _lab(String id, String patient, int i) => {
+  'resourceType': 'Observation',
+  'id': id,
+  'status': 'final',
+  'category': [
+    {
+      'coding': [
+        {
+          'system':
+              'http://terminology.hl7.org/CodeSystem/observation-category',
+          'code': 'laboratory',
+        },
+      ],
+    },
+  ],
+  'code': {
+    'coding': [
+      {'system': 'http://loinc.org', 'code': '718-7', 'display': 'Hemoglobin'},
+    ],
+    'text': 'Hemoglobin',
+  },
+  'subject': {'reference': 'Patient/$patient'},
+  'effectiveDateTime': _day(i),
+  'valueQuantity': {
+    'value': 10 + (i % 50) / 10,
+    'unit': 'g/dL',
+    'system': 'http://unitsofmeasure.org',
+    'code': 'g/dL',
+  },
+};
+
+Map<String, dynamic> _med(String id, String patient, int i) => {
+  'resourceType': 'MedicationRequest',
+  'id': id,
+  'status': 'active',
+  'intent': 'order',
+  'medicationCodeableConcept': {'text': 'Medicine $i 500 mg'},
+  'subject': {'reference': 'Patient/$patient'},
+  'authoredOn': _day(i),
+};

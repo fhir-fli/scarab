@@ -2,6 +2,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/fhir/store_watch.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/roles.dart';
@@ -22,12 +23,13 @@ final recentPatientsServiceProvider = Provider<RecentPatientsService>((ref) {
 // --- Patient Lists ---
 
 /// All patient lists for the current user.
-final patientListsProvider = FutureProvider<List<FhirList>>((ref) async {
-  final service = ref.watch(patientListServiceProvider);
-  return service.fetchLists(
-    practitionerId: ref.watch(currentPractitionerIdProvider),
-  );
-});
+final StoreWatchProvider<List<FhirList>> patientListsProvider =
+    watchStore<List<FhirList>>((reading) async {
+      final service = reading.get(patientListServiceProvider);
+      return service.fetchLists(
+        practitionerId: reading.get(currentPractitionerIdProvider),
+      );
+    });
 
 // --- Recent Patients ---
 
@@ -38,23 +40,17 @@ final recentPatientsProvider = Provider<List<RecentPatientEntry>>((ref) {
 
 // --- Patient Resolution ---
 
-/// Fetches and caches a Patient by ID. Used to resolve references in lists
-/// and recent patients.
-// The inferred type is FutureProviderFamily, which riverpod does not export:
-// naming it would mean importing from its lib/src, which is worse than the
-// missing annotation.
-// ignore: specify_nonobvious_property_types
-final patientByIdProvider = FutureProvider.family<Patient, String>((
-  ref,
-  patientId,
-) async {
-  final store = ref.watch(fhirStoreProvider);
-  final resource = await store.read(resourceType: 'Patient', id: patientId);
-  if (resource is! Patient) {
-    throw StateError('No patient with id $patientId');
-  }
-  return resource;
-});
+/// A Patient by ID, following the store. Used to resolve references in
+/// lists and recent patients.
+final StoreWatchFamily<Patient, String> patientByIdProvider =
+    watchStoreFamily<Patient, String>((reading, patientId) async {
+      final store = reading.store;
+      final resource = await store.read(resourceType: 'Patient', id: patientId);
+      if (resource is! Patient) {
+        throw StateError('No patient with id $patientId');
+      }
+      return resource;
+    });
 
 // --- Navigation ---
 
@@ -100,31 +96,32 @@ class PatientSearchQueryNotifier extends Notifier<String> {
 /// searches (patients-v15: "everyone listed at once", narrowing as you
 /// type). Read once and searched in memory, so a search matches a
 /// caregiver or a sound-alike name, which the store's name search cannot.
-final allPatientsProvider = FutureProvider<List<PatientFacts>>((ref) async {
-  final store = ref.watch(fhirStoreProvider);
-  final patients = (await store.search(
-    resourceType: 'Patient',
-  )).whereType<Patient>().toList();
-  // Caregivers only for a person whose roles may read them; for anyone
-  // else the caregiver is not shown or searched, rather than the screen
-  // being refused. Every role that may search patients may read
-  // caregivers today (registration since Grey 2026-12-14).
-  final carers = <String, List<RelatedPerson>>{};
-  final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
-  for (final c
-      in mayReadCarers
-          ? (await store.search(
-              resourceType: 'RelatedPerson',
-            )).whereType<RelatedPerson>()
-          : const <RelatedPerson>[]) {
-    final to = c.patient.reference?.valueString;
-    if (to != null) (carers[to] ??= []).add(c);
-  }
-  return [
-    for (final p in patients)
-      PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
-  ];
-});
+final StoreWatchProvider<List<PatientFacts>> allPatientsProvider =
+    watchStore<List<PatientFacts>>((reading) async {
+      final store = reading.store;
+      final patients = (await store.search(
+        resourceType: 'Patient',
+      )).whereType<Patient>().toList();
+      // Caregivers only for a person whose roles may read them; for anyone
+      // else the caregiver is not shown or searched, rather than the screen
+      // being refused. Every role that may search patients may read
+      // caregivers today (registration since Grey 2026-12-14).
+      final carers = <String, List<RelatedPerson>>{};
+      final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
+      for (final c
+          in mayReadCarers
+              ? (await store.search(
+                  resourceType: 'RelatedPerson',
+                )).whereType<RelatedPerson>()
+              : const <RelatedPerson>[]) {
+        final to = c.patient.reference?.valueString;
+        if (to != null) (carers[to] ??= []).add(c);
+      }
+      return [
+        for (final p in patients)
+          PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
+      ];
+    });
 
 /// The patients matching the search box, in name order; everyone when it
 /// is empty.

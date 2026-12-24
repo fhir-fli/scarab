@@ -1,9 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/store_watch.dart';
 import 'package:scarab/features/chart/chart_data.dart';
-import 'package:scarab/shared/providers/store_provider.dart';
 
 /// The groups of the Studies page (the-tinkering visit-v33, visit-v44), in
 /// its order. A report of no known group is under [other]: never left out.
@@ -36,11 +34,10 @@ typedef Studies = ({
   List<ServiceOrder> pending,
 });
 
-final FutureProviderFamily<Studies, String> studiesProvider = FutureProvider
-    .autoDispose
-    .family<Studies, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
-      final orders = ref.watch(ordersProvider(id).future);
+final StoreWatchFamily<Studies, String> studiesProvider =
+    watchStoreFamily<Studies, String>((reading, id) async {
+      final store = reading.store;
+      final orders = reading.get(ordersProvider(id).future);
       final subject = ['Patient/$id'];
       final observations = await _search<Observation>(store, 'Observation', {
         'subject': subject,

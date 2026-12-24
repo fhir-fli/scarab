@@ -1,22 +1,17 @@
 import 'dart:convert';
 
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/store_watch.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
-import 'package:scarab/shared/providers/store_provider.dart';
 
 /// The records the chart frame and the Overview page show, read from the
-/// store for one patient id. Each provider takes the store before its first
-/// wait: a provider may be disposed while a search runs, and its ref is
-/// then unusable.
-final FutureProviderFamily<Patient, String> chartPatientProvider =
-    FutureProvider.autoDispose.family<Patient, String>((ref, id) async {
-      final r = await ref
-          .watch(fhirStoreProvider)
-          .read(resourceType: 'Patient', id: id);
+/// store for one patient id. Each follows the store ([watchStoreFamily]):
+/// a record saved here or brought in by sync shows on the open chart.
+final StoreWatchFamily<Patient, String> chartPatientProvider =
+    watchStoreFamily<Patient, String>((reading, id) async {
+      final r = await reading.store.read(resourceType: 'Patient', id: id);
       return r is Patient ? r : throw StateError('No patient $id');
     });
 
@@ -35,12 +30,9 @@ const Set<String> noKnownAllergy = {
 /// or resolved (allergyintolerance-clinical) and those refuted or entered
 /// in error. One with no status is shown: a safety warning is not hidden
 /// for a missing field.
-final FutureProviderFamily<List<AllergyIntolerance>, String> allergiesProvider =
-    FutureProvider.autoDispose.family<List<AllergyIntolerance>, String>((
-      ref,
-      id,
-    ) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<List<AllergyIntolerance>, String> allergiesProvider =
+    watchStoreFamily<List<AllergyIntolerance>, String>((reading, id) async {
+      final store = reading.store;
       return [
         for (final a in await _search<AllergyIntolerance>(
           store,
@@ -81,10 +73,9 @@ bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
 /// onset first until clinicians can reorder them.
 typedef Problems = ({List<Condition> acute, List<Condition> chronic});
 
-final FutureProviderFamily<Problems, String> problemsProvider = FutureProvider
-    .autoDispose
-    .family<Problems, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<Problems, String> problemsProvider =
+    watchStoreFamily<Problems, String>((reading, id) async {
+      final store = reading.store;
       // Searched for all, not `clinical-status=active`: recurrence and
       // relapse are active too (isActiveCondition).
       final all = [
@@ -145,10 +136,9 @@ typedef VitalsTable = ({
   Map<(Vital, DateTime), Observation> cells,
 });
 
-final FutureProviderFamily<VitalsTable, String> vitalsProvider = FutureProvider
-    .autoDispose
-    .family<VitalsTable, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<VitalsTable, String> vitalsProvider =
+    watchStoreFamily<VitalsTable, String>((reading, id) async {
+      final store = reading.store;
       final subject = ['Patient/$id'];
       final found = {
         for (final o in [
@@ -218,10 +208,9 @@ const Map<String, SocialItem> _socialCodes = {
   '11350-6': SocialItem.sex,
 };
 
-final FutureProviderFamily<History, String> historyProvider = FutureProvider
-    .autoDispose
-    .family<History, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<History, String> historyProvider =
+    watchStoreFamily<History, String>((reading, id) async {
+      final store = reading.store;
       final subject = ['Patient/$id'];
       // Past: over (condition-clinical inactive or resolved). Remission
       // stays in Chronic (visit-v35); a social need in remission, kept
@@ -333,10 +322,9 @@ typedef MedicineRow = ({
 /// completed, cancelled).
 typedef Medicines = ({List<MedicineRow> current, List<MedicineRow> past});
 
-final FutureProviderFamily<Medicines, String> medicinesProvider = FutureProvider
-    .autoDispose
-    .family<Medicines, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<Medicines, String> medicinesProvider =
+    watchStoreFamily<Medicines, String>((reading, id) async {
+      final store = reading.store;
       final subject = {
         'subject': ['Patient/$id'],
       };
@@ -536,12 +524,9 @@ extension on ({String key, DateTime? start}) {
 /// entered in error (document-reference-status), or whose document is
 /// entered in error (composition-status: "should not be considered as
 /// valid").
-final FutureProviderFamily<List<DocumentReference>, String> notesProvider =
-    FutureProvider.autoDispose.family<List<DocumentReference>, String>((
-      ref,
-      id,
-    ) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<List<DocumentReference>, String> notesProvider =
+    watchStoreFamily<List<DocumentReference>, String>((reading, id) async {
+      final store = reading.store;
       final subject = {
         'subject': ['Patient/$id'],
       };
@@ -633,16 +618,16 @@ typedef ProcedureRow = ({
 /// last three, since unknown may be any status); a procedure planned, not
 /// done, on hold or entered in error is not something done to the
 /// patient. Its note links even when the note is of another stay.
-final FutureProviderFamily<
+final StoreWatchFamily<
   ({List<ProcedureRow> stay, List<ProcedureRow> earlier}),
   String
 >
-proceduresProvider = FutureProvider.autoDispose
-    .family<({List<ProcedureRow> stay, List<ProcedureRow> earlier}), String>((
-      ref,
-      id,
-    ) async {
-      final store = ref.watch(fhirStoreProvider);
+proceduresProvider =
+    watchStoreFamily<
+      ({List<ProcedureRow> stay, List<ProcedureRow> earlier}),
+      String
+    >((reading, id) async {
+      final store = reading.store;
       final found = [
         for (final p in await _search<Procedure>(store, 'Procedure', {
           'subject': ['Patient/$id'],
@@ -770,12 +755,9 @@ DateTime? procedureTime(Procedure p) => switch (p.performedX) {
 
 /// One note by id, for a note link to a note not in the Notes list (of
 /// another stay); null when it is not here or not to be shown.
-final FutureProviderFamily<DocumentReference?, String> noteProvider =
-    FutureProvider.autoDispose.family<DocumentReference?, String>((
-      ref,
-      id,
-    ) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<DocumentReference?, String> noteProvider =
+    watchStoreFamily<DocumentReference?, String>((reading, id) async {
+      final store = reading.store;
       final d = await store.read(resourceType: 'DocumentReference', id: id);
       return d is DocumentReference &&
               d.status.valueString == 'current' &&
@@ -808,11 +790,10 @@ typedef Orders = ({
   Medicines medicines,
 });
 
-final FutureProviderFamily<Orders, String> ordersProvider = FutureProvider
-    .autoDispose
-    .family<Orders, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
-      final medicines = ref.watch(medicinesProvider(id).future);
+final StoreWatchFamily<Orders, String> ordersProvider =
+    watchStoreFamily<Orders, String>((reading, id) async {
+      final store = reading.store;
+      final medicines = reading.get(medicinesProvider(id).future);
       const shown = {
         'active',
         'on-hold',
@@ -966,9 +947,9 @@ typedef SocialNeeds = ({
 
 const _snomed = 'http://snomed.info/sct';
 
-final FutureProviderFamily<SocialNeeds, String> socialNeedsProvider =
-    FutureProvider.autoDispose.family<SocialNeeds, String>((ref, id) async {
-      final store = ref.watch(fhirStoreProvider);
+final StoreWatchFamily<SocialNeeds, String> socialNeedsProvider =
+    watchStoreFamily<SocialNeeds, String>((reading, id) async {
+      final store = reading.store;
       final subject = ['Patient/$id'];
       final found = {
         for (final o in await _search<Observation>(store, 'Observation', {

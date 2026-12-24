@@ -309,6 +309,74 @@ void main() {
       final alone = similarAmong([who('Marie Jean-Baptiste')]);
       expect(alone, isEmpty);
     });
+
+    // similarAmong groups by sound instead of comparing every pair; it
+    // must give what comparing every pair with similarNames gives.
+    test('the same as comparing every pair, on 2,000 made-up names', () {
+      Map<String, List<String>> everyPair(List<PatientFacts> hits) {
+        final out = <String, List<String>>{};
+        for (final a in hits) {
+          for (final b in hits) {
+            if (identical(a, b) || a.name == null || b.name == null) continue;
+            if (similarNames(a.name!, b.name!)) {
+              (out[a.id] ??= []).add(b.name!);
+            }
+          }
+        }
+        return out;
+      }
+
+      // Words that differ only in vowels, h, y, accents, case, doubled
+      // letters and punctuation, so many names collide; some empty and
+      // missing names, and a shared id.
+      const words = [
+        'Jean',
+        'Jeanne',
+        'JEAN',
+        'Jan',
+        'Jon',
+        'Pierre',
+        'Pier',
+        'Piere',
+        'Marie',
+        'Mari',
+        'Mary',
+        'Nadège',
+        'Nadege',
+        'Baptiste',
+        'Batiste',
+        'Louis',
+        'Lewis',
+        'Wisline',
+        'Esther',
+        'Ester',
+        'Hyacinthe',
+        'Iacinte',
+        'Jean-Baptiste',
+        "O'Neil",
+        'Oneil',
+        'Anne',
+        'Ann',
+        'Ana',
+        '',
+        '-',
+      ];
+      var seed = 7;
+      int next(int n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+      final hits = [
+        for (var i = 0; i < 2000; i++)
+          PatientFacts(
+            id: 'p${i % 1990}',
+            name: next(40) == 0
+                ? null
+                : [for (var k = 0; k <= next(3); k++) words[next(words.length)]]
+                      .join(' '),
+          ),
+      ];
+      final want = everyPair(hits);
+      expect(want.length, greaterThan(500), reason: 'names must collide');
+      expect(similarAmong(hits), want);
+    });
   });
 
   test('fold: case, accents, punctuation, doubled letters', () {

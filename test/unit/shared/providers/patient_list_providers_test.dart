@@ -35,6 +35,8 @@ void main() {
 
       final container = createContainer(
         overrides: [
+          // The lists follow the store (store_watch.dart), so there is one.
+          fhirStoreProvider.overrideWithValue(await memoryStore()),
           patientListServiceProvider.overrideWithValue(listService),
           currentPractitionerIdProvider.overrideWithValue('pr1'),
         ],
