@@ -5,6 +5,7 @@
 // lock closes the store only after).
 
 import 'dart:async';
+import 'dart:io' show SocketException;
 import 'dart:math' show Random;
 
 import 'package:fhirant_server/fhirant_server.dart'
@@ -758,6 +759,77 @@ void main() {
       await s.idle;
       await settle();
       expect(f.nudges, hasLength(2));
+      await s.stop();
+    });
+
+    test('a sync refused for another reason, or not reaching the main '
+        'server, keeps the listening; it still opens again after', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      // A 429 from the sign-in: fhirant reason "other".
+      f.throwOnStart = PersonSignInFailure('Too many requests');
+      s.request();
+      await s.idle;
+      await settle();
+      expect(s.watchingApprovals, isTrue);
+      // Not reached at all.
+      f.throwOnStart = const SocketException('no route');
+      s.request();
+      await s.idle;
+      await settle();
+      expect(s.watchingApprovals, isTrue);
+      // The main server went away: the listening ends, and opens again.
+      f.nudges.single.add(
+        const NudgeEnded(LiveSyncReason.unreachable, 'gone'),
+      );
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await settle();
+      expect(f.nudges, hasLength(2));
+      await s.stop();
+    });
+
+    test('binding does not start the waits again; a change does', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      for (var i = 0; i < 3; i++) {
+        f.nudges.last
+          ..add(const NudgeConnected())
+          ..add(const NudgeEnded(LiveSyncReason.serverClosed, 'closed'));
+        await settle();
+        await s.idle;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await settle();
+      }
+      expect(f.waits, [0, 1, 2]);
+      f.nudges.last
+        ..add(const NudgeChanged())
+        ..add(const NudgeEnded(LiveSyncReason.serverClosed, 'closed'));
+      await settle();
+      await s.idle;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await settle();
+      expect(f.waits, [0, 1, 2, 0]);
+      await s.stop();
+    });
+
+    test('the phone removed there: not opened again', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      f.nudges.single.add(
+        const NudgeEnded(LiveSyncReason.accessEnded, 'removed'),
+      );
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await settle();
+      expect(f.nudges, hasLength(1));
+      expect(s.watchingApprovals, isFalse);
       await s.stop();
     });
 

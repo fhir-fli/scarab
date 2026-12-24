@@ -232,6 +232,13 @@ class RecordsSync {
   /// Ends in a row that another try may mend.
   var _nudgeTries = 0;
 
+  /// Whether the person was waiting for approval when last the main server
+  /// said: set by a sync that finds them waiting, cleared by one that signs
+  /// them in or finds them turned away, and left alone by any other end.
+  /// The status shown is not used: a run that could not reach the main
+  /// server clears its flag (review, 2026-12-24).
+  var _waiting = false;
+
   /// Whether the listening for approval is open now: for tests.
   @visibleForTesting
   bool get watchingApprovals => _nudgeRun != null;
@@ -478,6 +485,9 @@ class RecordsSync {
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
+      // fhirant signs the people in before anything else: past here, she
+      // was signed in, so she is not waiting.
+      _waiting = false;
       if (job == null && (_liveRun != null || _liveEnding != null)) {
         // Live updates hold the lease, taking an update or running their
         // own sync, or are ending and waiting for those to stop: sent once
@@ -501,6 +511,10 @@ class RecordsSync {
       turnedAway =
           reason == PersonSignInReason.refused ||
           reason == PersonSignInReason.deactivated;
+      // Any other refusal (a 429 or 5xx from the sign-in, fhirant reason
+      // "other") says nothing of approval: as it was.
+      if (awaitingApproval) _waiting = true;
+      if (turnedAway) _waiting = false;
     } on Object catch (e, s) {
       // Before the main server said anything: package:http's IO client
       // throws ClientException for a connection that fails or is called
@@ -555,11 +569,12 @@ class RecordsSync {
     if (job != null && job.error == null && !unreached) {
       unawaited(_openLive());
     }
-    // Waiting for approval: listen for it. Answered otherwise by the main
-    // server: no longer. Not reached: as it was.
-    if (awaitingApproval) {
+    // Waiting for approval: listen for it. Signed in, or turned away: no
+    // longer. Anything else (not reached, refused for another reason, a
+    // fault) says nothing of approval: as it was (review, 2026-12-24).
+    if (_waiting) {
       unawaited(_openNudges());
-    } else if (!unreached && !_status.value.unreached) {
+    } else {
       unawaited(_closeNudges());
     }
   }
@@ -616,9 +631,14 @@ class RecordsSync {
     switch (e) {
       case NudgeConnected():
         // Whatever was decided before it was bound is not told: ask now.
-        _nudgeTries = 0;
+        // The waits do not start again here, as live updates' do not on
+        // LiveConnected: a main server that drops each socket just after
+        // binding would otherwise be asked again every second or so, each
+        // round two sign-ins of its 10 a minute (review, 2026-12-24).
         request();
       case NudgeChanged():
+        // The main server is answering: the waits start again.
+        _nudgeTries = 0;
         request();
       case NudgeEnded():
         _nudgesEnded(run, e);
@@ -636,7 +656,7 @@ class RecordsSync {
         // finds the person waiting.
         return;
       case _:
-        if (!_status.value.awaitingApproval) return;
+        if (!_waiting) return;
         _nudgeReopen?.cancel();
         _nudgeReopen = Timer(_reopenAfter(_nudgeTries++), _openNudges);
     }
