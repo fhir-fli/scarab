@@ -39,10 +39,11 @@ void main() {
     expect(_filesMatching(RegExp(r'''import\s+['"]package:fhirant_db/''')), [
       'lib/core/fhir/fhir_store.dart',
     ]);
-    // Nor any other way to reach SQLite or drift around it.
+    // Nor any other way to reach SQLite or drift around it: the store's
+    // own file alone, for its change stream (DeviceStore.changes).
     expect(
       _filesMatching(RegExp(r'''import\s+['"]package:(drift|sqlite3)''')),
-      isEmpty,
+      ['lib/core/fhir/fhir_store.dart'],
     );
   });
 

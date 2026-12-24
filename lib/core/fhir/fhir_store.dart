@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart'
     show FhirAntDb, openStoreFileRawKey, savedByZoneKey;
@@ -16,6 +17,7 @@ import 'package:fhirant_server/fhirant_server.dart'
         SyncJob;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+import 'package:scarab/core/fhir/store_watch.dart' show noteFound, noteRead;
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/sync/records_sync.dart'
     show RefusedChange, WaitingChange;
@@ -80,6 +82,98 @@ class DeviceStore {
   /// checks in [FhirStore] (ACCESS-ROLES "Enforced": "A test fails if any
   /// file outside it reaches the database").
   final FhirAntDb _db;
+
+  /// The resource types whose records changed, once after each committed
+  /// write that changed any, whoever made it: a save here, or a record
+  /// sync or live updates brought in.
+  ///
+  /// Drift tells of writes made through this database (`tableUpdates`), and
+  /// fhirant's sync writes through it too (measured 2026-12-23: one event
+  /// for a record live updates brought in, one for a save here). Drift
+  /// tells of tables, not rows ("we can't filter for updates on specific
+  /// rows only", drift.simonbinder.eu/dart_api/streams, read 2026-12-23),
+  /// and every record sits in one table. So after each event the store
+  /// counts, by type, the current versions (`resources`: a new record adds
+  /// one, a delete takes one away) and the superseded versions and
+  /// tombstones (`resources_history`: an update or a delete adds one), and
+  /// tells of the types whose counts moved. A save time is not used: a
+  /// record sync brings in keeps the time it was saved, which can be older
+  /// than others here.
+  ///
+  /// Writes that are only to the log (AuditEvent) are told as that type
+  /// alone, so a screen that never reads the log is not woken by its own
+  /// reads being logged.
+  Stream<Set<String>> get changes => _changes.stream;
+
+  late final StreamController<Set<String>> _changes =
+      StreamController<Set<String>>.broadcast(
+        onListen: _watchStart,
+        onCancel: _watchStop,
+      );
+  StreamSubscription<void>? _watching;
+  Map<String, String>? _counted;
+
+  void _watchStart() {
+    _counted = null;
+    var counting = Future<void>.value();
+    // The first count is the baseline: taken now, before anyone reads.
+    counting = counting.then((_) async => _counted = await _countTypes());
+    _watching = _db
+        .tableUpdates(
+          const TableUpdateQuery.allOf([
+            TableUpdateQuery.onTableName('resources'),
+            TableUpdateQuery.onTableName('resources_history'),
+          ]),
+        )
+        .listen((_) {
+          // One count at a time, in order: a burst of writes counts again
+          // after each, and tells only of what moved since the last.
+          counting = counting
+              .then((_) async {
+                if (_closed) return;
+                final now = await _countTypes();
+                final before = _counted ?? const {};
+                _counted = now;
+                final moved = {
+                  for (final t in {...before.keys, ...now.keys})
+                    if (before[t] != now[t]) t,
+                };
+                if (moved.isNotEmpty && !_changes.isClosed) _changes.add(moved);
+              })
+              .catchError((Object _) {});
+        });
+  }
+
+  Future<void> _watchStop() async {
+    await _watching?.cancel();
+    _watching = null;
+  }
+
+  /// Per resource type: how many current versions, and how many earlier
+  /// versions and tombstones, as one string.
+  Future<Map<String, String>> _countTypes() async {
+    final counts = <String, String>{};
+    for (final row
+        in await _db
+            .customSelect(
+              'SELECT resource_type AS t, COUNT(*) AS n FROM resources '
+              'GROUP BY resource_type',
+            )
+            .get()) {
+      counts[row.read<String>('t')] = '${row.read<int>('n')}';
+    }
+    for (final row
+        in await _db
+            .customSelect(
+              'SELECT resource_type AS t, COUNT(*) AS n FROM resources_history '
+              'GROUP BY resource_type',
+            )
+            .get()) {
+      final t = row.read<String>('t');
+      counts[t] = '${counts[t] ?? 0}/${row.read<int>('n')}';
+    }
+    return counts;
+  }
 
   /// The resource of [resourceType] with [id], or null when there is none.
   Future<Resource?> read({
@@ -443,6 +537,9 @@ class DeviceStore {
     // sync are dropped at the lock anyway; this clears the tokens now
     // rather than whenever the memory is reused.
     if (_syncMade) _sync.forget();
+    // Nothing more to tell the screens; no count runs on a closed store.
+    await _watchStop();
+    await _changes.close();
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
     try {
@@ -654,14 +751,20 @@ class FhirStore {
   /// out.
   final void Function(AccessRefused refusal) onRefused;
 
+  /// The resource types whose records changed, after each committed write:
+  /// see [DeviceStore.changes].
+  Stream<Set<String>> get changes => _device.changes;
+
   /// The resource of [resourceType] with [id], or null when there is none.
   Future<Resource?> read({
     required String resourceType,
     required String id,
   }) async {
     _check(Interaction.read, resourceType, id);
+    noteRead(resourceType, '$resourceType/$id');
     final found = await _device.read(resourceType: resourceType, id: id);
     if (found != null) _check(Interaction.read, _typeOf(found), id);
+    noteFound(found == null ? const [] : [found]);
     return found;
   }
 
@@ -678,6 +781,7 @@ class FhirStore {
     int? count,
   }) async {
     _check(Interaction.search, resourceType, null, parameters);
+    noteRead(resourceType, '$resourceType?$parameters $sort $count');
     final found = await _device.search(
       resourceType: resourceType,
       parameters: parameters,
@@ -694,6 +798,7 @@ class FhirStore {
         );
       }
     }
+    noteFound(shown);
     return shown;
   }
 
