@@ -13,6 +13,7 @@ import 'package:fhirant_server/fhirant_server.dart'
         FhirAntServer,
         LiveEvent,
         MainServerSync,
+        NudgeEvent,
         PhonePerson,
         SyncJob;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -430,6 +431,26 @@ class DeviceStore {
       mainServer: joined.receiver,
       certificate: joined.receiverCertificate,
       person: person,
+    );
+  }
+
+  /// This phone listening, as itself, for any change to who may sign in on
+  /// it at the main server it joined (fhirant
+  /// `MainServerSync.watchApprovals`, #208): an administrator approving,
+  /// refusing, deactivating or activating a person it asked for. The
+  /// events say nothing of who or what; a sync asks. Null when the phone
+  /// has joined none. Cancelling the stream closes the socket. Its
+  /// requests take the session's call-off and stall limit, as [live]'s do.
+  Future<Stream<NudgeEvent>?> watchApprovals({
+    required Future<void> callOff,
+    required Duration stall,
+  }) async {
+    final joined = await _db.auditForwarding();
+    if (joined == null) return null;
+    _runLimits ??= (callOff: callOff, stall: stall);
+    return _sync.watchApprovals(
+      mainServer: joined.receiver,
+      certificate: joined.receiverCertificate,
     );
   }
 

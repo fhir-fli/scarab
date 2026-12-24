@@ -1854,6 +1854,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
           ? (person, callOff) =>
                 store.live(person: person, callOff: callOff, stall: stall)
           : null,
+      watchApprovals: ref.read(liveUpdatesProvider)
+          ? (callOff) => store.watchApprovals(callOff: callOff, stall: stall)
+          : null,
     );
   }
 

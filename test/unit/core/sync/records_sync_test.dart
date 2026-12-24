@@ -16,6 +16,10 @@ import 'package:fhirant_server/fhirant_server.dart'
         LiveSyncNeeded,
         LiveSyncReason,
         LiveSynced,
+        NudgeChanged,
+        NudgeConnected,
+        NudgeEnded,
+        NudgeEvent,
         PersonSignInFailure,
         PersonSignInReason,
         PhonePerson,
@@ -64,6 +68,10 @@ class _Fake {
   /// The network coming back: add to it to fire.
   final wake = StreamController<void>.broadcast();
 
+  /// Each listening for approval opened, newest last.
+  final List<StreamController<NudgeEvent>> nudges = [];
+  int nudgeCancels = 0;
+
   /// Holds each read of the sync state until completed.
   Completer<void>? holdState;
   Object? throwOnState;
@@ -78,6 +86,11 @@ class _Fake {
         },
       );
       lives.add(c);
+      return c.stream;
+    },
+    watchApprovals: (callOff) async {
+      final c = StreamController<NudgeEvent>(onCancel: () => nudgeCancels++);
+      nudges.add(c);
       return c.stream;
     },
     reopenAfter: (tries) {
@@ -655,6 +668,107 @@ void main() {
         expect(ms(7), inInclusiveRange(64000, 64000));
         expect(ms(40), 64000);
       }
+    });
+  });
+
+  group('waiting for approval', () {
+    PersonSignInFailure waiting() =>
+        PersonSignInFailure('waiting', reason: PersonSignInReason.waiting);
+
+    /// Lets the listening's open and its events run.
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    test(
+      'listens while she waits; each nudge syncs; approved, it stops',
+      () async {
+        final f = _Fake()..throwOnStart = waiting();
+        final s = f.sync()..request();
+        await s.idle;
+        await settle();
+        expect(f.nudges, hasLength(1));
+        expect(s.watchingApprovals, isTrue);
+
+        // Bound: whatever was decided before is asked about now.
+        f.nudges.single.add(const NudgeConnected());
+        await settle();
+        await s.idle;
+        expect(f.starts, 2);
+
+        // Approved: the nudge's sync no longer finds her waiting.
+        f
+          ..throwOnStart = null
+          ..release.complete();
+        f.nudges.single.add(const NudgeChanged());
+        await settle();
+        await s.idle;
+        await settle();
+        expect(f.starts, 3);
+        expect(s.status.value.awaitingApproval, isFalse);
+        expect(s.watchingApprovals, isFalse);
+        expect(f.nudgeCancels, 1);
+        expect(f.nudges, hasLength(1), reason: 'not opened again');
+      },
+    );
+
+    test('not waiting: never listens', () async {
+      final f = _Fake()..release.complete();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      expect(f.nudges, isEmpty);
+    });
+
+    test('a line that broke opens again after the growing wait', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      f.nudges.single.add(
+        const NudgeEnded(LiveSyncReason.heartbeatsMissed, 'quiet'),
+      );
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await settle();
+      expect(f.nudges, hasLength(2));
+      expect(f.waits, contains(0));
+      expect(s.watchingApprovals, isTrue);
+      await s.stop();
+    });
+
+    test('the main server said no: not opened again until a sync finds her '
+        'waiting', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      f.nudges.single.add(
+        const NudgeEnded(LiveSyncReason.refused, 'not registered'),
+      );
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await settle();
+      expect(f.nudges, hasLength(1));
+      expect(s.watchingApprovals, isFalse);
+
+      s.request();
+      await s.idle;
+      await settle();
+      expect(f.nudges, hasLength(2));
+      await s.stop();
+    });
+
+    test('stop ends the listening', () async {
+      final f = _Fake()..throwOnStart = waiting();
+      final s = f.sync()..request();
+      await s.idle;
+      await settle();
+      await s.stop();
+      expect(f.nudgeCancels, 1);
+      expect(s.watchingApprovals, isFalse);
     });
   });
 }
