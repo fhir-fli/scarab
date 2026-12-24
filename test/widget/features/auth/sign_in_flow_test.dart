@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -311,6 +313,63 @@ void main() {
     ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await _until(tester, find.text('Achieng'));
     expect(_hub, findsNothing);
+  });
+
+  testWidgets('a right PIN whose records will not open says so, and the '
+      'PIN pad works again', (tester) async {
+    // Pixel 7, 2026-12-24: the open threw, unhandled, and the PIN pad
+    // stayed disabled with no message until the app was killed.
+    final rig = (await tester.runAsync(SessionRig.create))!;
+    await _pumpApp(tester, rig);
+    await _until(tester, find.text('Set up this device'));
+    await enterName(tester, 'Achieng');
+    await _typePin(tester, goodPin);
+    await _typePin(tester, goodPin);
+    await recordRecoveryCode(tester);
+    await _until(tester, _hub);
+    // Out of sight and back: locked.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await _until(tester, find.byType(PinPad));
+    // Locked and closed before the file is touched.
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    // The store's files replaced by random bytes: a damaged file.
+    await tester.runAsync(() async {
+      final dir = rig.storeFile.parent;
+      for (final f in dir.listSync().whereType<File>()) {
+        f.deleteSync();
+      }
+      rig.storeFile.writeAsBytesSync(List.generate(65536, (i) => i * 7 % 251));
+    });
+    final reported = <FlutterErrorDetails>[];
+    final before = FlutterError.onError;
+    FlutterError.onError = reported.add;
+    try {
+      await _typePin(tester, goodPin);
+      await _until(
+        tester,
+        find.textContaining('records on this phone could not be opened'),
+      );
+      final key = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('pin-key-1')),
+      );
+      expect(key.onPressed, isNotNull, reason: 'the PIN pad works again');
+      expect(reported, isNotEmpty);
+    } finally {
+      FlutterError.onError = before;
+    }
   });
 
   testWidgets('15 minutes untouched returns to the PIN screen', (

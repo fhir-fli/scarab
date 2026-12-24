@@ -14,6 +14,7 @@
   "msgSignedOutAfter": "Déconnexion après {hours} heures. Reconnectez-vous.",
   "msgLockedIdle": "Verrouillé après {minutes} minutes sans utilisation.",
   "msgScreenLockNotConfirmed": "Le verrouillage de l'écran du téléphone n'a pas été confirmé.",
+  "msgStoreUnopened": "Les dossiers de ce téléphone n'ont pas pu être ouverts. Ce n'est pas dû à un essai incorrect. Réessayez. Si cela se reproduit, demandez de l'aide à la personne qui s'occupe de ce téléphone.",
   "msgVaultKeyGone": "Le verrouillage de l'écran de ce téléphone a été supprimé ou réinitialisé : la clé qui protégeait les dossiers n'existe plus.",
   "msgVaultFailed": "Échec du stockage des clés du téléphone : {detail}",
   "pinNotDigits": "Utilisez uniquement des chiffres.",
