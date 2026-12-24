@@ -80,6 +80,7 @@
     }
   },
   "msgScreenLockNotConfirmed": "The phone screen lock was not confirmed.",
+  "msgStoreUnopened": "That was right, but the records on this phone could not be opened. Try again. If it happens again, ask whoever looks after this phone for help.",
   "msgVaultKeyGone": "This phone's screen lock was removed or reset, so the key that protected the records is gone.",
   "msgVaultFailed": "The phone's key store failed: {detail}",
   "@msgVaultFailed": {

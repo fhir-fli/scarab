@@ -6,7 +6,12 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_server/fhirant_server.dart'
     show DeviceInvitation, PhonePerson;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, visibleForTesting;
+    show
+        ErrorDescription,
+        FlutterError,
+        FlutterErrorDetails,
+        ValueListenable,
+        visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/specialty.dart';
@@ -330,12 +335,20 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       account.id,
       (a) => a.copyWith(failures: 0, biometricFailures: 0),
     );
-    final store = await _open(storeKey);
-    await _signIn(
-      account,
-      store,
+    final signedIn = account;
+    var marked = false;
+    await _openThen(
       storeKey,
-      method: _methodOf(account),
+      (store) => _signIn(
+        signedIn,
+        store,
+        storeKey,
+        method: _methodOf(signedIn),
+        marked: () => marked = true,
+      ),
+      onFailed: () async {
+        if (marked) await _registry.writeOpenSession(null);
+      },
     );
   }
 
@@ -505,8 +518,22 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       account.id,
       (a) => a.copyWith(failures: 0, biometricFailures: 0),
     );
-    final store = await _open(storeKey);
-    await _signIn(account, store, storeKey, method: SignInMethod.biometric);
+    final signedIn = account;
+    final key = storeKey;
+    var marked = false;
+    await _openThen(
+      key,
+      (store) => _signIn(
+        signedIn,
+        store,
+        key,
+        method: SignInMethod.biometric,
+        marked: () => marked = true,
+      ),
+      onFailed: () async {
+        if (marked) await _registry.writeOpenSession(null);
+      },
+    );
   }
 
   /// One fingerprint or face not matched: counted on disk, and written
@@ -894,6 +921,77 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   Future<DeviceStore> _open(Uint8List storeKey) => _opener.open(storeKey);
 
+  /// Opens the store under [storeKey], a key a right PIN, password,
+  /// fingerprint or recovery code gave, and runs [enter] on it: the rest
+  /// of the sign-in. When either fails before a session opens (a damaged
+  /// file, a full disk, a key that does not open it), the failure is
+  /// reported, the store closed, the key wiped, and the sign-in screen
+  /// says the records could not be opened ([StoreUnopened]). Unhandled, it
+  /// left the sign-in screen disabled with no message until the app was
+  /// killed (Pixel 7, 2026-12-24). [onFailed] undoes what the sign-in
+  /// did before the open (a recovery code's try counted). A failure once a
+  /// session opened, even one that has locked since (a sign-in finished
+  /// out of sight locks at once, [_lockIfHidden]), is the session's, and
+  /// is thrown on.
+  Future<void> _openThen(
+    Uint8List storeKey,
+    Future<void> Function(DeviceStore store) enter, {
+    Future<void> Function()? onFailed,
+  }) async {
+    final opened = _opened;
+    DeviceStore? store;
+    try {
+      store = await _open(storeKey);
+      await enter(store);
+    } on Object catch (e, s) {
+      if (_opened != opened) rethrow;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'scarab sign-in',
+          context: ErrorDescription('while opening the records to sign in'),
+        ),
+      );
+      if (store != null) {
+        try {
+          await store.close();
+        } on Object catch (_) {
+          // Closing what failed may fail too; the message still shows.
+        }
+      }
+      storeKey.fillRange(0, storeKey.length, 0);
+      if (onFailed != null) {
+        try {
+          await onFailed();
+        } on Object catch (e2, s2) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: e2,
+              stack: s2,
+              library: 'scarab sign-in',
+              context: ErrorDescription('while undoing a sign-in that failed'),
+            ),
+          );
+        }
+      }
+      // The account list may fail to read too (the same damaged storage):
+      // the people shown before are kept, as the lock does.
+      List<DeviceAccount> accounts;
+      try {
+        accounts = await _registry.read();
+      } on Object catch (_) {
+        final shown = state;
+        accounts = shown is SessionLocked ? shown.accounts : const [];
+      }
+      state = SessionLocked(accounts, message: const StoreUnopened());
+    }
+  }
+
+  /// How many sessions have opened (signed in, or a recovery session):
+  /// [_openThen] tells a failure before its session opened from one after.
+  var _opened = 0;
+
   /// The person has written the recovery code down; it is not shown again.
   Future<void> recoveryCodeRecorded() async {
     final record = await _registry.readRecovery();
@@ -1058,31 +1156,58 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       return;
     }
 
-    final store = await _open(storeKey);
-    _codesBeingMade++;
-    try {
-      await _openRecovery(store, storeKey);
-    } finally {
-      _codesBeingMade--;
-    }
+    var replaced = false;
+    final counted = record;
+    await _openThen(
+      storeKey,
+      (store) async {
+        _codesBeingMade++;
+        try {
+          await _openRecovery(store, storeKey, replaced: () => replaced = true);
+        } finally {
+          _codesBeingMade--;
+        }
+      },
+      // The code was right: the try is not counted, and the code that
+      // opened the vault is put back if the new one already replaced it.
+      onFailed: () async {
+        if (replaced) await _vault.put(RecoveryRecord.vaultName, wrapped);
+        await _registry.writeRecovery(
+          counted.copyWith(failures: counted.failures - 1),
+        );
+      },
+    );
   }
 
-  Future<void> _openRecovery(DeviceStore store, Uint8List storeKey) async {
+  /// Opens a recovery session on [store]. What can fail is done before
+  /// the code is replaced: the old code stops working the moment the new
+  /// one is in the vault, and a failure after that, with the new code
+  /// never shown, would leave nobody holding one; [replaced] is called
+  /// once it is, so the old one can be put back. The use is recorded last:
+  /// a failure after it would tell everyone of a recovery session that
+  /// never opened (reviews of the store-open fix, 2026-12-24).
+  Future<void> _openRecovery(
+    DeviceStore store,
+    Uint8List storeKey, {
+    required void Function() replaced,
+  }) async {
     await _writePending(store);
+    final deviceId = await _registry.deviceId();
+    final accounts = await _registry.read();
     final (newCode, newRecord) = await _lockUnderNewCode(storeKey);
+    replaced();
     await _registry.writeRecovery(newRecord);
-    await store.create(
-      RecoveryAudit.used(at: _now(), deviceId: await _registry.deviceId()),
-    );
+    await store.create(RecoveryAudit.used(at: _now(), deviceId: deviceId));
     final now = _now();
     _lastActivity = now;
     state = SessionRecovering(
-      accounts: await _registry.read(),
+      accounts: accounts,
       device: store,
       storeKey: storeKey,
       startedAt: now,
       recoveryCode: newCode,
     );
+    _opened++;
     _schedule();
   }
 
@@ -1789,21 +1914,31 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     Uint8List storeKey, {
     String? recoveryCode,
     SignInMethod method = SignInMethod.pin,
+    void Function()? marked,
   }) async {
     await _writePending(store);
+    // What can fail goes first, and the sign-in is recorded last: a
+    // failure after it would leave a sign-in that never opened. The open
+    // session is marked just before ([marked]), so a sign-in that fails
+    // at the record can take the mark back ([_openThen]).
+    final notices = await _unseenNotices(store, account);
+    final deviceId = await _registry.deviceId();
     final now = _now();
+    await _registry.writeOpenSession(
+      OpenSession(accountId: account.id, since: now),
+    );
+    marked?.call();
     await store.create(
       SignInAudit.signIn(
         at: now,
         person: AuditPerson.of(account),
-        deviceId: await _registry.deviceId(),
+        deviceId: deviceId,
         outcome: SignInOutcome.success,
         method: method,
       ),
     );
-    await _registry.writeOpenSession(
-      OpenSession(accountId: account.id, since: now),
-    );
+    // From here to the state below nothing waits, so a failure above
+    // leaves no sync running ([_openThen]).
     _lastActivity = now;
     _method = method;
     _page = null;
@@ -1822,8 +1957,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       storeKey: storeKey,
       signedInAt: now,
       recoveryCode: recoveryCode,
-      notices: await _unseenNotices(store, account),
+      notices: notices,
     );
+    _opened++;
     sync.request();
     _schedule();
     await _lockIfHidden();
