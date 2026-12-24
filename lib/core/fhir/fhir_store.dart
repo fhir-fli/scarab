@@ -115,9 +115,11 @@ class DeviceStore {
 
   void _watchStart() {
     _counted = null;
-    var counting = Future<void>.value();
-    // The first count is the baseline: taken now, before anyone reads.
-    counting = counting.then((_) async => _counted = await _countTypes());
+    // The first count is the baseline. It is asked for here, as the first
+    // listener subscribes and before that listener reads, so the store
+    // (one connection, which answers in the order asked) counts before it
+    // reads: a write the count missed is in the read.
+    var counting = _countTypes().then<void>((c) => _counted = c);
     _watching = _db
         .tableUpdates(
           const TableUpdateQuery.allOf([

@@ -6,12 +6,48 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../../../helpers/helpers.dart';
+
+/// A store that, when [during] is set, runs it once inside the next read:
+/// after the record is read and before the read returns, as a sync write
+/// landing while a screen reads.
+class _MidReadStore extends FhirStore {
+  _MidReadStore({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  Future<void> Function()? during;
+
+  /// When set, the next read fails.
+  bool failNext = false;
+
+  @override
+  Future<Resource?> read({
+    required String resourceType,
+    required String id,
+  }) async {
+    if (failNext) {
+      failNext = false;
+      throw StateError('a read that fails once');
+    }
+    final found = await super.read(resourceType: resourceType, id: id);
+    final then = during;
+    during = null;
+    if (then != null) await then();
+    return found;
+  }
+}
+
+String? _family(Patient? p) => p?.name?.first.family?.valueString;
 
 /// Every value [provider] took after the first, as they come.
 List<T> _values<T>(
@@ -141,5 +177,77 @@ void main() {
     await eventually(() => store.reads.length == 2);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(seen, isEmpty);
+  });
+
+  // Found by review 2026-12-24: a change told while a build was still
+  // reading was dropped, because the build did not yet know which types it
+  // read.
+  test(
+    'a write while the first read is running still reaches the value',
+    () async {
+      final device = await memoryDevice();
+      await device.create(buildPatient(id: 'p1', family: 'Akello'));
+      final store = _MidReadStore(device: device)
+        ..during = () async {
+          await device.update(buildPatient(id: 'p1', family: 'Akello-Okot'));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        };
+      final c = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      )..listen(chartPatientProvider('p1'), (_, _) {});
+      expect(
+        _family(await c.read(chartPatientProvider('p1').future)),
+        'Akello',
+      );
+      await eventually(
+        () =>
+            _family(c.read(chartPatientProvider('p1')).value) == 'Akello-Okot',
+      );
+    },
+  );
+
+  // Found by review 2026-12-24: on a rebuild, a read again could start
+  // beside the build's own read, and the build's older value then
+  // overwrote the newer one.
+  test('a write while a rebuild reads: the newer record stays', () async {
+    final device = await memoryDevice();
+    await device.create(buildPatient(id: 'p1', family: 'Akello'));
+    final store = _MidReadStore(device: device);
+    final c = createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    )..listen(chartPatientProvider('p1'), (_, _) {});
+    await c.read(chartPatientProvider('p1').future);
+
+    store.during = () async {
+      await device.update(buildPatient(id: 'p1', family: 'Akello-Okot'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    };
+    c.invalidate(chartPatientProvider('p1'));
+    await c.read(chartPatientProvider('p1').future);
+    await eventually(
+      () => _family(c.read(chartPatientProvider('p1')).value) == 'Akello-Okot',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(_family(c.read(chartPatientProvider('p1')).value), 'Akello-Okot');
+  });
+
+  // Found by review 2026-12-24: after a failed read again, a read that
+  // worked but read the same as before the failure was not shown.
+  test('after a read again fails, the next one that works is shown', () async {
+    final device = await memoryDevice();
+    await device.create(buildPatient(id: 'p1', family: 'Akello'));
+    final store = _MidReadStore(device: device);
+    final c = createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    )..listen(chartPatientProvider('p1'), (_, _) {});
+    await c.read(chartPatientProvider('p1').future);
+
+    store.failNext = true;
+    await device.create(buildPatient(id: 'p2'));
+    await eventually(() => c.read(chartPatientProvider('p1')).hasError);
+
+    await device.create(buildPatient(id: 'p3'));
+    await eventually(() => !c.read(chartPatientProvider('p1')).hasError);
+    expect(_family(c.read(chartPatientProvider('p1')).value), 'Akello');
   });
 }

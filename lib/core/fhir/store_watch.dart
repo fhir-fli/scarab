@@ -54,10 +54,18 @@ class StoreWatch<T, A> extends AsyncNotifier<T> {
   String? _seen;
   Set<String> _types = const {};
 
-  /// Each build gets a number; a read again that a build overtook is
-  /// dropped.
+  /// Each build gets a number. A read again started for an earlier build is
+  /// dropped when it ends.
   var _build = 0;
-  var _reading = false;
+
+  /// While a build's own read runs, the types changes told of; null when
+  /// no build is reading. The build cannot know which types matter until
+  /// its read ends, so it keeps them all and checks then.
+  Set<String>? _toldWhileBuilding;
+
+  /// The build whose read again is running, if any: one at a time per
+  /// build, and a change told meanwhile reads once more after it.
+  int? _readingFor;
   var _again = false;
 
   @override
@@ -65,24 +73,44 @@ class StoreWatch<T, A> extends AsyncNotifier<T> {
     final store = ref.watch(fhirStoreProvider);
     final build = ++_build;
     _again = false;
+    final told = _toldWhileBuilding = <String>{};
+    // Listen before reading: the store takes its first count when the
+    // first listener comes ([FhirStore.changes]), so a write after that
+    // count is told, and a write before it is in this read.
     final sub = store.changes.listen((types) {
-      if (types.any(_types.contains)) unawaited(_changed(store, build));
+      if (build != _build) return;
+      final building = _toldWhileBuilding;
+      if (building != null) {
+        building.addAll(types);
+      } else if (types.any(_types.contains)) {
+        unawaited(_changed(store, build));
+      }
     });
     ref.onDispose(sub.cancel);
-    final (value, seen) = await _run(
-      StoreReading._(store, (p) => ref.watch<Object?>(p)),
-    );
-    _seen = seen.text.toString();
-    _types = seen.types;
-    return value;
+    try {
+      final (value, seen) = await _run(
+        StoreReading._(store, (p) => ref.watch<Object?>(p)),
+      );
+      if (build == _build) {
+        _seen = seen.text.toString();
+        _types = seen.types;
+        // A change to what it read, told while it read: the value it
+        // returns may be from before that change, so read again after it.
+        if (told.any(seen.types.contains)) unawaited(_changed(store, build));
+      }
+      return value;
+    } finally {
+      if (identical(_toldWhileBuilding, told)) _toldWhileBuilding = null;
+    }
   }
 
   Future<void> _changed(FhirStore store, int build) async {
-    if (_reading) {
+    if (_readingFor == build) {
       _again = true;
       return;
     }
-    _reading = true;
+    _readingFor = build;
+    _again = false;
     try {
       do {
         _again = false;
@@ -98,9 +126,14 @@ class StoreWatch<T, A> extends AsyncNotifier<T> {
         }
       } while (_again);
     } on Object catch (e, s) {
-      if (ref.mounted && build == _build) state = AsyncError(e, s);
+      if (ref.mounted && build == _build) {
+        // Forget what was shown, so the next read that works is shown even
+        // if it reads the same as before the failure.
+        _seen = null;
+        state = AsyncError(e, s);
+      }
     } finally {
-      _reading = false;
+      if (_readingFor == build) _readingFor = null;
     }
   }
 
