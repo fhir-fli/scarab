@@ -1,5 +1,5 @@
 #!/bin/bash
-# SERIAL=emulator-5554 run_live.sh OUTDIR
+# SERIAL=emulator-5554 [TEST=integration_test/full_phone_test.dart] run_live.sh OUTDIR
 #
 # Live updates on a phone (integration_test/live_updates_test.dart) against
 # a real fhirant main server on this laptop (live_main_server.dart). Builds
@@ -18,6 +18,7 @@
 # OUTDIR/instrument.txt. Exit 0 only when the test passed.
 set -u
 OUT=$1; S=${SERIAL:-emulator-5554}
+TEST=${TEST:-integration_test/live_updates_test.dart}
 case "$S" in emulator-*) ;; *) echo "emulators only, not $S"; exit 2 ;; esac
 mkdir -p "$OUT"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -29,13 +30,15 @@ PHONE_PIN=1357
 STEPS=$OUT/steps.tsv; : > "$STEPS"
 step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"; }
 
-# 1. Build: the app with the test as its entry, and the runner.
-if [ -z "${SKIP_BUILD:-}" ]; then
+# 1. Build: the app with the test as its entry, and the runner. With
+# PROFILE=1, `flutter drive --profile` builds and installs in step 5.
+if [ -n "${PROFILE:-}" ]; then step build "in flutter drive"
+elif [ -z "${SKIP_BUILD:-}" ]; then
   ( cd "$ROOT" && exec flutter build apk --debug --config-only ) > "$OUT/config.log" 2>&1 \
     || { step build "config failed"; exit 1; }
   B64=$(printf 'SCARAB_EMULATOR_KEYSTORE=true' | base64 -w0)
   ( cd "$ROOT/android" && exec ./gradlew -q app:assembleAndroidTest app:assembleDebug \
-      "-Ptarget=$ROOT/integration_test/live_updates_test.dart" "-Pdart-defines=$B64" ) \
+      "-Ptarget=$ROOT/$TEST" "-Pdart-defines=$B64" ) \
     > "$OUT/build.log" 2>&1
   rc=$?; step build "rc=$rc"; [ $rc -ne 0 ] && exit 1
 else step build skipped; fi
@@ -84,8 +87,10 @@ for _ in $(seq 1 12); do clear_way >> "$OUT/prompts.log" && { ready=1; break; };
 [ $ready = 1 ] || { step phone "lock screen or stalled System UI would not clear"; exit 1; }
 $A uninstall $PKG > /dev/null 2>&1
 $A uninstall $PKG.test > /dev/null 2>&1
-$A install -t "$APK" > "$OUT/install.txt" 2>&1 || { step install failed; exit 1; }
-$A install -t "$TAPK" >> "$OUT/install.txt" 2>&1 || { step install "runner failed"; exit 1; }
+if [ -z "${PROFILE:-}" ]; then
+  $A install -t "$APK" > "$OUT/install.txt" 2>&1 || { step install failed; exit 1; }
+  $A install -t "$TAPK" >> "$OUT/install.txt" 2>&1 || { step install "runner failed"; exit 1; }
+fi
 $A reverse tcp:$PHONE_PORT tcp:$PHONE_PORT > /dev/null || { step reverse failed; exit 1; }
 $A reverse tcp:$CONTROL_PORT tcp:$CONTROL_PORT > /dev/null || { step reverse failed; exit 1; }
 step phone "installed, ports reversed"
@@ -108,10 +113,27 @@ step phone "installed, ports reversed"
 WATCH=$!
 
 # 5. The test.
-$A shell am instrument -w -r -e class $PKG.MainActivityTest \
-  $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
-$A shell "run-as $PKG cat files/live_steps.tsv" > "$OUT/live_steps.tsv" 2>&1
-if grep -qE '^OK \([1-9][0-9]* tests?\)' "$OUT/instrument.txt"; then
+if [ -n "${PROFILE:-}" ]; then
+  # Frame timings mean something only in a profile build (Flutter's
+  # performance guide); flutter drive builds, installs and runs it.
+  # --no-dds: watchPerformance connects to the app's own VM service, which
+  # the development service otherwise holds (measured 2026-12-24: "Failed
+  # to connect to VM Service").
+  ( cd "$ROOT" && exec flutter drive --profile --no-dds -d "$S" \
+      --driver=test_driver/integration_test.dart --target="$TEST" \
+      --dart-define=SCARAB_EMULATOR_KEYSTORE=true ) > "$OUT/instrument.txt" 2>&1
+  cp "$ROOT/build/integration_response_data.json" "$OUT/" 2>/dev/null
+  # A profile build is not debuggable, so run-as cannot read its files;
+  # the steps come from the log (device_steps.dart prints each).
+  sed -n 's/^.*I\/flutter *( *[0-9]*): STEP\t//p' "$OUT/instrument.txt" > "$OUT/${TEST##*/}.steps.tsv"
+else
+  $A shell am instrument -w -r -e class $PKG.MainActivityTest \
+    $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
+fi
+for f in live_steps.tsv full_steps.tsv; do
+  $A shell "run-as $PKG cat files/$f" > "$OUT/$f" 2>/dev/null || rm -f "$OUT/$f"
+done
+if grep -qE '^OK \([1-9][0-9]* tests?\)|All tests passed' "$OUT/instrument.txt"; then
   step test pass; exit 0
 fi
 step test fail; exit 1
