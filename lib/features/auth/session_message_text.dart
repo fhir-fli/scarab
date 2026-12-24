@@ -36,6 +36,7 @@ String sessionMessageText(
   WrongRecoveryCode(:final left) => l10n.msgWrongRecoveryCode(left),
   RecoveryCodeStopped(:final tries) => l10n.msgRecoveryCodeStopped(tries),
   RecoveryKeyMissing() => l10n.msgRecoveryKeyMissing,
+  StoreUnopened() => l10n.msgStoreUnopened,
   RecoveryEnded() => l10n.msgRecoveryEnded,
   RecoveryFinished() => l10n.msgRecoveryFinished,
   SignedOutAfter(:final hours) => l10n.msgSignedOutAfter(hours),

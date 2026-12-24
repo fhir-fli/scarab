@@ -195,8 +195,12 @@ class _RecoveryEntryState extends ConsumerState<RecoveryEntry> {
   Future<void> _submit() async {
     widget.onTry();
     setState(() => _busy = true);
-    await ref.read(sessionProvider.notifier).recover(_code.text);
-    if (mounted) setState(() => _busy = false);
+    // Whatever happens, the entry comes back (as the PIN pad does).
+    try {
+      await ref.read(sessionProvider.notifier).recover(_code.text);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

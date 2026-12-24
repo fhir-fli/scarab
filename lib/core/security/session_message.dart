@@ -47,6 +47,16 @@ class PinKeyMissing extends SessionMessage {
   final SecretKind kind;
 }
 
+/// The PIN, password, fingerprint or recovery code was right, but the
+/// records on this phone could not be opened: the store file is damaged,
+/// the disk is full, or the key does not open it. Nothing was counted as a
+/// wrong try, and a recovery code still works. Before this, the failure
+/// went unhandled and the sign-in screen stayed disabled with no message
+/// (Pixel 7, 2026-12-24).
+class StoreUnopened extends SessionMessage {
+  const StoreUnopened();
+}
+
 /// A wrong recovery code; [left] tries remain.
 class WrongRecoveryCode extends SessionMessage {
   const WrongRecoveryCode(this.left);

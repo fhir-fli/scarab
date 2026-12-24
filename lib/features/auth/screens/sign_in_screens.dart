@@ -216,16 +216,26 @@ class _SignInState extends ConsumerState<SignInScreen> {
     final id = _chosenId;
     if (id == null) return;
     setState(() => _busy = true);
-    await ref.read(sessionProvider.notifier).unlock(accountId: id, pin: pin);
-    if (mounted) setState(() => _busy = false);
+    // Whatever happens, the PIN pad comes back: a sign-in that threw left
+    // it disabled with no message (Pixel 7, 2026-12-24).
+    try {
+      await ref.read(sessionProvider.notifier).unlock(accountId: id, pin: pin);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _biometric(String id) async {
     _lastTryWasCode = false;
     _biometricAsked = id;
     setState(() => _busy = true);
-    await ref.read(sessionProvider.notifier).unlockWithBiometric(accountId: id);
-    if (mounted) setState(() => _busy = false);
+    try {
+      await ref
+          .read(sessionProvider.notifier)
+          .unlockWithBiometric(accountId: id);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

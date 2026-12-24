@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
@@ -242,7 +243,17 @@ class SessionRig {
   File get storeFile => File('${dir.path}/scarab_data/scarab.db');
   File get accountsFile => File('${dir.path}/accounts.json');
 
-  AccountRegistry get registry => AccountRegistry(accountsFile);
+  AccountRegistry get registry => _RigRegistry(accountsFile, this);
+
+  /// Opens the store in place of the real opener while set: given the key
+  /// and the real opener. For a store that opens and then fails.
+  Future<DeviceStore> Function(Uint8List key, StoreOpener real)? openStore;
+
+  /// While true, reading the account list throws.
+  bool failAccountReads = false;
+
+  /// Writing a recovery record throws when this says so.
+  bool Function(RecoveryRecord record)? failRecoveryWrite;
 
   List<Object> overrides({
     PinWrap pinWrap = const PinWrap(),
@@ -251,7 +262,9 @@ class SessionRig {
     keyVaultProvider.overrideWithValue(vault),
     biometricsAllowedProvider.overrideWithValue(biometricsAllowed),
     accountRegistryProvider.overrideWithValue(registry),
-    storeOpenerProvider.overrideWithValue(FileStoreOpener(storeFile)),
+    storeOpenerProvider.overrideWithValue(
+      _RigOpener(this, FileStoreOpener(storeFile)),
+    ),
     pinRulesProvider.overrideWithValue(realPinRules()),
     pinWrapProvider.overrideWithValue(pinWrap),
     kdfParamsProvider.overrideWithValue(fastKdf),
@@ -298,6 +311,48 @@ class SessionRig {
     });
     return c;
   }
+}
+
+/// The rig's account list: [SessionRig.failAccountReads] makes reads throw.
+class _RigRegistry extends AccountRegistry {
+  _RigRegistry(super.file, this.rig);
+
+  final SessionRig rig;
+
+  @override
+  Future<List<DeviceAccount>> read() {
+    if (rig.failAccountReads) {
+      return Future.error(
+        const FileSystemException('account list unreadable (test)'),
+      );
+    }
+    return super.read();
+  }
+
+  @override
+  Future<void> writeRecovery(RecoveryRecord? recovery) {
+    if (recovery != null && (rig.failRecoveryWrite?.call(recovery) ?? false)) {
+      return Future.error(
+        const FileSystemException('account list unwritable (test)'),
+      );
+    }
+    return super.writeRecovery(recovery);
+  }
+}
+
+/// The rig's store opener: [SessionRig.openStore] while set, else [real].
+class _RigOpener implements StoreOpener {
+  _RigOpener(this.rig, this.real);
+
+  final SessionRig rig;
+  final StoreOpener real;
+
+  @override
+  Future<DeviceStore> open(Uint8List storeKey) =>
+      rig.openStore?.call(storeKey, real) ?? real.open(storeKey);
+
+  @override
+  Future<void> destroy() => real.destroy();
 }
 
 /// Waits until [condition] holds, checking every 10 ms, and fails the test
