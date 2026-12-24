@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:scarab/app.dart';
@@ -17,7 +18,12 @@ import 'package:scarab/core/security/platform_key_vault.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
-Future<void> main() async {
+Future<void> main() => runScarab();
+
+/// Starts Scarab as [main] does. A device test (integration_test/) adds
+/// [extra] overrides after the app's own, to stand in for what the phone
+/// cannot do under test, such as the camera.
+Future<void> runScarab({List<Override> extra = const []}) async {
   WidgetsFlutterBinding.ensureInitialized();
   // App-private storage, never the user-visible documents folder.
   final dir = await getApplicationSupportDirectory();
@@ -51,6 +57,7 @@ Future<void> main() async {
         languageStoreProvider.overrideWithValue(
           FileLanguageStore(File('${dir.path}/language.json')),
         ),
+        ...extra,
       ],
       child: const ScarabApp(),
     ),
