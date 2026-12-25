@@ -394,35 +394,31 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: found.isEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            query.trim().isEmpty
-                                ? l.ptNoneYet
-                                : l.ptNoneFound(query.trim()),
-                          ),
-                        ),
-                        // patients-v15: the search carried into the form.
-                        if (query.trim().isNotEmpty && _mayRegister)
-                          ListTile(
-                            leading: const Icon(Icons.person_add_alt_1),
-                            title: Text(l.ptRegisterQuery(query.trim())),
-                            onTap: () => unawaited(_register(query)),
-                          ),
-                      ],
-                    )
-                  : _patients(
-                      context,
-                      found,
-                      all,
-                      RowActions(onTap: _toggle),
+            if (found.isEmpty)
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        query.trim().isEmpty
+                            ? l.ptNoneYet
+                            : l.ptNoneFound(query.trim()),
+                      ),
                     ),
-            ),
+                    // patients-v15: the search carried into the form.
+                    if (query.trim().isNotEmpty && _mayRegister)
+                      ListTile(
+                        leading: const Icon(Icons.person_add_alt_1),
+                        title: Text(l.ptRegisterQuery(query.trim())),
+                        onTap: () => unawaited(_register(query)),
+                      ),
+                  ],
+                ),
+              )
+            else
+              _patients(context, found, all, RowActions(onTap: _toggle)),
             const SliverToBoxAdapter(child: SizedBox(height: 96)),
           ],
         ),
@@ -430,15 +426,20 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     );
   }
 
-  /// [hits] as a table or a phone's list, with similar names marked among
-  /// them; a patient opened in place shows similar names among [all].
+  /// [hits] as a table or a phone's list (a sliver: only the rows on
+  /// screen are built), with similar names marked among them; a patient
+  /// opened in place shows similar names among [all].
   Widget _patients(
     BuildContext context,
     List<SearchHit> hits,
     List<PatientFacts> all,
     RowActions actions,
   ) {
-    final similar = similarAmong([for (final h in hits) h.patient]);
+    // Worked out once for each list of hits, not on every redraw (a row
+    // opened or closed redraws the list).
+    final similar = _similarOf[hits] ??= similarAmong([
+      for (final h in hits) h.patient,
+    ]);
     final wide = MediaQuery.sizeOf(context).width >= tableWidth;
     Widget opened(PatientFacts p, RowLayout layout) => _Opened(
       key: _openedKey,
@@ -570,17 +571,37 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
       );
     }
     // Scroll the opened row into view once it is drawn.
-    await ref.read(patientHitsProvider.future);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    await _revealOpened(await ref.read(patientHitsProvider.future));
+  }
+
+  /// Scrolls the patient opened in place into view. Only the rows near the
+  /// screen are built, so a row further down is first brought near by
+  /// jumping to where the list's rows so far put it, then shown.
+  Future<void> _revealOpened(List<SearchHit> hits) async {
+    for (var tries = 0; tries < 5 && mounted; tries++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       final opened = _openedKey.currentContext;
       if (opened != null && opened.mounted) {
-        Scrollable.ensureVisible(opened, alignment: 0.1);
+        await Scrollable.ensureVisible(opened, alignment: 0.1);
+        return;
       }
-    });
+      final at = hits.indexWhere((h) => h.patient.id == _openId);
+      if (at < 0 || !_patientsScroll.hasClients) return;
+      final position = _patientsScroll.position;
+      final perRow =
+          (position.maxScrollExtent + position.viewportDimension) / hits.length;
+      _patientsScroll.jumpTo(
+        (at * perRow).clamp(0, position.maxScrollExtent).toDouble(),
+      );
+    }
   }
 
   /// The patient opened in place, to scroll to.
   final GlobalKey _openedKey = GlobalKey();
+
+  /// The similar names among each list of hits shown ([_patients]).
+  final _similarOf = Expando<Map<String, List<String>>>('similar names');
 
   // People on this phone is in Settings (the-tinkering join-v2).
   void _settings() => Navigator.of(
@@ -647,13 +668,32 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
 
   /// The patients on [list], in name order; a reference to a patient not
   /// on this phone is left out.
+  ///
+  /// Kept while the list and everyone on the phone stay the same, so a
+  /// row opened or closed does not search again.
   List<SearchHit> _onList(FhirList list, List<PatientFacts> all) {
+    final kept = _onListKept;
+    if (kept != null && identical(kept.$1, list) && identical(kept.$2, all)) {
+      return kept.$3;
+    }
     final ids = {
       for (final e in list.entry ?? <ListEntry>[])
         e.item.reference?.valueString?.replaceFirst('Patient/', ''),
     };
-    return searchPatients(all.where((p) => ids.contains(p.id)), '', _today);
+    final hits = searchPatients(
+      all.where((p) => ids.contains(p.id)),
+      '',
+      _today,
+    );
+    _onListKept = (list, all, hits);
+    return hits;
   }
+
+  (FhirList, List<PatientFacts>, List<SearchHit>)? _onListKept;
+
+  /// The patients who may be added to a list, as [_addPane] last searched
+  /// them: the list, everyone, the search, and what it found.
+  (FhirList, List<PatientFacts>, String, List<SearchHit>)? _toAddKept;
 
   Widget _onePane(BuildContext context) {
     final l = context.l10n;
@@ -693,28 +733,29 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             child: Text(l.ptListCount(hits.length)),
           ),
         ),
-        SliverToBoxAdapter(
-          child: hits.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(l.ptListEmpty),
-                )
-              : _patients(
-                  context,
-                  hits,
-                  all,
-                  RowActions(
-                    // A clinician has this list to treat them: the chart.
-                    onTap: chart ? (p) => _openChart(p.id) : _toggle,
-                    expands: !chart,
-                    trailing: (p) => IconButton(
-                      tooltip: l.ptRemoveFrom(shownName(l, p)),
-                      icon: const Icon(Icons.close),
-                      onPressed: () => unawaited(_remove(list, p)),
-                    ),
-                  ),
-                ),
-        ),
+        if (hits.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(l.ptListEmpty),
+            ),
+          )
+        else
+          _patients(
+            context,
+            hits,
+            all,
+            RowActions(
+              // A clinician has this list to treat them: the chart.
+              onTap: chart ? (p) => _openChart(p.id) : _toggle,
+              expands: !chart,
+              trailing: (p) => IconButton(
+                tooltip: l.ptRemoveFrom(shownName(l, p)),
+                icon: const Icon(Icons.close),
+                onPressed: () => unawaited(_remove(list, p)),
+              ),
+            ),
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 96)),
       ],
     );
@@ -727,12 +768,22 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
     if (list == null || all == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final on = {for (final h in _onList(list, all)) h.patient.id};
-    final hits = searchPatients(
-      all.where((p) => !on.contains(p.id)),
-      _addQuery,
-      _today,
-    );
+    final kept = _toAddKept;
+    final List<SearchHit> hits;
+    if (kept != null &&
+        identical(kept.$1, list) &&
+        identical(kept.$2, all) &&
+        kept.$3 == _addQuery) {
+      hits = kept.$4;
+    } else {
+      final on = {for (final h in _onList(list, all)) h.patient.id};
+      hits = searchPatients(
+        all.where((p) => !on.contains(p.id)),
+        _addQuery,
+        _today,
+      );
+      _toAddKept = (list, all, _addQuery, hits);
+    }
     final q = _addQuery.trim();
     return CustomScrollView(
       slivers: [
@@ -768,24 +819,23 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             child: Text(l.ptTapToAdd),
           ),
         ),
-        SliverToBoxAdapter(
-          child: hits.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    q.isEmpty ? l.ptNoneToAdd : l.ptNoneFoundAdd(q),
-                  ),
-                )
-              : _patients(
-                  context,
-                  hits,
-                  all,
-                  RowActions(
-                    expands: false,
-                    onTap: (p) => unawaited(_add(list, p)),
-                  ),
-                ),
-        ),
+        if (hits.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(q.isEmpty ? l.ptNoneToAdd : l.ptNoneFoundAdd(q)),
+            ),
+          )
+        else
+          _patients(
+            context,
+            hits,
+            all,
+            RowActions(
+              expands: false,
+              onTap: (p) => unawaited(_add(list, p)),
+            ),
+          ),
       ],
     );
   }
@@ -1080,10 +1130,7 @@ class _Opened extends ConsumerWidget {
     ];
     final similar = [
       for (final x in all)
-        if (x.id != p.id &&
-            x.name != null &&
-            p.name != null &&
-            similarNames(x.name!, p.name!))
+        if (x.id != p.id && x.name != null && p.name != null && x.similarTo(p))
           x.name!,
     ];
     final facts = <(String, String)>[

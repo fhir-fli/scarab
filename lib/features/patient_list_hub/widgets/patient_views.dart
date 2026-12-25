@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
@@ -142,6 +144,11 @@ class RowActions {
 /// Patients as a phone's list (patients-v15 under 600 dp): photo, name,
 /// then born and sex, then number, where they live and caregiver, the
 /// lines wrapping rather than cutting a fact off; a line between rows.
+///
+/// A sliver, for a [CustomScrollView]: only the rows on screen, and a
+/// screen's worth either side, are built and laid out (SliverList), so
+/// opening, scrolling and searching cost the same for 20 patients as for
+/// 20,000 (integration_test/patient_list_scale_test.dart).
 class PatientTiles extends StatelessWidget {
   const PatientTiles({
     required this.hits,
@@ -162,32 +169,59 @@ class PatientTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return SliverList.builder(
+      itemCount: hits.length,
+      itemBuilder: (context, i) {
+        final p = hits[i].patient;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (i > 0) const Divider(height: 1),
+            PatientTile(
+              p,
+              similar: similar.containsKey(p.id),
+              today: today,
+              actions: actions,
+              open: actions.expands && p.id == openId,
+            ),
+            if (actions.expands && p.id == openId && opened != null)
+              opened!(p, RowLayout.rows),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One patient as a row of the phone's list ([PatientTiles]); alone, the
+/// patient a new registration may be (the same-person check).
+class PatientTile extends StatelessWidget {
+  const PatientTile(
+    this.patient, {
+    required this.today,
+    required this.actions,
+    this.similar = false,
+    this.open = false,
+    super.key,
+  });
+
+  final PatientFacts patient;
+  final DateTime today;
+  final RowActions actions;
+
+  /// Another patient listed has a similar name.
+  final bool similar;
+
+  /// Opened in place: drawn as selected.
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
     final l = context.l10n;
+    final p = patient;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final dim = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, h) in hits.indexed) ...[
-          if (i > 0) const Divider(height: 1),
-          _tile(context, l, h.patient, dim),
-          if (actions.expands && h.patient.id == openId && opened != null)
-            opened!(h.patient, RowLayout.rows),
-        ],
-      ],
-    );
-  }
-
-  Widget _tile(
-    BuildContext context,
-    AppLocalizations l,
-    PatientFacts p,
-    TextStyle? dim,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final open = actions.expands && p.id == openId;
     final line1 = '${bornLine(l, p, today)} · ${sexWords(l, p, short: true)}';
     final line2 = [
       p.lives,
@@ -235,7 +269,7 @@ class PatientTiles extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (similar.containsKey(p.id))
+                if (similar)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 8),
                     child: Text(l.ptSimilar, style: text.labelSmall),
@@ -259,8 +293,11 @@ TextStyle? numberStyle(TextStyle? s) => s?.copyWith(
 /// One column of [PatientTable]: its heading and each patient's cell, as
 /// one or two lines of text.
 class _Column {
-  const _Column(this.heading, this.cell, {this.name = false});
+  const _Column(this.id, this.heading, this.cell, {this.name = false});
 
+  /// Names the column's cells among the widths kept for a patient
+  /// ([_Measurer]): one id for each different way a cell is drawn.
+  final String id;
   final String heading;
   final List<InlineSpan> Function(PatientFacts) cell;
 
@@ -271,8 +308,12 @@ class _Column {
 /// Patients as a table (patients-v15 from 600 dp), drawn with Flutter's
 /// DataTable measures. Not a DataTable: an opened patient spans the whole
 /// width under their row, and DataTable cells cannot span columns. Each
-/// column is as wide as its widest cell, measured as DataTable measures
-/// them (IntrinsicColumnWidth); the name column gets what is left.
+/// column is as wide as its widest cell, as DataTable makes it
+/// (IntrinsicColumnWidth), found without laying out every cell
+/// ([_Measurer]); the name column gets what is left.
+///
+/// A sliver, as [PatientTiles] is: the heading, then only the rows on
+/// screen built.
 class PatientTable extends StatelessWidget {
   const PatientTable({
     required this.hits,
@@ -302,13 +343,24 @@ class PatientTable extends StatelessWidget {
       color: scheme.onSurfaceVariant,
     );
     final heading = theme.textTheme.titleSmall;
-    return LayoutBuilder(
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final measurer = _Measurer.of(
+      body: body,
+      scaler: scaler,
+      direction: direction,
+      // What else a cell's words or look depend on.
+      depends: (l.localeName, theme, today),
+    );
+    return SliverLayoutBuilder(
       builder: (context, box) {
-        final roomy = box.maxWidth >= roomyWidth;
+        final width = box.crossAxisExtent;
+        final roomy = width >= roomyWidth;
         TextSpan line(String t, [TextStyle? s]) => TextSpan(text: t, style: s);
         const br = TextSpan(text: lineBreak);
         final columns = <_Column>[
           _Column(
+            'name',
             l.ptColName,
             (p) => [
               line(shownName(l, p), theme.textTheme.bodyLarge),
@@ -327,12 +379,21 @@ class PatientTable extends StatelessWidget {
             name: true,
           ),
           if (roomy) ...[
-            _Column(l.ptColBorn, (p) => _born(l, p, dim, inline: true)),
-            _Column(l.ptColSex, (p) => [line(sexWords(l, p))]),
-            _Column(l.ptColLives, (p) => [line(p.lives ?? l.ptNotRecorded)]),
-            _Column(l.ptColPhone, (p) => [_phone(l, p, dim)]),
+            _Column(
+              'born-inline',
+              l.ptColBorn,
+              (p) => _born(l, p, dim, inline: true),
+            ),
+            _Column('sex', l.ptColSex, (p) => [line(sexWords(l, p))]),
+            _Column(
+              'lives',
+              l.ptColLives,
+              (p) => [line(p.lives ?? l.ptNotRecorded)],
+            ),
+            _Column('phone', l.ptColPhone, (p) => [_phone(l, p, dim)]),
           ] else ...[
             _Column(
+              'born-sex',
               l.ptColBorn,
               (p) => [
                 ..._born(l, p, dim, inline: false),
@@ -348,42 +409,44 @@ class PatientTable extends StatelessWidget {
               ],
             ),
             _Column(
+              'lives-phone',
               l.ptColLives,
               (p) => [line(p.lives ?? l.ptNotRecorded), br, _phone(l, p, dim)],
             ),
           ],
           _Column(
+            'number',
             l.ptColNumber,
             (p) => [if (p.number != null) line(p.number!, numberStyle(body))],
           ),
           if (roomy)
             _Column(
+              'caregiver',
               l.ptColCaregiver,
               (p) => [line(p.caregivers.join(', '))],
             ),
         ];
-        final scaler = MediaQuery.textScalerOf(context);
-        final direction = Directionality.of(context);
-        double measure(InlineSpan s) {
-          final tp = TextPainter(
-            text: TextSpan(style: body, children: [s]),
-            textDirection: direction,
-            textScaler: scaler,
-          )..layout();
-          final w = tp.width;
-          tp.dispose();
-          return w;
-        }
 
         const photoW = 40.0;
         final trailingW = actions.trailing == null ? 0.0 : 48.0;
         final widths = [
           for (final c in columns)
-            [
-              measure(TextSpan(text: c.heading, style: heading)),
-              for (final h in hits)
-                measure(TextSpan(children: c.cell(h.patient))),
-            ].fold<double>(0, (a, b) => a > b ? a : b).ceilToDouble(),
+            math
+                .max(
+                  measurer.exact(TextSpan(text: c.heading, style: heading)),
+                  measurer.widest(
+                    hits,
+                    similar,
+                    c.id,
+                    // The name cell is drawn two ways: with "similar name"
+                    // under it or without.
+                    (p) => c.name && similar.containsKey(p.id)
+                        ? '${c.id}+similar'
+                        : c.id,
+                    (p) => TextSpan(children: c.cell(p)),
+                  ),
+                )
+                .ceilToDouble(),
         ];
         // Space between columns shrinks first, to [_tightSpacing]; then
         // the name column, which wraps, down to [_leastName]. Narrower
@@ -391,7 +454,7 @@ class PatientTable extends StatelessWidget {
         // cut off, and the table is never wider than the window.
         final nameAt = columns.indexWhere((c) => c.name);
         final gaps = columns.length + (trailingW > 0 ? 1 : 0);
-        final room = box.maxWidth - tableMargin * 2 - photoW - trailingW;
+        final room = width - tableMargin * 2 - photoW - trailingW;
         final natural = widths.fold<double>(0, (a, b) => a + b);
         final spacing = ((room - natural) / gaps).clamp(
           _tightSpacing,
@@ -481,20 +544,32 @@ class PatientTable extends StatelessWidget {
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            head,
-            const Divider(height: 1),
-            for (final h in hits) ...[
-              row(h.patient),
-              if (actions.expands && h.patient.id == openId && opened != null)
-                opened!(
-                  h.patient,
-                  roomy ? RowLayout.roomyTable : RowLayout.table,
-                ),
-              const Divider(height: 1),
-            ],
+        return SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [head, const Divider(height: 1)],
+              ),
+            ),
+            SliverList.builder(
+              itemCount: hits.length,
+              itemBuilder: (context, i) {
+                final p = hits[i].patient;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    row(p),
+                    if (actions.expands && p.id == openId && opened != null)
+                      opened!(
+                        p,
+                        roomy ? RowLayout.roomyTable : RowLayout.table,
+                      ),
+                    const Divider(height: 1),
+                  ],
+                );
+              },
+            ),
           ],
         );
       },
@@ -523,4 +598,157 @@ class PatientTable extends StatelessWidget {
       p.phone == null
       ? TextSpan(text: l.ptPhoneNone, style: dim)
       : TextSpan(text: p.phone);
+}
+
+/// Finds the widest of a column's cells as laying each one out would
+/// (TextPainter, as DataTable's IntrinsicColumnWidth does), without laying
+/// out every cell: laying out each cell of 20,000 patients took 29 s on a
+/// Pixel 7 (tool/timing/patient_list_scale_pixel7_before_2026-12-24.tsv).
+///
+/// A cell's width is first bounded by adding up the widths of its
+/// characters, each laid out alone once and kept. Laid out together,
+/// characters draw closer (kerning) and not further apart: over 6,028
+/// names, dates and places in Roboto at two sizes, the laid-out width was
+/// 0.95 to 1.00 of the sum, never more (measured 2026-12-24). So the
+/// cells are laid out widest sum first, and once the next cell's sum is
+/// below the widest laid-out width found, no cell left can be wider: the
+/// answer is the same as laying out them all. (Were a font ever to lay
+/// out wider than its characters' sum, a cell could miss the widest and
+/// wrap to a second line; it is never cut off.) At most
+/// [_mostLaidOut] cells are laid out; past that, the next sum is taken,
+/// which is at least as wide as any cell left.
+///
+/// Both the sums and the laid-out widths are kept for each patient, so a
+/// list searched again, or redrawn, measures only patients new to it.
+/// Everything kept is dropped when the text size, style, language,
+/// direction or day changes ([_Measurer.of]).
+class _Measurer {
+  _Measurer._(this._key, this._scaler, this._direction, this._body);
+
+  factory _Measurer.of({
+    required TextStyle? body,
+    required TextScaler scaler,
+    required TextDirection direction,
+    required Object depends,
+  }) {
+    final key = (body, scaler, direction, depends);
+    final c = _current;
+    if (c != null && c._key == key) return c;
+    return _current = _Measurer._(key, scaler, direction, body);
+  }
+
+  static _Measurer? _current;
+
+  static const _mostLaidOut = 32;
+
+  final Object _key;
+  final TextScaler _scaler;
+  final TextDirection _direction;
+  final TextStyle? _body;
+
+  /// A character's width alone, for each style.
+  final _advances = <TextStyle?, Map<int, double>>{};
+
+  /// For each patient, by cell id: the sum, and the laid-out width.
+  final _sums = Expando<Map<String, double>>('cell width sums');
+  final _laidOut = Expando<Map<String, double>>('cell widths');
+
+  /// The width of [span] laid out in the body style.
+  double exact(InlineSpan span) {
+    final tp = TextPainter(
+      text: TextSpan(style: _body, children: [span]),
+      textDirection: _direction,
+      textScaler: _scaler,
+    )..layout();
+    final w = tp.width;
+    tp.dispose();
+    return w;
+  }
+
+  /// For each list of hits, with the similar names it was drawn with: the
+  /// widest cell of each column. A row opened or closed redraws the table
+  /// with the same list, and finds its widths here.
+  final _widestOf = Expando<(Object, Map<String, double>)>('column widths');
+
+  /// The widest cell of column [column] in [hits], each [cell] named by
+  /// [id]; [similar] is what the cells were drawn with.
+  double widest(
+    List<SearchHit> hits,
+    Object similar,
+    String column,
+    String Function(PatientFacts) id,
+    InlineSpan Function(PatientFacts) cell,
+  ) {
+    var kept = _widestOf[hits];
+    if (kept == null || !identical(kept.$1, similar)) {
+      _widestOf[hits] = kept = (similar, <String, double>{});
+    }
+    return kept.$2[column] ??= _widest(hits, id, cell);
+  }
+
+  double _widest(
+    List<SearchHit> hits,
+    String Function(PatientFacts) id,
+    InlineSpan Function(PatientFacts) cell,
+  ) {
+    if (hits.isEmpty) return 0;
+    final sums = [
+      for (final h in hits)
+        (h.patient, id(h.patient), _sumOf(h.patient, id(h.patient), cell)),
+    ]..sort((a, b) => b.$3.compareTo(a.$3));
+    var widest = 0.0;
+    for (var i = 0; i < sums.length; i++) {
+      final (p, cellId, sum) = sums[i];
+      if (sum <= widest) break;
+      if (i == _mostLaidOut) return math.max(widest, sum);
+      final laid = (_laidOut[p] ??= {})[cellId] ??= exact(cell(p));
+      if (laid > widest) widest = laid;
+    }
+    return widest;
+  }
+
+  double _sumOf(
+    PatientFacts p,
+    String cellId,
+    InlineSpan Function(PatientFacts) cell,
+  ) => (_sums[p] ??= {})[cellId] ??= _sum(cell(p));
+
+  /// The widest line of [span], as the sum of its characters' widths.
+  double _sum(InlineSpan span) {
+    var widest = 0.0;
+    var lineWidth = 0.0;
+    void visit(InlineSpan s, TextStyle? inherited) {
+      if (s is! TextSpan) return;
+      final style = inherited?.merge(s.style) ?? s.style;
+      final text = s.text;
+      if (text != null) {
+        final widths = _advances[style] ??= {};
+        for (final c in text.runes) {
+          if (c == 0x0A) {
+            if (lineWidth > widest) widest = lineWidth;
+            lineWidth = 0;
+            continue;
+          }
+          lineWidth += widths[c] ??= _alone(c, style);
+        }
+      }
+      for (final child in s.children ?? const <InlineSpan>[]) {
+        visit(child, style);
+      }
+    }
+
+    visit(span, _body);
+    return math.max(widest, lineWidth);
+  }
+
+  double _alone(int c, TextStyle? style) {
+    final tp = TextPainter(
+      text: TextSpan(text: String.fromCharCode(c), style: style),
+      textDirection: _direction,
+      textScaler: _scaler,
+    )..layout();
+    final w = tp.width;
+    tp.dispose();
+    return w;
+  }
 }

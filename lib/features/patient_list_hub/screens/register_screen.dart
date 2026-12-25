@@ -366,10 +366,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         ? null
         : widget.all
               .where(
-                (x) =>
-                    !x.temporary &&
-                    x.name != null &&
-                    similarNames(x.name!, preview.name!),
+                (x) => !x.temporary && x.name != null && x.similarTo(preview),
               )
               .firstOrNull;
     if (match != null) {
@@ -987,12 +984,7 @@ class _SamePerson extends ConsumerWidget {
           children: [
             Text(l.rgDupBody),
             const SizedBox(height: 16),
-            PatientTiles(
-              hits: [SearchHit(match)],
-              similar: const {},
-              today: today,
-              actions: const RowActions(),
-            ),
+            PatientTile(match, today: today, actions: const RowActions()),
             const SizedBox(height: 16),
             Text(l.rgRegistering(shownName(l, r), facts)),
           ],

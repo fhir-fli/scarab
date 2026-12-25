@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
@@ -54,10 +56,11 @@ Future<_Rig> _pump(
   Size size = _phone,
   bool clinician = true,
   List<FhirList> lists = const [],
+  List<Resource> more = const [],
 }) async {
   final rig = _Rig();
   await tester.runAsync(() async {
-    rig.store = await memoryStore(seed: [..._demo(), ...lists]);
+    rig.store = await memoryStore(seed: [..._demo(), ...lists, ...more]);
   });
   tester.view
     ..physicalSize = size
@@ -111,6 +114,46 @@ Finder _rowOf(String name) => find.ancestor(
   matching: find.byType(InkWell),
 );
 
+/// Scrolls the patients from the top to the end, half a screen at a time,
+/// calling [each] at every stop and checking nothing overflowed: only the
+/// rows near the screen are built (a SliverList), so a check of every row
+/// is made as they pass. Back at the top after.
+Future<void> _scrollThrough(WidgetTester tester, void Function() each) async {
+  final scroll = tester.state<ScrollableState>(
+    find
+        .descendant(
+          of: find.byType(CustomScrollView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  scroll.position.jumpTo(0);
+  await tester.pumpAndSettle();
+  while (true) {
+    each();
+    expect(tester.takeException(), isNull);
+    final at = scroll.position;
+    if (at.pixels >= at.maxScrollExtent) break;
+    at.jumpTo(
+      math.min(at.pixels + at.viewportDimension / 2, at.maxScrollExtent),
+    );
+    await tester.pumpAndSettle();
+  }
+  scroll.position.jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
+/// Every text drawn while scrolling through the patients.
+Future<String> _allText(WidgetTester tester) async {
+  final seen = <String>{};
+  await _scrollThrough(tester, () {
+    for (final w in tester.widgetList<RichText>(find.byType(RichText))) {
+      seen.add(w.text.toPlainText());
+    }
+  });
+  return seen.join('\n');
+}
+
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField).first, text);
   await _settle(tester);
@@ -153,28 +196,20 @@ void main() {
       ) async {
         await _pump(tester, size: size);
         expect(find.text(_en.ptOnPhone(10)), findsOneWidget);
+        final text = await _allText(tester);
         for (final n in [
           'Esther Louis',
           'Marie Jean-Baptiste',
           'Mari Jean Baptiste',
           'Wisline Pierre',
         ]) {
-          expect(
-            find.textContaining(n, findRichText: true),
-            findsWidgets,
-            reason: n,
-          );
+          expect(text, contains(n), reason: n);
         }
-        expect(tester.takeException(), isNull);
       });
 
       testWidgets('shows every fact the search matches', (tester) async {
         await _pump(tester, size: size);
-        String all() => [
-          for (final w in tester.widgetList<RichText>(find.byType(RichText)))
-            w.text.toPlainText(),
-        ].join('\n');
-        final text = all();
+        final text = await _allText(tester);
         // Born: the date with its four-digit year, and the age.
         expect(text, contains('Mar 12, 1984'));
         expect(text, contains('42 years'));
@@ -225,6 +260,126 @@ void main() {
       });
     });
   }
+
+  group('many patients', () {
+    // Patients made up for these tests, the same each run: varied names,
+    // places and record numbers.
+    List<Patient> many(int n) {
+      final r = math.Random(n);
+      const given = ['Ana', 'Jean', 'Wisline', 'Okello', 'Fabiola', 'Moïse'];
+      const family = ['Pierre', 'Saint-Fleur', 'Akello', 'Hernández', 'Wolff'];
+      const places = ['Delmas 33', 'Pétion-Ville', 'Laroo', 'Comayagüela'];
+      return [
+        for (var i = 0; i < n; i++)
+          Patient(
+            id: 'many-$i'.toFhirString,
+            identifier: [
+              Identifier(
+                system: mrnSystem.toFhirUri,
+                value:
+                    '0${r.nextInt(10)}-${100 + r.nextInt(900)}-'
+                            '${1000 + r.nextInt(9000)}-${r.nextInt(10)}'
+                        .toFhirString,
+              ),
+            ],
+            name: [
+              HumanName(
+                family: family[r.nextInt(family.length)].toFhirString,
+                given: [given[r.nextInt(given.length)].toFhirString],
+              ),
+            ],
+            gender: AdministrativeGender.female,
+            birthDate: FhirDate.fromString('19${10 + r.nextInt(90)}-03-04'),
+            address: [
+              Address(text: places[r.nextInt(places.length)].toFhirString),
+            ],
+          ),
+      ];
+    }
+
+    for (final (label, size, table) in [
+      ('phone', _phone, false),
+      ('laptop', _laptop, true),
+    ]) {
+      testWidgets('$label: of 310 patients, only the rows near the screen '
+          'are built', (tester) async {
+        await _pump(tester, size: size, more: many(300));
+        expect(find.text(_en.ptOnPhone(310)), findsOneWidget);
+        final rows = find.descendant(
+          of: find.byType(table ? PatientTable : PatientTiles),
+          matching: find.byType(InkWell),
+        );
+        // A screen's rows and a few more either side; not 310.
+        expect(rows.evaluate().length, inInclusiveRange(5, 40));
+        // Scrolled to the end, the last patients are built in their turn.
+        await tester.drag(
+          find.byType(CustomScrollView).first,
+          const Offset(0, -100000),
+        );
+        await tester.pumpAndSettle();
+        expect(rows.evaluate().length, inInclusiveRange(5, 40));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('laptop: each column is as wide as its widest cell, every '
+        'one of 310 measured', (tester) async {
+      await _pump(tester, size: _laptop, more: many(300));
+      final context = tester.element(find.byType(PatientTable));
+      final theme = Theme.of(context);
+      final body = theme.textTheme.bodyMedium;
+      final scaler = MediaQuery.textScalerOf(context);
+      double laidOut(InlineSpan s) {
+        final tp = TextPainter(
+          text: TextSpan(style: body, children: [s]),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout();
+        final w = tp.width;
+        tp.dispose();
+        return w;
+      }
+
+      final everyone = (await tester.runAsync(
+        () async => [
+          for (final p in await ProviderScope.containerOf(
+            context,
+          ).read(allPatientsProvider.future))
+            p,
+        ],
+      ))!;
+      expect(everyone, hasLength(310));
+      double widthOf(String heading) => tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.text(heading),
+                  matching: find.byType(SizedBox),
+                )
+                .first,
+          )
+          .width;
+      double widest(String heading, Iterable<InlineSpan> cells) => [
+        laidOut(TextSpan(text: heading, style: theme.textTheme.titleSmall)),
+        for (final c in cells) laidOut(c),
+      ].reduce(math.max).ceilToDouble();
+      expect(
+        widthOf(_en.ptColNumber),
+        widest(_en.ptColNumber, [
+          for (final p in everyone)
+            if (p.number != null)
+              TextSpan(text: p.number, style: numberStyle(body)),
+        ]),
+      );
+      expect(
+        widthOf(_en.ptColLives),
+        widest(_en.ptColLives, [
+          for (final p in everyone)
+            TextSpan(text: p.lives ?? _en.ptNotRecorded),
+        ]),
+      );
+    });
+  });
 
   group('table columns', () {
     testWidgets('laptop: one column for each fact', (tester) async {
@@ -355,13 +510,23 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    expect(
-      find.descendant(
-        of: find.byType(PatientTiles),
-        matching: find.byType(Divider),
-      ),
-      findsNWidgets(9),
-    );
+    // Each patient's row, and whether a line is drawn above it.
+    final lineAbove = <String, bool>{};
+    await _scrollThrough(tester, () {
+      for (final row in tester.widgetList<Column>(
+        find.ancestor(
+          of: find.byType(PatientTile),
+          matching: find.byType(Column),
+        ),
+      )) {
+        final tiles = row.children.whereType<PatientTile>();
+        if (tiles.isEmpty) continue;
+        lineAbove[tiles.single.patient.id] = row.children.first is Divider;
+      }
+    });
+    expect(lineAbove, hasLength(10));
+    // A line between rows: above every row but the first.
+    expect(lineAbove.values.where((line) => line), hasLength(9));
     expect(find.text('Mar 12, 1984 (42 years) · Female'), findsOneWidget);
     expect(find.text('about 30 years · Male'), findsOneWidget);
   });
