@@ -14,14 +14,20 @@ Checks, per phase (OUTDIR/timeline.json, server.log, the readings):
   reconnecting fails), keep one open, and get bytes down at least every
   75 s ("relay" lines every 5 s; the main server's heartbeat comes every
   60 s, fhirant LiveUpdates.heartbeatSeconds);
-  and up to 2000 bytes up (the phone sends nothing on a held socket
-  between bind and renewal, fhirant nudge_client.dart / live_client.dart);
+  exactly one socket open throughout, and no byte up (the phone sends
+  only bind-with-token, at bind and at renewal: fhirant 88c9777
+  live_client.dart lines 305 and 769, nudge_client.dart lines 197 and
+  387; no pingInterval is set);
 - every relay connection came from the phone (phone_ip.txt);
 - the main server's phase lines fell within 2 s of the planned times;
-- beacon: the laptop sent the beacons the phase should hold (one fewer
-  at most) and the app received as many;
-- the rail trace (rails.tsv) covers the phase with 24 rails, no gap over
-  2 s; netstats at both edges with its UID section.
+- beacon: the socket opened before start; the laptop sent the beacons
+  the phase should hold (one fewer at most) and the app received them
+  inside the phase (one fewer at most: a beacon at the edge);
+- the rail trace (rails.tsv): 24 rails, every counter only going up over
+  the whole run, and readings within 2 s either side of each phase edge
+  and no gap over 2 s between; netstats at both edges with its UID
+  section.
+The last row is "done": a checks.tsv without it was cut short.
 Results: energy and mean power per rail over each phase, from the trace
 between the phase's start and end (the phone's boot-time clock tied to
 this laptop's by clock.txt), the app's Wi-Fi bytes and packets, and every
@@ -125,6 +131,11 @@ for line in (out / "rails.tsv").read_text().splitlines() \
     f = line.split("\t")
     if len(f) == 4:
         series.setdefault(f"{f[1]}/{f[2]}", []).append((int(f[0]), int(f[3])))
+falls = {k: sum(1 for (_, x), (_, y) in zip(v, v[1:]) if y < x)
+         for k, v in series.items()}
+falls = {k: n for k, n in falls.items() if n}
+row("rail counters", "FAIL" if falls or not series else "pass",
+    f"counters going down: {falls}" if falls else f"{len(series)} rails, never down")
 
 
 def at(points, t):
@@ -208,10 +219,11 @@ for p in timeline:
                     last_t, last_down = t, c["down"]
             gaps.append(end - last_t)
             worst = max(gaps) / 1000
-            ok = (made == 0 and fewest >= 1 and worst <= 75 and steps >= 1
-                  and up <= 2000)
+            most = max([c["open"] for _, c in inside] + [a["open"], b["open"]])
+            ok = (made == 0 and fewest == 1 and most == 1 and worst <= 75
+                  and steps >= 1 and up == 0)
             row(f"{phase} relay", "pass" if ok else "FAIL",
-                f"connections made {made}, fewest open {fewest}, "
+                f"connections made {made}, open {fewest} to {most}, "
                 f"bytes down {down} in {steps} steps, longest silence "
                 f"{worst:.0f} s, bytes up {up}")
     # The planned times kept.
@@ -228,7 +240,15 @@ for p in timeline:
         parts, worst_gap, missing = [], 0, []
         for k in sorted(series):
             pts = series[k]
-            inside = [t for t, _ in pts if b0 - 2000 <= t <= b1 + 2000]
+            # From the last reading at or before start to the first at or
+            # after end: an edge gap spreads energy across the boundary.
+            ts = [t for t, _ in pts]
+            before = [t for t in ts if t <= b0]
+            after = [t for t in ts if t >= b1]
+            if not before or not after:
+                missing.append(k)
+                continue
+            inside = [t for t in ts if before[-1] <= t <= after[0]]
             gaps = [y - x for x, y in zip(inside, inside[1:])]
             worst_gap = max([worst_gap] + gaps)
             e0, e1 = at(pts, b0), at(pts, b1)
@@ -254,11 +274,17 @@ for p in timeline:
                  for u in nb if u != uid)
     row(f"{phase} other wifi", "info", f"{others} B by every other uid")
     if kind == "beacon":
-        want = int(span // BEACON_SECONDS) - 1
+        r = reports.get(phase) or {}
+        every = r.get("beaconSeconds") or BEACON_SECONDS
+        want = int(span // every) - 1
         sent = sum(1 for t in beacons if start <= t <= end)
-        got = (reports.get(phase) or {}).get("beacons", 0)
-        ok = sent >= want and got >= sent
+        got = r.get("beaconsInPhase", 0)
+        opened = r.get("beaconOpened")
+        ok = (sent >= want and got >= sent - 1 and opened is not None
+              and opened < start)
         row(f"{phase} beacons", "pass" if ok else "FAIL",
-            f"{sent} sent in the phase (want {want}), {got} received over the socket's life")
+            f"{sent} sent in the phase (want {want}), {got} received in it, "
+            f"opened {None if opened is None else (opened - start) / 1000} s from start")
 
+row("done", "FAIL" if failed else "pass", f"{len(timeline)} phases checked")
 sys.exit(1 if failed else 0)

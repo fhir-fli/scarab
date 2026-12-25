@@ -42,7 +42,10 @@
 #
 # OUTDIR must not exist. Writes steps.tsv, server.log, logcat.txt,
 # phone_state.txt, rails.tsv (every reading), <phase>-{start,end}.netstats.txt,
-# <phase>-{start,end}.battery.txt, settings.txt, clock.txt and checks.tsv.
+# <phase>-{start,end}.battery.txt and .radio.txt (Wi-Fi signal, thermal
+# status), settings.txt, clock.txt, checks.tsv and events.tsv
+# (hold_power_events.py). Readout files hold the Wi-Fi network's name:
+# never commit them.
 # Exit 0 only when every check passed and the phone was put back.
 set -u
 OUT=${1:?OUTDIR}
@@ -263,6 +266,8 @@ snap() {
   sh_ dumpsys netstats detail > "$OUT/$1.netstats.txt" 2> "$OUT/$1.netstats.err"
   grep -q '^UID stats:' "$OUT/$1.netstats.txt" || { step snap "FAILED netstats $1"; exit 1; }
   sh_ dumpsys battery > "$OUT/$1.battery.txt" 2>&1
+  { sh_ dumpsys wifi | grep -m2 -E "^mWifiInfo|RSSI:"; sh_ dumpsys thermalservice | grep -m1 "Thermal Status"; } \
+    > "$OUT/$1.radio.txt" 2>&1
   step snap "$1"
 }
 
@@ -275,7 +280,9 @@ while read -r -u 3 phase begin start end next; do
     sh_ pidof $PKG > /dev/null && { step app "still running after force-stop"; exit 1; }
     step app "stopped for $phase"
   fi
-  sleep_until "$start"; snap "$phase-start"
+  # The start reading just before start, so its own work is outside the
+  # window; the end reading just after end.
+  sleep_until $((start - 10000)); snap "$phase-start"
   sleep_until "$end"; snap "$phase-end"
   if [[ "$phase" =~ ^closed[0-9]*$ ]]; then
     sleep_until "$next"
@@ -300,5 +307,7 @@ step trace "$(wc -l < "$OUT/rails.tsv") rail readings"
 python3 -I "$HERE/hold_power_checks.py" "$OUT" "$UID_APP" > "$OUT/checks.tsv"
 CHECKS=$?
 step checks "$(grep -c '	pass	' "$OUT/checks.tsv") pass, $(grep -c '	FAIL	' "$OUT/checks.tsv") fail"
+python3 -I "$HERE/hold_power_events.py" "$OUT" > "$OUT/events.tsv" 2> "$OUT/events.err" \
+  || step events "FAILED: $(tail -1 "$OUT/events.err")"
 [ "$CHECKS" = 0 ] || exit 1
 exit 0

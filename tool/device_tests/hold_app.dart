@@ -193,22 +193,37 @@ Future<void> _run(ProviderContainer c) async {
     await _signIn(c, live: kind == 'waiting' || kind == 'live');
     session.touch();
     WebSocket? beacon;
-    var beacons = 0;
+    final got = <DateTime>[];
+    DateTime? opened;
     if (kind == 'beacon') {
-      // Opened in the settle time, so its opening is not counted.
+      // Opened in the settle time, so its opening is not counted; the
+      // report says when, and the checks fail it if after start.
       beacon =
           await WebSocket.connect(
               '${_control.replaceFirst('http', 'ws')}/beacon'
               '?every=$_beaconSeconds&bytes=$_beaconBytes',
+              compression: CompressionOptions.compressionOff,
             )
-            ..listen((_) => beacons++);
+            ..listen((_) => got.add(_serverNow()));
+      opened = _serverNow();
     }
     await _until(at('end'));
     session.touch();
     // After the script's end reading, before the next begin.
     await _until(at('report'));
     await beacon?.close();
-    await _report(c, phase, {if (kind == 'beacon') 'beacons': beacons});
+    final s = at('start');
+    final e = at('end');
+    await _report(c, phase, {
+      if (kind == 'beacon') ...{
+        'beaconOpened': opened!.millisecondsSinceEpoch,
+        'beaconSeconds': _beaconSeconds,
+        'beaconBytes': _beaconBytes,
+        'beaconsInPhase': got
+            .where((t) => !t.isBefore(s) && !t.isAfter(e))
+            .length,
+      },
+    });
   }
   await _log('timeline\tdone');
 }

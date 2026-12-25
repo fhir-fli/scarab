@@ -58,6 +58,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
@@ -342,24 +344,50 @@ Future<void> main(List<String> args) async {
         WebSocketTransformer.isUpgradeRequest(req)) {
       // The known load: a held socket on which this laptop sends BYTES
       // every EVERY seconds, as the main server's heartbeat does down a
-      // held socket, but at a rate set here.
-      final every = int.parse(req.uri.queryParameters['every'] ?? '10');
-      final bytes = int.parse(req.uri.queryParameters['bytes'] ?? '1000');
-      final ws = await WebSocketTransformer.upgrade(req);
+      // held socket, but at a rate set here. Uncompressed random bytes,
+      // so BYTES is what goes over the air (a compressed run of one
+      // letter went as about 12 bytes, review 2026-12-24).
+      final every = int.tryParse(req.uri.queryParameters['every'] ?? '10');
+      final bytes = int.tryParse(req.uri.queryParameters['bytes'] ?? '1000');
+      if (every == null || every < 1 || bytes == null || bytes < 1) {
+        _log('beacon-refused\t${req.uri}');
+        req.response.statusCode = 400;
+        await req.response.close();
+        return;
+      }
+      final WebSocket ws;
+      try {
+        ws = await WebSocketTransformer.upgrade(
+          req,
+          compression: CompressionOptions.compressionOff,
+        );
+      } on Object catch (e) {
+        _log('beacon-refused\t$e');
+        return;
+      }
       _log('beacon-open\tevery $every s\t$bytes B');
       var n = 0;
-      final frame = 'b' * bytes;
+      final random = Random.secure();
       final t = Timer.periodic(Duration(seconds: every), (_) {
         n++;
-        ws.add(frame);
+        ws.add(
+          Uint8List.fromList(
+            List.generate(bytes, (_) => random.nextInt(256)),
+          ),
+        );
         _log('beacon-sent\t$n');
       });
       ws.listen(
         (_) {},
+        onError: (Object e) {
+          t.cancel();
+          _log('beacon-error\tafter $n\t$e');
+        },
         onDone: () {
           t.cancel();
           _log('beacon-closed\tafter $n');
         },
+        cancelOnError: true,
       );
       return;
     }
