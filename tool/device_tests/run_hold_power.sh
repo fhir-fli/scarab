@@ -147,8 +147,10 @@ cleanup() {
     $A uninstall $PKG > /dev/null 2>&1
     sh_ pm list packages $PKG | grep -q "package:$PKG\$" && removed=FAILED || removed=yes
   fi
-  sh_ settings put system screen_brightness_mode "$BMODE0"
+  # The value first, then the mode: a value written while adaptive
+  # brightness is on could be taken as the owner's adjustment.
   sh_ settings put system screen_brightness "$BRIGHT0"
+  sh_ settings put system screen_brightness_mode "$BMODE0"
   case "$BFLOAT0" in ''|null) ;; *) sh_ settings put system screen_brightness_float "$BFLOAT0" ;; esac
   sh_ settings put system screen_off_timeout "$TIMEOUT0"
   local t m b f

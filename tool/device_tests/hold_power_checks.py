@@ -23,6 +23,7 @@ Checks, per phase (OUTDIR/timeline.json, server.log, the readings):
 - beacon: the socket opened before start; the laptop sent the beacons
   the phase should hold (one fewer at most) and the app received them
   inside the phase (one fewer at most: a beacon at the edge);
+- none and closed: the app's own Wi-Fi bytes (netstats) are zero;
 - the rail trace (rails.tsv): 24 rails, every counter only going up over
   the whole run, and readings within 2 s either side of each phase edge
   and no gap over 2 s between; netstats at both edges with its UID
@@ -268,7 +269,11 @@ for p in timeline:
         continue
     zero = [0, 0, 0, 0]
     mine = [y - x for x, y in zip(na.get(uid, zero), nb.get(uid, zero))]
-    row(f"{phase} app wifi", "info",
+    # none and closed: the app sends and gets nothing at all, on any port
+    # or host (from 10 s before start to just after end).
+    quiet = kind in ("none", "closed")
+    row(f"{phase} app wifi",
+        ("pass" if mine[0] + mine[2] == 0 else "FAIL") if quiet else "info",
         f"down {mine[0]} B / {mine[1]} packets, up {mine[2]} B / {mine[3]} packets")
     others = sum(nb[u][0] + nb[u][2] - na.get(u, zero)[0] - na.get(u, zero)[2]
                  for u in nb if u != uid)
