@@ -102,20 +102,13 @@ for p in timeline:
             row(f"{phase}-{edge} {kind}", "pass" if ok else "FAIL",
                 f"{f.stat().st_size if f.exists() else 0} bytes")
 
-# Energy per rail: the dump's energy meter lines carry a channel id and a
-# cumulative energy in uJ; the channel names come from its channel list.
-CHANNEL = re.compile(r"ChannelId:\s*(\d+).*?ChannelName:\s*([^,}\s]+)"
-                     r".*?ChannelSubsystem:\s*([^,}\s]+)")
-ENERGY = re.compile(r"ChannelId:\s*(\d+)\D*?TimeStamp \(ms\):\s*(\d+)"
-                    r"\D*?Energy \(uWs\):\s*(\d+)")
-
-
+# Energy per rail: rails.py rows (name, subsystem, uWs since boot, ms).
 def energy(path):
-    text = path.read_text() if path.exists() else ""
-    names = {m[0]: f"{m[1]}/{m[2]}" for m in CHANNEL.findall(text)}
     vals = {}
-    for cid, _, e in ENERGY.findall(text):
-        vals[names.get(cid, cid)] = int(e)
+    for line in (path.read_text().splitlines() if path.exists() else []):
+        f = line.split("\t")
+        if len(f) == 4 and f[2].isdigit():
+            vals[f"{f[0]}/{f[1]}"] = (int(f[2]), int(f[3]))
     return vals
 
 
@@ -123,36 +116,44 @@ NET = re.compile(r"rb=(\d+) rp=(\d+) tb=(\d+) tp=(\d+)")
 
 
 def app_net(path):
-    """The app's Wi-Fi bytes and packets, all buckets, tag 0x0."""
+    """The app's Wi-Fi bytes and packets since boot: the UID stats section,
+    Wi-Fi idents (type=1), tag 0x0, every set and bucket."""
     text = path.read_text() if path.exists() else ""
     rb = rp = tb = tp = 0
-    mine = False
+    section = mine = False
     for line in text.splitlines():
+        if line.startswith("UID stats:"):
+            section = True
+            continue
+        if section and line and not line.startswith(" "):
+            break
         s = line.strip()
+        if not section:
+            continue
         if s.startswith("ident="):
-            mine = f"uid={uid} " in s and "tag=0x0" in s and "type=WIFI" in s
-        elif s.startswith("ident=") is False and "uid=" in s and "tag=" in s:
-            mine = f"uid={uid} " in s and "tag=0x0" in s and \
-                "type=WIFI" in (s + prev_ident)
+            mine = ("type=1," in s and f" uid={uid} " in s + " "
+                    and s.endswith("tag=0x0"))
         elif mine:
             m = NET.search(s)
             if m:
                 rb += int(m[1]); rp += int(m[2]); tb += int(m[3]); tp += int(m[4])
-        if s.startswith("ident="):
-            prev_ident = s
     return rb, rp, tb, tp
 
 
-prev_ident = ""
 for p in timeline:
     phase = p["phase"]
     a, b = energy(out / f"{phase}-start.power.txt"), energy(out / f"{phase}-end.power.txt")
     if not a or not b:
         row(f"{phase} energy", "FAIL", "no energy meter lines parsed")
     else:
-        secs = (p["end"] - p["start"]) / 1000
-        parts = [f"{k} {(b[k] - a[k]) / 1e6:.2f} J ({(b[k] - a[k]) / secs / 1000:.1f} mW)"
-                 for k in sorted(b) if k in a]
+        parts = []
+        for k in sorted(b):
+            if k not in a:
+                continue
+            de = b[k][0] - a[k][0]
+            secs = (b[k][1] - a[k][1]) / 1000
+            parts.append(f"{k} {de / 1e6:.3f} J over {secs:.0f} s "
+                         f"({de / secs / 1000 if secs else 0:.2f} mW)")
         row(f"{phase} energy", "info", "; ".join(parts))
     na = app_net(out / f"{phase}-start.netstats.txt")
     nb = app_net(out / f"{phase}-end.netstats.txt")

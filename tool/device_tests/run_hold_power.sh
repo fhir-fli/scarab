@@ -3,10 +3,13 @@
 #   [HOLD=12] [SETTLE=60] [APK=<built hold_app apk>] run_hold_power.sh OUTDIR
 #
 # What Scarab's held sockets cost a real phone, measured on the phone's own
-# power meters (the Pixel's on-device power rails, read through
-# `dumpsys android.hardware.power.stats.IPowerStats/default`) and its
-# network counts per app (`dumpsys netstats detail`), at the start and end
-# of each phase. The app is the real one (tool/device_tests/hold_app.dart,
+# power meters (the Pixel's on-device power rails: a 3-second Perfetto
+# trace with android.power collect_power_rails, decoded by rails.py; on
+# 2026-12-24 `dumpsys android.hardware.power.stats.IPowerStats/default`
+# answered FAILED_TRANSACTION and `dumpsys powerstats` lists the rails but
+# no readings) and its network counts per app (`dumpsys netstats --poll`,
+# which empties the pending bytes, then `dumpsys netstats detail`), at the
+# start and end of each phase. The app is the real one (tool/device_tests/hold_app.dart,
 # a profile build started with `am start`), not a test under flutter
 # drive, and adb stays on the USB cable so its traffic is not on the
 # Wi-Fi. The phases and their times come from the laptop main server
@@ -23,7 +26,8 @@
 # every phase); this build is uninstalled at the end.
 #
 # OUTDIR must not exist. Writes steps.tsv, server.log, logcat.txt,
-# <phase>-{start,end}.{power,netstats}.txt, settings.txt and checks.tsv.
+# <phase>-{start,end}.{power,netstats}.txt (power: rails.py's rows),
+# settings.txt and checks.tsv.
 # Exit 0 only when every check passed and the phone was put back.
 set -u
 OUT=${1:?OUTDIR}
@@ -138,8 +142,16 @@ done
 echo "$TL" > "$OUT/timeline.json"
 step join "joined; timeline $ORDER, $HOLD min each, $SETTLE s settle"
 
+RAILS_CFG='buffers { size_kb: 1024 fill_policy: DISCARD }
+data_sources { config { name: "android.power" android_power_config { battery_poll_ms: 1000 collect_power_rails: true } } }
+duration_ms: 3000'
 snap() {
-  $A shell dumpsys android.hardware.power.stats.IPowerStats/default > "$OUT/$1.power.txt" 2>&1
+  local tr=/data/misc/perfetto-traces/scarab_hold.pftrace
+  echo "$RAILS_CFG" | $A shell perfetto --txt -c - -o $tr > "$OUT/$1.perfetto.log" 2>&1
+  $A pull $tr "$OUT/$1.pftrace" > /dev/null 2>&1
+  $A shell rm -f $tr
+  python3 -I "$HERE/rails.py" "$OUT/$1.pftrace" > "$OUT/$1.power.txt" 2>&1
+  $A shell dumpsys netstats --poll > /dev/null 2>&1
   $A shell dumpsys netstats detail > "$OUT/$1.netstats.txt" 2>&1
   [ -s "$OUT/$1.power.txt" ] && [ -s "$OUT/$1.netstats.txt" ] || step snap "EMPTY $1"
   step snap "$1"
