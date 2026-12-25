@@ -1,0 +1,383 @@
+// How the Patients screen copes with many patients on a phone (Grey
+// 2026-12-24: "test with different ranges of patients, 20, 200, 2000,
+// 20000 ... to make sure we could handle that if necessary"). Run on a
+// device, profile build:
+//
+//   flutter drive --profile -d SERIAL \
+//     --driver=test_driver/integration_test.dart \
+//     --target=integration_test/patient_list_scale_test.dart
+//
+// For each count, a new encrypted store on the phone (the store the app
+// opens, DeviceStore.openFile) holding that many fake patients, one in
+// five with a caregiver, then the Patients screen as the phone draws it
+// (a list) and as a tablet does (a table, the window set to the phone
+// held sideways). Each measure is written as it ends, to the log and to
+// scale_steps.tsv (device_steps.dart):
+// - open: the screen put up, to the frame that shows the patient count;
+// - scroll: five flings down the list;
+// - search: "m", "ma", "mar" typed one letter at a time;
+// - tap: a patient opened in place, and closed;
+// each with the wall time to the last frame and the frames drawn in it
+// (build and raster times, from the engine's FrameTiming).
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' show FrameTiming;
+
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/patient_list_service.dart';
+import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/roles.dart';
+import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/providers/patient_list_providers.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
+
+import '../test/helpers/chart_log_helpers.dart';
+import 'device_steps.dart';
+
+/// The counts, unless --dart-define=SCALE_COUNTS=20,200 names others.
+final List<int> _counts = [
+  for (final c in const String.fromEnvironment(
+    'SCALE_COUNTS',
+    defaultValue: '20,200,2000,20000',
+  ).split(','))
+    int.parse(c),
+];
+final _today = DateTime(2026, 12, 24);
+
+const _given = [
+  'Marie',
+  'Jean',
+  'Rose',
+  'Pierre',
+  'Esther',
+  'Joseph',
+  'Wisline',
+  'Marc',
+  'Nadège',
+  'Samuel',
+  'Achieng',
+  'Okello',
+  'Akello',
+  'Opio',
+  'Grace',
+  'Moses',
+  'Florence',
+  'Denis',
+  'Sarah',
+  'Patrick',
+  'Mariana',
+  'José',
+  'Ana',
+  'Luis',
+  'Carmen',
+  'Mari',
+  'Jhon',
+  'Roseline',
+  'Daniel',
+  'Fabiola',
+  'Kenson',
+  'Mirlande',
+  'Agnes',
+  'Brian',
+  'Doreen',
+  'Emmanuel',
+  'Juliet',
+  'Ronald',
+  'Stella',
+  'Wilson',
+];
+const _family = [
+  'Jean-Baptiste',
+  'Pierre',
+  'Louis',
+  'Joseph',
+  'Charles',
+  'Saint-Fleur',
+  'Desir',
+  'Etienne',
+  'Augustin',
+  'Michel',
+  'Okot',
+  'Ocen',
+  'Akello',
+  'Apio',
+  'Odoki',
+  'Lakwo',
+  'Oryema',
+  'Atim',
+  'Komakech',
+  'Laker',
+  'Hernández',
+  'López',
+  'Martínez',
+  'Rodríguez',
+  'García',
+  'Mejía',
+  'Jean Baptiste',
+  'Pierr',
+  'Louys',
+  'Dorvil',
+  'Celestin',
+  'Toussaint',
+  'Opiyo',
+  'Ochola',
+  'Auma',
+  'Aciro',
+  'Flores',
+  'Castillo',
+  'Reyes',
+  'Morales',
+];
+const _places = [
+  'Delmas 33',
+  'Pétion-Ville',
+  'Carrefour',
+  'Cité Soleil',
+  'Gulu town',
+  'Laroo',
+  'Bardege',
+  'Pece',
+  'Layibi',
+  'Tegucigalpa',
+  'Comayagüela',
+  'San Pedro Sula',
+  'Choluteca',
+  'Lacor',
+  'Awach',
+];
+
+/// [n] fake patients, the same each run, one in five with a caregiver.
+List<Resource> _fakes(int n) {
+  final r = Random(n);
+  final out = <Resource>[];
+  for (var i = 0; i < n; i++) {
+    final id = 'scale-$n-$i';
+    final y = 1940 + r.nextInt(86);
+    final m = 1 + r.nextInt(12);
+    final d = 1 + r.nextInt(28);
+    String two(int v) => v.toString().padLeft(2, '0');
+    // Some write only a year or a month, as people do.
+    final born = switch (r.nextInt(10)) {
+      0 => '$y',
+      1 => '$y-${two(m)}',
+      _ => '$y-${two(m)}-${two(d)}',
+    };
+    out.add(
+      Patient(
+        id: id.toFhirString,
+        identifier: [
+          Identifier(
+            system: 'http://fhir-fli.dev/bumblebee/mrn'.toFhirUri,
+            value:
+                '${two(r.nextInt(100))}-${r.nextInt(900) + 100}-'
+                        '${r.nextInt(9000) + 1000}-${r.nextInt(10)}'
+                    .toFhirString,
+          ),
+        ],
+        name: [
+          HumanName(
+            family: _family[r.nextInt(_family.length)].toFhirString,
+            given: [_given[r.nextInt(_given.length)].toFhirString],
+          ),
+        ],
+        gender: r.nextBool()
+            ? AdministrativeGender.female
+            : AdministrativeGender.male,
+        birthDate: FhirDate.fromString(born),
+        telecom: [
+          if (r.nextInt(4) > 0)
+            ContactPoint(
+              system: ContactPointSystem.phone,
+              value: '${r.nextInt(9000) + 1000} ${r.nextInt(9000) + 1000}'
+                  .toFhirString,
+            ),
+        ],
+        address: [
+          Address(text: _places[r.nextInt(_places.length)].toFhirString),
+        ],
+      ),
+    );
+    if (i % 5 == 0) {
+      out.add(
+        RelatedPerson(
+          id: 'carer-$id'.toFhirString,
+          patient: Reference(reference: 'Patient/$id'.toFhirString),
+          name: [
+            HumanName(
+              family: _family[r.nextInt(_family.length)].toFhirString,
+              given: [_given[r.nextInt(_given.length)].toFhirString],
+            ),
+          ],
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/// The frames the engine reports while [action] runs: wall milliseconds,
+/// frame count, worst and 90th-centile build and raster milliseconds.
+Future<String> _frames(Future<void> Function() action) async {
+  final timings = <FrameTiming>[];
+  void take(List<FrameTiming> t) => timings.addAll(t);
+  SchedulerBinding.instance.addTimingsCallback(take);
+  final wall = Stopwatch()..start();
+  await action();
+  final ms = wall.elapsedMilliseconds;
+  // The engine hands timings over in batches; let the last batch come.
+  await Future<void>.delayed(const Duration(milliseconds: 1200));
+  SchedulerBinding.instance.removeTimingsCallback(take);
+  double at(List<double> xs, double q) {
+    if (xs.isEmpty) return 0;
+    final s = [...xs]..sort();
+    return s[min(s.length - 1, (q * s.length).floor())];
+  }
+
+  final build = [
+    for (final t in timings) t.buildDuration.inMicroseconds / 1000,
+  ];
+  final raster = [
+    for (final t in timings) t.rasterDuration.inMicroseconds / 1000,
+  ];
+  String f(double v) => v.toStringAsFixed(1);
+  return '${ms}ms\tframes ${timings.length}\t'
+      'build max ${f(at(build, 1))} p90 ${f(at(build, 0.9))}\t'
+      'raster max ${f(at(raster, 1))} p90 ${f(at(raster, 0.9))}';
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final en = lookupAppLocalizations(const Locale('en'));
+
+  testWidgets('the Patients screen with 20 to 20,000 patients', (
+    tester,
+  ) async {
+    await startSteps('scale_steps.tsv');
+    final dir = await getApplicationSupportDirectory();
+    final phone = tester.view.physicalSize;
+
+    for (final n in _counts) {
+      final file = File('${dir.path}/scale-$n.db');
+      if (file.existsSync()) file.deleteSync();
+      final key = Uint8List.fromList(
+        List<int>.generate(32, (_) => Random.secure().nextInt(256)),
+      );
+      late FhirStore store;
+      late DeviceStore device;
+      final seed = Stopwatch()..start();
+      await tester.runAsync(() async {
+        device = await DeviceStore.openFile(file, key);
+        final all = _fakes(n);
+        for (var i = 0; i < all.length; i += 1000) {
+          await device.addAllUnlessHeld(
+            all.sublist(i, min(i + 1000, all.length)),
+          );
+        }
+        store = FhirStore(
+          device: device,
+          personId: 'urn:uuid:00000000-0000-4000-8000-000000000001',
+          access: Access.of({ScarabRole.clinician}),
+          onRefused: (_) {},
+        );
+      });
+      step('$n seed', '${seed.elapsedMilliseconds}ms');
+
+      for (final (label, size) in [
+        ('list', phone),
+        ('table', Size(phone.height, phone.width)),
+      ]) {
+        tester.view.physicalSize = size;
+        final count = find.text(en.ptOnPhone(n));
+        step(
+          '$n $label open',
+          await _frames(() async {
+            await tester.pumpWidget(
+              ProviderScope(
+                key: UniqueKey(),
+                overrides: [
+                  fhirStoreProvider.overrideWithValue(store),
+                  patientListServiceProvider.overrideWithValue(
+                    PatientListService(store: store),
+                  ),
+                  currentPractitionerIdProvider.overrideWithValue('pr1'),
+                  chartLogProvider.overrideWithValue(RecordingChartLog()),
+                  clockProvider.overrideWithValue(() => _today),
+                  opensChartsProvider.overrideWithValue(true),
+                  signedInNameProvider.overrideWithValue('Test Clinician'),
+                  navigationLogProvider.overrideWithValue(NavigationLog()),
+                ],
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  home: const PatientListHubScreen(),
+                ),
+              ),
+            );
+            final until = DateTime.now().add(const Duration(seconds: 120));
+            while (count.evaluate().isEmpty && DateTime.now().isBefore(until)) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+          }),
+        );
+        expect(count, findsOneWidget);
+        await tester.pumpAndSettle();
+
+        final list = find.byType(CustomScrollView).first;
+        step(
+          '$n $label scroll',
+          await _frames(() async {
+            for (var i = 0; i < 5; i++) {
+              await tester.fling(list, const Offset(0, -900), 4000);
+              await tester.pumpAndSettle();
+            }
+          }),
+        );
+        await tester.drag(list, const Offset(0, 100000));
+        await tester.pumpAndSettle();
+
+        for (final q in ['m', 'ma', 'mar']) {
+          step(
+            '$n $label search "$q"',
+            await _frames(() async {
+              await tester.enterText(find.byType(TextField).first, q);
+              await tester.pumpAndSettle();
+            }),
+          );
+        }
+
+        final row = find.byType(InkWell).at(2);
+        step(
+          '$n $label tap open',
+          await _frames(() async {
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+          }),
+        );
+        step(
+          '$n $label tap close',
+          await _frames(() async {
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+          }),
+        );
+        await tester.enterText(find.byType(TextField).first, '');
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox());
+      tester.view.physicalSize = phone;
+      await tester.runAsync(device.close);
+      file.deleteSync();
+    }
+    tester.view.reset();
+  });
+}
