@@ -178,6 +178,28 @@ Future<void> main(List<String> args) async {
     }
   }
 
+  // What the main server holds for each phone person, at each mark: a
+  // phone that still says waiting after an approval is then told apart
+  // from a main server that never approved it.
+  Future<void> logPeople(String phase) async {
+    try {
+      final r = await client.get(
+        Uri.parse('$direct/admin/phone-people'),
+        headers: auth(),
+      );
+      final people =
+          (jsonDecode(r.body) as Map<String, dynamic>)['people']
+              as List<dynamic>;
+      for (final p in people.cast<Map<String, dynamic>>()) {
+        _log(
+          'people\t$phase\t${p['person_id']} ${p['client_id']}\t${p['status']}',
+        );
+      }
+    } on Object catch (e) {
+      _log('people-error\t$phase\t$e');
+    }
+  }
+
   if (!holdApproval) {
     Timer.periodic(const Duration(seconds: 1), (_) => approveWaiting());
   }
@@ -339,6 +361,7 @@ Future<void> main(List<String> args) async {
         case ('POST', '/mark'):
           final phase = req.uri.queryParameters['phase']!;
           _log('mark\t$phase\tup $up\tdown $down\tconnections $connections');
+          await logPeople(phase);
           // The phone's counts are read by the script at this line; the
           // phase starts or ends once they are.
           final done = Platform.environment['MARK_DONE'];

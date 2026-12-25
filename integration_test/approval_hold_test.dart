@@ -71,6 +71,9 @@ void main() {
         await tester.pump();
         await post(tester, '/mark?phase=$phase-end');
         step(phase, 'end: ${describe(status.value)}');
+        if (phase != 'waiting') {
+          expect(status.value.awaitingApproval, isFalse, reason: phase);
+        }
       }
 
       await touch();
@@ -91,6 +94,9 @@ void main() {
             ? 'not in 60 s: ${describe(status.value)}'
             : '${nudged}s',
       );
+      // Without this the 2026-12-24 21:26 run passed on a build with no
+      // nudge at all (cut before #83): the phone never heard, still waiting.
+      expect(nudged, isNotNull, reason: 'the phone did not hear its approval');
 
       await touch();
       await hold('live');
@@ -106,6 +112,8 @@ void main() {
       await pumpUntil(tester, find.byType(PatientListHubScreen).hitTestable());
       await waitFor(tester, status, (s) => !s.running, 60);
       step('signed in again', 'live=${status.value.live}');
+      expect(status.value.awaitingApproval, isFalse);
+      expect(status.value.live, isFalse);
       await touch();
       await hold('none');
     },
