@@ -37,6 +37,7 @@ import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -249,10 +250,14 @@ Future<String> _frames(Future<void> Function() action) async {
   final raster = [
     for (final t in timings) t.rasterDuration.inMicroseconds / 1000,
   ];
+  final total = [
+    for (final t in timings) t.totalSpan.inMicroseconds / 1000,
+  ];
   String f(double v) => v.toStringAsFixed(1);
   return '${ms}ms\tframes ${timings.length}\t'
       'build max ${f(at(build, 1))} p90 ${f(at(build, 0.9))}\t'
-      'raster max ${f(at(raster, 1))} p90 ${f(at(raster, 0.9))}';
+      'raster max ${f(at(raster, 1))} p90 ${f(at(raster, 0.9))}\t'
+      'total max ${f(at(total, 1))} p90 ${f(at(total, 0.9))}';
 }
 
 void main() {
@@ -263,6 +268,10 @@ void main() {
     tester,
   ) async {
     await startSteps('scale_steps.tsv');
+    // Typing goes to the test's own text input, not the phone's keyboard:
+    // a keyboard taking half the screen would change what is measured, and
+    // could scroll the search box away.
+    tester.testTextInput.register();
     final dir = await getApplicationSupportDirectory();
     final phone = tester.view.physicalSize;
 
@@ -355,7 +364,18 @@ void main() {
           );
         }
 
-        final row = find.byType(InkWell).at(2);
+        // The first patient's row: the first tap target in the list, as
+        // a list or a table (which draws a list when it is too narrow).
+        final row = find
+            .descendant(
+              of: find
+                  .byWidgetPredicate(
+                    (w) => w is PatientTiles || w is PatientTable,
+                  )
+                  .first,
+              matching: find.byType(InkWell),
+            )
+            .first;
         step(
           '$n $label tap open',
           await _frames(() async {
