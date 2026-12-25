@@ -249,9 +249,14 @@ class PatientFacts {
   /// three characters; a phone number, from three digits. Null when it
   /// does not match; otherwise whether it matched only through an
   /// estimated age.
-  SearchHit? match(String query, DateTime today) {
+  SearchHit? match(String query, DateTime today) =>
+      matchPrepared(SearchQuery(query), today);
+
+  /// [match] for a search prepared once: the query's words folded once,
+  /// not once for every patient.
+  SearchHit? matchPrepared(SearchQuery query, DateTime today) {
     var estimated = false;
-    for (final w in queryWords(query)) {
+    for (final w in query._words) {
       final r = _matchWord(w, today);
       if (r == null) return null;
       if (r) estimated = true;
@@ -260,14 +265,12 @@ class PatientFacts {
   }
 
   /// Null: no match. True: matched only by an estimated age.
-  bool? _matchWord(String w, DateTime today) {
-    final fw = fold(w);
-    if (fw.isEmpty) return false;
+  bool? _matchWord(_QueryWord w, DateTime today) {
+    if (w.folded.isEmpty) return false;
     // Four digits are a birth year, and may also be part of a phone number
     // or the number: the prototype took them only as a year, so "4410"
     // did not find 3712 4410.
-    if (RegExp(r'^\d{4}$').hasMatch(w)) {
-      final year = int.parse(w);
+    if (w.year case final year?) {
       final born = birthDate?.year;
       if (born != null) {
         if (!birthDateEstimated && born == year) return false;
@@ -276,33 +279,138 @@ class PatientFacts {
         }
       }
     }
-    final words = fold(
-      [name ?? '', ...aka, ...caregivers, lives ?? ''].join(' '),
-    ).split(' ');
-    if (fw
-        .split(' ')
-        .every((x) => words.any((h) => h.startsWith(x) || _tokSim(h, x)))) {
-      return false;
+    final ix = _searchIndex;
+    var all = true;
+    for (var i = 0; i < w.parts.length && all; i++) {
+      final x = w.parts[i];
+      final sx = w.partSkels[i];
+      var any = false;
+      for (var j = 0; j < ix.words.length && !any; j++) {
+        final h = ix.words[j];
+        any = h.startsWith(x) || h == x || ix.skels[j] == sx;
+      }
+      all = any;
     }
-    final qid = w.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
-    final n = number;
-    if (n != null &&
-        qid.length >= 3 &&
-        RegExp(r'\d').hasMatch(qid) &&
-        n.toUpperCase().replaceAll('-', '').contains(qid)) {
-      return false;
-    }
-    final d = _digits(w);
-    final ph = phone;
-    if (ph != null &&
-        d.length >= 3 &&
-        d == w.replaceAll(RegExp(r'\s'), '') &&
-        _digits(ph).contains(d)) {
-      return false;
-    }
+    if (all) return false;
+    final n = ix.number;
+    if (n != null && w.numberLike && n.contains(w.qid)) return false;
+    final ph = ix.phoneDigits;
+    if (ph != null && w.phoneLike && ph.contains(w.digits)) return false;
     return null;
   }
+
+  /// What the search compares, worked out once for this patient and kept
+  /// (folding a name takes five passes over it; a search of 20,000
+  /// patients, sorted by name, folded each name about thirty times).
+  _SearchIndex get _searchIndex => _searchIndexes[this] ??= _SearchIndex(this);
+
+  /// The name as the list sorts it: folded.
+  String get sortKey => _searchIndex.sortKey;
+
+  /// The set of the name's word skeletons ([_soundKey]); empty for no
+  /// name. Two patients' names are [similarNames] exactly when these are
+  /// equal and not empty.
+  String get soundKey => _searchIndex.soundKey;
+
+  /// Whether this patient's name and [other]'s are [similarNames].
+  bool similarTo(PatientFacts other) =>
+      soundKey.isNotEmpty && soundKey == other.soundKey;
 }
+
+final _searchIndexes = Expando<_SearchIndex>('PatientFacts search index');
+
+class _SearchIndex {
+  factory _SearchIndex(PatientFacts p) {
+    final words = fold(
+      [p.name ?? '', ...p.aka, ...p.caregivers, p.lives ?? ''].join(' '),
+    ).split(' ');
+    return _SearchIndex._(
+      words: words,
+      skels: [for (final w in words) _skel(w)],
+      number: p.number?.toUpperCase().replaceAll('-', ''),
+      phoneDigits: p.phone == null ? null : _digits(p.phone!),
+      sortKey: fold(p.name ?? ''),
+      soundKey: p.name == null ? '' : _soundKey(p.name!),
+    );
+  }
+
+  const _SearchIndex._({
+    required this.words,
+    required this.skels,
+    required this.number,
+    required this.phoneDigits,
+    required this.sortKey,
+    required this.soundKey,
+  });
+
+  final List<String> words;
+  final List<String> skels;
+  final String? number;
+  final String? phoneDigits;
+  final String sortKey;
+  final String soundKey;
+}
+
+/// A search's words, each folded and taken apart once ([queryWords]).
+class SearchQuery {
+  SearchQuery(String query)
+    : _words = [for (final w in queryWords(query)) _QueryWord(w)];
+
+  final List<_QueryWord> _words;
+}
+
+class _QueryWord {
+  factory _QueryWord(String w) {
+    final folded = fold(w);
+    final parts = folded.split(' ');
+    final qid = w.toUpperCase().replaceAll(_spaceOrDash, '');
+    final digits = _digits(w);
+    return _QueryWord._(
+      folded: folded,
+      parts: parts,
+      partSkels: [for (final x in parts) _skel(x)],
+      year: _fourDigits.hasMatch(w) ? int.parse(w) : null,
+      qid: qid,
+      numberLike: qid.length >= 3 && _aDigit.hasMatch(qid),
+      digits: digits,
+      phoneLike: digits.length >= 3 && digits == w.replaceAll(_whitespace, ''),
+    );
+  }
+
+  const _QueryWord._({
+    required this.folded,
+    required this.parts,
+    required this.partSkels,
+    required this.year,
+    required this.qid,
+    required this.numberLike,
+    required this.digits,
+    required this.phoneLike,
+  });
+
+  final String folded;
+  final List<String> parts;
+  final List<String> partSkels;
+
+  /// Four digits: a birth year.
+  final int? year;
+
+  /// Upper case, spaces and dashes out: as a record number is compared.
+  final String qid;
+
+  /// Three characters or more with a digit: looked for in the number.
+  final bool numberLike;
+  final String digits;
+
+  /// Three digits or more and nothing else but spaces: looked for in the
+  /// phone number.
+  final bool phoneLike;
+}
+
+final _fourDigits = RegExp(r'^\d{4}$');
+final _spaceOrDash = RegExp(r'[\s-]');
+final _aDigit = RegExp(r'\d');
+final _whitespace = RegExp(r'\s');
 
 /// A patient the search found.
 class SearchHit {
@@ -336,11 +444,10 @@ List<SearchHit> searchPatients(
   String query,
   DateTime today,
 ) {
+  final q = SearchQuery(query);
   return [
-    for (final p in pool) ?p.match(query, today),
-  ]..sort(
-    (a, b) => fold(a.patient.name ?? '').compareTo(fold(b.patient.name ?? '')),
-  );
+    for (final p in pool) ?p.matchPrepared(q, today),
+  ]..sort((a, b) => a.patient.sortKey.compareTo(b.patient.sortKey));
 }
 
 /// For each patient in [hits], the names of the others in [hits] whose
@@ -355,9 +462,8 @@ Map<String, List<String>> similarAmong(List<PatientFacts> hits) {
   final alike = <String, List<PatientFacts>>{};
   final keys = <PatientFacts, String>{};
   for (final p in hits) {
-    final name = p.name;
-    if (name == null) continue;
-    final key = _soundKey(name);
+    if (p.name == null) continue;
+    final key = p.soundKey;
     if (key.isEmpty) continue;
     keys[p] = key;
     (alike[key] ??= []).add(p);
@@ -402,9 +508,13 @@ bool similarNames(String a, String b) {
 bool _tokSim(String a, String b) => a == b || _skel(a) == _skel(b);
 
 String _skel(String w) =>
-    w.isEmpty ? w : w[0] + w.substring(1).replaceAll(RegExp('[aeiouyh]'), '');
+    w.isEmpty ? w : w[0] + w.substring(1).replaceAll(_vowelOrH, '');
 
-String _digits(String s) => s.replaceAll(RegExp(r'\D'), '');
+final _vowelOrH = RegExp('[aeiouyh]');
+
+String _digits(String s) => s.replaceAll(_notDigit, '');
+
+final _notDigit = RegExp(r'\D');
 
 /// Letters with marks, and the letter without them: Latin-1 and Latin
 /// Extended-A, and the Romanian and Vietnamese letters. Dart has no
@@ -451,12 +561,17 @@ String fold(String s) {
     s.toLowerCase(),
   ).split('').map((c) => _unaccent[c] ?? c).join();
   return lower
-      .replaceAll(RegExp(r'\p{M}', unicode: true), '')
-      .replaceAll(RegExp(r'[^\p{L}\p{N} ]', unicode: true), ' ')
-      .replaceAllMapped(RegExp(r'(\p{L})\1+', unicode: true), (m) => m[1]!)
-      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(_mark, '')
+      .replaceAll(_notLetterOrDigit, ' ')
+      .replaceAllMapped(_doubled, (m) => m[1]!)
+      .replaceAll(_spaces, ' ')
       .trim();
 }
+
+final _mark = RegExp(r'\p{M}', unicode: true);
+final _notLetterOrDigit = RegExp(r'[^\p{L}\p{N} ]', unicode: true);
+final _doubled = RegExp(r'(\p{L})\1+', unicode: true);
+final _spaces = RegExp(r'\s+');
 
 /// A name in full: prefixes, given names, family name, suffixes; its text
 /// when it has no parts.

@@ -42,12 +42,13 @@ Future<_Stores> _pump(
   Set<ScarabRole> roles = const {ScarabRole.clinician},
   Access? access,
   Size size = const Size(390, 844),
+  List<Resource> more = const [],
 }) async {
   late FhirStore store;
   late FhirStore all;
   await tester.runAsync(() async {
     final device = await memoryDevice();
-    for (final r in _demo()) {
+    for (final r in [..._demo(), ...more]) {
       await device.create(r);
     }
     store = await memoryStore(
@@ -245,6 +246,63 @@ void main() {
     expect(pregnancy.subject!.reference!.valueString, 'Patient/${rose.id}');
     expect(pregnancy.code.coding!.single.code!.valueString, '82810-3');
   });
+
+  for (final (label, size) in [
+    ('phone', const Size(390, 844)),
+    ('laptop', const Size(1280, 800)),
+  ]) {
+    testWidgets('$label: saved among 2,000 patients, the new '
+        'patient is scrolled to and open', (tester) async {
+      // Rows of one line and of two (a similar name is said under it).
+      final more = [
+        for (var i = 0; i < 2000; i++)
+          Patient(
+            id: 'many-$i'.toFhirString,
+            name: [
+              HumanName(
+                family: [
+                  'Pierre',
+                  'Fortt',
+                  'Akello',
+                  'Joseph',
+                ][i % 4].toFhirString,
+                given: [
+                  [
+                    'Ana',
+                    'Marie',
+                    'Jean',
+                    'Rose',
+                    'Wisline',
+                  ][(i ~/ 4) % 5].toFhirString,
+                  if (i % 7 == 0) 'Esther'.toFhirString,
+                ],
+              ),
+            ],
+            gender: AdministrativeGender.female,
+            birthDate: FhirDate.fromString('19${10 + i % 90}-03-04'),
+          ),
+      ];
+      await _pump(tester, size: size, more: more);
+      await _search(tester, 'kaya zamor');
+      await _tap(tester, find.text(_en.ptRegisterQuery('kaya zamor')));
+      await _fillAdult(tester);
+      await _tap(tester, find.text(_en.rgYes));
+      await _tap(tester, find.text(_en.rgSave));
+      expect(find.byType(RegisterScreen), findsNothing);
+      final add = find.text(_en.ptAddToList);
+      expect(add, findsOneWidget);
+      final screen = Offset.zero & size;
+      expect(screen.contains(tester.getCenter(add)), isTrue);
+      // Her row, drawn with her name, is on the screen too.
+      final named = find.textContaining('Kaya Zamor', findRichText: true);
+      expect(
+        named.evaluate().any(
+          (e) => screen.contains(tester.getCenter(find.byWidget(e.widget))),
+        ),
+        isTrue,
+      );
+    });
+  }
 
   testWidgets('registration: a woman of 30 is not asked about pregnancy', (
     tester,
