@@ -191,8 +191,12 @@ gset() { sh_ settings get "$1" "$2" | tr -d '\r'; }
   for k in location_mode night_display_activated ui_night_mode; do echo "$k $(gset secure $k)"; done
   sh_ dumpsys battery | grep -E "level|temperature|AC powered|USB powered"
 } > "$OUT/phone_state.txt" 2>&1
-grep -q "^bluetooth_on 0$" "$OUT/phone_state.txt" \
-  || { step phone "Bluetooth is on: it shares the Wi-Fi power rail; turn it off first"; exit 1; }
+# The radio's own state: the bluetooth_on setting can read 2 while the
+# radio is off (airplane mode on, 2026-12-25 on the Pixel 7).
+BT=$(sh_ dumpsys bluetooth_manager | sed -n 's/^  State: *//p' | head -1 | tr -d '\r')
+echo "bluetooth state $BT" >> "$OUT/phone_state.txt"
+[ "$BT" = OFF ] \
+  || { step phone "Bluetooth is '$BT': it shares the Wi-Fi power rail; turn it off first"; exit 1; }
 STAY=$(gset global stay_on_while_plugged_in)
 [ $(( ${STAY:-0} & 2 )) = 2 ] \
   || { step phone "Stay awake (while on USB) is off: the screen could go dark mid-run"; exit 1; }
