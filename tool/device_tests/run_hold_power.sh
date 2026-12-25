@@ -57,7 +57,9 @@ SETTLE=${SETTLE:-60}
 DEVICE=${DEVICE:-panther}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-OWNER_SETTINGS=${OWNER_SETTINGS:-$HOME/.cache/claude-tmp/scarab-hold-owner-settings-$S.txt}
+# Kept outside ~/.cache/claude-tmp, whose cleaner deletes after 2 days.
+OWNER_SETTINGS=${OWNER_SETTINGS:-$HOME/.cache/scarab-hold/owner-settings-$S.txt}
+mkdir -p "$(dirname "$OWNER_SETTINGS")"
 case "$S" in emulator-*|*:*) echo "a real phone on its USB cable only"; exit 2 ;; esac
 case "$HOLD" in ''|*[!0-9]*) echo "HOLD is whole minutes"; exit 2 ;; esac
 case "$SETTLE" in ''|*[!0-9]*) echo "SETTLE is whole seconds"; exit 2 ;; esac
@@ -85,7 +87,8 @@ RUN_S=$(( N * (SETTLE + HOLD * 60 + 30) + 10 ))
 [ -e "$OUT" ] && { echo "$OUT exists: use a fresh OUTDIR"; exit 2; }
 mkdir -p "$OUT"
 PKG=dev.fhirfli.scarab
-A="timeout 60 adb -s $S"
+# KILL: this laptop's timeout (uutils) sends TERM, which a child may ignore.
+A="timeout -s KILL 60 adb -s $S"
 SERVER_PORT=47130; PHONE_PORT=47131; CONTROL_PORT=47132
 STEPS=$OUT/steps.tsv; : > "$STEPS"
 step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"; }
@@ -131,14 +134,22 @@ printf 'before this run\ttimeout %s\tbrightness mode %s value %s float %s\n' \
 SERVER=; INSTALLED=0; PERFETTO=
 LOGFROM=$(sh_ date +%s.000 | tr -d '\r')
 TRACE=/data/misc/perfetto-traces/scarab_hold.pftrace
+# The trace's pid, written on the phone, so cleanup finds it even when this
+# laptop never read it (Ctrl-C while it started).
+TPID=/data/local/tmp/scarab_hold.pid
 cleanup() {
-  trap '' INT TERM HUP
+  # A handler, not an ignore: children get the default action back, so
+  # the timeouts below still work.
+  trap 'true' INT TERM HUP
   if [ -n "$SERVER" ]; then kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null; fi
-  if ! timeout 300 adb -s "$S" wait-for-device; then
-    step restored "FAILED: $S gone for 5 minutes; settings NOT put back (owner's: $(cat "$OWNER_SETTINGS"))"
+  if ! timeout -s KILL 300 adb -s "$S" wait-for-device; then
+    step restored "FAILED: $S gone for 5 minutes. NOT put back: settings (owner's: $(cat "$OWNER_SETTINGS")); this build may be installed (installed by this run: $INSTALLED); a rail trace may still run (pid in $TPID) and $TRACE may be on the phone"
     exit 1
   fi
-  [ -n "$PERFETTO" ] && sh_ kill "$PERFETTO" 2>/dev/null
+  local tp
+  tp=$(sh_ cat $TPID 2>/dev/null | tr -d '\r' | tail -1)
+  case "$tp" in ''|*[!0-9]*) ;; *) sh_ kill "$tp" 2>/dev/null; sleep 2 ;; esac
+  sh_ rm -f $TPID
   $A logcat -d -T "$LOGFROM" > "$OUT/logcat.txt" 2>&1
   sh_ rm -f $TRACE
   local removed=no
@@ -215,7 +226,7 @@ done
 case "$f" in *NotificationShade*|*Keyguard*|*null*|'') step phone "still locked after 10 min"; exit 1 ;; esac
 INSTALLED=1
 $A uninstall $PKG > /dev/null 2>&1
-timeout 300 adb -s "$S" install "$APK" > "$OUT/install.txt" 2>&1 \
+timeout -s KILL 300 adb -s "$S" install "$APK" > "$OUT/install.txt" 2>&1 \
   || { step install "failed: $(tail -1 "$OUT/install.txt")"; exit 1; }
 UID_APP=$(sh_ cmd package list packages -U $PKG | sed -n "s/^package:$PKG uid:\([0-9]*\).*/\1/p" | tr -d '\r')
 [ -n "$UID_APP" ] || { step install "no uid for $PKG"; exit 1; }
@@ -231,8 +242,11 @@ TRACE_MS=$(( (RUN_S + 900) * 1000 ))
 printf 'buffers { size_kb: 65536 fill_policy: DISCARD }\ndata_sources { config { name: "android.power" android_power_config { battery_poll_ms: 250 collect_power_rails: true } } }\nduration_ms: %s\n' \
   "$TRACE_MS" > "$OUT/rails.pbtxt"
 sh_ rm -f $TRACE
-PERFETTO=$($A shell perfetto --background --txt -c - -o $TRACE < "$OUT/rails.pbtxt" 2> "$OUT/perfetto.log" | tr -d '\r' | tail -1)
-case "$PERFETTO" in ''|*[!0-9]*) step trace "perfetto did not start: $PERFETTO $(tail -1 "$OUT/perfetto.log")"; PERFETTO=; exit 1 ;; esac
+# perfetto prints its pid only to a pipe, not to a file: captured and
+# written on the phone (checked on the Pixel 7 2026-12-25).
+$A shell "p=\$(perfetto --background --txt -c - -o $TRACE); echo \"\$p\" > $TPID" < "$OUT/rails.pbtxt" 2> "$OUT/perfetto.log"
+PERFETTO=$(sh_ cat $TPID | tr -d '\r' | tail -1)
+case "$PERFETTO" in ''|*[!0-9]*) step trace "perfetto did not start: $PERFETTO $(tail -1 "$OUT/perfetto.log")"; exit 1 ;; esac
 step trace "rails traced every 250 ms (perfetto pid $PERFETTO, $((TRACE_MS / 1000)) s at most)"
 
 sh_ am start -n $PKG/.MainActivity > /dev/null || { step app "am start failed"; exit 1; }
@@ -300,7 +314,8 @@ sleep_until $((LAST + 5000)); alive
 sh_ kill "$PERFETTO"
 for _ in $(seq 1 30); do sh_ "kill -0 $PERFETTO" 2>/dev/null || break; sleep 1; done
 PERFETTO=
-timeout 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace" > /dev/null 2>&1 || { step trace "pull failed"; exit 1; }
+sh_ rm -f $TPID
+timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace" > /dev/null 2>&1 || { step trace "pull failed"; exit 1; }
 python3 -I "$HERE/rails.py" "$OUT/rails.pftrace" --series > "$OUT/rails.tsv" 2> "$OUT/rails.err" \
   || { step trace "decode failed: $(tail -1 "$OUT/rails.err")"; exit 1; }
 step trace "$(wc -l < "$OUT/rails.tsv") rail readings"
