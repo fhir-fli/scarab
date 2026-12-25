@@ -29,9 +29,10 @@
 // in the environment, only when POST /approve asks.
 //
 // PHONE_HOST in the environment (this laptop's Wi-Fi address): the relay
-// listens on every address and the codes name PHONE_HOST, so a phone on
-// the same Wi-Fi reaches it with no cable (the battery reading,
-// run_approval_hold.sh). Without it, 127.0.0.1 through `adb reverse`.
+// and the control port listen on every address and the codes name
+// PHONE_HOST, so a phone on the same Wi-Fi reaches both with no cable (the
+// battery reading, run_approval_hold.sh). Without it, 127.0.0.1 through
+// `adb reverse`.
 //
 // Prints one line per event as it happens, with the time, to stdout.
 import 'dart:async';
@@ -255,7 +256,7 @@ Future<void> main(List<String> args) async {
   }
 
   final control = await HttpServer.bind(
-    InternetAddress.loopbackIPv4,
+    phoneHost == null ? InternetAddress.loopbackIPv4 : InternetAddress.anyIPv4,
     controlPort,
   );
   control.listen((req) async {

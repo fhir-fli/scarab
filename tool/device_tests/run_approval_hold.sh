@@ -46,7 +46,6 @@ cleanup() {
   if [ -n "$SERVER" ]; then pkill -P "$SERVER" 2>/dev/null; kill "$SERVER" 2>/dev/null; fi
   $A shell dumpsys battery reset > /dev/null 2>&1
   $A shell settings put system screen_off_timeout "$TIMEOUT0" > /dev/null 2>&1
-  $A reverse --remove tcp:$CONTROL_PORT > /dev/null 2>&1
   step restored "screen_off_timeout $($A shell settings get system screen_off_timeout | tr -d '\r'), battery counted as plugged in"
 }
 trap cleanup EXIT
@@ -77,9 +76,11 @@ for i in $(seq 1 120); do
 done
 case "$f" in *NotificationShade*|*Keyguard*) step phone "still locked after 10 min"; exit 1 ;; esac
 $A uninstall $PKG > /dev/null 2>&1
-$A reverse tcp:$CONTROL_PORT tcp:$CONTROL_PORT > /dev/null || { step reverse failed; exit 1; }
 $A shell dumpsys battery unplug
 step phone "unlocked, Scarab removed, counted as on battery"
+# The control port is reached over the Wi-Fi too: on 2026-12-24 an adb
+# reverse set here was gone four minutes later (Connection refused at
+# 127.0.0.1:47132), with no step of this script removing it.
 
 # 3. At each mark: reset the counts at a start, save them at an end, then
 # let the phase go on.
@@ -107,7 +108,8 @@ WATCH=$!
 ( cd "$ROOT" && exec flutter drive --profile --no-dds -d "$S" \
     --driver=test_driver/long_test.dart \
     --target=integration_test/approval_hold_test.dart \
-    --dart-define=HOLD=$HOLD ) > "$OUT/instrument.txt" 2>&1
+    --dart-define=HOLD=$HOLD \
+    --dart-define=CONTROL=http://$HOST:$CONTROL_PORT ) > "$OUT/instrument.txt" 2>&1
 sed -n 's/^.*I\/flutter *( *[0-9]*): STEP\t//p' "$OUT/instrument.txt" > "$OUT/hold_steps.tsv"
 if grep -qE 'All tests passed' "$OUT/instrument.txt"; then
   step test pass; exit 0

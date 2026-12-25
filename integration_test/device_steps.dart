@@ -29,8 +29,13 @@ import '../test/helpers/recovery_helpers.dart' show pumpUntil;
 /// Not one of the 2,035 refused PINs (assets/pin_blocklist.txt).
 const devicePin = '739215';
 
-/// The laptop main server's control port (live_main_server.dart).
-const control = 'http://127.0.0.1:47132';
+/// The laptop main server's control port (live_main_server.dart):
+/// through `adb reverse` unless CONTROL names it on the Wi-Fi
+/// (run_approval_hold.sh).
+const control = String.fromEnvironment(
+  'CONTROL',
+  defaultValue: 'http://127.0.0.1:47132',
+);
 
 late File _steps;
 final _start = DateTime.now();
