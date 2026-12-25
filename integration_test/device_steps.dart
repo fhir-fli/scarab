@@ -142,10 +142,15 @@ Future<(ProviderContainer, ValueListenable<SyncStatus>)> joinedPhone(
   // screen-lock prompt that follows.
   await pumpUntil(tester, find.byKey(const ValueKey('pin-key-OK')));
   await typePin(tester, devicePin);
-  await pumpUntil(
+  step('join', 'PIN typed; the phone asks for its screen lock');
+  // A person types the phone's screen lock on a real phone: up to ten
+  // minutes (run_live.sh types it on an emulator within seconds).
+  final joined = await waitShown(
     tester,
     find.byKey(const ValueKey('join-done')).hitTestable(),
+    600,
   );
+  if (joined == null) fail('the join did not finish in 10 minutes');
   step('join', 'joined');
   await tapOn(tester, find.byKey(const ValueKey('join-done')));
   // Back to the patient list once the join screen has gone (a back button

@@ -112,4 +112,6 @@ sed -n 's/^.*I\/flutter *( *[0-9]*): STEP\t//p' "$OUT/instrument.txt" > "$OUT/ho
 if grep -qE 'All tests passed' "$OUT/instrument.txt"; then
   step test pass; exit 0
 fi
+# What the phone showed when it failed.
+$A exec-out screencap -p > "$OUT/failed.png" 2>/dev/null
 step test fail; exit 1
