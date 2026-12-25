@@ -230,7 +230,9 @@ done
 case "$f" in *NotificationShade*|*Keyguard*|*null*|'') step phone "still locked after 10 min"; exit 1 ;; esac
 INSTALLED=1
 $A uninstall $PKG > /dev/null 2>&1
-timeout -s KILL 300 adb -s "$S" install "$APK" > "$OUT/install.txt" 2>&1 \
+# Push, then install: a streamed install of this 530 MB APK failed on the
+# Pixel 7 ("Failed to load asset path"); --no-streaming succeeded.
+timeout -s KILL 300 adb -s "$S" install --no-streaming "$APK" > "$OUT/install.txt" 2>&1 \
   || { step install "failed: $(tail -1 "$OUT/install.txt")"; exit 1; }
 UID_APP=$(sh_ cmd package list packages -U $PKG | sed -n "s/^package:$PKG uid:\([0-9]*\).*/\1/p" | tr -d '\r')
 [ -n "$UID_APP" ] || { step install "no uid for $PKG"; exit 1; }
