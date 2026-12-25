@@ -11,6 +11,10 @@ import 'package:fhirant_server/fhirant_server.dart'
         LiveSyncNeeded,
         LiveSyncReason,
         LiveSynced,
+        NudgeChanged,
+        NudgeConnected,
+        NudgeEnded,
+        NudgeEvent,
         PersonSignInFailure,
         PersonSignInReason,
         PhonePerson,
@@ -175,6 +179,18 @@ class SyncStatus {
 ///   spend the main server's 10 sign-ins a minute, so they open again
 ///   only after a sync that reached it, or the network coming back;
 /// - closed here (LiveClosed): not opened again.
+///
+/// Approval (fhirant `MainServerSync.watchApprovals`, #208; Grey
+/// 2026-12-24): while a sync finds the person waiting for the main server
+/// to approve them on this phone, the phone listens there as itself. Each
+/// nudge (bound, or something changed) runs a sync, whose sign-in says
+/// what was decided; a sync that reaches the main server and finds them
+/// no longer waiting stops the listening. It ends and opens again as live
+/// updates do: after the same growing wait, except when the main server
+/// said no or the phone was removed. The nudge says nothing of who or
+/// what, so it cannot approve anyone (HL7 Subscriptions Backport,
+/// "empty" payloads).
+///
 /// A save is sent at once as before; one made while an update is being
 /// taken (the store's sync lease held) goes up once it is taken.
 class RecordsSync {
@@ -188,13 +204,44 @@ class RecordsSync {
     required this._unreached,
     Stream<void>? wake,
     this._live,
+    this._watchApprovals,
     Duration Function(int tries)? reopenAfter,
   }) : _reopenAfter = reopenAfter ?? _reopenWait {
     _woken = wake?.listen((_) {
       _liveTries = 0;
+      _nudgeTries = 0;
       request();
     });
   }
+
+  /// Listens, as this phone, for any change to who may sign in on it at
+  /// the main server it joined, or null when it has joined none; its
+  /// requests are called off when the future given completes.
+  final Future<Stream<NudgeEvent>?> Function(Future<void> callOff)?
+  _watchApprovals;
+
+  /// The listening for approval, while open.
+  StreamSubscription<NudgeEvent>? _nudgeRun;
+
+  /// The listening being opened, or null.
+  Future<void>? _nudgeOpening;
+
+  /// Opens the listening again after it ended.
+  Timer? _nudgeReopen;
+
+  /// Ends in a row that another try may mend.
+  var _nudgeTries = 0;
+
+  /// Whether the person was waiting for approval when last the main server
+  /// said: set by a sync that finds them waiting, cleared by one that signs
+  /// them in or finds them turned away, and left alone by any other end.
+  /// The status shown is not used: a run that could not reach the main
+  /// server clears its flag (review, 2026-12-24).
+  var _waiting = false;
+
+  /// Whether the listening for approval is open now: for tests.
+  @visibleForTesting
+  bool get watchingApprovals => _nudgeRun != null;
 
   /// Opens live updates for the person, or null when the phone has joined
   /// no main server; cancelled when the future given completes.
@@ -382,6 +429,7 @@ class RecordsSync {
   Future<void> stop() async {
     _stopped = true;
     _reopen?.cancel();
+    final nudges = _closeNudges();
     _heldSent?.complete();
     _heldSent = null;
     unawaited(_woken?.cancel());
@@ -394,6 +442,7 @@ class RecordsSync {
     await run?.cancel();
     await _liveEnding;
     await _liveAfter;
+    await nudges;
     await _running;
   }
 
@@ -436,6 +485,9 @@ class RecordsSync {
     SyncJob? job;
     try {
       job = await _start(_person, _callOff.future, () => _stopped);
+      // fhirant signs the people in before anything else: past here, she
+      // was signed in, so she is not waiting.
+      _waiting = false;
       if (job == null && (_liveRun != null || _liveEnding != null)) {
         // Live updates hold the lease, taking an update or running their
         // own sync, or are ending and waiting for those to stop: sent once
@@ -459,6 +511,10 @@ class RecordsSync {
       turnedAway =
           reason == PersonSignInReason.refused ||
           reason == PersonSignInReason.deactivated;
+      // Any other refusal (a 429 or 5xx from the sign-in, fhirant reason
+      // "other") says nothing of approval: as it was.
+      if (awaitingApproval) _waiting = true;
+      if (turnedAway) _waiting = false;
     } on Object catch (e, s) {
       // Before the main server said anything: package:http's IO client
       // throws ClientException for a connection that fails or is called
@@ -513,6 +569,106 @@ class RecordsSync {
     if (job != null && job.error == null && !unreached) {
       unawaited(_openLive());
     }
+    // Waiting for approval: listen for it. Signed in, or turned away: no
+    // longer. Anything else (not reached, refused for another reason, a
+    // fault) says nothing of approval: as it was (review, 2026-12-24).
+    if (_waiting) {
+      unawaited(_openNudges());
+    } else {
+      unawaited(_closeNudges());
+    }
+  }
+
+  /// Opens the listening for approval, unless it is open or opening, or
+  /// this session has ended.
+  Future<void> _openNudges() {
+    final watch = _watchApprovals;
+    if (watch == null || _stopped || _nudgeRun != null) return Future.value();
+    if (_nudgeOpening != null) return Future.value();
+    _nudgeReopen?.cancel();
+    final opening = _nudgeOpening = _openNudgesWith(watch);
+    return opening.whenComplete(() => _nudgeOpening = null);
+  }
+
+  Future<void> _openNudgesWith(
+    Future<Stream<NudgeEvent>?> Function(Future<void>) watch,
+  ) async {
+    try {
+      final stream = await watch(_callOff.future);
+      if (stream == null) return;
+      if (_stopped) {
+        await stream.listen((_) {}).cancel();
+        return;
+      }
+      late final StreamSubscription<NudgeEvent> run;
+      run = stream.listen(
+        (e) => _onNudge(run, e),
+        onError: (Object e, StackTrace s) => FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: s,
+            library: 'scarab approval nudges',
+          ),
+        ),
+        // Ended with no last event (not fhirant's way): as a broken line.
+        onDone: () => _nudgesEnded(run, null),
+      );
+      _nudgeRun = run;
+    } on Object catch (e, s) {
+      // Could not be opened: tried again by the next sync that finds the
+      // person waiting.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'scarab approval nudges',
+        ),
+      );
+    }
+  }
+
+  void _onNudge(StreamSubscription<NudgeEvent> run, NudgeEvent e) {
+    switch (e) {
+      case NudgeConnected():
+        // Whatever was decided before it was bound is not told: ask now.
+        // The waits do not start again here, as live updates' do not on
+        // LiveConnected: a main server that drops each socket just after
+        // binding would otherwise be asked again every second or so, each
+        // round two sign-ins of its 10 a minute (review, 2026-12-24).
+        request();
+      case NudgeChanged():
+        // The main server is answering: the waits start again.
+        _nudgeTries = 0;
+        request();
+      case NudgeEnded():
+        _nudgesEnded(run, e);
+    }
+  }
+
+  void _nudgesEnded(StreamSubscription<NudgeEvent> run, NudgeEnded? end) {
+    if (!identical(_nudgeRun, run)) return;
+    _nudgeRun = null;
+    unawaited(run.cancel());
+    if (_stopped) return;
+    switch (end?.reason) {
+      case LiveSyncReason.refused || LiveSyncReason.accessEnded:
+        // The main server said no: opened again by the next sync that
+        // finds the person waiting.
+        return;
+      case _:
+        if (!_waiting) return;
+        _nudgeReopen?.cancel();
+        _nudgeReopen = Timer(_reopenAfter(_nudgeTries++), _openNudges);
+    }
+  }
+
+  /// Ends the listening for approval, and completes once it has ended.
+  Future<void> _closeNudges() async {
+    _nudgeReopen?.cancel();
+    await _nudgeOpening;
+    final run = _nudgeRun;
+    _nudgeRun = null;
+    await run?.cancel();
   }
 
   /// Opens live updates, unless they are open or opening, or this session
