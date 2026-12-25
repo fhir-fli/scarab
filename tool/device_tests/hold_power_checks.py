@@ -2,18 +2,24 @@
 
 python3 -I hold_power_checks.py OUTDIR UID
 
-Prints one tab-separated row per check (check, pass|FAIL, detail) and per
-result (result, info, detail), flushing each. Exit 1 when any check failed.
+Prints one tab-separated row per check (name, pass|FAIL, detail) and per
+result (name, info, detail), flushing each. Exit 1 when any check failed.
 
-Checks, per phase (from OUTDIR/timeline.json and server.log):
-- the app's report at the phase end (none, waiting, live): signed in, and
-  live / awaiting approval as the phase needs;
-- the relay: waiting and live hold a socket, which the main server's
-  heartbeat (every 60 s, fhirant LiveUpdates.heartbeatSeconds) shows as
-  bytes down in every 70 s of the phase; none and closed move no byte;
-- the counts at its start and end were saved.
-Results: energy per power rail over each phase (uJ, the phone's on-device
-power monitor), and the app's bytes and packets over Wi-Fi per phase.
+Checks, per phase (OUTDIR/timeline.json, server.log, the readings):
+- the app's report after the phase (not for closed): signed in, and live
+  updates / awaiting approval as the phase kind needs;
+- the relay, between the main server's exact counts at the phase's start
+  and end ("phase" lines): none, ping and closed move no byte and make no
+  connection; waiting and live make no new connection (a phone that keeps
+  reconnecting fails), keep one open, and get bytes down at least every
+  75 s ("relay" lines every 5 s; the main server's heartbeat comes every
+  60 s, fhirant LiveUpdates.heartbeatSeconds);
+- ping: the app sent at least 80% of the pings the phase should hold;
+- the readings at its start and end: 24 rails each, the rail timestamps
+  spanning the phase within 10 s, netstats with its UID section.
+Results: energy and mean power per rail over each phase (the phone's
+on-device power monitor), the app's Wi-Fi bytes and packets, and every
+other app's Wi-Fi bytes (traffic that is not ours on the same rails).
 """
 
 import json
@@ -25,6 +31,7 @@ from pathlib import Path
 out = Path(sys.argv[1])
 uid = sys.argv[2]
 failed = False
+PING_SECONDS = 10
 
 
 def row(kind, verdict, detail):
@@ -38,69 +45,45 @@ def ms(stamp):
     return int(datetime.fromisoformat(stamp).timestamp() * 1000)
 
 
+def counts(fields):
+    """{"up": n, ...} from 'up n' fields."""
+    d = {}
+    for f in fields:
+        k, _, v = f.partition(" ")
+        if v.lstrip("-").isdigit():
+            d[k] = int(v)
+    return d
+
+
+def kind_of(phase):
+    return re.sub(r"\d+$", "", phase)
+
+
 timeline = json.loads((out / "timeline.json").read_text())
+names = [p["phase"] for p in timeline]
+if len(set(names)) != len(names):
+    row("timeline", "FAIL", f"a phase name twice: {names}")
 log = (out / "server.log").read_text().splitlines()
-relay = []  # (ms, up, down, open)
+relay = []  # (ms, counts)
+edges = {}  # "phase-start" -> counts
 reports = {}
 for line in log:
     f = line.split("\t")
-    if len(f) < 2:
+    if len(f) < 3:
         continue
-    if f[1] == "relay" and len(f) >= 5:
-        relay.append((ms(f[0]), int(f[2].split()[1]), int(f[3].split()[1]),
-                      int(f[4].split()[1])))
-    elif f[1] == "report" and len(f) >= 3:
-        r = json.loads(f[2])
-        reports[r["phase"]] = r
+    if f[1] == "relay":
+        relay.append((ms(f[0]), counts(f[2:])))
+    elif f[1] == "phase":
+        edges[f[2]] = counts(f[3:])
+    elif f[1] == "report":
+        try:
+            r = json.loads(f[2])
+        except ValueError:
+            continue
+        reports[r.get("phase")] = r
+if "error" in reports:
+    row("app", "FAIL", f"the app stopped: {reports['error']}")
 
-for p in timeline:
-    phase, start, end = p["phase"], p["start"], p["end"]
-    # The app's own state at the phase end.
-    if phase != "closed":
-        r = reports.get(phase)
-        if r is None:
-            row(f"{phase} report", "FAIL", "no report from the app")
-        else:
-            want = {"signedIn": True}
-            if phase == "none":
-                want.update(liveSetting=False, live=False)
-            elif phase == "waiting":
-                want.update(liveSetting=True, awaitingApproval=True)
-            elif phase == "live":
-                want.update(liveSetting=True, live=True, awaitingApproval=False)
-            bad = {k: r.get(k) for k, v in want.items() if r.get(k) != v}
-            row(f"{phase} report", "FAIL" if bad else "pass",
-                f"wrong {bad} in {r}" if bad else json.dumps(r))
-    # The relay over the counted window.
-    inside = [x for x in relay if start <= x[0] <= end]
-    if len(inside) < 2:
-        row(f"{phase} relay", "FAIL", f"{len(inside)} relay lines in the phase")
-    elif phase in ("waiting", "live"):
-        gaps = []
-        steps = 0
-        last_t, last_down = inside[0][0], inside[0][2]
-        for t, _, down, _ in inside[1:]:
-            if down > last_down:
-                steps += 1
-                gaps.append(t - last_t)
-                last_t, last_down = t, down
-        gaps.append(inside[-1][0] - last_t)
-        worst = max(gaps)
-        held = min(x[3] for x in inside)
-        ok = worst <= 70000 and held >= 1 and steps >= 1
-        row(f"{phase} relay", "pass" if ok else "FAIL",
-            f"longest silence {worst / 1000:.0f} s, fewest open {held}")
-    else:
-        a, b = inside[0], inside[-1]
-        moved = (b[1] - a[1], b[2] - a[2])
-        row(f"{phase} relay", "pass" if moved == (0, 0) else "FAIL",
-            f"bytes up {moved[0]} down {moved[1]}, open {a[3]}..{b[3]}")
-    for edge in ("start", "end"):
-        for kind in ("power", "netstats"):
-            f = out / f"{phase}-{edge}.{kind}.txt"
-            ok = f.exists() and f.stat().st_size > 0
-            row(f"{phase}-{edge} {kind}", "pass" if ok else "FAIL",
-                f"{f.stat().st_size if f.exists() else 0} bytes")
 
 # Energy per rail: rails.py rows (name, subsystem, uWs since boot, ms).
 def energy(path):
@@ -115,50 +98,116 @@ def energy(path):
 NET = re.compile(r"rb=(\d+) rp=(\d+) tb=(\d+) tp=(\d+)")
 
 
-def app_net(path):
-    """The app's Wi-Fi bytes and packets since boot: the UID stats section,
+def wifi_by_uid(path):
+    """Wi-Fi bytes and packets since boot per uid: the UID stats section,
     Wi-Fi idents (type=1), tag 0x0, every set and bucket."""
     text = path.read_text() if path.exists() else ""
-    rb = rp = tb = tp = 0
-    section = mine = False
+    totals = {}
+    section = False
+    who = None
     for line in text.splitlines():
         if line.startswith("UID stats:"):
             section = True
             continue
         if section and line and not line.startswith(" "):
             break
-        s = line.strip()
         if not section:
             continue
+        s = line.strip()
         if s.startswith("ident="):
-            mine = ("type=1," in s and f" uid={uid} " in s + " "
-                    and s.endswith("tag=0x0"))
-        elif mine:
+            m = re.search(r" uid=(-?\d+) .*tag=0x0$", s)
+            who = m[1] if m and "type=1," in s else None
+        elif who is not None:
             m = NET.search(s)
             if m:
-                rb += int(m[1]); rp += int(m[2]); tb += int(m[3]); tp += int(m[4])
-    return rb, rp, tb, tp
+                t = totals.setdefault(who, [0, 0, 0, 0])
+                for i in range(4):
+                    t[i] += int(m[i + 1])
+    return totals
 
 
 for p in timeline:
-    phase = p["phase"]
-    a, b = energy(out / f"{phase}-start.power.txt"), energy(out / f"{phase}-end.power.txt")
+    phase, start, end = p["phase"], p["start"], p["end"]
+    kind = kind_of(phase)
+    span = (end - start) / 1000
+    # The app's own state after the phase.
+    if kind != "closed":
+        r = reports.get(phase)
+        if r is None:
+            row(f"{phase} report", "FAIL", "no report from the app")
+        else:
+            want = {"signedIn": True}
+            if kind in ("none", "ping"):
+                want.update(liveSetting=False, live=False)
+            elif kind == "waiting":
+                want.update(liveSetting=True, awaitingApproval=True)
+            elif kind == "live":
+                want.update(liveSetting=True, live=True, awaitingApproval=False)
+            bad = {k: r.get(k) for k, v in want.items() if r.get(k) != v}
+            row(f"{phase} report", "FAIL" if bad else "pass",
+                f"wrong {bad} in {r}" if bad else json.dumps(r))
+    # The relay, exactly between the phase's start and end.
+    a, b = edges.get(f"{phase}-start"), edges.get(f"{phase}-end")
     if not a or not b:
-        row(f"{phase} energy", "FAIL", "no energy meter lines parsed")
+        row(f"{phase} relay", "FAIL", "no phase lines from the main server")
     else:
+        up, down = b["up"] - a["up"], b["down"] - a["down"]
+        made = b["connections"] - a["connections"]
+        if kind in ("none", "ping", "closed"):
+            ok = up == 0 and down == 0 and made == 0
+            row(f"{phase} relay", "pass" if ok else "FAIL",
+                f"bytes up {up} down {down}, connections made {made}")
+        else:
+            inside = [(t, c) for t, c in relay if start <= t <= end]
+            fewest = min([c["open"] for _, c in inside] + [a["open"], b["open"]])
+            gaps, last_t, last_down, steps = [], start, a["down"], 0
+            for t, c in inside + [(end, b)]:
+                if c["down"] > last_down:
+                    steps += 1
+                    gaps.append(t - last_t)
+                    last_t, last_down = t, c["down"]
+            gaps.append(end - last_t)
+            worst = max(gaps) / 1000
+            ok = made == 0 and fewest >= 1 and worst <= 75 and steps >= 1
+            row(f"{phase} relay", "pass" if ok else "FAIL",
+                f"connections made {made}, fewest open {fewest}, "
+                f"bytes down {down} in {steps} steps, longest silence "
+                f"{worst:.0f} s, bytes up {up}")
+    # The readings.
+    ea = energy(out / f"{phase}-start.power.txt")
+    eb = energy(out / f"{phase}-end.power.txt")
+    if len(ea) != 24 or len(eb) != 24:
+        row(f"{phase} energy", "FAIL", f"{len(ea)} and {len(eb)} rails, not 24")
+    else:
+        spans = [(eb[k][1] - ea[k][1]) / 1000 for k in eb if k in ea]
+        off = max(abs(s - span) for s in spans)
+        row(f"{phase} rail span", "pass" if off <= 10 else "FAIL",
+            f"rail timestamps span {min(spans):.0f}-{max(spans):.0f} s, "
+            f"phase {span:.0f} s")
         parts = []
-        for k in sorted(b):
-            if k not in a:
+        for k in sorted(eb):
+            if k not in ea:
                 continue
-            de = b[k][0] - a[k][0]
-            secs = (b[k][1] - a[k][1]) / 1000
-            parts.append(f"{k} {de / 1e6:.3f} J over {secs:.0f} s "
-                         f"({de / secs / 1000 if secs else 0:.2f} mW)")
+            de = eb[k][0] - ea[k][0]
+            secs = (eb[k][1] - ea[k][1]) / 1000
+            mw = de / secs / 1000 if secs else 0
+            parts.append(f"{k} {de / 1e6:.3f} J {mw:.2f} mW")
         row(f"{phase} energy", "info", "; ".join(parts))
-    na = app_net(out / f"{phase}-start.netstats.txt")
-    nb = app_net(out / f"{phase}-end.netstats.txt")
-    d = [y - x for x, y in zip(na, nb)]
+    na = wifi_by_uid(out / f"{phase}-start.netstats.txt")
+    nb = wifi_by_uid(out / f"{phase}-end.netstats.txt")
+    if not na or not nb:
+        row(f"{phase} netstats", "FAIL", "no UID stats parsed")
+        continue
+    zero = [0, 0, 0, 0]
+    mine = [y - x for x, y in zip(na.get(uid, zero), nb.get(uid, zero))]
     row(f"{phase} app wifi", "info",
-        f"down {d[0]} B / {d[1]} packets, up {d[2]} B / {d[3]} packets")
+        f"down {mine[0]} B / {mine[1]} packets, up {mine[2]} B / {mine[3]} packets")
+    others = sum(nb[u][0] + nb[u][2] - na.get(u, zero)[0] - na.get(u, zero)[2]
+                 for u in nb if u != uid)
+    row(f"{phase} other wifi", "info", f"{others} B by every other uid")
+    if kind == "ping":
+        want = int(0.8 * span / PING_SECONDS)
+        row(f"{phase} pings", "pass" if mine[3] >= want else "FAIL",
+            f"{mine[3]} packets up, want at least {want}")
 
 sys.exit(1 if failed else 0)

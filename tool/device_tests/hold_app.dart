@@ -7,12 +7,21 @@
 // main server through the session's own calls, not the screens (the
 // phone's owner types the phone's screen lock when joining asks). It asks
 // the main server for the timeline once (POST /start), keeps it in a file
-// so a restart after the "closed" phase finds it, and from then on sends
-// nothing of its own during a phase. At each phase boundary it signs in
-// as the phase needs, then, a settle time later, reports its state for
-// the phase that ended (POST /report). Phases:
+// so a restart after a "closed" phase finds it, and keeps time by the main
+// server's clock (the offset measured at /start), so the phone's clock
+// being off does not move a sign-in into another phase.
+//
+// Each phase has begin (the app acts: signs in as the phase needs), start
+// and end (the phone is read at both, by the script), then a tail before
+// the next begin in which the script finishes its end reading and the app
+// reports its state for the phase (POST /report). Nothing the app does
+// falls between start and end except what the phase is about. Phase
+// kinds, by name with any trailing digits dropped (none2 is a second
+// none, for the noise between two like phases):
 //   closed   the app is not running (the script stops and starts it)
 //   none     signed in, live updates off: no socket held
+//   ping     as none, plus a small known request every PING_SECONDS (the
+//            known load: shows the meters can see traffic of this size)
 //   waiting  signed in, live updates on, not yet approved: the approval
 //            watch is the only socket
 //   live     signed in, live updates on, approved: live updates held
@@ -32,26 +41,39 @@ import 'package:scarab/main.dart' as app;
 
 /// The laptop main server's control port, over the Wi-Fi.
 const _control = String.fromEnvironment('CONTROL');
+const _pingSeconds = int.fromEnvironment('PING_SECONDS', defaultValue: 10);
 const _pin = '482917';
 
 /// Whether the next sign-in opens live updates (and the approval watch).
 var _live = true;
 
+/// Main server time minus this phone's time, in ms.
+var _offset = 0;
+
+DateTime _serverNow() => DateTime.now().add(Duration(milliseconds: _offset));
+
 Future<void> main() async {
   await app.runScarab(
     extra: [liveUpdatesProvider.overrideWith((ref) => _live)],
   );
-  await _run(await _container());
+  try {
+    await _run(await _container());
+  } on Object catch (e, s) {
+    await _log('error\t$e\t$s');
+    await _post('/report', jsonEncode({'phase': 'error', 'error': '$e'}));
+  }
 }
 
-/// The app's container, once its first frame is up.
+/// The app's container: UncontrolledProviderScope carries it (a
+/// ProviderScope builds one below itself).
 Future<ProviderContainer> _container() async {
-  for (;;) {
+  for (var i = 0; i < 600; i++) {
     ProviderContainer? found;
     void visit(Element e) {
       if (found != null) return;
-      if (e.widget is UncontrolledProviderScope || e.widget is ProviderScope) {
-        e.visitChildren((c) => found ??= ProviderScope.containerOf(c));
+      final w = e.widget;
+      if (w is UncontrolledProviderScope) {
+        found = w.container;
         return;
       }
       e.visitChildren(visit);
@@ -62,16 +84,28 @@ Future<ProviderContainer> _container() async {
     if (found != null) return found!;
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
+  throw StateError('no UncontrolledProviderScope in 60 s');
 }
 
 Future<void> _log(String what) async {
+  debugPrint('HOLD\t$what');
   final f = File('${(await getApplicationSupportDirectory()).path}/hold.log');
   await f.writeAsString(
     '${DateTime.now().toIso8601String()}\t$what\n',
     mode: FileMode.append,
     flush: true,
   );
-  debugPrint('HOLD\t$what');
+}
+
+Future<http.Response?> _post(String path, [String? body]) async {
+  try {
+    return await http
+        .post(Uri.parse('$_control$path'), body: body)
+        .timeout(const Duration(seconds: 20));
+  } on Object catch (e) {
+    await _log('post-error\t$path\t$e');
+    return null;
+  }
 }
 
 Future<SessionState> _settled(ProviderContainer c) async {
@@ -82,14 +116,17 @@ Future<SessionState> _settled(ProviderContainer c) async {
   }
 }
 
+String _kind(String phase) => phase.replaceAll(RegExp(r'\d+$'), '');
+
 Future<void> _run(ProviderContainer c) async {
   final session = c.read(sessionProvider.notifier);
   final file = File(
     '${(await getApplicationSupportDirectory()).path}/hold_timeline.json',
   );
   final state = await _settled(c);
-  List<Map<String, dynamic>> timeline;
+  Map<String, dynamic> started;
   if (state is SessionNeedsFirstAccount) {
+    if (_control.isEmpty) throw StateError('CONTROL was not given');
     await session.createFirstAccount(
       name: 'Live Tester',
       pin: _pin,
@@ -101,48 +138,61 @@ Future<void> _run(ProviderContainer c) async {
     await session.recoveryCodeRecorded();
     final qr = (await http.get(Uri.parse('$_control/qr'))).body;
     final invitation = DeviceInvitation.tryParse(qr);
-    if (invitation == null) {
-      await _log('setup\tno invitation in $qr');
-      return;
-    }
+    if (invitation == null) throw StateError('no invitation in $qr');
     await _log('setup\tdone; joining (the phone asks for its screen lock)');
     await session.joinMainServer(invitation, confirmPin: _pin);
     await _log('join\tjoined');
-    final r = await http.post(Uri.parse('$_control/start'));
-    await file.writeAsString(r.body, flush: true);
-    timeline = (jsonDecode(r.body) as List).cast<Map<String, dynamic>>();
-    await _log('timeline\t${r.body}');
+    final sent = DateTime.now().millisecondsSinceEpoch;
+    final r = await _post('/start');
+    final got = DateTime.now().millisecondsSinceEpoch;
+    if (r == null || r.statusCode != 200) {
+      throw StateError('POST /start: ${r?.statusCode} ${r?.body}');
+    }
+    started = jsonDecode(r.body) as Map<String, dynamic>;
+    // The main server's clock at the middle of the round trip.
+    started['offset'] = (started['now'] as int) - (sent + got) ~/ 2;
+    await file.writeAsString(jsonEncode(started), flush: true);
+    await _log('timeline\t${jsonEncode(started)} rtt ${got - sent} ms');
   } else {
-    // Started again after the closed phase.
-    timeline = (jsonDecode(await file.readAsString()) as List)
-        .cast<Map<String, dynamic>>();
+    // Started again after a closed phase.
+    started = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     await _log('restart\t${state.runtimeType}');
   }
+  _offset = started['offset'] as int;
+  final timeline = (started['timeline'] as List).cast<Map<String, dynamic>>();
   for (final p in timeline) {
     final phase = p['phase'] as String;
-    final begin = DateTime.fromMillisecondsSinceEpoch(p['begin'] as int);
-    final end = DateTime.fromMillisecondsSinceEpoch(p['end'] as int);
-    final now = DateTime.now();
-    if (!now.isBefore(end)) continue;
-    if (phase == 'closed') {
-      // The script stops the app 20 s after [begin] (after the last
-      // phase's report) and starts it at [end].
-      await _until(end);
+    final kind = _kind(phase);
+    DateTime at(String k) => DateTime.fromMillisecondsSinceEpoch(p[k] as int);
+    if (!_serverNow().isBefore(at('next'))) continue;
+    if (kind == 'closed') {
+      // The script stops the app after begin and starts it at next.
+      await _until(at('next'));
       continue;
     }
-    if (now.isBefore(begin)) await _until(begin);
-    await _signIn(c, live: phase != 'none');
+    if (_serverNow().isBefore(at('begin'))) await _until(at('begin'));
+    await _signIn(c, live: kind == 'waiting' || kind == 'live');
     session.touch();
-    await _until(end);
-    // Within the next phase's settle time, before its counts start.
+    Timer? pings;
+    if (kind == 'ping') {
+      await _until(at('start'));
+      pings = Timer.periodic(
+        const Duration(seconds: _pingSeconds),
+        (_) => unawaited(_post('/ping')),
+      );
+    }
+    await _until(at('end'));
+    pings?.cancel();
     session.touch();
+    // After the script's end reading, before the next begin.
+    await _until(at('report'));
     await _report(c, phase);
   }
   await _log('timeline\tdone');
 }
 
 Future<void> _until(DateTime t) async {
-  final wait = t.difference(DateTime.now());
+  final wait = t.difference(_serverNow());
   if (wait > Duration.zero) await Future<void>.delayed(wait);
 }
 
@@ -178,9 +228,5 @@ Future<void> _report(ProviderContainer c, String phase) async {
     'liveSetting': _live,
   };
   await _log('report\t${jsonEncode(report)}');
-  try {
-    await http.post(Uri.parse('$_control/report'), body: jsonEncode(report));
-  } on Object catch (e) {
-    await _log('report-error\t$e');
-  }
+  await _post('/report', jsonEncode(report));
 }

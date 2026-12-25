@@ -25,19 +25,23 @@
 //                             the phone there (it touches the file named
 //                             by MARK_DONE, a mark ago)
 //   POST /start               (with ORDER set) starts the power-reading
-//                             timeline now and answers it as JSON:
-//                             [{"phase","begin","start","end"}] in epoch
-//                             ms; each phase settles from begin to start
-//                             and is counted from start to end. The
-//                             waiting phase's end approves.
+//                             timeline and answers {"now": its clock,
+//                             "timeline": [{"phase","begin","start",
+//                             "end","report","next"}]} in epoch ms: the
+//                             app acts at begin, the phone is counted
+//                             from start to end, the app reports at
+//                             report, and 3 s after a waiting phase's
+//                             report the main server approves
 //   GET  /timeline            the timeline, once started ("" before)
+//   GET  /now                 this laptop's clock, epoch ms
+//   POST /ping                the ping phase's known load
 //   POST /report              the app's state at a phase end, logged
 //   GET  /open                connections open through the relay now
 // ORDER (comma-separated phases: closed, none, waiting, live), HOLD
 // (minutes counted per phase) and SETTLE (seconds) in the environment set
 // up the timeline (run_hold_power.sh). At each phase's start and end it
-// logs a "phase" line with the relay's counts and the connections open,
-// and every 10 s a "relay" line.
+// logs a "phase" line with the relay's counts (bytes, connections open now
+// and ever made), and every 5 s a "relay" line.
 // ALLOW_FROM (an address): the control port answers only it and this
 // laptop, so nobody else on the Wi-Fi can approve, cut or seed.
 // Every phone person who asks to sync is approved as a clinician within a
@@ -329,45 +333,65 @@ Future<void> main(List<String> args) async {
     try {
       switch ((req.method, req.uri.path)) {
         case ('POST', '/start'):
-          if (timeline.isNotEmpty) {
-            body = jsonEncode(timeline);
-            break;
-          }
-          final order = (Platform.environment['ORDER'] ?? '').split(',');
-          final hold = int.parse(Platform.environment['HOLD'] ?? '12');
-          final settle = int.parse(Platform.environment['SETTLE'] ?? '60');
-          var t = DateTime.now().millisecondsSinceEpoch;
-          for (final phase in order) {
-            final start = t + settle * 1000;
-            final end = start + hold * 60000;
-            timeline.add({
-              'phase': phase,
-              'begin': t,
-              'start': start,
-              'end': end,
+          if (timeline.isEmpty) {
+            final order = (Platform.environment['ORDER'] ?? '').split(',');
+            if (order.toSet().length != order.length) {
+              throw StateError('a phase name twice in ORDER: $order');
+            }
+            final hold = int.parse(Platform.environment['HOLD'] ?? '12');
+            final settle = int.parse(Platform.environment['SETTLE'] ?? '60');
+            var t = DateTime.now().millisecondsSinceEpoch + 5000;
+            for (final phase in order) {
+              final start = t + settle * 1000;
+              final end = start + hold * 60000;
+              timeline.add({
+                'phase': phase,
+                'begin': t,
+                'start': start,
+                'end': end,
+                // The script's end reading takes about 5 s; then the app
+                // reports, then (after a waiting phase) the approval; the
+                // next phase begins after both.
+                'report': end + 15000,
+                'next': end + 30000,
+              });
+              t = end + 30000;
+            }
+            _log('timeline\t${jsonEncode(timeline)}');
+            String counts() =>
+                'up $up\tdown $down\topen $openNow\tconnections $connections';
+            for (final p in timeline) {
+              final phase = p['phase'] as String;
+              Timer(at(p['start'] as int), () {
+                _log('phase\t$phase-start\t${counts()}');
+                unawaited(logPeople('$phase-start'));
+              });
+              Timer(at(p['end'] as int), () {
+                _log('phase\t$phase-end\t${counts()}');
+                unawaited(logPeople('$phase-end'));
+              });
+              if (phase.replaceAll(RegExp(r'\d+$'), '') == 'waiting') {
+                Timer(at((p['report'] as int) + 3000), () {
+                  _log('approving\t$phase');
+                  unawaited(approveWaiting());
+                });
+              }
+            }
+            Timer(at(t + 60000), () => _log('timeline\tdone'));
+            Timer.periodic(const Duration(seconds: 5), (_) {
+              _log('relay\t${counts()}');
             });
-            t = end;
           }
-          body = jsonEncode(timeline);
-          _log('timeline\t$body');
-          for (final p in timeline) {
-            final phase = p['phase'] as String;
-            Timer(at(p['start'] as int), () {
-              _log('phase\t$phase-start\tup $up\tdown $down\topen $openNow');
-              unawaited(logPeople('$phase-start'));
-            });
-            Timer(at(p['end'] as int), () {
-              _log('phase\t$phase-end\tup $up\tdown $down\topen $openNow');
-              unawaited(logPeople('$phase-end'));
-              if (phase == 'waiting') unawaited(approveWaiting());
-            });
-          }
-          Timer(at(t + 60000), () => _log('timeline\tdone'));
-          Timer.periodic(const Duration(seconds: 10), (_) {
-            _log('relay\tup $up\tdown $down\topen $openNow');
+          body = jsonEncode({
+            'now': DateTime.now().millisecondsSinceEpoch,
+            'timeline': timeline,
           });
+        case ('POST', '/ping'):
+          body = 'pong';
         case ('GET', '/timeline'):
           body = timeline.isEmpty ? '' : jsonEncode(timeline);
+        case ('GET', '/now'):
+          body = '${DateTime.now().millisecondsSinceEpoch}';
         case ('POST', '/report'):
           _log('report\t${await utf8.decoder.bind(req).join()}');
         case ('GET', '/open'):
