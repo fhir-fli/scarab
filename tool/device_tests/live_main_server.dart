@@ -134,6 +134,14 @@ Future<void> main(List<String> args) async {
     _log('bytes	up $up	down $down	connections $connections');
   });
   relay.listen((phone) async {
+    // Read now: once the far end resets, remoteAddress throws.
+    String from;
+    try {
+      from = phone.remoteAddress.address;
+    } on Object {
+      phone.destroy();
+      return;
+    }
     if (cut) {
       phone.destroy();
       return;
@@ -146,7 +154,7 @@ Future<void> main(List<String> args) async {
       return;
     }
     connections++;
-    _log('conn\t${phone.remoteAddress.address}\topen ${openNow + 1}');
+    _log('conn\t$from\topen ${openNow + 1}');
     openNow++;
     open
       ..add(phone)
@@ -164,11 +172,18 @@ Future<void> main(List<String> args) async {
         ..remove(upstream);
     }
 
+    // A write to a socket the far end reset fails on its done future, not
+    // in listen: unhandled, it killed this server when the app was
+    // force-stopped (practice run 2026-12-25).
+    unawaited(phone.done.then((_) => close(), onError: (Object _) => close()));
+    unawaited(
+      upstream.done.then((_) => close(), onError: (Object _) => close()),
+    );
     phone.listen(
       (b) {
         up += b.length;
         if (_chunks) _log('chunk\tup\t${b.length}');
-        upstream.add(b);
+        if (!closed) upstream.add(b);
       },
       onDone: close,
       onError: (_) => close(),
@@ -177,7 +192,7 @@ Future<void> main(List<String> args) async {
       (b) {
         down += b.length;
         if (_chunks) _log('chunk\tdown\t${b.length}');
-        phone.add(b);
+        if (!closed) phone.add(b);
       },
       onDone: close,
       onError: (_) => close(),
