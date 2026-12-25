@@ -24,6 +24,22 @@
 //                             answered once run_approval_hold.sh has read
 //                             the phone there (it touches the file named
 //                             by MARK_DONE, a mark ago)
+//   POST /start               (with ORDER set) starts the power-reading
+//                             timeline now and answers it as JSON:
+//                             [{"phase","begin","start","end"}] in epoch
+//                             ms; each phase settles from begin to start
+//                             and is counted from start to end. The
+//                             waiting phase's end approves.
+//   GET  /timeline            the timeline, once started ("" before)
+//   POST /report              the app's state at a phase end, logged
+//   GET  /open                connections open through the relay now
+// ORDER (comma-separated phases: closed, none, waiting, live), HOLD
+// (minutes counted per phase) and SETTLE (seconds) in the environment set
+// up the timeline (run_hold_power.sh). At each phase's start and end it
+// logs a "phase" line with the relay's counts and the connections open,
+// and every 10 s a "relay" line.
+// ALLOW_FROM (an address): the control port answers only it and this
+// laptop, so nobody else on the Wi-Fi can approve, cut or seed.
 // Every phone person who asks to sync is approved as a clinician within a
 // second, as the main server's administrator would; with HOLD_APPROVAL set
 // in the environment, only when POST /approve asks.
@@ -97,6 +113,7 @@ Future<void> main(List<String> args) async {
   var up = 0;
   var down = 0;
   var connections = 0;
+  var openNow = 0;
   final relay = await ServerSocket.bind(
     phoneHost == null ? InternetAddress.loopbackIPv4 : InternetAddress.anyIPv4,
     phonePort,
@@ -118,10 +135,16 @@ Future<void> main(List<String> args) async {
       return;
     }
     connections++;
+    openNow++;
     open
       ..add(phone)
       ..add(upstream);
+    var closed = false;
     void close() {
+      if (!closed) {
+        closed = true;
+        openNow--;
+      }
       phone.destroy();
       upstream.destroy();
       open
@@ -281,12 +304,74 @@ Future<void> main(List<String> args) async {
     phoneHost == null ? InternetAddress.loopbackIPv4 : InternetAddress.anyIPv4,
     controlPort,
   );
+  final timeline = <Map<String, dynamic>>[];
+  Duration at(int ms) => Duration(
+    milliseconds: (ms - DateTime.now().millisecondsSinceEpoch).clamp(
+      0,
+      1 << 40,
+    ),
+  );
+  final allowFrom = Platform.environment['ALLOW_FROM'];
   control.listen((req) async {
     final res = req.response;
     var body = '';
     var status = 200;
+    final from = req.connectionInfo?.remoteAddress;
+    if (allowFrom != null &&
+        from != null &&
+        !from.isLoopback &&
+        from.address != allowFrom) {
+      _log('control-refused\t${from.address}\t${req.method} ${req.uri}');
+      res.statusCode = 403;
+      await res.close();
+      return;
+    }
     try {
       switch ((req.method, req.uri.path)) {
+        case ('POST', '/start'):
+          if (timeline.isNotEmpty) {
+            body = jsonEncode(timeline);
+            break;
+          }
+          final order = (Platform.environment['ORDER'] ?? '').split(',');
+          final hold = int.parse(Platform.environment['HOLD'] ?? '12');
+          final settle = int.parse(Platform.environment['SETTLE'] ?? '60');
+          var t = DateTime.now().millisecondsSinceEpoch;
+          for (final phase in order) {
+            final start = t + settle * 1000;
+            final end = start + hold * 60000;
+            timeline.add({
+              'phase': phase,
+              'begin': t,
+              'start': start,
+              'end': end,
+            });
+            t = end;
+          }
+          body = jsonEncode(timeline);
+          _log('timeline\t$body');
+          for (final p in timeline) {
+            final phase = p['phase'] as String;
+            Timer(at(p['start'] as int), () {
+              _log('phase\t$phase-start\tup $up\tdown $down\topen $openNow');
+              unawaited(logPeople('$phase-start'));
+            });
+            Timer(at(p['end'] as int), () {
+              _log('phase\t$phase-end\tup $up\tdown $down\topen $openNow');
+              unawaited(logPeople('$phase-end'));
+              if (phase == 'waiting') unawaited(approveWaiting());
+            });
+          }
+          Timer(at(t + 60000), () => _log('timeline\tdone'));
+          Timer.periodic(const Duration(seconds: 10), (_) {
+            _log('relay\tup $up\tdown $down\topen $openNow');
+          });
+        case ('GET', '/timeline'):
+          body = timeline.isEmpty ? '' : jsonEncode(timeline);
+        case ('POST', '/report'):
+          _log('report\t${await utf8.decoder.bind(req).join()}');
+        case ('GET', '/open'):
+          body = '$openNow';
         case ('GET', '/qr'):
           final r = await client.post(
             Uri.parse('$direct/admin/device-invitations'),
