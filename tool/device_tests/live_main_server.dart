@@ -69,8 +69,13 @@ import 'package:http/http.dart' as http;
 
 const _secret = 'a-device-test-secret-of-at-least-thirty-two-bytes';
 
+// In UTC, so a clock change (daylight saving) cannot reorder the lines.
 void _log(String line) =>
-    stdout.writeln('${DateTime.now().toIso8601String()}\t$line');
+    stdout.writeln('${DateTime.now().toUtc().toIso8601String()}\t$line');
+
+/// Each relay chunk logged as it passes ("chunk" lines), for reading the
+/// phone's power around each one: CHUNKS in the environment.
+final _chunks = Platform.environment['CHUNKS'] != null;
 
 Future<void> main(List<String> args) async {
   final serverPort = int.parse(args[0]);
@@ -139,6 +144,7 @@ Future<void> main(List<String> args) async {
       return;
     }
     connections++;
+    _log('conn\t${phone.remoteAddress.address}\topen ${openNow + 1}');
     openNow++;
     open
       ..add(phone)
@@ -159,6 +165,7 @@ Future<void> main(List<String> args) async {
     phone.listen(
       (b) {
         up += b.length;
+        if (_chunks) _log('chunk\tup\t${b.length}');
         upstream.add(b);
       },
       onDone: close,
@@ -167,6 +174,7 @@ Future<void> main(List<String> args) async {
     upstream.listen(
       (b) {
         down += b.length;
+        if (_chunks) _log('chunk\tdown\t${b.length}');
         phone.add(b);
       },
       onDone: close,
@@ -328,6 +336,31 @@ Future<void> main(List<String> args) async {
       _log('control-refused\t${from.address}\t${req.method} ${req.uri}');
       res.statusCode = 403;
       await res.close();
+      return;
+    }
+    if (req.uri.path == '/beacon' &&
+        WebSocketTransformer.isUpgradeRequest(req)) {
+      // The known load: a held socket on which this laptop sends BYTES
+      // every EVERY seconds, as the main server's heartbeat does down a
+      // held socket, but at a rate set here.
+      final every = int.parse(req.uri.queryParameters['every'] ?? '10');
+      final bytes = int.parse(req.uri.queryParameters['bytes'] ?? '1000');
+      final ws = await WebSocketTransformer.upgrade(req);
+      _log('beacon-open\tevery $every s\t$bytes B');
+      var n = 0;
+      final frame = 'b' * bytes;
+      final t = Timer.periodic(Duration(seconds: every), (_) {
+        n++;
+        ws.add(frame);
+        _log('beacon-sent\t$n');
+      });
+      ws.listen(
+        (_) {},
+        onDone: () {
+          t.cancel();
+          _log('beacon-closed\tafter $n');
+        },
+      );
       return;
     }
     try {

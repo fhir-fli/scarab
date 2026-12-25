@@ -20,8 +20,10 @@
 // none, for the noise between two like phases):
 //   closed   the app is not running (the script stops and starts it)
 //   none     signed in, live updates off: no socket held
-//   ping     as none, plus a small known request every PING_SECONDS (the
-//            known load: shows the meters can see traffic of this size)
+//   beacon   as none, plus a held socket to the laptop's control port on
+//            which the laptop sends BEACON_BYTES every BEACON_SECONDS
+//            (the known load: shows what the meters see of a held socket
+//            getting a small message, at a rate set here)
 //   waiting  signed in, live updates on, not yet approved: the approval
 //            watch is the only socket
 //   live     signed in, live updates on, approved: live updates held
@@ -41,7 +43,11 @@ import 'package:scarab/main.dart' as app;
 
 /// The laptop main server's control port, over the Wi-Fi.
 const _control = String.fromEnvironment('CONTROL');
-const _pingSeconds = int.fromEnvironment('PING_SECONDS', defaultValue: 10);
+const _beaconSeconds = int.fromEnvironment(
+  'BEACON_SECONDS',
+  defaultValue: 10,
+);
+const _beaconBytes = int.fromEnvironment('BEACON_BYTES', defaultValue: 1000);
 const _pin = '482917';
 
 /// Whether the next sign-in opens live updates (and the approval watch).
@@ -153,10 +159,23 @@ Future<void> _run(ProviderContainer c) async {
     started['offset'] = (started['now'] as int) - (sent + got) ~/ 2;
     await file.writeAsString(jsonEncode(started), flush: true);
     await _log('timeline\t${jsonEncode(started)} rtt ${got - sent} ms');
-  } else {
+  } else if (file.existsSync()) {
     // Started again after a closed phase.
     started = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     await _log('restart\t${state.runtimeType}');
+  } else {
+    // Joined, but the timeline was never kept: the main server answers
+    // /start again with the same timeline.
+    final sent = DateTime.now().millisecondsSinceEpoch;
+    final r = await _post('/start');
+    final got = DateTime.now().millisecondsSinceEpoch;
+    if (r == null || r.statusCode != 200) {
+      throw StateError('POST /start again: ${r?.statusCode} ${r?.body}');
+    }
+    started = jsonDecode(r.body) as Map<String, dynamic>;
+    started['offset'] = (started['now'] as int) - (sent + got) ~/ 2;
+    await file.writeAsString(jsonEncode(started), flush: true);
+    await _log('restart\tno timeline kept; asked again');
   }
   _offset = started['offset'] as int;
   final timeline = (started['timeline'] as List).cast<Map<String, dynamic>>();
@@ -173,20 +192,23 @@ Future<void> _run(ProviderContainer c) async {
     if (_serverNow().isBefore(at('begin'))) await _until(at('begin'));
     await _signIn(c, live: kind == 'waiting' || kind == 'live');
     session.touch();
-    Timer? pings;
-    if (kind == 'ping') {
-      await _until(at('start'));
-      pings = Timer.periodic(
-        const Duration(seconds: _pingSeconds),
-        (_) => unawaited(_post('/ping')),
-      );
+    WebSocket? beacon;
+    var beacons = 0;
+    if (kind == 'beacon') {
+      // Opened in the settle time, so its opening is not counted.
+      beacon =
+          await WebSocket.connect(
+              '${_control.replaceFirst('http', 'ws')}/beacon'
+              '?every=$_beaconSeconds&bytes=$_beaconBytes',
+            )
+            ..listen((_) => beacons++);
     }
     await _until(at('end'));
-    pings?.cancel();
     session.touch();
     // After the script's end reading, before the next begin.
     await _until(at('report'));
-    await _report(c, phase);
+    await beacon?.close();
+    await _report(c, phase, {if (kind == 'beacon') 'beacons': beacons});
   }
   await _log('timeline\tdone');
 }
@@ -214,7 +236,11 @@ Future<void> _signIn(ProviderContainer c, {required bool live}) async {
   await _log('sign-in\tlive=$live ${c.read(sessionProvider).runtimeType}');
 }
 
-Future<void> _report(ProviderContainer c, String phase) async {
+Future<void> _report(
+  ProviderContainer c,
+  String phase, [
+  Map<String, Object?> extra = const {},
+]) async {
   // Read fresh: each sign-in has its own sync and status.
   final s = c.read(sessionProvider);
   final status = c.read(sessionProvider.notifier).syncStatus?.value;
@@ -226,6 +252,7 @@ Future<void> _report(ProviderContainer c, String phase) async {
     'running': status?.running,
     'problem': status?.problem,
     'liveSetting': _live,
+    ...extra,
   };
   await _log('report\t${jsonEncode(report)}');
   await _post('/report', jsonEncode(report));

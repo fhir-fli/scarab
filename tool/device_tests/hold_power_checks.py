@@ -14,11 +14,17 @@ Checks, per phase (OUTDIR/timeline.json, server.log, the readings):
   reconnecting fails), keep one open, and get bytes down at least every
   75 s ("relay" lines every 5 s; the main server's heartbeat comes every
   60 s, fhirant LiveUpdates.heartbeatSeconds);
-- ping: the app sent at least 80% of the pings the phase should hold;
-- the readings at its start and end: 24 rails each, the rail timestamps
-  spanning the phase within 10 s, netstats with its UID section.
-Results: energy and mean power per rail over each phase (the phone's
-on-device power monitor), the app's Wi-Fi bytes and packets, and every
+  and up to 2000 bytes up (the phone sends nothing on a held socket
+  between bind and renewal, fhirant nudge_client.dart / live_client.dart);
+- every relay connection came from the phone (phone_ip.txt);
+- the main server's phase lines fell within 2 s of the planned times;
+- beacon: the laptop sent the beacons the phase should hold (one fewer
+  at most) and the app received as many;
+- the rail trace (rails.tsv) covers the phase with 24 rails, no gap over
+  2 s; netstats at both edges with its UID section.
+Results: energy and mean power per rail over each phase, from the trace
+between the phase's start and end (the phone's boot-time clock tied to
+this laptop's by clock.txt), the app's Wi-Fi bytes and packets, and every
 other app's Wi-Fi bytes (traffic that is not ours on the same rails).
 """
 
@@ -31,7 +37,7 @@ from pathlib import Path
 out = Path(sys.argv[1])
 uid = sys.argv[2]
 failed = False
-PING_SECONDS = 10
+BEACON_SECONDS = 10
 
 
 def row(kind, verdict, detail):
@@ -42,6 +48,7 @@ def row(kind, verdict, detail):
 
 
 def ms(stamp):
+    """The main server's stamps are UTC ('Z'); older logs were local."""
     return int(datetime.fromisoformat(stamp).timestamp() * 1000)
 
 
@@ -66,7 +73,10 @@ if len(set(names)) != len(names):
 log = (out / "server.log").read_text().splitlines()
 relay = []  # (ms, counts)
 edges = {}  # "phase-start" -> counts
+edge_ms = {}  # "phase-start" -> ms logged
 reports = {}
+conns = []  # remote addresses
+beacons = []  # ms of each beacon sent
 for line in log:
     f = line.split("\t")
     if len(f) < 3:
@@ -75,6 +85,11 @@ for line in log:
         relay.append((ms(f[0]), counts(f[2:])))
     elif f[1] == "phase":
         edges[f[2]] = counts(f[3:])
+        edge_ms[f[2]] = ms(f[0])
+    elif f[1] == "conn":
+        conns.append(f[2])
+    elif f[1] == "beacon-sent":
+        beacons.append(ms(f[0]))
     elif f[1] == "report":
         try:
             r = json.loads(f[2])
@@ -83,16 +98,41 @@ for line in log:
         reports[r.get("phase")] = r
 if "error" in reports:
     row("app", "FAIL", f"the app stopped: {reports['error']}")
+phone_ip = (out / "phone_ip.txt").read_text().strip() \
+    if (out / "phone_ip.txt").exists() else None
+strangers = sorted({a for a in conns if a != phone_ip})
+row("relay sources", "FAIL" if strangers or not phone_ip else "pass",
+    f"{len(conns)} connections, all from {phone_ip}" if not strangers
+    else f"connections from {strangers}, not only {phone_ip}")
+
+# The phone's boot-time clock against this laptop's: the reading with the
+# shortest round trip; boot ms = laptop ms - offset.
+offset = None
+best = None
+for line in (out / "clock.txt").read_text().splitlines() \
+        if (out / "clock.txt").exists() else []:
+    f = line.split()
+    t1, t2, up = int(f[1]), int(f[2]), float(f[4])
+    if best is None or t2 - t1 < best:
+        best, offset = t2 - t1, (t1 + t2) // 2 - int(up * 1000)
+row("clock", "pass" if offset is not None else "FAIL",
+    f"boot clock = laptop - {offset} ms (round trip {best} ms)")
+
+# Every rail reading: boot ms, name, subsystem, uWs since boot.
+series = {}
+for line in (out / "rails.tsv").read_text().splitlines() \
+        if (out / "rails.tsv").exists() else []:
+    f = line.split("\t")
+    if len(f) == 4:
+        series.setdefault(f"{f[1]}/{f[2]}", []).append((int(f[0]), int(f[3])))
 
 
-# Energy per rail: rails.py rows (name, subsystem, uWs since boot, ms).
-def energy(path):
-    vals = {}
-    for line in (path.read_text().splitlines() if path.exists() else []):
-        f = line.split("\t")
-        if len(f) == 4 and f[2].isdigit():
-            vals[f"{f[0]}/{f[1]}"] = (int(f[2]), int(f[3]))
-    return vals
+def at(points, t):
+    """Cumulative energy at boot ms t, between the readings either side."""
+    for (t0, e0), (t1, e1) in zip(points, points[1:]):
+        if t0 <= t <= t1:
+            return e0 + (e1 - e0) * (t - t0) / (t1 - t0) if t1 > t0 else e0
+    return None
 
 
 NET = re.compile(r"rb=(\d+) rp=(\d+) tb=(\d+) tp=(\d+)")
@@ -137,7 +177,7 @@ for p in timeline:
             row(f"{phase} report", "FAIL", "no report from the app")
         else:
             want = {"signedIn": True}
-            if kind in ("none", "ping"):
+            if kind in ("none", "beacon"):
                 want.update(liveSetting=False, live=False)
             elif kind == "waiting":
                 want.update(liveSetting=True, awaitingApproval=True)
@@ -153,7 +193,7 @@ for p in timeline:
     else:
         up, down = b["up"] - a["up"], b["down"] - a["down"]
         made = b["connections"] - a["connections"]
-        if kind in ("none", "ping", "closed"):
+        if kind in ("none", "beacon", "closed"):
             ok = up == 0 and down == 0 and made == 0
             row(f"{phase} relay", "pass" if ok else "FAIL",
                 f"bytes up {up} down {down}, connections made {made}")
@@ -168,31 +208,39 @@ for p in timeline:
                     last_t, last_down = t, c["down"]
             gaps.append(end - last_t)
             worst = max(gaps) / 1000
-            ok = made == 0 and fewest >= 1 and worst <= 75 and steps >= 1
+            ok = (made == 0 and fewest >= 1 and worst <= 75 and steps >= 1
+                  and up <= 2000)
             row(f"{phase} relay", "pass" if ok else "FAIL",
                 f"connections made {made}, fewest open {fewest}, "
                 f"bytes down {down} in {steps} steps, longest silence "
                 f"{worst:.0f} s, bytes up {up}")
-    # The readings.
-    ea = energy(out / f"{phase}-start.power.txt")
-    eb = energy(out / f"{phase}-end.power.txt")
-    if len(ea) != 24 or len(eb) != 24:
-        row(f"{phase} energy", "FAIL", f"{len(ea)} and {len(eb)} rails, not 24")
+    # The planned times kept.
+    for edge, planned in (("start", start), ("end", end)):
+        got = edge_ms.get(f"{phase}-{edge}")
+        late = None if got is None else (got - planned) / 1000
+        row(f"{phase} {edge} time", "pass" if late is not None and abs(late) <= 2
+            else "FAIL", f"phase line {late} s from plan")
+    # Energy, from the trace between start and end.
+    if offset is None or len(series) != 24:
+        row(f"{phase} energy", "FAIL", f"{len(series)} rails in the trace, not 24")
     else:
-        spans = [(eb[k][1] - ea[k][1]) / 1000 for k in eb if k in ea]
-        off = max(abs(s - span) for s in spans)
-        row(f"{phase} rail span", "pass" if off <= 10 else "FAIL",
-            f"rail timestamps span {min(spans):.0f}-{max(spans):.0f} s, "
-            f"phase {span:.0f} s")
-        parts = []
-        for k in sorted(eb):
-            if k not in ea:
+        b0, b1 = start - offset, end - offset
+        parts, worst_gap, missing = [], 0, []
+        for k in sorted(series):
+            pts = series[k]
+            inside = [t for t, _ in pts if b0 - 2000 <= t <= b1 + 2000]
+            gaps = [y - x for x, y in zip(inside, inside[1:])]
+            worst_gap = max([worst_gap] + gaps)
+            e0, e1 = at(pts, b0), at(pts, b1)
+            if e0 is None or e1 is None:
+                missing.append(k)
                 continue
-            de = eb[k][0] - ea[k][0]
-            secs = (eb[k][1] - ea[k][1]) / 1000
-            mw = de / secs / 1000 if secs else 0
-            parts.append(f"{k} {de / 1e6:.3f} J {mw:.2f} mW")
-        row(f"{phase} energy", "info", "; ".join(parts))
+            parts.append(f"{k} {(e1 - e0) / 1e6:.3f} J {(e1 - e0) / (b1 - b0):.3f} mW")
+        ok = not missing and worst_gap <= 2000
+        row(f"{phase} trace", "pass" if ok else "FAIL",
+            f"rails not covering the phase: {missing}; longest gap {worst_gap} ms")
+        if parts:
+            row(f"{phase} energy", "info", "; ".join(parts))
     na = wifi_by_uid(out / f"{phase}-start.netstats.txt")
     nb = wifi_by_uid(out / f"{phase}-end.netstats.txt")
     if not na or not nb:
@@ -205,9 +253,12 @@ for p in timeline:
     others = sum(nb[u][0] + nb[u][2] - na.get(u, zero)[0] - na.get(u, zero)[2]
                  for u in nb if u != uid)
     row(f"{phase} other wifi", "info", f"{others} B by every other uid")
-    if kind == "ping":
-        want = int(0.8 * span / PING_SECONDS)
-        row(f"{phase} pings", "pass" if mine[3] >= want else "FAIL",
-            f"{mine[3]} packets up, want at least {want}")
+    if kind == "beacon":
+        want = int(span // BEACON_SECONDS) - 1
+        sent = sum(1 for t in beacons if start <= t <= end)
+        got = (reports.get(phase) or {}).get("beacons", 0)
+        ok = sent >= want and got >= sent
+        row(f"{phase} beacons", "pass" if ok else "FAIL",
+            f"{sent} sent in the phase (want {want}), {got} received over the socket's life")
 
 sys.exit(1 if failed else 0)

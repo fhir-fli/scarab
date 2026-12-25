@@ -3,43 +3,52 @@
 #   [HOLD=10] [SETTLE=60] [APK=<built hold_app apk>] run_hold_power.sh OUTDIR
 #
 # What Scarab's held sockets cost a real phone, measured on the phone's own
-# power meters and its network counts per app, at the start and end of
-# each phase. Phases and their kinds: tool/device_tests/hold_app.dart.
+# power meters through the whole run and its network counts per app at
+# each phase's start and end. Phases and their kinds: hold_app.dart.
+# ORDER rules: one waiting and one live at most, waiting before live (an
+# approval cannot be undone, and a second live phase would meet the
+# binding's renewal at 55 minutes).
 #
-# - Energy: a 3-second Perfetto trace (android.power, collect_power_rails)
-#   decoded by rails.py into each rail's cumulative energy. On 2026-12-24
-#   `dumpsys android.hardware.power.stats.IPowerStats/default` answered
-#   FAILED_TRANSACTION and `dumpsys powerstats` lists the 24 rails with no
-#   readings. Rails are measured downstream of the battery, so the cable
-#   does not change them (perfetto.dev/docs/data-sources/battery-counters).
+# - Energy: one Perfetto trace for the whole run (android.power,
+#   collect_power_rails, polled every 250 ms), decoded by rails.py; each
+#   phase's energy per rail is read from it between the phase's start and
+#   end, on the phone's boot-time clock (rail timestamps), which the
+#   offset recorded at the start ties to this laptop's clock. On
+#   2026-12-24 `dumpsys android.hardware.power.stats.IPowerStats/default`
+#   answered FAILED_TRANSACTION and `dumpsys powerstats` lists the 24
+#   rails with no readings. Rails are measured downstream of the battery,
+#   so the cable does not change them
+#   (perfetto.dev/docs/data-sources/battery-counters).
 # - Data: `dumpsys netstats --poll` (empties the pending bytes), then
-#   `dumpsys netstats detail`.
+#   `dumpsys netstats detail`; and the main server's relay, which logs
+#   each chunk (CHUNKS) and each connection's address.
 # - The app is the real one (hold_app.dart, a profile build started with
 #   `am start`), not a test under flutter drive; adb stays on the USB
 #   cable, so its traffic is not on the Wi-Fi.
 #
 # With the phone's owner there: the install wipes Scarab on the phone,
 # and the owner types the phone's screen lock when the join asks for it.
-# Nothing is typed on the phone by this script. Android's battery history
-# and logs are left alone.
+# Bluetooth must be off (it shares the Wi-Fi rail) and "Stay awake" on
+# (the screen stays on while the cable is in: Scarab locks when it leaves
+# the screen). Nothing is typed on the phone by this script. Android's
+# battery history and logs are left alone. The app's screen cannot be
+# captured (FLAG_SECURE): the GPU rail shows whether it drew frames.
 #
 # Changed on the phone and put back at the end, whatever happens, from a
-# copy kept outside OUTDIR (OWNER_SETTINGS) the first time it is read, so
-# a leftover from a run that could not put them back is never taken for
-# the owner's: screen_off_timeout (one hour while running: Scarab locks
-# when it leaves the screen) and brightness (fixed manual, so the screen
-# draws alike in every phase). This build is uninstalled at the end, only
-# if this run installed it.
+# copy kept outside OUTDIR (OWNER_SETTINGS) until a run has put them back:
+# screen_off_timeout (two hours while running) and brightness (fixed
+# manual, so the screen draws alike in every phase). This build is
+# uninstalled at the end, only if this run installed it.
 #
 # OUTDIR must not exist. Writes steps.tsv, server.log, logcat.txt,
-# phone_state.txt, <phase>-{start,end}.{power,netstats}.txt, settings.txt
-# and checks.tsv. Exit 0 only when every check passed and the phone was
-# put back.
+# phone_state.txt, rails.tsv (every reading), <phase>-{start,end}.netstats.txt,
+# <phase>-{start,end}.battery.txt, settings.txt, clock.txt and checks.tsv.
+# Exit 0 only when every check passed and the phone was put back.
 set -u
 OUT=${1:?OUTDIR}
 S=${SERIAL:?SERIAL is the phone}
 HOST=${PHONE_HOST:?PHONE_HOST is this laptop\'s Wi-Fi address}
-ORDER=${ORDER:?ORDER, e.g. none,ping,waiting,live,none2,closed}
+ORDER=${ORDER:?ORDER, e.g. none,beacon,waiting,live,none2,closed}
 HOLD=${HOLD:-10}
 SETTLE=${SETTLE:-60}
 DEVICE=${DEVICE:-panther}
@@ -49,16 +58,27 @@ OWNER_SETTINGS=${OWNER_SETTINGS:-$HOME/.cache/claude-tmp/scarab-hold-owner-setti
 case "$S" in emulator-*|*:*) echo "a real phone on its USB cable only"; exit 2 ;; esac
 case "$HOLD" in ''|*[!0-9]*) echo "HOLD is whole minutes"; exit 2 ;; esac
 case "$SETTLE" in ''|*[!0-9]*) echo "SETTLE is whole seconds"; exit 2 ;; esac
-# The app touches the session at each phase's begin and end only: the
-# longest stretch untouched (settle + hold, and end to the next phase's
-# begin, 30 s) stays under the 15-minute idle lock
-# (SessionController.idleLimit) with a minute to spare.
-[ "$HOLD" -ge 2 ] && [ $((SETTLE + HOLD * 60)) -le 840 ] && [ "$SETTLE" -ge 30 ] \
+# The app touches the session at each phase's begin and end only: settle +
+# hold stays under the 15-minute idle lock (SessionController.idleLimit)
+# with a minute to spare.
+[ "$HOLD" -ge 2 ] && [ "$SETTLE" -ge 30 ] && [ $((SETTLE + HOLD * 60)) -le 840 ] \
   || { echo "need HOLD >= 2, SETTLE >= 30, SETTLE + HOLD*60 <= 840 s"; exit 2; }
-for ph in ${ORDER//,/ }; do
-  case "$ph" in closed*|none*|ping*|waiting*|live*) ;; *) echo "unknown phase $ph"; exit 2 ;; esac
+# Phase names: a kind, then digits only (the app and the checks drop
+# trailing digits the same way).
+N=0; SEEN_WAIT=0; SEEN_LIVE=0
+IFS=, read -r -a PHASES <<< "$ORDER"
+[ "${ORDER: -1}" = , ] && { echo "ORDER ends in a comma"; exit 2; }
+for ph in "${PHASES[@]}"; do
+  [[ "$ph" =~ ^(closed|none|beacon|waiting|live)[0-9]*$ ]] || { echo "bad phase name '$ph'"; exit 2; }
+  k=${BASH_REMATCH[1]}
+  [ "$k" = waiting ] && { [ "$SEEN_WAIT" = 1 ] && { echo "two waiting phases"; exit 2; }; SEEN_WAIT=1; }
+  [ "$k" = live ] && { [ "$SEEN_WAIT" = 1 ] || { echo "live before waiting"; exit 2; }
+                       [ "$SEEN_LIVE" = 1 ] && { echo "two live phases"; exit 2; }; SEEN_LIVE=1; }
+  N=$((N + 1))
 done
-[ "$(echo "$ORDER" | tr ',' '\n' | sort | uniq -d)" = "" ] || { echo "a phase name twice in ORDER"; exit 2; }
+[ "$(printf '%s\n' "${PHASES[@]}" | sort | uniq -d)" = "" ] || { echo "a phase name twice in ORDER"; exit 2; }
+RUN_S=$(( N * (SETTLE + HOLD * 60 + 30) + 10 ))
+[ "$RUN_S" -le 6600 ] || { echo "the run would take $RUN_S s: over 110 minutes"; exit 2; }
 [ -e "$OUT" ] && { echo "$OUT exists: use a fresh OUTDIR"; exit 2; }
 mkdir -p "$OUT"
 PKG=dev.fhirfli.scarab
@@ -67,7 +87,12 @@ SERVER_PORT=47130; PHONE_PORT=47131; CONTROL_PORT=47132
 STEPS=$OUT/steps.tsv; : > "$STEPS"
 step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"; }
 ms() { date +%s%3N; }
-sleep_until() { local d=$(( $1 - $(ms) )); [ "$d" -gt 0 ] && sleep "$(awk "BEGIN{print $d/1000}")"; return 0; }
+# A sleep a TERM can cut short (the trap runs once the wait returns).
+sleep_until() {
+  local d=$(( $1 - $(ms) ))
+  [ "$d" -gt 0 ] || return 0
+  sleep "$(awk "BEGIN{print $d/1000}")" & wait $!
+}
 sh_() { $A shell -n "$@"; }
 
 $A get-state 2>/dev/null | grep -q device || { echo "$S not attached"; exit 1; }
@@ -81,7 +106,8 @@ grep -q "^control	http://$HOST:$CONTROL_PORT\$" "$APK.info" \
   || { echo "the APK was built for another address: $(cat "$APK.info")"; exit 1; }
 cp "$APK.info" "$OUT/apk.info"
 
-# The owner's settings: the kept copy, or read now and kept.
+# The owner's settings: the kept copy (a run that could not put them back
+# left it), or read now and kept until this run has put them back.
 setting() { sh_ settings get system "$1" | tr -d '\r'; }
 if [ ! -s "$OWNER_SETTINGS" ]; then
   T0=$(setting screen_off_timeout); M0=$(setting screen_brightness_mode)
@@ -89,7 +115,7 @@ if [ ! -s "$OWNER_SETTINGS" ]; then
   for v in "$T0" "$M0" "$B0"; do
     case "$v" in ''|*[!0-9]*) echo "could not read the phone's settings: $v"; exit 1 ;; esac
   done
-  [ "$T0" = 3600000 ] && { echo "screen_off_timeout is 3600000, this script's own: put the owner's back first"; exit 1; }
+  [ "$T0" = 7200000 ] && { echo "screen_off_timeout is 7200000, this script's own: put the owner's back first"; exit 1; }
   printf '%s\t%s\t%s\t%s\n' "$T0" "$M0" "$B0" "$F0" > "$OWNER_SETTINGS"
 fi
 IFS=$'\t' read -r TIMEOUT0 BMODE0 BRIGHT0 BFLOAT0 < "$OWNER_SETTINGS"
@@ -99,7 +125,8 @@ printf 'before this run\ttimeout %s\tbrightness mode %s value %s float %s\n' \
   "$(setting screen_off_timeout)" "$(setting screen_brightness_mode)" \
   "$(setting screen_brightness)" "$(setting screen_brightness_float)" >> "$OUT/settings.txt"
 
-SERVER=; INSTALLED=0; LOGFROM=$(sh_ date +%s.000 | tr -d '\r')
+SERVER=; INSTALLED=0; PERFETTO=
+LOGFROM=$(sh_ date +%s.000 | tr -d '\r')
 TRACE=/data/misc/perfetto-traces/scarab_hold.pftrace
 cleanup() {
   trap '' INT TERM HUP
@@ -108,11 +135,14 @@ cleanup() {
     step restored "FAILED: $S gone for 5 minutes; settings NOT put back (owner's: $(cat "$OWNER_SETTINGS"))"
     exit 1
   fi
-  # The app's log first: the uninstall deletes it.
+  [ -n "$PERFETTO" ] && sh_ kill "$PERFETTO" 2>/dev/null
   $A logcat -d -T "$LOGFROM" > "$OUT/logcat.txt" 2>&1
   sh_ rm -f $TRACE
+  local removed=no
   if [ "$INSTALLED" = 1 ]; then
-    sh_ am force-stop $PKG; $A uninstall $PKG > /dev/null 2>&1
+    sh_ am force-stop $PKG
+    $A uninstall $PKG > /dev/null 2>&1
+    sh_ pm list packages $PKG | grep -q "package:$PKG\$" && removed=FAILED || removed=yes
   fi
   sh_ settings put system screen_brightness_mode "$BMODE0"
   sh_ settings put system screen_brightness "$BRIGHT0"
@@ -121,10 +151,11 @@ cleanup() {
   local t m b f
   t=$(setting screen_off_timeout); m=$(setting screen_brightness_mode)
   b=$(setting screen_brightness); f=$(setting screen_brightness_float)
-  if [ "$t" = "$TIMEOUT0" ] && [ "$m" = "$BMODE0" ] && [ "$b" = "$BRIGHT0" ]; then
-    step restored "timeout $t, brightness mode $m value $b float $f (owner's float $BFLOAT0); installed by this run: $INSTALLED, removed"
+  if [ "$t" = "$TIMEOUT0" ] && [ "$m" = "$BMODE0" ] && [ "$b" = "$BRIGHT0" ] && [ "$removed" != FAILED ]; then
+    rm -f "$OWNER_SETTINGS"
+    step restored "timeout $t, brightness mode $m value $b float $f (owner's float $BFLOAT0); this build removed: $removed"
   else
-    step restored "FAILED: timeout $t (owner $TIMEOUT0), brightness $m/$b (owner $BMODE0/$BRIGHT0)"
+    step restored "FAILED: timeout $t (owner $TIMEOUT0), brightness $m/$b (owner $BMODE0/$BRIGHT0), removed $removed"
     exit 1
   fi
 }
@@ -133,24 +164,32 @@ trap 'exit 130' INT TERM HUP
 
 PHONE_IP=$(sh_ ip -4 addr show wlan0 | sed -n 's/.*inet \([0-9.]*\)\/.*/\1/p' | head -1)
 [ -n "$PHONE_IP" ] || { step wifi "the phone has no Wi-Fi address"; exit 1; }
+echo "$PHONE_IP" > "$OUT/phone_ip.txt"
 
-# The phone's state, for the record: what else draws on the same rails.
+# The phone's state, for the record, and what must hold.
+gset() { sh_ settings get "$1" "$2" | tr -d '\r'; }
 {
-  echo "airplane_mode_on $(sh_ settings get global airplane_mode_on | tr -d '\r')"
-  echo "bluetooth_on $(sh_ settings get global bluetooth_on | tr -d '\r')"
-  echo "ble_scan_always_enabled $(sh_ settings get global ble_scan_always_enabled | tr -d '\r')"
-  echo "wifi_scan_always_enabled $(sh_ settings get global wifi_scan_always_enabled | tr -d '\r')"
-  echo "location_mode $(sh_ settings get secure location_mode | tr -d '\r')"
-  echo "night_display_activated $(sh_ settings get secure night_display_activated | tr -d '\r')"
-  echo "ui_night_mode $(sh_ settings get secure ui_night_mode | tr -d '\r')"
+  for k in airplane_mode_on bluetooth_on ble_scan_always_enabled wifi_scan_always_enabled stay_on_while_plugged_in; do
+    echo "$k $(gset global $k)"
+  done
+  for k in location_mode night_display_activated ui_night_mode; do echo "$k $(gset secure $k)"; done
   sh_ dumpsys battery | grep -E "level|temperature|AC powered|USB powered"
-  echo "clock phone-laptop ms $(( $(sh_ date +%s%3N | tr -d '\r') - $(ms) ))"
 } > "$OUT/phone_state.txt" 2>&1
-grep -q "^bluetooth_on 0" "$OUT/phone_state.txt" \
+grep -q "^bluetooth_on 0$" "$OUT/phone_state.txt" \
   || { step phone "Bluetooth is on: it shares the Wi-Fi power rail; turn it off first"; exit 1; }
+STAY=$(gset global stay_on_while_plugged_in)
+[ $(( ${STAY:-0} & 2 )) = 2 ] \
+  || { step phone "Stay awake (while on USB) is off: the screen could go dark mid-run"; exit 1; }
+
+# The two clocks: the phone's boot-time clock (rail timestamps) against
+# this laptop's epoch ms, read in one round trip.
+for _ in 1 2 3; do
+  t1=$(ms); r=$(sh_ 'cat /proc/uptime; date +%s%3N' | tr -d '\r'); t2=$(ms)
+  echo "laptop $t1 $t2 phone $(echo $r | tr '\n' ' ')" >> "$OUT/clock.txt"
+done
 
 # 1. The main server, answering only the phone and this laptop.
-( cd "$ROOT" && PHONE_HOST=$HOST HOLD_APPROVAL=1 ALLOW_FROM=$PHONE_IP \
+( cd "$ROOT" && PHONE_HOST=$HOST HOLD_APPROVAL=1 ALLOW_FROM=$PHONE_IP CHUNKS=1 \
     ORDER=$ORDER HOLD=$HOLD SETTLE=$SETTLE \
     exec dart run tool/device_tests/live_main_server.dart \
     $SERVER_PORT $PHONE_PORT $CONTROL_PORT ) > "$OUT/server.log" 2>&1 &
@@ -177,10 +216,20 @@ UID_APP=$(sh_ cmd package list packages -U $PKG | sed -n "s/^package:$PKG uid:\(
 [ -n "$UID_APP" ] || { step install "no uid for $PKG"; exit 1; }
 put() { sh_ settings put system "$1" "$2" && [ "$(setting "$1")" = "$2" ] \
   || { step phone "could not set $1 to $2"; exit 1; }; }
-put screen_off_timeout 3600000
+put screen_off_timeout 7200000
 put screen_brightness_mode 0
 put screen_brightness 128
 step phone "installed (uid $UID_APP), screen on, brightness 128 manual"
+
+# The trace, for the whole run and a margin (the join may take 10 min).
+TRACE_MS=$(( (RUN_S + 900) * 1000 ))
+printf 'buffers { size_kb: 65536 fill_policy: DISCARD }\ndata_sources { config { name: "android.power" android_power_config { battery_poll_ms: 250 collect_power_rails: true } } }\nduration_ms: %s\n' \
+  "$TRACE_MS" > "$OUT/rails.pbtxt"
+sh_ rm -f $TRACE
+PERFETTO=$($A shell perfetto --background --txt -c - -o $TRACE < "$OUT/rails.pbtxt" 2> "$OUT/perfetto.log" | tr -d '\r' | tail -1)
+case "$PERFETTO" in ''|*[!0-9]*) step trace "perfetto did not start: $PERFETTO $(tail -1 "$OUT/perfetto.log")"; PERFETTO=; exit 1 ;; esac
+step trace "rails traced every 250 ms (perfetto pid $PERFETTO, $((TRACE_MS / 1000)) s at most)"
+
 sh_ am start -n $PKG/.MainActivity > /dev/null || { step app "am start failed"; exit 1; }
 step app "started: it sets up and joins; the owner types the phone's screen lock"
 
@@ -193,54 +242,61 @@ for _ in $(seq 1 600); do
   sleep 1
 done
 if [ -z "$TL" ]; then
-  step join "no timeline: $(grep -m1 '	report	' "$OUT/server.log" || echo 'not joined in 10 minutes')"
-  $A exec-out screencap -p > "$OUT/failed.png"; exit 1
+  step join "no timeline: $(grep -m1 '	report	' "$OUT/server.log" || echo 'not joined in 10 minutes')"; exit 1
 fi
 echo "$TL" > "$OUT/timeline.json"
-step join "joined; timeline $ORDER, $HOLD min each, $SETTLE s settle"
+step join "joined; timeline $ORDER, $HOLD min each, $SETTLE s settle, about $((RUN_S / 60)) min"
 python3 -I -c 'import json,sys
 for p in json.load(open(sys.argv[1])): print(p["phase"], p["begin"], p["start"], p["end"], p["next"])' \
   "$OUT/timeline.json" > "$OUT/timeline.txt"
 
-RAILS_CFG='buffers { size_kb: 1024 fill_policy: DISCARD }
-data_sources { config { name: "android.power" android_power_config { battery_poll_ms: 1000 collect_power_rails: true } } }
-duration_ms: 3000'
-# A reading that fails stops the run at once, not at its end.
+# Stops the run at once when the app or the main server has failed.
+alive() {
+  kill -0 "$SERVER" 2>/dev/null || { step server "died: $(tail -2 "$OUT/server.log")"; exit 1; }
+  if grep -q '	report	{"phase":"error"' "$OUT/server.log"; then
+    step app "failed: $(grep -m1 '	report	{"phase":"error"' "$OUT/server.log")"; exit 1
+  fi
+}
 snap() {
-  sh_ rm -f $TRACE
-  echo "$RAILS_CFG" | $A shell perfetto --txt -c - -o $TRACE > "$OUT/$1.perfetto.log" 2>&1
-  $A pull $TRACE "$OUT/$1.pftrace" > /dev/null 2>&1
-  sh_ rm -f $TRACE
-  python3 -I "$HERE/rails.py" "$OUT/$1.pftrace" > "$OUT/$1.power.txt" 2> "$OUT/$1.power.err" \
-    || { step snap "FAILED power $1: $(tail -1 "$OUT/$1.power.err")"; exit 1; }
-  sh_ dumpsys netstats --poll > /dev/null
+  alive
+  sh_ dumpsys netstats --poll > /dev/null || { step snap "FAILED netstats poll $1"; exit 1; }
   sh_ dumpsys netstats detail > "$OUT/$1.netstats.txt" 2> "$OUT/$1.netstats.err"
   grep -q '^UID stats:' "$OUT/$1.netstats.txt" || { step snap "FAILED netstats $1"; exit 1; }
-  $A exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  sh_ dumpsys battery > "$OUT/$1.battery.txt" 2>&1
   step snap "$1"
 }
 
-# 4. Each phase: read at its start and end; the app stopped for closed.
+# 4. Each phase: counts at its start and end; the app stopped for closed.
 exec 3< "$OUT/timeline.txt"
 while read -r -u 3 phase begin start end next; do
-  if [ "${phase%%[0-9]*}" = closed ]; then
-    sleep_until $((begin + 5000))
-    sh_ am force-stop $PKG
+  if [[ "$phase" =~ ^closed[0-9]*$ ]]; then
+    sleep_until $((begin + 5000)); alive
+    sh_ am force-stop $PKG || { step app "force-stop failed for $phase"; exit 1; }
+    sh_ pidof $PKG > /dev/null && { step app "still running after force-stop"; exit 1; }
     step app "stopped for $phase"
   fi
   sleep_until "$start"; snap "$phase-start"
   sleep_until "$end"; snap "$phase-end"
-  if [ "${phase%%[0-9]*}" = closed ]; then
+  if [[ "$phase" =~ ^closed[0-9]*$ ]]; then
     sleep_until "$next"
-    sh_ am start -n $PKG/.MainActivity > /dev/null
+    sh_ am start -n $PKG/.MainActivity > /dev/null || { step app "am start failed after $phase"; exit 1; }
     step app "started again after $phase"
   fi
 done
 exec 3<&-
 LAST=$(tail -1 "$OUT/timeline.txt" | cut -d' ' -f5)
-sleep_until $((LAST + 5000))
+sleep_until $((LAST + 5000)); alive
 
-# 5. Checks.
+# 5. The trace: stopped (it has all it needs), pulled, decoded.
+sh_ kill "$PERFETTO"
+for _ in $(seq 1 30); do sh_ "kill -0 $PERFETTO" 2>/dev/null || break; sleep 1; done
+PERFETTO=
+timeout 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace" > /dev/null 2>&1 || { step trace "pull failed"; exit 1; }
+python3 -I "$HERE/rails.py" "$OUT/rails.pftrace" --series > "$OUT/rails.tsv" 2> "$OUT/rails.err" \
+  || { step trace "decode failed: $(tail -1 "$OUT/rails.err")"; exit 1; }
+step trace "$(wc -l < "$OUT/rails.tsv") rail readings"
+
+# 6. Checks.
 python3 -I "$HERE/hold_power_checks.py" "$OUT" "$UID_APP" > "$OUT/checks.tsv"
 CHECKS=$?
 step checks "$(grep -c '	pass	' "$OUT/checks.tsv") pass, $(grep -c '	FAIL	' "$OUT/checks.tsv") fail"
