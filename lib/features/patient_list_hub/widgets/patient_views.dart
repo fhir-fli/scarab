@@ -357,8 +357,12 @@ class PatientTable extends StatelessWidget {
     final heading = theme.textTheme.titleSmall;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
+    // With the phone's bold text on, Text draws its own style bold (each
+    // cell's root, and each heading); measure them as drawn.
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+    final boldText = MediaQuery.boldTextOf(context);
     final measurer = CellMeasurer.of(
-      body: body,
+      body: boldText ? body?.merge(bold) : body,
       scaler: scaler,
       direction: direction,
       // What else a cell's words or look depend on. Ages change with the
@@ -446,7 +450,12 @@ class PatientTable extends StatelessWidget {
           for (final c in columns)
             math
                 .max(
-                  measurer.kept(TextSpan(text: c.heading, style: heading)),
+                  measurer.kept(
+                    TextSpan(
+                      text: c.heading,
+                      style: boldText ? heading?.merge(bold) : heading,
+                    ),
+                  ),
                   measurer.widest(
                     hits,
                     similar,

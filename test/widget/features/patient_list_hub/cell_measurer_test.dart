@@ -68,6 +68,21 @@ void main() {
     expect(m.estimate(span), moreOrLessEquals(m.exact(span), epsilon: 0.01));
   });
 
+  test('a pair across spans that differ only in colour counts, as the '
+      'shaper joins them', () {
+    final m = measurer(_styles[0], 'colour');
+    final span = TextSpan(
+      children: [
+        const TextSpan(text: 'Fort r'),
+        TextSpan(
+          text: 't Hartt',
+          style: _styles[0].copyWith(color: const Color(0xFF777777)),
+        ),
+      ],
+    );
+    expect(m.estimate(span), moreOrLessEquals(m.exact(span), epsilon: 0.01));
+  });
+
   test('a column is as wide as laying out every cell finds', () {
     final m = measurer(_styles[0], 'widest');
     final hits = [

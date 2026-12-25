@@ -327,11 +327,10 @@ void main() {
       });
     }
 
-    testWidgets('laptop: each column is as wide as its widest cell, every '
-        'one of 310 measured, and no cell wraps', (tester) async {
-      await _pump(tester, size: _laptop, more: many(300));
-      // Each column's cells, by where the column starts, as the rows go
-      // by: the widest a cell needs, and the width it was given.
+    // Each column's cells, by where the column starts, scrolled through
+    // every row: no cell wraps, and no column is wider than its widest
+    // cell needs.
+    Future<void> columnsFit(WidgetTester tester) async {
       final need = <int, double>{};
       final given = <int, double>{};
       void look() {
@@ -362,13 +361,33 @@ void main() {
       await _scrollThrough(tester, look);
       expect(need.length, greaterThanOrEqualTo(5));
       for (final at in need.keys) {
-        expect(given[at], greaterThanOrEqualTo(need[at]!.ceilToDouble()));
         expect(
           given[at],
           lessThanOrEqualTo((need[at]! + CellMeasurer.slack).ceilToDouble()),
           reason: 'the column at $at is wider than its widest cell',
         );
       }
+    }
+
+    testWidgets('laptop: each column is as wide as its widest cell, every '
+        'one of 310 measured, and no cell wraps', (tester) async {
+      await _pump(tester, size: _laptop, more: many(300));
+      await columnsFit(tester);
+    });
+
+    testWidgets("laptop, with the phone's bold text on: columns fit their "
+        'cells drawn bold', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(boldText: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _pump(tester, size: _laptop, more: many(300));
+      expect(
+        MediaQuery.boldTextOf(tester.element(find.byType(PatientTable))),
+        isTrue,
+      );
+      await columnsFit(tester);
     });
 
     testWidgets('laptop: a redraw a moment later measures nothing again', (

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 
@@ -12,10 +13,12 @@ import 'package:scarab/core/fhir/patient_facts.dart';
 /// characters, how much closer or further apart they sit laid out
 /// together (kerning: "rt" in Roboto sits further apart, "Yo" closer).
 /// Fonts that only kern pairs, as Roboto does, give the laid-out width
-/// exactly; the characters' widths alone do not (289 of 914 names laid out
-/// wider than that sum, up to 1.7 px at 14 px; test/zz probe 2026-12-24).
+/// exactly; the characters' widths alone do not: laid out, a name can be
+/// wider than its letters added up (cell_measurer_test, "Fort Fortt").
 /// cell_measurer_test checks the estimate against laying out, in Roboto,
-/// and the device scale test does so in the phone's own font.
+/// and the device scale test does so in the phone's own font. Spans that
+/// differ only in colour are shaped together, so a pair across them counts
+/// (Skia's paragraph shaper joins runs that share a font).
 ///
 /// The cells are laid out widest estimate first, until the next estimate,
 /// plus [slack], is no wider than the widest laid out: no cell left can be
@@ -102,14 +105,19 @@ class CellMeasurer {
   double estimate(InlineSpan span) {
     var widest = 0.0;
     var line = 0.0;
+    int? before;
+    TextStyle? beforeStyle;
     void visit(InlineSpan s, TextStyle? inherited) {
-      if (s is! TextSpan) return;
+      if (s is! TextSpan) {
+        before = null;
+        return;
+      }
       final style = inherited?.merge(s.style) ?? s.style;
       final text = s.text;
       if (text != null) {
         final alone = _alone[style] ??= {};
         final pairs = _pairs[style] ??= {};
-        int? before;
+        if (before != null && !_sameFont(beforeStyle, style)) before = null;
         for (final c in text.runes) {
           if (c == 0x0A) {
             if (line > widest) widest = line;
@@ -122,17 +130,22 @@ class CellMeasurer {
             style,
           );
           line += w;
-          if (before != null) {
-            final b = before;
-            line += pairs[(b << 21) | c] ??=
+          if (before case final b?) {
+            // Each a code point below 0x110000: a key that stays exact
+            // where ints are doubles (the web).
+            final bw = alone[b] ??= _width(
+              TextSpan(text: String.fromCharCode(b)),
+              style,
+            );
+            line += pairs[b * 0x110000 + c] ??=
                 _width(TextSpan(text: String.fromCharCodes([b, c])), style) -
-                alone[b]! -
+                bw -
                 w;
           }
           before = c;
+          beforeStyle = style;
         }
       }
-      // Characters in different styles are shaped apart: no pair across.
       for (final child in s.children ?? const <InlineSpan>[]) {
         visit(child, style);
       }
@@ -141,6 +154,23 @@ class CellMeasurer {
     visit(span, _body);
     return line > widest ? line : widest;
   }
+
+  /// Whether text in [a] and [b] is shaped as one run: everything that
+  /// picks or sizes the glyphs the same (Skia TextStyle kFont), whatever
+  /// the colour.
+  static bool _sameFont(TextStyle? a, TextStyle? b) =>
+      a?.fontFamily == b?.fontFamily &&
+      listEquals(a?.fontFamilyFallback, b?.fontFamilyFallback) &&
+      a?.fontSize == b?.fontSize &&
+      a?.fontWeight == b?.fontWeight &&
+      a?.fontStyle == b?.fontStyle &&
+      a?.letterSpacing == b?.letterSpacing &&
+      a?.wordSpacing == b?.wordSpacing &&
+      a?.height == b?.height &&
+      a?.leadingDistribution == b?.leadingDistribution &&
+      a?.locale == b?.locale &&
+      listEquals(a?.fontFeatures, b?.fontFeatures) &&
+      listEquals(a?.fontVariations, b?.fontVariations);
 
   /// The widest cell of column [column] in [hits], each [cell] named by
   /// [id]; [similar] is what the cells were drawn with.
