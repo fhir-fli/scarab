@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/rendering.dart'
+    show RenderConstrainedBox, RenderParagraph;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/patient_list_hub/widgets/cell_measurer.dart';
 import 'package:scarab/features/patient_list_hub/widgets/create_list_dialog.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -57,6 +60,7 @@ Future<_Rig> _pump(
   bool clinician = true,
   List<FhirList> lists = const [],
   List<Resource> more = const [],
+  DateTime Function()? clock,
 }) async {
   final rig = _Rig();
   await tester.runAsync(() async {
@@ -75,7 +79,7 @@ Future<_Rig> _pump(
         ),
         currentPractitionerIdProvider.overrideWithValue('pr1'),
         chartLogProvider.overrideWithValue(rig.log),
-        clockProvider.overrideWithValue(() => _today),
+        clockProvider.overrideWithValue(clock ?? () => _today),
         opensChartsProvider.overrideWithValue(clinician),
         signedInNameProvider.overrideWithValue('Achieng Rose'),
         navigationLogProvider.overrideWithValue(rig.nav),
@@ -266,8 +270,9 @@ void main() {
     // places and record numbers.
     List<Patient> many(int n) {
       final r = math.Random(n);
-      const given = ['Ana', 'Jean', 'Wisline', 'Okello', 'Fabiola', 'Moïse'];
-      const family = ['Pierre', 'Saint-Fleur', 'Akello', 'Hernández', 'Wolff'];
+      // With the letter pairs Roboto sets further apart ("rt", "ET").
+      const given = ['Ana', 'Robert', 'Wisline', 'Martha', 'Fabiola', 'Moïse'];
+      const family = ['Pierre', 'Fortt', 'Akello', 'Hartford', 'ETienne'];
       const places = ['Delmas 33', 'Pétion-Ville', 'Laroo', 'Comayagüela'];
       return [
         for (var i = 0; i < n; i++)
@@ -323,61 +328,74 @@ void main() {
     }
 
     testWidgets('laptop: each column is as wide as its widest cell, every '
-        'one of 310 measured', (tester) async {
+        'one of 310 measured, and no cell wraps', (tester) async {
       await _pump(tester, size: _laptop, more: many(300));
-      final context = tester.element(find.byType(PatientTable));
-      final theme = Theme.of(context);
-      final body = theme.textTheme.bodyMedium;
-      final scaler = MediaQuery.textScalerOf(context);
-      double laidOut(InlineSpan s) {
-        final tp = TextPainter(
-          text: TextSpan(style: body, children: [s]),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-        )..layout();
-        final w = tp.width;
-        tp.dispose();
-        return w;
+      // Each column's cells, by where the column starts, as the rows go
+      // by: the widest a cell needs, and the width it was given.
+      final need = <int, double>{};
+      final given = <int, double>{};
+      void look() {
+        final table = find.byType(PatientTable);
+        for (final e
+            in find
+                .descendant(of: table, matching: find.byType(RichText))
+                .evaluate()) {
+          final r = e.renderObject! as RenderParagraph;
+          final box = e.findAncestorRenderObjectOfType<RenderConstrainedBox>();
+          if (box == null ||
+              box.additionalConstraints.maxWidth.isInfinite ||
+              e.findAncestorWidgetOfExactType<PatientPhoto>() != null) {
+            continue;
+          }
+          final at = r.localToGlobal(Offset.zero).dx.round();
+          final w = r.getMaxIntrinsicWidth(double.infinity);
+          need[at] = math.max(need[at] ?? 0, w);
+          given[at] = box.additionalConstraints.maxWidth;
+          expect(
+            w,
+            lessThanOrEqualTo(given[at]! + 0.01),
+            reason: '"${r.text.toPlainText()}" wraps',
+          );
+        }
       }
 
-      final everyone = (await tester.runAsync(
-        () async => [
-          for (final p in await ProviderScope.containerOf(
-            context,
-          ).read(allPatientsProvider.future))
-            p,
-        ],
-      ))!;
-      expect(everyone, hasLength(310));
-      double widthOf(String heading) => tester
-          .getSize(
-            find
-                .ancestor(
-                  of: find.text(heading),
-                  matching: find.byType(SizedBox),
-                )
-                .first,
+      await _scrollThrough(tester, look);
+      expect(need.length, greaterThanOrEqualTo(5));
+      for (final at in need.keys) {
+        expect(given[at], greaterThanOrEqualTo(need[at]!.ceilToDouble()));
+        expect(
+          given[at],
+          lessThanOrEqualTo((need[at]! + CellMeasurer.slack).ceilToDouble()),
+          reason: 'the column at $at is wider than its widest cell',
+        );
+      }
+    });
+
+    testWidgets('laptop: a redraw a moment later measures nothing again', (
+      tester,
+    ) async {
+      // The real clock: each redraw reads a new moment of the same day.
+      var tick = DateTime(2026, 11, 22, 9);
+      await _pump(
+        tester,
+        size: _laptop,
+        more: many(300),
+        clock: () => tick = tick.add(const Duration(microseconds: 1)),
+      );
+      final before = CellMeasurer.layouts;
+      final row = find
+          .descendant(
+            of: find.byType(PatientTable),
+            matching: find.byType(InkWell),
           )
-          .width;
-      double widest(String heading, Iterable<InlineSpan> cells) => [
-        laidOut(TextSpan(text: heading, style: theme.textTheme.titleSmall)),
-        for (final c in cells) laidOut(c),
-      ].reduce(math.max).ceilToDouble();
-      expect(
-        widthOf(_en.ptColNumber),
-        widest(_en.ptColNumber, [
-          for (final p in everyone)
-            if (p.number != null)
-              TextSpan(text: p.number, style: numberStyle(body)),
-        ]),
-      );
-      expect(
-        widthOf(_en.ptColLives),
-        widest(_en.ptColLives, [
-          for (final p in everyone)
-            TextSpan(text: p.lives ?? _en.ptNotRecorded),
-        ]),
-      );
+          .first;
+      // Opened and closed: the table is drawn again, twice.
+      await tester.tap(row);
+      await _settle(tester);
+      expect(find.text(_en.ptAddToList), findsOneWidget);
+      await tester.tap(row);
+      await _settle(tester);
+      expect(CellMeasurer.layouts - before, 0);
     });
   });
 

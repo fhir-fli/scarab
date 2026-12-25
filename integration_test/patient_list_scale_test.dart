@@ -37,12 +37,14 @@ import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
+import 'package:scarab/features/patient_list_hub/widgets/cell_measurer.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
 import '../test/helpers/chart_log_helpers.dart';
+import '../test/helpers/kerning_corpus.dart';
 import 'device_steps.dart';
 
 /// The counts, unless --dart-define=SCALE_COUNTS=20,200 names others.
@@ -53,7 +55,6 @@ final List<int> _counts = [
   ).split(','))
     int.parse(c),
 ];
-final _today = DateTime(2026, 12, 24);
 
 const _given = [
   'Marie',
@@ -320,7 +321,8 @@ void main() {
                   ),
                   currentPractitionerIdProvider.overrideWithValue('pr1'),
                   chartLogProvider.overrideWithValue(RecordingChartLog()),
-                  clockProvider.overrideWithValue(() => _today),
+                  // The real clock, as the app reads it.
+                  clockProvider.overrideWithValue(DateTime.now),
                   opensChartsProvider.overrideWithValue(true),
                   signedInNameProvider.overrideWithValue('Test Clinician'),
                   navigationLogProvider.overrideWithValue(NavigationLog()),
@@ -399,5 +401,50 @@ void main() {
       file.deleteSync();
     }
     tester.view.reset();
+  });
+
+  testWidgets("table widths estimated in the phone's own font", (
+    tester,
+  ) async {
+    await startSteps('font_steps.tsv');
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final theme = Theme.of(context);
+    for (final (name, style) in [
+      ('bodyMedium', theme.textTheme.bodyMedium),
+      ('titleSmall', theme.textTheme.titleSmall),
+    ]) {
+      final m = CellMeasurer.of(
+        body: style,
+        scaler: MediaQuery.textScalerOf(context),
+        direction: TextDirection.ltr,
+        depends: 'device font $name',
+      );
+      var worst = 0.0;
+      var worstText = '';
+      for (final s in kerningCorpus) {
+        final err = (m.exact(TextSpan(text: s)) - m.estimate(TextSpan(text: s)))
+            .abs();
+        if (err > worst) {
+          worst = err;
+          worstText = s;
+        }
+      }
+      step(
+        '$name estimate',
+        'max error ${worst.toStringAsFixed(4)} px over '
+            '${kerningCorpus.length} strings ("$worstText")',
+      );
+      expect(worst, lessThan(CellMeasurer.slack));
+    }
   });
 }

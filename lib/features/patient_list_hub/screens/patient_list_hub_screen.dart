@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/rendering.dart' show RenderSliverMultiBoxAdaptor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
@@ -458,6 +459,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             actions: actions,
             openId: _openId,
             opened: opened,
+            rowsKey: _rowsKey,
           )
         : PatientTiles(
             hits: hits,
@@ -466,6 +468,7 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
             actions: actions,
             openId: _openId,
             opened: opened,
+            rowsKey: _rowsKey,
           );
   }
 
@@ -575,10 +578,13 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
   }
 
   /// Scrolls the patient opened in place into view. Only the rows near the
-  /// screen are built, so a row further down is first brought near by
-  /// jumping to where the list's rows so far put it, then shown.
+  /// screen are built, so a row further down is first brought near: from
+  /// the rows built, where they sit and how tall they are, the list jumps
+  /// to where the patient's row should be, and looks again.
   Future<void> _revealOpened(List<SearchHit> hits) async {
-    for (var tries = 0; tries < 5 && mounted; tries++) {
+    final at = hits.indexWhere((h) => h.patient.id == _openId);
+    if (at < 0) return;
+    for (var tries = 0; tries < 8 && mounted; tries++) {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       final opened = _openedKey.currentContext;
@@ -586,16 +592,30 @@ class _HubState extends ConsumerState<PatientListHubScreen> {
         await Scrollable.ensureVisible(opened, alignment: 0.1);
         return;
       }
-      final at = hits.indexWhere((h) => h.patient.id == _openId);
-      if (at < 0 || !_patientsScroll.hasClients) return;
+      final rows = _rowsKey.currentContext?.findRenderObject();
+      if (rows is! RenderSliverMultiBoxAdaptor || !_patientsScroll.hasClients) {
+        return;
+      }
+      final first = rows.firstChild;
+      final last = rows.lastChild;
+      if (first == null || last == null) return;
+      final lo = rows.indexOf(first);
+      final hi = rows.indexOf(last);
+      final loAt = rows.childScrollOffset(first)!;
+      final perRow = hi > lo
+          ? (rows.childScrollOffset(last)! - loAt) / (hi - lo)
+          : first.size.height;
       final position = _patientsScroll.position;
-      final perRow =
-          (position.maxScrollExtent + position.viewportDimension) / hits.length;
       _patientsScroll.jumpTo(
-        (at * perRow).clamp(0, position.maxScrollExtent).toDouble(),
+        (rows.constraints.precedingScrollExtent + loAt + (at - lo) * perRow)
+            .clamp(0, position.maxScrollExtent)
+            .toDouble(),
       );
     }
   }
+
+  /// The Patients list's rows ([_revealOpened]).
+  final GlobalKey _rowsKey = GlobalKey();
 
   /// The patient opened in place, to scroll to.
   final GlobalKey _openedKey = GlobalKey();
