@@ -9,8 +9,9 @@ the rails around each event instead.
 
 Events, from server.log (laptop clock), mapped to the rail trace (the
 phone's boot clock) by clock.txt:
-- waiting, live: each relay chunk sent down to the phone (the heartbeat
-  and anything else the main server sent);
+- waiting, live: each burst of relay chunks sent down to the phone
+  (chunks within 1 s of each other are one burst: a heartbeat came as
+  26 + 667 bytes in the same millisecond, practice run 2026-12-25);
 - beacon: each beacon sent (the known load);
 - none: a made-up event every 60 s (nothing happens: the known zero).
 For each event inside a phase's start..end: the energy of every rail but
@@ -99,7 +100,10 @@ for p in json.loads((out / "timeline.json").read_text()):
     phase, start, end = p["phase"], p["start"], p["end"]
     kind = re.sub(r"\d+$", "", phase)
     if kind in ("waiting", "live"):
-        ts = [t for t in events["chunk"] if start <= t <= end]
+        ts = []
+        for t in events["chunk"]:
+            if start <= t <= end and (not ts or t - ts[-1] > 1000):
+                ts.append(t)
     elif kind == "beacon":
         ts = [t for t in events["beacon"] if start <= t <= end]
     elif kind == "none":

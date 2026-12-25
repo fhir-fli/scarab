@@ -122,7 +122,7 @@ for line in (out / "clock.txt").read_text().splitlines() \
     t1, t2, up = int(f[1]), int(f[2]), float(f[4])
     if best is None or t2 - t1 < best:
         best, offset = t2 - t1, (t1 + t2) // 2 - int(up * 1000)
-row("clock", "pass" if offset is not None else "FAIL",
+row("clock", "pass" if offset is not None and 0 <= best <= 1000 else "FAIL",
     f"boot clock = laptop - {offset} ms (round trip {best} ms)")
 
 # Every rail reading: boot ms, name, subsystem, uWs since boot.

@@ -92,7 +92,9 @@ A="timeout -s KILL 60 adb -s $S"
 SERVER_PORT=47130; PHONE_PORT=47131; CONTROL_PORT=47132
 STEPS=$OUT/steps.tsv; : > "$STEPS"
 step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"; }
-ms() { date +%s%3N; }
+# Epoch ms from %N: this laptop's date (uutils 0.10.0) prints %3N wrong
+# when the milliseconds are under 100 (1798177105083 came out as ...797).
+ms() { local n; n=$(date +%s%N); echo "${n:0:13}"; }
 # A sleep a TERM can cut short (the trap runs once the wait returns).
 sleep_until() {
   local d=$(( $1 - $(ms) ))
@@ -167,7 +169,11 @@ cleanup() {
   local t m b f
   t=$(setting screen_off_timeout); m=$(setting screen_brightness_mode)
   b=$(setting screen_brightness); f=$(setting screen_brightness_float)
-  if [ "$t" = "$TIMEOUT0" ] && [ "$m" = "$BMODE0" ] && [ "$b" = "$BRIGHT0" ] && [ "$removed" != FAILED ]; then
+  # With adaptive brightness (mode 1) the phone sets the value itself, so
+  # only the mode is the owner's to compare (it moved 14 -> 15 in a run).
+  local bok=no
+  if [ "$m" = "$BMODE0" ] && { [ "$BMODE0" = 1 ] || [ "$b" = "$BRIGHT0" ]; }; then bok=yes; fi
+  if [ "$t" = "$TIMEOUT0" ] && [ "$bok" = yes ] && [ "$removed" != FAILED ]; then
     rm -f "$OWNER_SETTINGS"
     step restored "timeout $t, brightness mode $m value $b float $f (owner's float $BFLOAT0); this build removed: $removed"
   else
