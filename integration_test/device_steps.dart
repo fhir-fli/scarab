@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:fhir_r4/fhir_r4.dart' show Patient;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -58,10 +59,14 @@ void step(String name, String result) {
 
 /// The phone set up with its first person, joined to the laptop main
 /// server from Settings, approved there, and with live updates open.
-/// Returns the app's container and its sync status.
+/// Returns the app's container and its sync status. With [waitLive] false,
+/// returns as soon as the join is done, approved or not. [extra] overrides
+/// go to the app as well.
 Future<(ProviderContainer, ValueListenable<SyncStatus>)> joinedPhone(
-  WidgetTester tester,
-) async {
+  WidgetTester tester, {
+  bool waitLive = true,
+  List<Override> extra = const [],
+}) async {
   final qr = (await http.get(Uri.parse('$control/qr'))).body;
   step('code', qr.contains('"code"') ? 'got' : 'none: $qr');
 
@@ -69,6 +74,7 @@ Future<(ProviderContainer, ValueListenable<SyncStatus>)> joinedPhone(
   var delivered = false;
   await app.runScarab(
     extra: [
+      ...extra,
       codeScannerProvider.overrideWithValue((onCode, {onRefused}) {
         if (!delivered) {
           delivered = true;
@@ -150,6 +156,7 @@ Future<(ProviderContainer, ValueListenable<SyncStatus>)> joinedPhone(
   await pumpUntil(tester, find.byType(PatientListHubScreen).hitTestable());
 
   final status = container.read(syncStatusProvider)!;
+  if (!waitLive) return (container, status);
   final waited = await waitFor(tester, status, (s) => s.live, 60);
   step(
     'live after approval',

@@ -16,8 +16,22 @@
 //                             as someone there would
 //   POST /cut, POST /restore  the relay
 //   GET  /approved            how many phone people it has approved
+//   POST /approve             approves every phone person waiting now
+//                             (with HOLD_APPROVAL set)
+//   GET  /bytes               what has gone through the relay so far:
+//                             {"up":n,"down":n,"connections":n}
+//   POST /mark?phase=         logs a mark line with the relay's counts,
+//                             answered once run_approval_hold.sh has read
+//                             the phone there (it touches the file named
+//                             by MARK_DONE, a mark ago)
 // Every phone person who asks to sync is approved as a clinician within a
-// second, as the main server's administrator would.
+// second, as the main server's administrator would; with HOLD_APPROVAL set
+// in the environment, only when POST /approve asks.
+//
+// PHONE_HOST in the environment (this laptop's Wi-Fi address): the relay
+// listens on every address and the codes name PHONE_HOST, so a phone on
+// the same Wi-Fi reaches it with no cable (the battery reading,
+// run_approval_hold.sh). Without it, 127.0.0.1 through `adb reverse`.
 //
 // Prints one line per event as it happens, with the time, to stdout.
 import 'dart:async';
@@ -53,7 +67,9 @@ Future<void> main(List<String> args) async {
   await server.startHttps(serverPort, tls.privateKeyPem, tls.certificatePem);
   final direct = 'https://127.0.0.1:$serverPort';
   // The address the phone knows it by: the relay.
-  final phoneBase = 'https://127.0.0.1:$phonePort';
+  final phoneHost = Platform.environment['PHONE_HOST'];
+  final holdApproval = Platform.environment['HOLD_APPROVAL'] != null;
+  final phoneBase = 'https://${phoneHost ?? '127.0.0.1'}:$phonePort';
   server.baseUrl = phoneBase;
   final id = await db.createUser(
     username: 'main-server-admin',
@@ -77,10 +93,17 @@ Future<void> main(List<String> args) async {
   // The relay.
   var cut = false;
   final open = <Socket>{};
+  var up = 0;
+  var down = 0;
+  var connections = 0;
   final relay = await ServerSocket.bind(
-    InternetAddress.loopbackIPv4,
+    phoneHost == null ? InternetAddress.loopbackIPv4 : InternetAddress.anyIPv4,
     phonePort,
   );
+  // What went through the relay, once a minute.
+  Timer.periodic(const Duration(minutes: 1), (_) {
+    _log('bytes	up $up	down $down	connections $connections');
+  });
   relay.listen((phone) async {
     if (cut) {
       phone.destroy();
@@ -93,6 +116,7 @@ Future<void> main(List<String> args) async {
       phone.destroy();
       return;
     }
+    connections++;
     open
       ..add(phone)
       ..add(upstream);
@@ -104,13 +128,27 @@ Future<void> main(List<String> args) async {
         ..remove(upstream);
     }
 
-    phone.listen(upstream.add, onDone: close, onError: (_) => close());
-    upstream.listen(phone.add, onDone: close, onError: (_) => close());
+    phone.listen(
+      (b) {
+        up += b.length;
+        upstream.add(b);
+      },
+      onDone: close,
+      onError: (_) => close(),
+    );
+    upstream.listen(
+      (b) {
+        down += b.length;
+        phone.add(b);
+      },
+      onDone: close,
+      onError: (_) => close(),
+    );
   });
 
   // The administrator, approving each phone person who asks.
   final approved = <String>{};
-  Timer.periodic(const Duration(seconds: 1), (_) async {
+  Future<void> approveWaiting() async {
     try {
       final r = await client.get(
         Uri.parse('$direct/admin/phone-people'),
@@ -137,7 +175,11 @@ Future<void> main(List<String> args) async {
     } on Object catch (e) {
       _log('approve-error\t$e');
     }
-  });
+  }
+
+  if (!holdApproval) {
+    Timer.periodic(const Duration(seconds: 1), (_) => approveWaiting());
+  }
 
   // The main server limits how fast one client writes (429); a write it
   // turns away for that waits as it asks (Retry-After) and goes again.
@@ -290,6 +332,27 @@ Future<void> main(List<String> args) async {
           cut = false;
         case ('GET', '/approved'):
           body = '${approved.length}';
+        case ('POST', '/approve'):
+          await approveWaiting();
+          body = '${approved.length}';
+        case ('POST', '/mark'):
+          final phase = req.uri.queryParameters['phase']!;
+          _log('mark\t$phase\tup $up\tdown $down\tconnections $connections');
+          // The phone's counts are read by the script at this line; the
+          // phase starts or ends once they are.
+          final done = Platform.environment['MARK_DONE'];
+          if (done != null) {
+            final f = File('$done.$phase');
+            for (var i = 0; i < 600 && !f.existsSync(); i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 100));
+            }
+          }
+        case ('GET', '/bytes'):
+          body = jsonEncode({
+            'up': up,
+            'down': down,
+            'connections': connections,
+          });
         default:
           status = 404;
       }
