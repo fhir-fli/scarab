@@ -34,6 +34,8 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/rendering.dart'
+    show debugProfileLayoutsEnabled, debugProfilePaintsEnabled;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -294,8 +296,31 @@ Future<String> _frames(Future<void> Function() action) async {
       'total max ${f(at(total, 1))} p90 ${f(at(total, 0.9))}';
 }
 
+/// With --dart-define=SCALE_TRACE=true, the first Patients screen opened
+/// is traced, each widget's build and each layout named, into
+/// build/integration_response_data.json (key first_open), to find what
+/// the first open does that later ones do not. Its timings are then not
+/// the app's: tracing every build slows it.
+const _trace = bool.fromEnvironment('SCALE_TRACE');
+
+Future<void> _traced(
+  IntegrationTestWidgetsFlutterBinding binding,
+  Future<void> Function() action,
+) async {
+  debugProfileBuildsEnabled = true;
+  debugProfileLayoutsEnabled = true;
+  debugProfilePaintsEnabled = true;
+  try {
+    await binding.traceAction(action, reportKey: 'first_open');
+  } finally {
+    debugProfileBuildsEnabled = false;
+    debugProfileLayoutsEnabled = false;
+    debugProfilePaintsEnabled = false;
+  }
+}
+
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final en = lookupAppLocalizations(const Locale('en'));
 
   testWidgets('the Patients screen with 20 to 20,000 patients', (
@@ -400,37 +425,40 @@ void main() {
       ]) {
         tester.view.physicalSize = size;
         final count = find.text(en.ptOnPhone(n));
-        step(
-          '$n $label open',
-          await _frames(() async {
-            await tester.pumpWidget(
-              ProviderScope(
-                key: UniqueKey(),
-                overrides: [
-                  fhirStoreProvider.overrideWithValue(store),
-                  patientListServiceProvider.overrideWithValue(
-                    PatientListService(store: store),
-                  ),
-                  currentPractitionerIdProvider.overrideWithValue('pr1'),
-                  chartLogProvider.overrideWithValue(RecordingChartLog()),
-                  // The real clock, as the app reads it.
-                  clockProvider.overrideWithValue(DateTime.now),
-                  opensChartsProvider.overrideWithValue(true),
-                  signedInNameProvider.overrideWithValue('Test Clinician'),
-                  navigationLogProvider.overrideWithValue(NavigationLog()),
-                ],
-                child: MaterialApp(
-                  localizationsDelegates: appLocalizationsDelegates,
-                  supportedLocales: AppLocalizations.supportedLocales,
-                  home: const PatientListHubScreen(),
+        Future<void> open() async {
+          await tester.pumpWidget(
+            ProviderScope(
+              key: UniqueKey(),
+              overrides: [
+                fhirStoreProvider.overrideWithValue(store),
+                patientListServiceProvider.overrideWithValue(
+                  PatientListService(store: store),
                 ),
+                currentPractitionerIdProvider.overrideWithValue('pr1'),
+                chartLogProvider.overrideWithValue(RecordingChartLog()),
+                // The real clock, as the app reads it.
+                clockProvider.overrideWithValue(DateTime.now),
+                opensChartsProvider.overrideWithValue(true),
+                signedInNameProvider.overrideWithValue('Test Clinician'),
+                navigationLogProvider.overrideWithValue(NavigationLog()),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const PatientListHubScreen(),
               ),
-            );
-            final until = DateTime.now().add(const Duration(seconds: 120));
-            while (count.evaluate().isEmpty && DateTime.now().isBefore(until)) {
-              await tester.pump(const Duration(milliseconds: 16));
-            }
-          }),
+            ),
+          );
+          final until = DateTime.now().add(const Duration(seconds: 120));
+          while (count.evaluate().isEmpty && DateTime.now().isBefore(until)) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+        }
+
+        final traced = _trace && n == _counts.first && label == 'list';
+        step(
+          '$n $label open${traced ? ' (traced)' : ''}',
+          await _frames(() => traced ? _traced(binding, open) : open()),
         );
         expect(count, findsOneWidget);
         await tester.pumpAndSettle();

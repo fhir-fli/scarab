@@ -1,0 +1,58 @@
+threads [(1689482, 49)]
+TOP SELF (ms)
+   247.4  n= 1646  total=   250.2  Dart_StringToUTF16
+    10.7  n= 9234  total=  1346.0  Dart_StringToUTF8
+     4.9  n=    2  total=     4.9  IterateStoreBuffers
+     3.7  n=    4  total=     9.0  Semantics.updateChildren
+     2.6  n=    2  total=     3.0  Scavenge
+     2.3  n=   24  total=     7.1  Dart_InvokeClosure
+     1.7  n=    4  total=     1.7  Semantics.ensureGeometry
+     1.3  n=  277  total=     1.5  RenderParagraph
+     0.8  n=  162  total=     0.8  RichText
+     0.7  n=  309  total=     3.0  SizedBox
+     0.7  n=  679  total=    71.5  RenderConstrainedBox
+     0.6  n=  132  total=    26.7  Semantics
+     0.5  n=  217  total=    12.0  Padding
+     0.5  n=  154  total=     1.2  Text
+     0.5  n=  243  total=  2134.6  RenderSemanticsAnnotations
+     0.4  n=    1  total=     0.4  IterateIsolateRoots
+     0.3  n=  369  total=   401.3  RenderPadding
+     0.3  n=   19  total=     5.2  BUILD
+     0.3  n=   28  total=     6.2  _InkResponseStateWidget
+     0.3  n=   18  total=     3.2  Dart_NewInteger
+     0.3  n=    1  total=     0.3  Dart_IntegerFitsIntoInt64
+     0.2  n=   16  total=     0.2  HandleMessage
+     0.2  n=    4  total=     0.2  Semantics.ensureSemanticsNode
+     0.2  n=    2  total=     0.2  UPDATING COMPOSITING BITS
+     0.2  n=   87  total=   432.1  RenderFlex
+     0.2  n=    2  total=     0.2  COMPOSITING
+     0.2  n=   90  total=     6.0  ConstrainedBox
+     0.2  n=   44  total=     6.5  Focus
+     0.2  n=   17  total=     0.6  PatientPhoto
+     0.2  n=   21  total=     5.5  Row
+TOP TOTAL (ms)
+  2134.6  n=  243  RenderSemanticsAnnotations
+  1346.0  n= 9234  Dart_StringToUTF8
+   702.3  n=   78  RenderPointerListener
+   547.7  n=    8  _RenderSnapshotWidget
+   462.5  n=   42  RenderRepaintBoundary
+   432.1  n=   87  RenderFlex
+   401.3  n=  369  RenderPadding
+   355.9  n=   54  _RenderInkFeatures
+   325.0  n=   66  RenderMouseRegion
+   319.3  n=   18  RenderIgnorePointer
+   250.2  n= 1646  Dart_StringToUTF16
+   219.2  n=   35  RenderPhysicalModel
+   197.9  n=   27  RenderCustomPaint
+   146.8  n=   54  _FocusInheritedScope
+   137.0  n=    3  RenderCustomMultiChildLayoutBox
+   137.0  n=    2  RenderTapRegionSurface
+   137.0  n=    2  RenderAbsorbPointer
+   137.0  n=    2  _RenderTheater
+   136.9  n=    2  RenderOffstage
+   136.6  n=    2  LAYOUT (root)
+   136.6  n=    2  LAYOUT
+   121.8  n=    6  RenderSemanticsGestureHandler
+   120.8  n=   11  RenderTapRegion
+    76.8  n=   87  RenderPositionedBox
+    76.0  n=   12  RenderMergeSemantics
