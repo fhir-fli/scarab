@@ -71,16 +71,18 @@ for line in lines:
         close(port)
 for port in list(open_):
     close(port)
+# The port the phone is on now counts too, before deciding: a phone
+# connected longer ago than the look-back has no "SerialNumber:" line in it
+# (review of 13e9b69: a lone "reset" line was dropped).
+for d in Path("/sys/bus/usb/devices").iterdir():
+    f = d / "serial"
+    if f.exists() and f.read_text().strip() == serial:
+        ports_of_phone.add(d.name)
 kept = [x for port, seg in closed
         if seg["owner"] == serial
         or (seg["owner"] is None and port in ports_of_phone)
         for x in seg["lines"]]
 
-if not ports_of_phone:
-    for d in Path("/sys/bus/usb/devices").iterdir():
-        f = d / "serial"
-        if f.exists() and f.read_text().strip() == serial:
-            ports_of_phone.add(d.name)
 if not ports_of_phone:
     sys.exit(f"no USB port found for {serial}")
 

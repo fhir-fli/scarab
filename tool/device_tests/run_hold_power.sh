@@ -114,6 +114,17 @@ usb_log() {
     && mv "$OUT/usb_events.tsv.part" "$OUT/usb_events.tsv"
 }
 TRACE_STARTED=0
+# Waits (30 s at most) until process $1 on the phone has exited. Only the
+# phone's own answer "gone" ends the wait: an adb failure while the link
+# is down is not the process exiting (review of 13e9b69).
+gone() {
+  local i
+  for i in $(seq 1 30); do
+    [ "$(sh_ "kill -0 $1 2>/dev/null && echo alive || echo gone" 2>/dev/null | tr -d '\r')" = gone ] && return 0
+    sleep 1
+  done
+  return 1
+}
 
 $A get-state 2>/dev/null | grep -q device || { echo "$S not attached"; exit 1; }
 MODEL=$(sh_ getprop ro.product.device | tr -d '\r')
@@ -165,7 +176,7 @@ cleanup() {
   case "$tp" in ''|*[!0-9]*) ;; *)
     sh_ kill "$tp" 2>/dev/null
     # As the normal path: wait (30 s at most) until it has written and gone.
-    for _ in $(seq 1 30); do sh_ "kill -0 $tp" 2>/dev/null || break; sleep 1; done ;;
+    gone "$tp" ;;
   esac
   sh_ rm -f $TPID
   $A logcat -d -T "$LOGFROM" > "$OUT/logcat.txt" 2>&1
@@ -372,7 +383,7 @@ sleep_until $((LAST + 5000)); alive
 
 # 5. The trace: stopped (it has all it needs), pulled, decoded.
 sh_ kill "$PERFETTO"
-for _ in $(seq 1 30); do sh_ "kill -0 $PERFETTO" 2>/dev/null || break; sleep 1; done
+gone "$PERFETTO"
 PERFETTO=
 sh_ rm -f $TPID
 timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace.part" > /dev/null 2>&1 \
