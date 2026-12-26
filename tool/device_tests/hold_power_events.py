@@ -18,9 +18,15 @@ For each event inside a phase's start..end: the energy of every rail but
 the display in AFTER ms from the event, minus the energy in the same
 length of time just before it (BEFORE ms, ending at the event). Events
 closer together than the window are dropped, as their windows overlap.
+An event is also dropped when the phone's USB link went or came back
+within USB_MARGIN ms of its window (usb_events.tsv, from the laptop's
+kernel log): each reconnection is work on the phone (2026-12-25: 391 in
+one afternoon, as the phone was moved). Without usb_events.tsv the run
+is refused: an unknown is not a zero.
 
 Prints per phase: events used, mean excess energy per event (mJ), its
-standard error, and that rate as mW at the phase's own event rate.
+standard error, and that rate as mW at the phase's own event rate
+(every event in the phase counts toward the rate, used or not).
 Tab-separated rows, flushed as written. No verdict.
 """
 import json
@@ -32,6 +38,7 @@ from pathlib import Path
 
 AFTER = 2000
 BEFORE = 2000
+USB_MARGIN = 5000
 out = Path(sys.argv[1])
 
 
@@ -86,6 +93,19 @@ def energy(b0, b1):
     return s
 
 
+usb_file = out / "usb_events.tsv"
+if not usb_file.exists():
+    sys.exit(f"{usb_file} missing: run usb_events.py for this run first")
+usb = sorted(int(line.split("\t")[0])
+             for line in usb_file.read_text().splitlines()
+             if line and not line.startswith("#"))
+
+
+def near_usb(t):
+    lo, hi = t - BEFORE - USB_MARGIN, t + AFTER + USB_MARGIN
+    return any(lo <= u <= hi for u in usb)
+
+
 events = {"chunk": [], "beacon": []}
 for line in (out / "server.log").read_text().splitlines():
     f = line.split("\t")
@@ -114,6 +134,8 @@ for p in json.loads((out / "timeline.json").read_text()):
     kept = [t for i, t in enumerate(ts)
             if (i == 0 or t - ts[i - 1] >= gap)
             and (i == len(ts) - 1 or ts[i + 1] - t >= gap)]
+    near = [t for t in kept if near_usb(t)]
+    kept = [t for t in kept if not near_usb(t)]
     xs = []
     for t in kept:
         b = t - offset
@@ -121,12 +143,13 @@ for p in json.loads((out / "timeline.json").read_text()):
         if a is not None and z is not None:
             xs.append((a - z) / 1000)  # mJ
     if len(xs) < 2:
-        say(phase, f"{len(xs)} events: too few")
+        say(phase, f"{len(xs)} events: too few ({len(near)} left out near USB)")
         continue
     n = len(xs)
     mean = sum(xs) / n
     se = math.sqrt(sum((x - mean) ** 2 for x in xs) / (n - 1) / n)
-    rate = n / ((end - start) / 1000)
-    say(phase, f"{n} of {len(ts)} events", f"{mean:.2f} mJ each",
+    rate = len(ts) / ((end - start) / 1000)
+    say(phase, f"{n} of {len(ts)} events ({len(near)} left out near USB)",
+        f"{mean:.2f} mJ each",
         f"standard error {se:.2f} mJ",
         f"{mean * rate:.3f} mW at {rate * 60:.1f} events a minute")

@@ -102,6 +102,11 @@ sleep_until() {
   sleep "$(awk "BEGIN{print $d/1000}")" & wait $!
 }
 sh_() { $A shell -n "$@"; }
+RUN_FROM=$(ms)
+# The phone's USB link going and coming back, from this laptop's kernel
+# log (usb_events.py): each reconnection is work on the phone, so a phase
+# with any fails its checks (2026-12-25: 391 in one afternoon, unseen).
+usb_log() { python3 -I "$HERE/usb_events.py" "$S" "$RUN_FROM" "$(ms)" > "$OUT/usb_events.tsv" 2> "$OUT/usb_events.err"; }
 
 $A get-state 2>/dev/null | grep -q device || { echo "$S not attached"; exit 1; }
 MODEL=$(sh_ getprop ro.product.device | tr -d '\r')
@@ -153,6 +158,14 @@ cleanup() {
   case "$tp" in ''|*[!0-9]*) ;; *) sh_ kill "$tp" 2>/dev/null; sleep 2 ;; esac
   sh_ rm -f $TPID
   $A logcat -d -T "$LOGFROM" > "$OUT/logcat.txt" 2>&1
+  # A run cut short keeps what it recorded: run 3 of 2026-12-25 lost 4 of
+  # its 6 phases when this removed the trace unread.
+  if [ ! -s "$OUT/rails.pftrace" ] && sh_ ls $TRACE > /dev/null 2>&1; then
+    timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails-partial.pftrace" > /dev/null 2>&1 \
+      && step trace "cut short: kept as rails-partial.pftrace" \
+      || step trace "cut short: pull of the trace FAILED"
+  fi
+  usb_log || step usb "FAILED: $(tail -1 "$OUT/usb_events.err")"
   sh_ rm -f $TRACE
   local removed=no
   if [ "$INSTALLED" = 1 ]; then
@@ -290,7 +303,16 @@ alive() {
 }
 snap() {
   alive
-  sh_ dumpsys netstats --poll > /dev/null || { step snap "FAILED netstats poll $1"; exit 1; }
+  # The link may be down for a moment as the phone is moved: wait for it
+  # (2 min at most) and try once more. The checks fail the phase if the
+  # link went inside it; a drop between phases costs nothing measured.
+  if ! sh_ dumpsys netstats --poll > /dev/null; then
+    step usb "link gone at $1: waiting"
+    timeout -s KILL 120 adb -s "$S" wait-for-device \
+      && sh_ dumpsys netstats --poll > /dev/null \
+      || { step snap "FAILED netstats poll $1"; exit 1; }
+    step usb "link back at $1"
+  fi
   sh_ dumpsys netstats detail > "$OUT/$1.netstats.txt" 2> "$OUT/$1.netstats.err"
   grep -q '^UID stats:' "$OUT/$1.netstats.txt" || { step snap "FAILED netstats $1"; exit 1; }
   sh_ dumpsys battery > "$OUT/$1.battery.txt" 2>&1
@@ -304,6 +326,7 @@ exec 3< "$OUT/timeline.txt"
 while read -r -u 3 phase begin start end next; do
   if [[ "$phase" =~ ^closed[0-9]*$ ]]; then
     sleep_until $((begin + 5000)); alive
+    timeout -s KILL 120 adb -s "$S" wait-for-device
     sh_ am force-stop $PKG || { step app "force-stop failed for $phase"; exit 1; }
     sh_ pidof $PKG > /dev/null && { step app "still running after force-stop"; exit 1; }
     step app "stopped for $phase"
@@ -314,6 +337,7 @@ while read -r -u 3 phase begin start end next; do
   sleep_until "$end"; snap "$phase-end"
   if [[ "$phase" =~ ^closed[0-9]*$ ]]; then
     sleep_until "$next"
+    timeout -s KILL 120 adb -s "$S" wait-for-device
     sh_ am start -n $PKG/.MainActivity > /dev/null || { step app "am start failed after $phase"; exit 1; }
     step app "started again after $phase"
   fi
@@ -333,6 +357,8 @@ python3 -I "$HERE/rails.py" "$OUT/rails.pftrace" --series > "$OUT/rails.tsv" 2> 
 step trace "$(wc -l < "$OUT/rails.tsv") rail readings"
 
 # 6. Checks.
+usb_log || { step usb "FAILED: $(tail -1 "$OUT/usb_events.err")"; exit 1; }
+step usb "$(grep -c 'USB disconnect' "$OUT/usb_events.tsv") disconnects in the run"
 python3 -I "$HERE/hold_power_checks.py" "$OUT" "$UID_APP" > "$OUT/checks.tsv"
 CHECKS=$?
 step checks "$(grep -c '	pass	' "$OUT/checks.tsv") pass, $(grep -c '	FAIL	' "$OUT/checks.tsv") fail"
