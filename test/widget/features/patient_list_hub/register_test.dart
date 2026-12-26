@@ -88,15 +88,7 @@ Future<_Stores> _pump(
   return (screen: store, all: all);
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await tester.pump();
-  }
-  await tester.pumpAndSettle();
-}
+Future<void> _settle(WidgetTester tester) => settleStore(tester);
 
 /// The register form's own list (the Patients list is under it).
 final Finder _form = find

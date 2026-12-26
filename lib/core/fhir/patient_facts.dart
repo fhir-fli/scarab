@@ -1,5 +1,6 @@
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/store_watch.dart' show foundLine;
 
 /// bumblebee's birth-date-estimated extension: true when Patient.birthDate
 /// is a guess from an estimated age. The guess is written to the month for
@@ -90,7 +91,7 @@ class AgeShown {
 /// What the Patients screen shows of one patient, and what its search box
 /// matches: the identity facts of patients-v15 (accepted 2026-12-13).
 class PatientFacts {
-  const PatientFacts({
+  PatientFacts({
     required this.id,
     this.name,
     this.temporary = false,
@@ -104,7 +105,7 @@ class PatientFacts {
     this.caregivers = const [],
     this.twin = false,
     this.aliases = const [],
-  });
+  }) : birthTime = birthDate?.valueDateTime;
 
   /// The facts of [p]; [caregivers] are the people recorded as with
   /// them (bumblebee RelatedPerson).
@@ -193,11 +194,15 @@ class PatientFacts {
   /// the real name is known: never given again.
   final List<String> aliases;
 
+  /// [birthDate] as a time, worked out once as the facts are made:
+  /// `FhirDate.valueDateTime` reads the date's text again on every call
+  /// (28 µs each; 20,000 patients' ages and dates of birth took 1.1 s of one
+  /// frame of the Patients table, laptop, profile build, 2026-12-25).
+  final DateTime? birthTime;
+
   /// The whole date of birth, or null when it is partial or missing.
-  DateTime? get wholeBirthDate {
-    final b = birthDate;
-    return b?.valueString?.length == 10 ? b!.valueDateTime : null;
-  }
+  DateTime? get wholeBirthDate =>
+      birthDate?.valueString?.length == 10 ? birthTime : null;
 
   /// The age on [today]: from a whole date of birth, or from an estimated
   /// one counted from its first day; null when neither is known (a
@@ -301,8 +306,10 @@ class PatientFacts {
 
   /// What the search compares, worked out once for this patient and kept
   /// (folding a name takes five passes over it; a search of 20,000
-  /// patients, sorted by name, folded each name about thirty times).
-  _SearchIndex get _searchIndex => _searchIndexes[this] ??= _SearchIndex(this);
+  /// patients, sorted by name, folded each name about thirty times). A
+  /// field, not kept beside the facts, so the facts made on another
+  /// isolate ([buildPatientList]) arrive with it worked out.
+  late final _SearchIndex _searchIndex = _SearchIndex(this);
 
   /// The name as the list sorts it: folded.
   String get sortKey => _searchIndex.sortKey;
@@ -316,8 +323,6 @@ class PatientFacts {
   bool similarTo(PatientFacts other) =>
       soundKey.isNotEmpty && soundKey == other.soundKey;
 }
-
-final _searchIndexes = Expando<_SearchIndex>('PatientFacts search index');
 
 class _SearchIndex {
   factory _SearchIndex(PatientFacts p) {
@@ -448,6 +453,54 @@ List<SearchHit> searchPatients(
   return [
     for (final p in pool) ?p.matchPrepared(q, today),
   ]..sort((a, b) => a.patient.sortKey.compareTo(b.patient.sortKey));
+}
+
+/// Everyone on the phone as the Patients screen lists them, made by
+/// [buildPatientList].
+typedef PatientList = ({
+  /// In name order ([PatientFacts.sortKey]), each one's search index
+  /// worked out.
+  List<PatientFacts> facts,
+
+  /// The [foundLine] of each patient read, for a watched read.
+  List<String> patientLines,
+
+  /// The [foundLine] of each caregiver read.
+  List<String> carerLines,
+});
+
+/// The stored text [buildPatientList] makes the list from.
+typedef PatientListText = ({List<String> patients, List<String> carers});
+
+/// The Patients screen's list from the stored text of every patient and
+/// of every caregiver ([FhirStore.searchText]): decoded, made into facts,
+/// indexed for the search and put in name order. Run on another isolate
+/// (`compute`), so none of it holds the main thread: with 20,000 patients
+/// that work held it 2.7 s as the list opened (laptop, profile build,
+/// 2026-12-25). It returns only what the list draws and searches.
+PatientList buildPatientList(PatientListText text) {
+  final carers = <String, List<RelatedPerson>>{};
+  final carerLines = <String>[];
+  for (final t in text.carers) {
+    final c = Resource.fromJsonString(t);
+    if (c is! RelatedPerson) continue;
+    carerLines.add(foundLine(c));
+    final to = c.patient.reference?.valueString;
+    if (to != null) (carers[to] ??= []).add(c);
+  }
+  final facts = <PatientFacts>[];
+  final patientLines = <String>[];
+  for (final t in text.patients) {
+    final p = Resource.fromJsonString(t);
+    if (p is! Patient) continue;
+    patientLines.add(foundLine(p));
+    facts.add(
+      PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
+    );
+  }
+  // Sorting works out every search index (sortKey is part of it).
+  facts.sort((a, b) => a.sortKey.compareTo(b.sortKey));
+  return (facts: facts, patientLines: patientLines, carerLines: carerLines);
 }
 
 /// For each patient in [hits], the names of the others in [hits] whose

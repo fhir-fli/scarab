@@ -95,16 +95,7 @@ Future<_Rig> _pump(
   return rig;
 }
 
-/// Lets the in-memory store answer, then the frames that follow.
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await tester.pump();
-  }
-  await tester.pumpAndSettle();
-}
+Future<void> _settle(WidgetTester tester) => settleStore(tester);
 
 FhirList _list(String id, String title, List<String> numbers) => buildFhirList(
   id: id,

@@ -23,8 +23,9 @@
 // 2 ms: a gap is work the screen waited on, inside a frame or not, which
 // FrameTiming does not see). A 200 ms hold is timed first, to show the
 // timer catches one. Then, for each count, how long each part of opening
-// the list takes on its own: reading the patients, making each one's
-// facts, and indexing and sorting them for the search.
+// the list takes on its own, as the app does it: reading the stored text,
+// making the list on another isolate, and searching it for everyone and
+// for "m".
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -32,6 +33,7 @@ import 'dart:typed_data';
 import 'dart:ui' show FrameTiming;
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,18 +237,9 @@ List<Resource> _fakes(int n) {
   return out;
 }
 
-/// The longest main-thread hold the last [_frames] saw, in milliseconds.
-double _lastHeldMs = 0;
-
-/// The frames the engine reports while [action] runs: wall milliseconds,
-/// the longest the main thread was held, frame count, worst and
-/// 90th-centile build and raster milliseconds.
-Future<String> _frames(Future<void> Function() action) async {
-  final timings = <FrameTiming>[];
-  void take(List<FrameTiming> t) => timings.addAll(t);
-  SchedulerBinding.instance.addTimingsCallback(take);
-  // The main thread's longest hold: a timer due every [tick], and the
-  // longest gap between its ticks less the tick itself.
+/// [action]'s result, its wall milliseconds, and the longest the main
+/// thread was held while it ran, in milliseconds.
+Future<(T, int, double)> _held<T>(Future<T> Function() action) async {
   const tick = Duration(milliseconds: 2);
   final since = Stopwatch()..start();
   var last = 0;
@@ -257,12 +250,25 @@ Future<String> _frames(Future<void> Function() action) async {
     last = now;
   });
   final wall = Stopwatch()..start();
-  await action();
+  final value = await action();
   final ms = wall.elapsedMilliseconds;
-  // One more tick, so a hold at the very end is counted.
   await Future<void>.delayed(const Duration(milliseconds: 20));
   ticker.cancel();
-  _lastHeldMs = held / 1000;
+  return (value, ms, held / 1000);
+}
+
+/// The longest main-thread hold the last [_frames] saw, in milliseconds.
+double _lastHeldMs = 0;
+
+/// The frames the engine reports while [action] runs: wall milliseconds,
+/// the longest the main thread was held, frame count, worst and
+/// 90th-centile build and raster milliseconds.
+Future<String> _frames(Future<void> Function() action) async {
+  final timings = <FrameTiming>[];
+  void take(List<FrameTiming> t) => timings.addAll(t);
+  SchedulerBinding.instance.addTimingsCallback(take);
+  final (_, ms, held) = await _held(action);
+  _lastHeldMs = held;
   // The engine hands timings over in batches; let the last batch come.
   await Future<void>.delayed(const Duration(milliseconds: 1200));
   SchedulerBinding.instance.removeTimingsCallback(take);
@@ -339,41 +345,31 @@ void main() {
       });
       step('$n seed', '${seed.elapsedMilliseconds}ms');
 
-      // Opening the list, part by part, each timed alone: what the
-      // screen's first frames wait on.
+      // Opening the list, part by part as the app does it, each timed
+      // alone, wall time and the main thread's longest hold.
       await tester.runAsync(() async {
-        final read = Stopwatch()..start();
-        final patients = (await store.search(
-          resourceType: 'Patient',
-        )).whereType<Patient>().toList();
-        final carers = (await store.search(
-          resourceType: 'RelatedPerson',
-        )).whereType<RelatedPerson>().toList();
-        final readMs = read.elapsedMilliseconds;
-        final byPatient = <String, List<RelatedPerson>>{};
-        for (final c in carers) {
-          final to = c.patient.reference?.valueString;
-          if (to != null) (byPatient[to] ??= []).add(c);
-        }
-        final make = Stopwatch()..start();
-        final facts = [
-          for (final p in patients)
-            PatientFacts.of(
-              p,
-              caregivers: byPatient['Patient/${p.id}'] ?? const [],
-            ),
-        ];
-        final makeMs = make.elapsedMilliseconds;
-        final index = Stopwatch()..start();
-        final hits = searchPatients(facts, '', DateTime.now());
-        final indexMs = index.elapsedMilliseconds;
-        final again = Stopwatch()..start();
-        searchPatients(facts, 'm', DateTime.now());
+        final (texts, readMs, readHeld) = await _held(() async {
+          return (
+            patients: await store.searchText('Patient'),
+            carers: await store.searchText('RelatedPerson'),
+          );
+        });
+        final (list, buildMs, buildHeld) = await _held(
+          () => compute(buildPatientList, texts),
+        );
+        final (hits, allMs, _) = await _held(
+          () async => searchPatients(list.facts, '', DateTime.now()),
+        );
+        final (_, mMs, _) = await _held(
+          () async => searchPatients(list.facts, 'm', DateTime.now()),
+        );
+        String f(double v) => v.toStringAsFixed(1);
         step(
           '$n open parts',
-          'read ${readMs}ms\tfacts ${makeMs}ms\t'
-              'index+sort ${indexMs}ms\tsearch "m" after '
-              '${again.elapsedMilliseconds}ms\t${hits.length} patients',
+          'read text ${readMs}ms held ${f(readHeld)}\t'
+              'build elsewhere ${buildMs}ms held ${f(buildHeld)}\t'
+              'everyone ${allMs}ms\tsearch "m" ${mMs}ms\t'
+              '${hits.length} patients',
         );
       });
 

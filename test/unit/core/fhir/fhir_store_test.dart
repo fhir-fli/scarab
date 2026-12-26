@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -43,6 +44,12 @@ class _ScriptedDevice extends DeviceStore {
   }) async {
     calls++;
     return answer;
+  }
+
+  @override
+  Future<List<String>> searchText(String resourceType) async {
+    calls++;
+    return const [];
   }
 
   @override
@@ -197,6 +204,10 @@ void main() {
       store.search(resourceType: 'Observation'),
       throwsA(isA<AccessRefused>()),
     );
+    await expectLater(
+      store.searchText('Observation'),
+      throwsA(isA<AccessRefused>()),
+    );
     expect(device.calls, 0);
   });
 
@@ -229,6 +240,66 @@ void main() {
         'Observation/o2',
       ],
     );
+  });
+
+  // The Patients screen reads every patient as stored text and decodes it
+  // on another isolate (FhirStore.searchText): it must be the same records
+  // a search with no parameters returns, current versions only, and be
+  // refused as that search is.
+  group('every record of a type as stored text', () {
+    Set<String> asText(Iterable<Resource> rs) => {
+      for (final r in rs) jsonEncode(r.toJson()),
+    };
+
+    test('the same records as a search: a new version, not the old; a '
+        'deleted one gone; no other type', () async {
+      final device = await memoryDevice();
+      final store = await memoryStore(device: device);
+      for (final (id, family) in [
+        ('p1', 'Okello'),
+        ('p2', 'Akello'),
+        ('p3', 'Opio'),
+      ]) {
+        await store.create(buildPatient(id: id, family: family));
+      }
+      await store.create(_bp('o1'));
+      await store.update(buildPatient(id: 'p2', family: 'Akello-Okot'));
+      await store.delete(resourceType: 'Patient', id: 'p3');
+
+      final searched = await store.search(resourceType: 'Patient');
+      final text = await store.searchText('Patient');
+      final decoded = [for (final t in text) Resource.fromJsonString(t)];
+
+      // In whatever order each comes: compared as sets.
+      expect(asText(decoded), asText(searched));
+      expect(text, hasLength(2));
+      expect(
+        {for (final r in decoded) r.id?.valueString},
+        {'p1', 'p2'},
+      );
+      final p2 = decoded.whereType<Patient>().singleWhere(
+        (p) => p.id?.valueString == 'p2',
+      );
+      expect(p2.name?.first.family?.valueString, 'Akello-Okot');
+      expect(p2.meta?.versionId?.valueString, '2');
+    });
+
+    test('refused as a search is, and reported', () async {
+      final refused = <AccessRefused>[];
+      final store = await memoryStore(
+        seed: [buildPatient(id: 'p1')],
+        access: Access.of({ScarabRole.protection}),
+        refusals: refused,
+      );
+      await expectLater(
+        store.searchText('Patient'),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(
+        [for (final r in refused) '${r.interaction.name} ${r.resourceType}'],
+        ['search Patient'],
+      );
+    });
   });
 
   group('clinician', () {

@@ -1,5 +1,7 @@
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/fhir/store_watch.dart';
@@ -94,34 +96,58 @@ class PatientSearchQueryNotifier extends Notifier<String> {
 
 /// Everyone on this phone, with what the Patients screen shows and
 /// searches (patients-v15: "everyone listed at once", narrowing as you
-/// type). Read once and searched in memory, so a search matches a
-/// caregiver or a sound-alike name, which the store's name search cannot.
+/// type), in name order. Read once and searched in memory, so a search
+/// matches a caregiver or a sound-alike name, which the store's name search
+/// cannot. Read as stored text and made into the list on another isolate
+/// ([buildPatientList]): the main thread only waits.
 final StoreWatchProvider<List<PatientFacts>> allPatientsProvider =
     watchStore<List<PatientFacts>>((reading) async {
-      final store = reading.store;
-      final patients = (await store.search(
-        resourceType: 'Patient',
-      )).whereType<Patient>().toList();
-      // Caregivers only for a person whose roles may read them; for anyone
-      // else the caregiver is not shown or searched, rather than the screen
-      // being refused. Every role that may search patients may read
-      // caregivers today (registration since Grey 2026-12-14).
-      final carers = <String, List<RelatedPerson>>{};
-      final mayReadCarers = store.allows(Interaction.search, 'RelatedPerson');
-      for (final c
-          in mayReadCarers
-              ? (await store.search(
-                  resourceType: 'RelatedPerson',
-                )).whereType<RelatedPerson>()
-              : const <RelatedPerson>[]) {
-        final to = c.patient.reference?.valueString;
-        if (to != null) (carers[to] ??= []).add(c);
+      _listsBeingMade++;
+      try {
+        return await _makeList(reading.store);
+      } finally {
+        _listsBeingMade--;
       }
-      return [
-        for (final p in patients)
-          PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
-      ];
     });
+
+Future<List<PatientFacts>> _makeList(FhirStore store) async {
+  final patients = await store.searchText('Patient');
+  // Caregivers only for a person whose roles may read them; for anyone
+  // else the caregiver is not shown or searched, rather than the screen
+  // being refused. Every role that may search patients may read
+  // caregivers today (registration since Grey 2026-12-14).
+  final carers = store.allows(Interaction.search, 'RelatedPerson')
+      ? await store.searchText('RelatedPerson')
+      : const <String>[];
+  final list = await patientListBuilder((patients: patients, carers: carers));
+  noteFoundLines('Patient', list.patientLines);
+  noteFoundLines('RelatedPerson', list.carerLines);
+  return list.facts;
+}
+
+/// How [allPatientsProvider] has [buildPatientList] run: on another
+/// isolate, so the main thread only waits.
+///
+/// Widget tests run it in place (test/widget/flutter_test_config.dart).
+/// Their clock is fake, and an isolate's reply, arriving in real time
+/// while nothing moved the fake clock on, left them hung (2026-12-25).
+/// The isolate itself is tested by plain tests (store_watch_test,
+/// patient_list_providers_test) and on a device
+/// (integration_test/patient_list_scale_test.dart).
+@visibleForTesting
+Future<PatientList> Function(PatientListText) patientListBuilder =
+    _onAnotherIsolate;
+
+Future<PatientList> _onAnotherIsolate(PatientListText text) =>
+    compute(buildPatientList, text, debugLabel: 'patient list');
+
+/// How many patient lists are being made now. A test waits for none: the
+/// list is made on another isolate, in real time, and while the store is
+/// read again for a change the screen keeps showing the last list, so the
+/// provider does not say it is loading.
+@visibleForTesting
+int get patientListsBeingMade => _listsBeingMade;
+int _listsBeingMade = 0;
 
 /// The patients matching the search box, in name order; everyone when it
 /// is empty.

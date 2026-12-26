@@ -159,15 +159,7 @@ Future<void> _pump(
   await _settle(tester);
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 10; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await tester.pump();
-  }
-  await tester.pumpAndSettle();
-}
+Future<void> _settle(WidgetTester tester) => settleStore(tester);
 
 /// The destinations' labels, in order, from the bar or the rail.
 List<String> _destinations(WidgetTester tester) {
