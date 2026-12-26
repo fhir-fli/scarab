@@ -267,11 +267,22 @@ step server "listening, pid $SERVER; phone $PHONE_IP reaches it at $HOST:$PHONE_
 sh_ "nc -z -w 5 $HOST $PHONE_PORT" > /dev/null 2>&1 \
   || { step wifi "phone cannot reach $HOST:$PHONE_PORT"; exit 1; }
 
+# Call the owner: a buzz on the phone, a sound and a notice on this
+# laptop. The prompt comes when the app asks, so nobody has to watch for it.
+SOUND=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
+call_owner() {
+  sh_ cmd vibrator_manager synced -f oneshot 800 > /dev/null 2>&1
+  notify-send -u critical "Scarab power run" "$1" 2> /dev/null
+  [ -f "$SOUND" ] && timeout -s KILL 10 paplay "$SOUND" 2> /dev/null
+  true
+}
+
 # 2. The phone: unlocked by its owner, then this build alone.
 for i in $(seq 1 120); do
   f=$(sh_ dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
   case "$f" in *NotificationShade*|*Keyguard*|*null*|'') ;; *) break ;; esac
   [ "$i" = 1 ] && step phone "locked or dark: waiting for its owner to unlock it"
+  [ $(( i % 6 )) = 1 ] && call_owner "Unlock the Pixel 7"
   sleep 5
 done
 case "$f" in *NotificationShade*|*Keyguard*|*null*|'') step phone "still locked after 10 min"; exit 1 ;; esac
@@ -290,8 +301,8 @@ put screen_brightness_mode 0
 put screen_brightness 128
 step phone "installed (uid $UID_APP), screen on, brightness 128 manual"
 
-# The trace, for the whole run and a margin (the join may take 10 min).
-TRACE_MS=$(( (RUN_S + 900) * 1000 ))
+# The trace, for the whole run and a margin (the join may take 30 min).
+TRACE_MS=$(( (RUN_S + 2100) * 1000 ))
 printf 'buffers { size_kb: 65536 fill_policy: DISCARD }\ndata_sources { config { name: "android.power" android_power_config { battery_poll_ms: 250 collect_power_rails: true } } }\nduration_ms: %s\n' \
   "$TRACE_MS" > "$OUT/rails.pbtxt"
 sh_ rm -f $TRACE
@@ -306,16 +317,23 @@ step trace "rails traced every 250 ms (perfetto pid $PERFETTO, $((TRACE_MS / 100
 sh_ am start -n $PKG/.MainActivity > /dev/null || { step app "am start failed"; exit 1; }
 step app "started: it sets up and joins; the owner types the phone's screen lock"
 
-# 3. The timeline, once the app has joined (the owner may take 10 min).
-TL=
-for _ in $(seq 1 600); do
+# 3. The timeline, once the app has joined (the owner may take 30 min).
+# While the screen-lock prompt shows, call the owner every 30 s.
+TL=; PROMPTS=0; LAST_CALL=0
+for _ in $(seq 1 1800); do
   TL=$(curl -s -m 5 "http://127.0.0.1:$CONTROL_PORT/timeline")
   [ -n "$TL" ] && break
   grep -q '	report	{"phase":"error"' "$OUT/server.log" && break
+  if sh_ dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q BiometricPrompt; then
+    [ "$PROMPTS" = 0 ] && step app "screen-lock prompt is up: calling the owner"
+    PROMPTS=1
+    now=$(date +%s)
+    [ $(( now - LAST_CALL )) -ge 30 ] && { call_owner "Type the Pixel 7 screen lock"; LAST_CALL=$now; }
+  fi
   sleep 1
 done
 if [ -z "$TL" ]; then
-  step join "no timeline: $(grep -m1 '	report	' "$OUT/server.log" || echo 'not joined in 10 minutes')"; exit 1
+  step join "no timeline: $(grep -m1 '	report	' "$OUT/server.log" || echo 'not joined in 30 minutes')"; exit 1
 fi
 echo "$TL" > "$OUT/timeline.json"
 step join "joined; timeline $ORDER, $HOLD min each, $SETTLE s settle, about $((RUN_S / 60)) min"
