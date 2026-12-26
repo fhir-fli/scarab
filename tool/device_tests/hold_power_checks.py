@@ -24,9 +24,9 @@ Checks, per phase (OUTDIR/timeline.json, server.log, the readings):
   the phase should hold (one fewer at most) and the app received them
   inside the phase (one fewer at most: a beacon at the edge);
 - none and closed: the app's own Wi-Fi bytes (netstats) are zero;
-- the phone's USB link neither went nor came back during the phase
-  (usb_events.tsv, from this laptop's kernel log; missing fails every
-  phase): each reconnection is work on the phone, and on 2026-12-25 the
+- the phone's USB link neither went nor came back during the phase or
+  the 5 s before it (usb_events.tsv, from this laptop's kernel log;
+  missing or cut short fails every phase): each reconnection is work on the phone, and on 2026-12-25 the
   phase with the most of them came out highest in each run (run 1 none,
   77: 203.6 mW against 194-199; run 2 live, 46: 200.3 against 192-197);
 - the rail trace (rails.tsv): 24 rails, every counter only going up over
@@ -185,22 +185,26 @@ def wifi_by_uid(path):
 
 usb_file = out / "usb_events.tsv"
 usb = None
+USB_BEFORE = 5000  # a reconnection just before the start counts, as in the events
 if usb_file.exists():
-    usb = [(int(f[0]), f[1]) for f in
-           (line.split("\t", 1) for line in usb_file.read_text().splitlines()
-            if line and not line.startswith("#"))]
+    text = usb_file.read_text().splitlines()
+    # Whole only with its first and last lines (usb_events.py): a cut file
+    # is unknown, not "no drops".
+    if text and text[0].startswith("#port") and text[-1] == "#end":
+        usb = [(int(f[0]), f[1]) for f in
+               (line.split("\t", 1) for line in text if line and not line.startswith("#"))]
 
 for p in timeline:
     phase, start, end = p["phase"], p["start"], p["end"]
     kind = kind_of(phase)
     span = (end - start) / 1000
     if usb is None:
-        row(f"{phase} usb", "FAIL", "no usb_events.tsv: unknown")
+        row(f"{phase} usb", "FAIL", "usb_events.tsv missing or cut short: unknown")
     else:
-        inside = [u for u in usb if start <= u[0] <= end]
+        inside = [u for u in usb if start - USB_BEFORE <= u[0] <= end]
         drops = sum(1 for _, text in inside if text.startswith("USB disconnect"))
         row(f"{phase} usb", "FAIL" if inside else "pass",
-            f"{drops} disconnects, {len(inside)} kernel lines in the phase")
+            f"{drops} disconnects, {len(inside)} kernel lines in the phase or the {USB_BEFORE // 1000} s before")
     # The app's own state after the phase.
     if kind != "closed":
         r = reports.get(phase)

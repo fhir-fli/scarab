@@ -96,9 +96,11 @@ def energy(b0, b1):
 usb_file = out / "usb_events.tsv"
 if not usb_file.exists():
     sys.exit(f"{usb_file} missing: run usb_events.py for this run first")
+usb_text = usb_file.read_text().splitlines()
+if not (usb_text and usb_text[0].startswith("#port") and usb_text[-1] == "#end"):
+    sys.exit(f"{usb_file} is cut short (no #port first or #end last): unknown")
 usb = sorted(int(line.split("\t")[0])
-             for line in usb_file.read_text().splitlines()
-             if line and not line.startswith("#"))
+             for line in usb_text if line and not line.startswith("#"))
 
 
 def near_usb(t):

@@ -106,7 +106,14 @@ RUN_FROM=$(ms)
 # The phone's USB link going and coming back, from this laptop's kernel
 # log (usb_events.py): each reconnection is work on the phone, so a phase
 # with any fails its checks (2026-12-25: 391 in one afternoon, unseen).
-usb_log() { python3 -I "$HERE/usb_events.py" "$S" "$RUN_FROM" "$(ms)" > "$OUT/usb_events.tsv" 2> "$OUT/usb_events.err"; }
+# Written aside and moved in only when whole: a reader killed part-way
+# (Ctrl-C in cleanup) must not leave an empty or cut file that reads as
+# "no drops" (review of ceec05e).
+usb_log() {
+  python3 -I "$HERE/usb_events.py" "$S" "$RUN_FROM" "$(ms)" > "$OUT/usb_events.tsv.part" 2> "$OUT/usb_events.err" \
+    && mv "$OUT/usb_events.tsv.part" "$OUT/usb_events.tsv"
+}
+TRACE_STARTED=0
 
 $A get-state 2>/dev/null | grep -q device || { echo "$S not attached"; exit 1; }
 MODEL=$(sh_ getprop ro.product.device | tr -d '\r')
@@ -155,18 +162,28 @@ cleanup() {
   fi
   local tp
   tp=$(sh_ cat $TPID 2>/dev/null | tr -d '\r' | tail -1)
-  case "$tp" in ''|*[!0-9]*) ;; *) sh_ kill "$tp" 2>/dev/null; sleep 2 ;; esac
+  case "$tp" in ''|*[!0-9]*) ;; *)
+    sh_ kill "$tp" 2>/dev/null
+    # As the normal path: wait (30 s at most) until it has written and gone.
+    for _ in $(seq 1 30); do sh_ "kill -0 $tp" 2>/dev/null || break; sleep 1; done ;;
+  esac
   sh_ rm -f $TPID
   $A logcat -d -T "$LOGFROM" > "$OUT/logcat.txt" 2>&1
   # A run cut short keeps what it recorded: run 3 of 2026-12-25 lost 4 of
   # its 6 phases when this removed the trace unread.
-  if [ ! -s "$OUT/rails.pftrace" ] && sh_ ls $TRACE > /dev/null 2>&1; then
-    timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails-partial.pftrace" > /dev/null 2>&1 \
-      && step trace "cut short: kept as rails-partial.pftrace" \
-      || step trace "cut short: pull of the trace FAILED"
+  # Only this run's own trace (an earlier run's may still be on the phone
+  # until this one starts its own), and only when it was not pulled whole.
+  if [ "$TRACE_STARTED" = 1 ] && [ ! -s "$OUT/rails.pftrace" ] && sh_ ls $TRACE > /dev/null 2>&1; then
+    if timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails-partial.pftrace.part" > /dev/null 2>&1; then
+      mv "$OUT/rails-partial.pftrace.part" "$OUT/rails-partial.pftrace"
+      step trace "cut short: kept as rails-partial.pftrace ($(stat -c %s "$OUT/rails-partial.pftrace") bytes)"
+    else
+      step trace "cut short: pull of the trace FAILED; left on the phone at $TRACE"
+      SKIP_TRACE_RM=1
+    fi
   fi
   usb_log || step usb "FAILED: $(tail -1 "$OUT/usb_events.err")"
-  sh_ rm -f $TRACE
+  [ "${SKIP_TRACE_RM:-0}" = 1 ] || sh_ rm -f $TRACE
   local removed=no
   if [ "$INSTALLED" = 1 ]; then
     sh_ am force-stop $PKG
@@ -271,6 +288,7 @@ sh_ rm -f $TRACE
 # written on the phone (checked on the Pixel 7 2026-12-25).
 $A shell "p=\$(perfetto --background --txt -c - -o $TRACE); echo \"\$p\" > $TPID" < "$OUT/rails.pbtxt" 2> "$OUT/perfetto.log"
 PERFETTO=$(sh_ cat $TPID | tr -d '\r' | tail -1)
+TRACE_STARTED=1
 case "$PERFETTO" in ''|*[!0-9]*) step trace "perfetto did not start: $PERFETTO $(tail -1 "$OUT/perfetto.log")"; exit 1 ;; esac
 step trace "rails traced every 250 ms (perfetto pid $PERFETTO, $((TRACE_MS / 1000)) s at most)"
 
@@ -301,23 +319,29 @@ alive() {
     step app "failed: $(grep -m1 '	report	{"phase":"error"' "$OUT/server.log")"; exit 1
   fi
 }
+# One reading: true only when every part of it came back.
+reading() {
+  sh_ dumpsys netstats --poll > /dev/null || return 1
+  sh_ dumpsys netstats detail > "$OUT/$1.netstats.txt" 2> "$OUT/$1.netstats.err" || return 1
+  grep -q '^UID stats:' "$OUT/$1.netstats.txt" || return 1
+  sh_ dumpsys battery > "$OUT/$1.battery.txt" 2>&1 || return 1
+  grep -q 'level:' "$OUT/$1.battery.txt" || return 1
+  { sh_ dumpsys wifi | grep -m2 -E "^mWifiInfo|RSSI:"; sh_ dumpsys thermalservice | grep -m1 "Thermal Status"; } \
+    > "$OUT/$1.radio.txt" 2>&1
+  grep -q 'RSSI' "$OUT/$1.radio.txt"
+}
 snap() {
   alive
   # The link may be down for a moment as the phone is moved: wait for it
-  # (2 min at most) and try once more. The checks fail the phase if the
-  # link went inside it; a drop between phases costs nothing measured.
-  if ! sh_ dumpsys netstats --poll > /dev/null; then
-    step usb "link gone at $1: waiting"
-    timeout -s KILL 120 adb -s "$S" wait-for-device \
-      && sh_ dumpsys netstats --poll > /dev/null \
-      || { step snap "FAILED netstats poll $1"; exit 1; }
-    step usb "link back at $1"
+  # (2 min at most) and take the whole reading once more. The checks fail
+  # the phase if the link went inside it; a drop between phases costs
+  # nothing measured.
+  if ! reading "$1"; then
+    step usb "reading $1 failed: waiting for the link"
+    timeout -s KILL 120 adb -s "$S" wait-for-device && reading "$1" \
+      || { step snap "FAILED reading $1"; exit 1; }
+    step usb "reading $1 taken again"
   fi
-  sh_ dumpsys netstats detail > "$OUT/$1.netstats.txt" 2> "$OUT/$1.netstats.err"
-  grep -q '^UID stats:' "$OUT/$1.netstats.txt" || { step snap "FAILED netstats $1"; exit 1; }
-  sh_ dumpsys battery > "$OUT/$1.battery.txt" 2>&1
-  { sh_ dumpsys wifi | grep -m2 -E "^mWifiInfo|RSSI:"; sh_ dumpsys thermalservice | grep -m1 "Thermal Status"; } \
-    > "$OUT/$1.radio.txt" 2>&1
   step snap "$1"
 }
 
@@ -351,7 +375,8 @@ sh_ kill "$PERFETTO"
 for _ in $(seq 1 30); do sh_ "kill -0 $PERFETTO" 2>/dev/null || break; sleep 1; done
 PERFETTO=
 sh_ rm -f $TPID
-timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace" > /dev/null 2>&1 || { step trace "pull failed"; exit 1; }
+timeout -s KILL 300 adb -s "$S" pull $TRACE "$OUT/rails.pftrace.part" > /dev/null 2>&1 \
+  && mv "$OUT/rails.pftrace.part" "$OUT/rails.pftrace" || { step trace "pull failed"; exit 1; }
 python3 -I "$HERE/rails.py" "$OUT/rails.pftrace" --series > "$OUT/rails.tsv" 2> "$OUT/rails.err" \
   || { step trace "decode failed: $(tail -1 "$OUT/rails.err")"; exit 1; }
 step trace "$(wc -l < "$OUT/rails.tsv") rail readings"
