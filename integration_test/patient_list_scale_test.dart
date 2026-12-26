@@ -319,6 +319,27 @@ void main() {
     );
     expect(_lastHeldMs, inInclusiveRange(195, 260));
 
+    // The app's first screen, as at launch, before any Patients screen:
+    // the first frame of a process does work no later frame repeats
+    // (2026-12-25: the first Patients screen held 150-190 ms with 20
+    // patients, the next 19 ms). Timed on its own, so the opens below
+    // time only the Patients screen, as a person reaches it after
+    // signing in.
+    step(
+      'first screen of the app',
+      await _frames(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: Center(child: Text('Scarab'))),
+          ),
+        );
+        await tester.pump();
+      }),
+    );
+    await tester.pumpWidget(const SizedBox());
+
     for (final n in _counts) {
       final file = File('${dir.path}/scale-$n.db');
       if (file.existsSync()) file.deleteSync();
