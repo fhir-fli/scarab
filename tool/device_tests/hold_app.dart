@@ -32,7 +32,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fhirant_server/fhirant_server.dart' show DeviceInvitation;
+import 'package:fhirant_server/fhirant_server.dart'
+    show DeviceInvitation, DeviceJoinFailure;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -142,11 +143,27 @@ Future<void> _run(ProviderContainer c) async {
       ),
     );
     await session.recoveryCodeRecorded();
-    final qr = (await http.get(Uri.parse('$_control/qr'))).body;
-    final invitation = DeviceInvitation.tryParse(qr);
-    if (invitation == null) throw StateError('no invitation in $qr');
     await _log('setup\tdone; joining (the phone asks for its screen lock)');
-    await session.joinMainServer(invitation, confirmPin: _pin);
+    // A one-time code lives 10 min (fhirant deviceInvitationLifetime); the
+    // owner may type the screen lock later than that (run 3 of 2026-12-26:
+    // typed 10 min 23 s after the prompt, refused 401). A refused code is
+    // replaced by a new one and the join asked again, 3 times at most
+    // (30 min, the run's wait for the join).
+    for (var attempt = 1; ; attempt++) {
+      final qr = (await http.get(Uri.parse('$_control/qr'))).body;
+      final invitation = DeviceInvitation.tryParse(qr);
+      if (invitation == null) throw StateError('no invitation in $qr');
+      try {
+        await session.joinMainServer(invitation, confirmPin: _pin);
+        break;
+      } on DeviceJoinFailure catch (e) {
+        if (e.status != 401 || attempt == 3) rethrow;
+        await _log(
+          'join\tcode refused (${e.status}); a new code, try '
+          '${attempt + 1}',
+        );
+      }
+    }
     await _log('join\tjoined');
     final sent = DateTime.now().millisecondsSinceEpoch;
     final r = await _post('/start');

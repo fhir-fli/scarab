@@ -37,6 +37,21 @@ void main() {
     );
   });
 
+  test('a phone refused a used code joins with a new one', () async {
+    final used = await main.invitation();
+    await (await memoryDevice()).joinMainServer(used, deadline: _deadline);
+    final phone = await memoryDevice();
+    await expectLater(
+      phone.joinMainServer(used, deadline: _deadline),
+      throwsA(
+        isA<DeviceJoinFailure>().having((e) => e.status, 'status', 401),
+      ),
+    );
+    expect(await phone.mainServer(), isNull);
+    await phone.joinMainServer(await main.invitation(), deadline: _deadline);
+    expect(await phone.mainServer(), main.base);
+  });
+
   test('the same phone again, with a new code: refused 400 (already '
       'registered)', () async {
     final phone = await memoryDevice();
