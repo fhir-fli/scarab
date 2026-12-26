@@ -60,6 +60,16 @@ abstract final class PersonId {
     return _uuid.hasMatch(s) ? '$_prefix$s' : null;
   }
 
+  /// The id of [personId]'s one Practitioner record: the UUID itself,
+  /// without `urn:uuid:` (36 letters, digits and dashes: a FHIR id,
+  /// R4B datatypes.html#id, at most 64). Every phone that makes the
+  /// person's record makes it under this id, so two phones that each make
+  /// it before either has synced make one record, not two: the main
+  /// server keeps one Practitioner per person id (fhirant #215) and
+  /// refuses a second.
+  static String practitionerId(String personId) =>
+      personId.substring(_prefix.length);
+
   /// The person id as a FHIR Identifier.
   static Identifier identifier(String personId) =>
       Identifier(system: FhirUri(system), value: FhirString(personId));
