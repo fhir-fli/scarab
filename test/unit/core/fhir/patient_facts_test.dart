@@ -5,8 +5,6 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 
-import '../../../helpers/helpers.dart';
-
 /// The ten fake patients of patients-v15, as tool/demo_patients.py writes
 /// them, read the way the Patients screen reads them.
 List<PatientFacts> demoFacts() {
@@ -294,51 +292,6 @@ void main() {
 
     test('nothing matches a word that is about no one', () {
       expect(found('zzz'), isEmpty);
-    });
-  });
-
-  group('the list made from stored text (buildPatientList)', () {
-    String text(Resource r, String version) => r
-        .copyWith(
-          meta: FhirMeta(
-            versionId: version.toFhirId,
-            lastUpdated: FhirInstant.fromDateTime(DateTime.utc(2026, 12, 25)),
-          ),
-        )
-        .toJsonString();
-
-    test('a patient read twice is listed once, at the newer version, '
-        'whichever comes first', () {
-      final old = text(buildPatient(id: 'p1', family: 'Okello'), '1');
-      final now = text(buildPatient(id: 'p1', family: 'Okello-Opio'), '2');
-      final other = text(buildPatient(id: 'p2', family: 'Akello'), '1');
-      for (final order in [
-        [old, other, now],
-        [now, other, old],
-      ]) {
-        final list = buildPatientList((patients: order, carers: const []));
-        expect([for (final f in list.facts) f.id]..sort(), ['p1', 'p2']);
-        expect(
-          list.facts.singleWhere((f) => f.id == 'p1').name,
-          contains('Okello-Opio'),
-        );
-        expect(list.patientLines, hasLength(2));
-        expect(list.patientLines, contains(startsWith('Patient/p1/2/')));
-      }
-    });
-
-    test('a caregiver read twice is shown once, at the newer version', () {
-      RelatedPerson carer(String family) => RelatedPerson(
-        id: 'c1'.toFhirString,
-        patient: Reference(reference: 'Patient/p1'.toFhirString),
-        name: [HumanName(family: family.toFhirString)],
-      );
-      final list = buildPatientList((
-        patients: [text(buildPatient(id: 'p1'), '1')],
-        carers: [text(carer('Lakwo'), '1'), text(carer('Lakwo-Oryema'), '2')],
-      ));
-      expect(list.facts.single.caregivers, [contains('Lakwo-Oryema')]);
-      expect(list.carerLines, hasLength(1));
     });
   });
 

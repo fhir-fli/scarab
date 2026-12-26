@@ -203,11 +203,24 @@ class DeviceStore {
   );
 
   /// The stored JSON of every current [resourceType] resource, one string
-  /// each, never decoded here (fhirant_db `exportJson`, read in pages).
-  /// Whole type only, in no set order: the same records [search] returns
-  /// with no parameters. See [FhirStore.searchText].
+  /// each, never decoded here (fhirant_db `exportJson`). Whole type only,
+  /// in no set order: the same records [search] returns with no
+  /// parameters. See [FhirStore.searchText].
+  ///
+  /// `exportJson` reads in pages, 500 by default, each its own query,
+  /// ordered by save time. Between pages a record saved again moves to a
+  /// later page and would be read twice, and one synced in with an earlier
+  /// save time would be missed (Scarab security's review of scarab #85).
+  /// So it is asked for one page as large as any type can be: one query,
+  /// which SQLite answers from one view of the store, as [search]'s single
+  /// query is. Every row is kept in memory either way (the list). Wrapping
+  /// the pages in a transaction instead left widget tests that join a main
+  /// server hung (join_main_server_test, 2026-12-25).
   Future<List<String>> searchText(String resourceType) =>
-      _db.exportJson(_type(resourceType)).toList();
+      _db.exportJson(_type(resourceType), pageSize: _wholeType).toList();
+
+  /// Larger than any type's count: SQLite's LIMIT takes a 64-bit integer.
+  static const int _wholeType = 1 << 62;
 
   /// Stores [resource] as a new record and returns it as stored.
   ///
@@ -834,9 +847,10 @@ class FhirStore {
   }
 
   /// The stored text of every current [resourceType] resource, for a
-  /// reader that decodes them away from the main thread: decoding 20,000
-  /// patients there held it 366 ms (laptop, profile build, 2026-12-25), the
-  /// screen frozen meanwhile. Whole type only: no search parameters, sort
+  /// reader that decodes them away from the main thread: reading 20,000
+  /// patients through [search], decoded there, took 1,847 ms, the screen
+  /// frozen meanwhile (laptop, profile build,
+  /// tool/timing/patient_list_scale_linux_before_2026-12-25.tsv). Whole type only: no search parameters, sort
   /// or count, so nobody takes it for filtered. In no set order.
   ///
   /// Checked as [search] is: the person may search [resourceType], or the

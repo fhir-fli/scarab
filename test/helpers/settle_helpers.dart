@@ -6,10 +6,11 @@ import 'package:scarab/shared/providers/patient_list_providers.dart';
 /// Lets the in-memory store answer and the Patients screen's list be made,
 /// then the frames that follow.
 ///
-/// The list is made on another isolate (buildPatientList), in real time,
-/// so a fixed number of pumps can end before it is: the test then goes on
-/// against the old list, or ends with the isolate still working, which
-/// left the test runner hung after the test (2026-12-25). A save starts
+/// The store answers in real time (its database runs on real I/O), so a
+/// fixed number of pumps can end before the list is made: the test then
+/// goes on against the old list, or ends with a read still open. (Widget
+/// tests make the list itself in place, test/widget/flutter_test_config.dart;
+/// on another isolate its reply hung them, 2026-12-25.) A save starts
 /// the list again only once the store's change has been passed on, a pump
 /// after it looked made, so this waits until the list stays made through
 /// a settle.

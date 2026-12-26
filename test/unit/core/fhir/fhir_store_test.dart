@@ -7,7 +7,6 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
-import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 
@@ -285,47 +284,36 @@ void main() {
       expect(p2.meta?.versionId?.valueString, '2');
     });
 
-    // Scarab security's review of #85: the store reads a type in pages,
-    // each its own query, so a patient saved again between pages is read
-    // twice, at its old version and its new one.
-    test('a patient saved again while the pages are read is read twice, '
-        'and the list keeps them once, at the new version', () async {
-      final db = FhirAntDb(NativeDatabase.memory());
+    // Scarab security's review of #85: fhirant_db reads a type in pages
+    // of 500, each its own query. A patient saved again between pages
+    // moved to a later page and was read twice; one synced in with an
+    // earlier save time than the page reached was not read at all. The
+    // read is one query, so it sees the store at one moment.
+    test('a save made while the read is under way is not seen part-way: '
+        'every patient once, as the store was when the read began', () async {
+      final db = _SavesAfterFirstRow(NativeDatabase.memory());
       await db.initialize();
-      addTearDown(db.close);
-      for (final (id, family) in [
-        ('p1', 'Okello'),
-        ('p2', 'Akello'),
-        ('p3', 'Opio'),
-      ]) {
-        await db.saveResource(buildPatient(id: id, family: family));
-      }
-      final texts = <String>[];
-      await for (final t in db.exportJson(
-        R4ResourceType.Patient,
-        pageSize: 1,
-      )) {
-        texts.add(t);
-        if (texts.length == 1) {
-          final first = Resource.fromJsonString(t) as Patient;
-          // So the new version's save time is later than the old one's.
-          await Future<void>.delayed(const Duration(milliseconds: 2));
-          await db.saveResource(
-            buildPatient(id: first.id!.valueString!, family: 'Saved-Again'),
-          );
-        }
-      }
-      // The store's own answer: four rows for three patients.
-      expect(texts, hasLength(4));
+      final device = DeviceStore(db);
+      addTearDown(device.close);
+      final store = await memoryStore(device: device);
+      const count = 1001; // three of fhirant_db's pages of 500
+      await store.createAll([
+        for (var i = 0; i < count; i++) buildPatient(id: 'p$i', family: 'F$i'),
+      ]);
 
-      final list = buildPatientList((patients: texts, carers: const []));
-      expect(list.facts, hasLength(3));
-      expect(
-        list.facts.where((f) => f.name?.contains('Saved-Again') ?? false),
-        hasLength(1),
-      );
-      expect(list.patientLines, hasLength(3));
-      expect(list.patientLines.where((l) => l.contains('/2/')), hasLength(1));
+      final text = await store.searchText('Patient');
+
+      expect(db.savedAgain, isNotNull, reason: 'the save ran mid-read');
+      final ids = [
+        for (final t in text)
+          (Resource.fromJsonString(t) as Patient).id!.valueString,
+      ];
+      expect(ids, hasLength(count));
+      expect(ids.toSet(), hasLength(count));
+      expect(text.where((t) => t.contains('Saved-Again')), isEmpty);
+      // The next read sees the save.
+      final after = await store.searchText('Patient');
+      expect(after.where((t) => t.contains('Saved-Again')), hasLength(1));
     });
 
     test('refused as a search is, and reported', () async {
@@ -425,4 +413,38 @@ void main() {
       await expectLater(store.mainServer(), throwsStateError);
     });
   });
+}
+
+/// A store that, as the first row of an `exportJson` read reaches the
+/// reader, saves that patient again: a sync landing mid-read.
+class _SavesAfterFirstRow extends FhirAntDb {
+  _SavesAfterFirstRow(super.e);
+
+  String? savedAgain;
+
+  @override
+  Stream<String> exportJson(
+    R4ResourceType resourceType, {
+    DateTime? since,
+    Iterable<String>? ids,
+    Coding? withoutTag,
+    int pageSize = 500,
+  }) async* {
+    await for (final t in super.exportJson(
+      resourceType,
+      since: since,
+      ids: ids,
+      withoutTag: withoutTag,
+      pageSize: pageSize,
+    )) {
+      yield t;
+      if (savedAgain == null) {
+        final id = (Resource.fromJsonString(t) as Patient).id!.valueString!;
+        savedAgain = id;
+        // So the new version's save time is later than the old one's.
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await saveResource(buildPatient(id: id, family: 'Saved-Again'));
+      }
+    }
+  }
 }

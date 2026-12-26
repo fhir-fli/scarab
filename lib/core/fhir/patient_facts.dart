@@ -195,9 +195,12 @@ class PatientFacts {
   final List<String> aliases;
 
   /// [birthDate] as a time, worked out once as the facts are made:
-  /// `FhirDate.valueDateTime` reads the date's text again on every call
-  /// (28 µs each; 20,000 patients' ages and dates of birth took 1.1 s of one
-  /// frame of the Patients table, laptop, profile build, 2026-12-25).
+  /// `FhirDate.valueDateTime` reads the date's text again on every call.
+  /// With the date-of-birth column calling it for every patient, opening
+  /// the Patients table with 20,000 held the screen 1,613 ms; with this,
+  /// 516 ms (laptop, profile build, 2026-12-25,
+  /// tool/timing/patient_list_scale_linux_dob_reparsed_2026-12-25.tsv
+  /// against ..._after_2026-12-25.tsv).
   final DateTime? birthTime;
 
   /// The whole date of birth, or null when it is partial or missing.
@@ -479,49 +482,29 @@ typedef PatientListText = ({List<String> patients, List<String> carers});
 /// that work held it 2.7 s as the list opened (laptop, profile build,
 /// 2026-12-25). It returns only what the list draws and searches.
 PatientList buildPatientList(PatientListText text) {
-  final carerList = _newest<RelatedPerson>(text.carers);
   final carers = <String, List<RelatedPerson>>{};
-  for (final c in carerList) {
+  final carerLines = <String>[];
+  for (final t in text.carers) {
+    final c = Resource.fromJsonString(t);
+    if (c is! RelatedPerson) continue;
+    carerLines.add(foundLine(c));
     final to = c.patient.reference?.valueString;
     if (to != null) (carers[to] ??= []).add(c);
   }
-  final patients = _newest<Patient>(text.patients);
-  // Sorting works out every search index (sortKey is part of it).
-  final facts = [
-    for (final p in patients)
+  final facts = <PatientFacts>[];
+  final patientLines = <String>[];
+  for (final t in text.patients) {
+    final p = Resource.fromJsonString(t);
+    if (p is! Patient) continue;
+    patientLines.add(foundLine(p));
+    facts.add(
       PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
-  ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
-  return (
-    facts: facts,
-    patientLines: [for (final p in patients) foundLine(p)],
-    carerLines: [for (final c in carerList) foundLine(c)],
-  );
-}
-
-/// The [R] records in [texts], one for each id: the newest. The store
-/// reads a whole type in pages, each its own query (fhirant_db
-/// `exportJson`), so a record saved again while the pages are read moves
-/// to a later page and is read twice, at its old version and its new one
-/// (Scarab security's review of scarab #85). The higher version number is
-/// kept; with either number missing, the one read later, which was saved
-/// later.
-List<R> _newest<R extends Resource>(List<String> texts) {
-  final byId = <String, R>{};
-  for (final t in texts) {
-    final r = Resource.fromJsonString(t);
-    if (r is! R) continue;
-    final id = r.id?.valueString ?? '';
-    final held = byId[id];
-    if (held != null && _version(held) > _version(r)) continue;
-    byId[id] = r;
+    );
   }
-  return byId.values.toList();
+  // Sorting works out every search index (sortKey is part of it).
+  facts.sort((a, b) => a.sortKey.compareTo(b.sortKey));
+  return (facts: facts, patientLines: patientLines, carerLines: carerLines);
 }
-
-/// A record's version number, or -1 when it has none: the store numbers
-/// each version 1, 2, 3, … (fhirant_db).
-int _version(Resource r) =>
-    int.tryParse(r.meta?.versionId?.valueString ?? '') ?? -1;
 
 /// For each patient in [hits], the names of the others in [hits] whose
 /// names are similar ([similarNames]), in [hits] order.
