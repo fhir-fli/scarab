@@ -2108,7 +2108,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     if (found.isNotEmpty) return found.first as Practitioner;
     return await store.create(
       Practitioner(
-        id: FhirString(PersonId.practitionerId(personId)),
+        id: FhirId(PersonId.practitionerId(personId)),
         identifier: [PersonId.identifier(personId)],
         active: FhirBoolean(true),
         name: [HumanName(text: FhirString(name))],

@@ -163,7 +163,7 @@ void main() {
         tester,
         store.create(
           Patient(
-            id: FhirString('p1'),
+            id: FhirId('p1'),
             name: [
               HumanName(
                 given: [FhirString('Grace')],

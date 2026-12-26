@@ -268,7 +268,7 @@ void main() {
       return [
         for (var i = 0; i < n; i++)
           Patient(
-            id: 'many-$i'.toFhirString,
+            id: 'many-$i'.toFhirId,
             identifier: [
               Identifier(
                 system: mrnSystem.toFhirUri,

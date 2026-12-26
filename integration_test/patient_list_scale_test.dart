@@ -186,7 +186,7 @@ List<Resource> _fakes(int n) {
     };
     out.add(
       Patient(
-        id: id.toFhirString,
+        id: id.toFhirId,
         identifier: [
           Identifier(
             system: 'http://fhir-fli.dev/bumblebee/mrn'.toFhirUri,
@@ -222,7 +222,7 @@ List<Resource> _fakes(int n) {
     if (i % 5 == 0) {
       out.add(
         RelatedPerson(
-          id: 'carer-$id'.toFhirString,
+          id: 'carer-$id'.toFhirId,
           patient: Reference(reference: 'Patient/$id'.toFhirString),
           name: [
             HumanName(

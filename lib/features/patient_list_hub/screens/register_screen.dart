@@ -401,11 +401,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     final carer = records.caregiver;
     final pregnancy = records.pregnancy;
     final all = <Resource>[
-      records.patient.copyWith(id: FhirString(id)),
-      if (carer != null)
-        carer(id).copyWith(id: FhirString(newResourceId(_random))),
+      records.patient.copyWith(id: FhirId(id)),
+      if (carer != null) carer(id).copyWith(id: FhirId(newResourceId(_random))),
       if (pregnancy != null)
-        pregnancy(id).copyWith(id: FhirString(newResourceId(_random))),
+        pregnancy(id).copyWith(id: FhirId(newResourceId(_random))),
     ];
     try {
       await _store.createAll(all);

@@ -125,8 +125,15 @@ class MainServerRig {
   }
 
   /// Its administrator approves [personId] on every phone that asked to
-  /// sync as them, as a clinician unless another [role] is given.
-  Future<void> approve(String personId, {String role = 'clinician'}) async {
+  /// sync as them, as a clinician unless another [role] is given. With
+  /// [canAddPeople] their account there may write other people's
+  /// Practitioner and PractitionerRole (fhirant #215, `User.canAddPeople`):
+  /// without it, a colleague they add on the phone is refused there.
+  Future<void> approve(
+    String personId, {
+    String role = 'clinician',
+    bool canAddPeople = false,
+  }) async {
     final client = AuditForwarder.pinnedClient(certificate);
     try {
       final r = await client.get(
@@ -151,6 +158,7 @@ class MainServerRig {
             'person_id': personId,
             'client_id': p['client_id'],
             'role': role,
+            'can_add_people': canAddPeople,
           }),
         );
         if (a.statusCode != 200) {

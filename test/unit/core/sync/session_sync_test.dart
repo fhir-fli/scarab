@@ -28,7 +28,7 @@ SessionUnlocked _in(ProviderContainer c) =>
     c.read(sessionProvider) as SessionUnlocked;
 
 Patient _patient(String id) => Patient(
-  id: FhirString(id),
+  id: FhirId(id),
   name: [HumanName(family: FhirString('Akello'))],
 );
 
@@ -136,7 +136,7 @@ void main() {
     final c = await _phone(rig);
     final achieng = _in(c).account;
     await _join(c, main);
-    await main.approve(achieng.personId);
+    await main.approve(achieng.personId, canAddPeople: true);
     final okello = await _ctl(c).addAccount(
       confirmPin: goodPin,
       work: Work(
@@ -248,7 +248,7 @@ void main() {
     final c = await _phone(rig);
     final achieng = _in(c).account;
     await _join(c, main);
-    await main.approve(achieng.personId);
+    await main.approve(achieng.personId, canAddPeople: true);
     final okello = await _ctl(c).addAccount(
       confirmPin: goodPin,
       work: clinicianWork,
@@ -265,6 +265,41 @@ void main() {
     );
   });
 
+  test('approved there without "can add people": a colleague she adds is '
+      'refused there, kept on the phone and listed as refused', () async {
+    // fhirant #215: only an account that may add people writes another
+    // person's Practitioner; the main server's administrator grants it.
+    final rig = await SessionRig.create();
+    final c = await _phone(rig);
+    final achieng = _in(c).account;
+    await _join(c, main);
+    await main.approve(achieng.personId);
+    final okello = await _ctl(c).addAccount(
+      confirmPin: goodPin,
+      work: clinicianWork,
+      name: 'Okello',
+      pin: otherPin,
+    );
+    await _ctl(c).syncIdle();
+    final key = 'Practitioner/${okello.practitionerId}';
+    expect(
+      await main.db.getResource(
+        R4ResourceType.Practitioner,
+        okello.practitionerId,
+      ),
+      isNull,
+    );
+    final status = _ctl(c).syncStatus!.value;
+    expect([for (final r in status.refused) r.key], contains(key));
+    expect(
+      await _in(c).deviceStore.read(
+        resourceType: 'Practitioner',
+        id: okello.practitionerId,
+      ),
+      isNotNull,
+    );
+  });
+
   test(
     'a changed occupation goes up by itself, with nothing else saved',
     () async {
@@ -272,7 +307,7 @@ void main() {
       final c = await _phone(rig);
       final achieng = _in(c).account;
       await _join(c, main);
-      await main.approve(achieng.personId);
+      await main.approve(achieng.personId, canAddPeople: true);
       final okello = await _ctl(c).addAccount(
         confirmPin: goodPin,
         work: clinicianWork,
@@ -319,7 +354,7 @@ void main() {
       pin: otherPin,
     );
     await _join(c, main);
-    await main.approve(achieng.personId);
+    await main.approve(achieng.personId, canAddPeople: true);
     await _ctl(c).lock();
     await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
     await _ctl(c).changeOwnPin(confirmPin: otherPin, '630174');

@@ -235,7 +235,7 @@ void main() {
       final rig = await SessionRig.create();
       final c = await _withFirstAccount(rig);
       final first = _state(c) as SessionUnlocked;
-      await first.deviceStore.create(Patient(id: 'p1'.toFhirString));
+      await first.deviceStore.create(Patient(id: 'p1'.toFhirId));
       final id = first.account.id;
       await _ctl(c).lock();
 

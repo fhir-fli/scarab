@@ -340,7 +340,7 @@ RegistrationRecords recordsOf(
     extension_: [
       if (birth == null && estimate != null)
         FhirExtension(
-          url: FhirString(birthDateEstimatedUrl),
+          url: FhirUri(birthDateEstimatedUrl),
           valueX: FhirBoolean(true),
         ),
     ],

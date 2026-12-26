@@ -73,7 +73,7 @@ class ProgressNote {
   /// The record: a draft, or [signed] at [now].
   DocumentReference record(DateTime now, {bool signed = false}) =>
       DocumentReference(
-        id: id == null ? null : FhirString(id),
+        id: id == null ? null : FhirId(id),
         meta: FhirMeta(
           profile: [FhirCanonical(noteProfile)],
           security: test

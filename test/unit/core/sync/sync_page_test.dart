@@ -22,12 +22,12 @@ SessionUnlocked _in(ProviderContainer c) =>
     c.read(sessionProvider) as SessionUnlocked;
 
 Patient _patient(String id) => Patient(
-  id: FhirString(id),
+  id: FhirId(id),
   name: [HumanName(family: FhirString('Akello'))],
 );
 
 Condition _condition(String id, String patient) => Condition(
-  id: FhirString(id),
+  id: FhirId(id),
   subject: Reference(reference: FhirString('Patient/$patient')),
   code: CodeableConcept(text: FhirString('Malaria')),
 );
@@ -62,7 +62,7 @@ void main() {
     await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
     await _ctl(c).syncIdle();
     final achieng = _in(c).account;
-    await main.approve(achieng.personId);
+    await main.approve(achieng.personId, canAddPeople: true);
     final okello =
         await _ctl(
           c,

@@ -37,7 +37,7 @@ void main() {
     expect(_ctl(c).syncStatus!.value.awaitingApproval, isTrue);
     await _in(c).store.create(
       Patient(
-        id: 'p1'.toFhirString,
+        id: 'p1'.toFhirId,
         name: [HumanName(family: 'Akello'.toFhirString)],
       ),
     );

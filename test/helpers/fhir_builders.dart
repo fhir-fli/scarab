@@ -11,7 +11,7 @@ Patient buildPatient({
   String? phone,
 }) {
   return Patient(
-    id: FhirString(id),
+    id: FhirId(id),
     name: [
       HumanName(
         use: NameUse.official,
@@ -63,7 +63,7 @@ FhirList buildFhirList({
   List<String> patientIds = const [],
 }) {
   return FhirList(
-    id: FhirString(id),
+    id: FhirId(id),
     status: ListStatus('current'),
     mode: ListMode('working'),
     title: FhirString(title),
@@ -96,7 +96,7 @@ Condition buildCondition({
   required String patientId,
 }) {
   return Condition(
-    id: FhirString(id),
+    id: FhirId(id),
     code: CodeableConcept(text: FhirString(displayText)),
     clinicalStatus: CodeableConcept(
       coding: [
@@ -120,7 +120,7 @@ MedicationRequest buildMedicationRequest({
   String text = 'Amoxicillin 500 mg',
 }) {
   return MedicationRequest(
-    id: FhirString(id),
+    id: FhirId(id),
     status: MedicationRequestStatus(status),
     intent: MedicationRequestIntent('order'),
     medicationX: CodeableConcept(text: FhirString(text)),
@@ -135,7 +135,7 @@ AllergyIntolerance buildAllergy({
   String text = 'Penicillin',
 }) {
   return AllergyIntolerance(
-    id: FhirString(id),
+    id: FhirId(id),
     code: CodeableConcept(text: FhirString(text)),
     patient: Reference(reference: FhirString('Patient/$patientId')),
   );
@@ -152,7 +152,7 @@ Observation buildVitalSign({
   String display = 'Heart rate',
 }) {
   return Observation(
-    id: FhirString(id),
+    id: FhirId(id),
     status: ObservationStatus('final'),
     category: [
       CodeableConcept(

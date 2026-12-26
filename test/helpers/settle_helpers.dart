@@ -46,9 +46,10 @@ bool _making(WidgetTester tester) {
   // is retried, loading again with its error kept: that is done, and so
   // is the search waiting on it.
   bool waiting(AsyncValue<Object?> v) => v.isLoading && !v.hasError;
-  if (!c.exists(allPatientsProvider)) return false;
+  if (!c.read(allPatientsProvider.exists)) return false;
   final all = c.read(allPatientsProvider);
   if (all.hasError) return false;
   return waiting(all) ||
-      (c.exists(patientHitsProvider) && waiting(c.read(patientHitsProvider)));
+      (c.read(patientHitsProvider.exists) &&
+          waiting(c.read(patientHitsProvider)));
 }

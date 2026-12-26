@@ -199,7 +199,7 @@ void main() {
     });
 
     test('no date and no estimate: no age', () {
-      final p = PatientFacts.of(Patient(id: FhirString('x')));
+      final p = PatientFacts.of(Patient(id: FhirId('x')));
       expect(p.ageOn(today), isNull);
       expect(p.name, isNull);
     });

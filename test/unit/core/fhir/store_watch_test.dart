@@ -178,7 +178,7 @@ void main() {
     () async {
       final device = await memoryDevice();
       final carer = RelatedPerson(
-        id: 'c1'.toFhirString,
+        id: 'c1'.toFhirId,
         patient: Reference(reference: 'Patient/p1'.toFhirString),
         name: [HumanName(family: 'Lakwo'.toFhirString)],
       );

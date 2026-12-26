@@ -23,7 +23,7 @@ void main() {
     String? finding,
     String status = 'final',
   }) => Observation(
-    id: FhirString(id),
+    id: FhirId(id),
     status: ObservationStatus(status),
     code: CodeableConcept(
       coding: [
@@ -127,7 +127,7 @@ void main() {
     'a social need recorded from an assessment belongs to its area',
     () async {
       Condition need(String id, String from) => Condition(
-        id: FhirString(id),
+        id: FhirId(id),
         subject: Reference(reference: FhirString('Patient/$pid')),
         code: CodeableConcept(text: FhirString(id)),
         category: [
@@ -182,7 +182,7 @@ void main() {
       seed: [
         for (final status in ['active', 'remission'])
           Condition(
-            id: FhirString(status),
+            id: FhirId(status),
             subject: Reference(reference: FhirString('Patient/$pid')),
             code: CodeableConcept(text: FhirString(status)),
             clinicalStatus: CodeableConcept(

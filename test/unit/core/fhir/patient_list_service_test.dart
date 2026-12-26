@@ -32,7 +32,7 @@ void main() {
             ),
             // A List from pr1 that is not a scarab patient list.
             FhirList(
-              id: FhirString('l4'),
+              id: FhirId('l4'),
               status: ListStatus('current'),
               mode: ListMode('working'),
               title: FhirString('Not a patient list'),
