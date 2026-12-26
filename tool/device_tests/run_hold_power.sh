@@ -371,6 +371,11 @@ snap() {
       || { step snap "FAILED reading $1"; exit 1; }
     step usb "reading $1 taken again"
   fi
+  # The rail trace must still run: in run 3 of 2026-12-26 it stopped 59 min
+  # into its 104 (5.9 MB of its 64 MB buffer), and the run went on 11 min
+  # measuring nothing. Stop at the first reading that finds it gone.
+  [ "$(sh_ "kill -0 $PERFETTO 2>/dev/null && echo alive || echo gone" | tr -d '\r')" = alive ] \
+    || { step trace "FAILED: perfetto (pid $PERFETTO) stopped before $1"; exit 1; }
   step snap "$1"
 }
 
