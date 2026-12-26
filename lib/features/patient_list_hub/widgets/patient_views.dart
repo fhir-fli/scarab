@@ -51,8 +51,8 @@ String? birthDateWords(AppLocalizations l, PatientFacts p) {
   final f = l.formatLocale;
   return switch (b!.valueString!.length) {
     10 => clinicalDay(l).format(time),
-    7 => DateFormat.yMMM(f).format(time),
-    _ => DateFormat.y(f).format(time),
+    7 => dateFormatFor(DateFormat.YEAR_ABBR_MONTH, f).format(time),
+    _ => dateFormatFor(DateFormat.YEAR, f).format(time),
   };
 }
 
@@ -355,6 +355,9 @@ class PatientTable extends StatelessWidget {
       color: scheme.onSurfaceVariant,
     );
     final heading = theme.textTheme.titleSmall;
+    // Made once: each cell given its own copy of a style costs the
+    // measurer a lookup by value ([CellMeasurer]).
+    final number = numberStyle(body);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
     // With the phone's bold text on, Text draws its own style bold (each
@@ -434,7 +437,7 @@ class PatientTable extends StatelessWidget {
           _Column(
             'number',
             l.ptColNumber,
-            (p) => [if (p.number != null) line(p.number!, numberStyle(body))],
+            (p) => [if (p.number != null) line(p.number!, number)],
           ),
           if (roomy)
             _Column(

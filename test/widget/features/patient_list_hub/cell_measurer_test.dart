@@ -68,6 +68,30 @@ void main() {
     expect(m.estimate(span), moreOrLessEquals(m.exact(span), epsilon: 0.01));
   });
 
+  // The measurer finds a style's widths by the styles' identity; a style
+  // made anew for each cell, equal to the last, must still be measured as
+  // laid out, past the most styles it keeps (it then starts again).
+  test('a style made anew for every cell is estimated as laid out, past '
+      'the most styles kept', () {
+    final m = measurer(_styles[0], 'fresh styles');
+    for (var i = 0; i < 600; i++) {
+      final own = i.isEven
+          ? _styles[2].copyWith(color: const Color(0xFF000000))
+          : _styles[1].copyWith();
+      final span = TextSpan(
+        children: [
+          const TextSpan(text: 'Robert '),
+          TextSpan(text: 'Fortt $i', style: own),
+        ],
+      );
+      expect(
+        m.estimate(span),
+        moreOrLessEquals(m.exact(span), epsilon: 0.01),
+        reason: 'cell $i',
+      );
+    }
+  });
+
   test('a pair across spans that differ only in colour counts, as the '
       'shaper joins them', () {
     final m = measurer(_styles[0], 'colour');

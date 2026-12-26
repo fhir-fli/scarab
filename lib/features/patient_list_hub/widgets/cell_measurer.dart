@@ -1,3 +1,6 @@
+import 'dart:collection';
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
@@ -71,9 +74,9 @@ class CellMeasurer {
   final _alone = <TextStyle?, Map<int, double>>{};
   final _pairs = <TextStyle?, Map<int, double>>{};
 
-  /// For each patient, by cell id: the estimate, and the laid-out width.
-  final _estimates = Expando<Map<String, double>>('cell width estimates');
-  final _laidOut = Expando<Map<String, double>>('cell widths');
+  /// By cell id, for each patient: the estimate, and the laid-out width.
+  final _estimates = <String, Expando<double>>{};
+  final _laidOut = <String, Expando<double>>{};
 
   /// For each list of hits, with the similar names it was drawn with: the
   /// widest cell of each column. A row opened or closed redraws the table
@@ -112,11 +115,9 @@ class CellMeasurer {
         before = null;
         return;
       }
-      final style = inherited?.merge(s.style) ?? s.style;
+      final (style, alone, pairs) = _resolve(inherited, s.style);
       final text = s.text;
       if (text != null) {
-        final alone = _alone[style] ??= {};
-        final pairs = _pairs[style] ??= {};
         if (before != null && !_sameFont(beforeStyle, style)) before = null;
         for (final c in text.runes) {
           if (c == 0x0A) {
@@ -155,22 +156,58 @@ class CellMeasurer {
     return line > widest ? line : widest;
   }
 
+  /// [inherited] merged with [own], with that style's kept widths, found
+  /// by the two styles' identity: merging, and looking a style up by
+  /// value, read every field of it, for each span of each cell: estimating
+  /// 20,000 patients' cells took 246 ms with them, 130 ms without (laptop,
+  /// profile build, 2026-12-25). The
+  /// table makes its styles once a build, so few pairs are seen; the
+  /// cache is emptied past [_mostResolved], losing only the merges.
+  (TextStyle?, Map<int, double>, Map<int, double>) _resolve(
+    TextStyle? inherited,
+    TextStyle? own,
+  ) {
+    final byOwn = _resolved[inherited] ??= HashMap.identity();
+    if (byOwn[own] case final r?) return r;
+    if (_resolvedCount >= _mostResolved) {
+      _resolved.clear();
+      _resolvedCount = 0;
+      return _resolve(inherited, own);
+    }
+    final style = inherited?.merge(own) ?? own;
+    _resolvedCount++;
+    return byOwn[own] = (
+      style,
+      _alone[style] ??= {},
+      _pairs[style] ??= {},
+    );
+  }
+
+  final _resolved =
+      HashMap<
+        TextStyle?,
+        HashMap<TextStyle?, (TextStyle?, Map<int, double>, Map<int, double>)>
+      >.identity();
+  var _resolvedCount = 0;
+  static const _mostResolved = 256;
+
   /// Whether text in [a] and [b] is shaped as one run: everything that
   /// picks or sizes the glyphs the same (Skia TextStyle kFont), whatever
   /// the colour.
   static bool _sameFont(TextStyle? a, TextStyle? b) =>
+      identical(a, b) ||
       a?.fontFamily == b?.fontFamily &&
-      listEquals(a?.fontFamilyFallback, b?.fontFamilyFallback) &&
-      a?.fontSize == b?.fontSize &&
-      a?.fontWeight == b?.fontWeight &&
-      a?.fontStyle == b?.fontStyle &&
-      a?.letterSpacing == b?.letterSpacing &&
-      a?.wordSpacing == b?.wordSpacing &&
-      a?.height == b?.height &&
-      a?.leadingDistribution == b?.leadingDistribution &&
-      a?.locale == b?.locale &&
-      listEquals(a?.fontFeatures, b?.fontFeatures) &&
-      listEquals(a?.fontVariations, b?.fontVariations);
+          listEquals(a?.fontFamilyFallback, b?.fontFamilyFallback) &&
+          a?.fontSize == b?.fontSize &&
+          a?.fontWeight == b?.fontWeight &&
+          a?.fontStyle == b?.fontStyle &&
+          a?.letterSpacing == b?.letterSpacing &&
+          a?.wordSpacing == b?.wordSpacing &&
+          a?.height == b?.height &&
+          a?.leadingDistribution == b?.leadingDistribution &&
+          a?.locale == b?.locale &&
+          listEquals(a?.fontFeatures, b?.fontFeatures) &&
+          listEquals(a?.fontVariations, b?.fontVariations);
 
   /// The widest cell of column [column] in [hits], each [cell] named by
   /// [id]; [similar] is what the cells were drawn with.
@@ -194,26 +231,40 @@ class CellMeasurer {
     InlineSpan Function(PatientFacts) cell,
   ) {
     if (hits.isEmpty) return 0;
-    final estimates = [
-      for (final h in hits)
-        if (id(h.patient) case final cellId)
-          (
-            h.patient,
-            cellId,
-            (_estimates[h.patient] ??= {})[cellId] ??= estimate(
-              cell(h.patient),
-            ),
-          ),
-    ]..sort((a, b) => b.$3.compareTo(a.$3));
-    var widest = 0.0;
-    for (var i = 0; i < estimates.length; i++) {
-      final (p, cellId, guess) = estimates[i];
+    double laid(PatientFacts p) {
+      final cellId = id(p);
+      return (_laidOut[cellId] ??= Expando())[p] ??= exact(cell(p));
+    }
+
+    // Each cell's estimate, and which is widest.
+    final guesses = Float64List(hits.length);
+    var top = 0;
+    for (var i = 0; i < hits.length; i++) {
+      final p = hits[i].patient;
+      final g = guesses[i] = (_estimates[id(p)] ??= Expando())[p] ??= estimate(
+        cell(p),
+      );
+      if (g > guesses[top]) top = i;
+    }
+    // The widest estimate laid out; then, widest estimate first, only the
+    // cells that could still be wider than it. Sorting every cell, and a
+    // map per patient, held opening the Patients table with 20,000 for
+    // 448 ms; this, 355 ms (laptop, profile build, 2026-12-25).
+    var widest = laid(hits[top].patient);
+    final rest = [
+      for (var i = 0; i < hits.length; i++)
+        if (i != top && guesses[i] + slack > widest) i,
+    ]..sort((a, b) => guesses[b].compareTo(guesses[a]));
+    var laidCount = 1;
+    for (final i in rest) {
+      final guess = guesses[i];
       if (guess + slack <= widest) break;
-      if (i == mostLaidOut) {
+      if (laidCount == mostLaidOut) {
         return guess + slack > widest ? guess + slack : widest;
       }
-      final laid = (_laidOut[p] ??= {})[cellId] ??= exact(cell(p));
-      if (laid > widest) widest = laid;
+      final w = laid(hits[i].patient);
+      laidCount++;
+      if (w > widest) widest = w;
     }
     return widest;
   }
