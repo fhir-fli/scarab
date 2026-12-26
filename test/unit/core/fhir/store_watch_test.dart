@@ -144,6 +144,68 @@ void main() {
     expect(seen.last.name?.first.family?.valueString, 'Akello-Okot');
   });
 
+  // The patient list is read as stored text and decoded on another isolate
+  // (FhirStore.searchText, buildPatientList), which reports each record
+  // read as a search does (foundLine): a new version must still reach it.
+  test(
+    'the patient list, read as text: one patient changed shows changed',
+    () async {
+      final device = await memoryDevice();
+      final store = await memoryStore(
+        device: device,
+        seed: [
+          buildPatient(id: 'p1', family: 'Akello'),
+          buildPatient(id: 'p2', family: 'Opio'),
+        ],
+      );
+      final c = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
+      final seen = _values<List<PatientFacts>>(c, allPatientsProvider);
+      await c.read(allPatientsProvider.future);
+
+      await device.update(buildPatient(id: 'p1', family: 'Akello-Okot'));
+      await eventually(() => seen.isNotEmpty);
+      expect(
+        [for (final p in seen.last) p.name],
+        containsAll([contains('Akello-Okot'), contains('Opio')]),
+      );
+    },
+  );
+
+  test(
+    "the patient list, read as text: a caregiver's new name shows",
+    () async {
+      final device = await memoryDevice();
+      final carer = RelatedPerson(
+        id: 'c1'.toFhirString,
+        patient: Reference(reference: 'Patient/p1'.toFhirString),
+        name: [HumanName(family: 'Lakwo'.toFhirString)],
+      );
+      final store = await memoryStore(
+        device: device,
+        seed: [
+          buildPatient(id: 'p1', family: 'Akello'),
+          carer,
+        ],
+      );
+      final c = createContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(store)],
+      );
+      final seen = _values<List<PatientFacts>>(c, allPatientsProvider);
+      expect(
+        (await c.read(allPatientsProvider.future)).single.caregivers,
+        [contains('Lakwo')],
+      );
+
+      await device.update(
+        carer.copyWith(name: [HumanName(family: 'Lakwo-Oryema'.toFhirString)]),
+      );
+      await eventually(() => seen.isNotEmpty);
+      expect(seen.last.single.caregivers, [contains('Lakwo-Oryema')]);
+    },
+  );
+
   test('a write of a type a provider never read does not make it read '
       'again: its own reads being logged cannot wake it', () async {
     final device = await memoryDevice();

@@ -1,0 +1,67 @@
+0.0	held 200ms	200ms	held max 207.4	frames 1	build max 0.0 p90 0.0	raster max 21.7 p90 21.7	total max 21.7 p90 21.7
+1.0	20 seed	941ms
+1.1	20 open parts	read text 3ms held 1.5	build elsewhere 4ms held 2.1	everyone 0ms	search "m" 0ms	20 patients
+2.6	20 list open	351ms	held max 182.0	frames 3	build max 180.4 p90 180.4	raster max 8.2 p90 8.2	total max 188.9 p90 188.9
+6.6	20 list scroll	2583ms	held max 12.9	frames 130	build max 3.4 p90 0.2	raster max 11.2 p90 6.5	total max 19.3 p90 11.3
+8.2	20 list search "m"	252ms	held max 9.4	frames 5	build max 5.5 p90 5.5	raster max 8.5 p90 8.5	total max 28.5 p90 28.5
+9.8	20 list search "ma"	356ms	held max 10.4	frames 4	build max 3.2 p90 3.2	raster max 3.4 p90 3.4	total max 20.2 p90 20.2
+11.1	20 list search "mar"	111ms	held max 9.1	frames 2	build max 2.3 p90 2.3	raster max 2.6 p90 2.6	total max 17.3 p90 17.3
+12.8	20 list tap open	456ms	held max 8.6	frames 5	build max 3.3 p90 3.3	raster max 3.5 p90 3.5	total max 26.5 p90 26.5
+14.5	20 list tap close	457ms	held max 7.4	frames 5	build max 2.2 p90 2.2	raster max 2.8 p90 2.8	total max 8.1 p90 8.1
+16.1	20 table open	64ms	held max 14.8	frames 3	build max 13.1 p90 13.1	raster max 3.5 p90 3.5	total max 15.9 p90 15.9
+20.0	20 table scroll	2585ms	held max 5.1	frames 131	build max 0.6 p90 0.1	raster max 0.0 p90 0.0	total max 4.3 p90 3.9
+21.6	20 table search "m"	252ms	held max 7.3	frames 5	build max 5.1 p90 5.1	raster max 0.0 p90 0.0	total max 7.5 p90 7.5
+23.0	20 table search "ma"	126ms	held max 4.3	frames 2	build max 3.2 p90 3.2	raster max 0.0 p90 0.0	total max 17.7 p90 17.7
+24.3	20 table search "mar"	124ms	held max 3.1	frames 2	build max 2.3 p90 2.3	raster max 0.0 p90 0.0	total max 19.1 p90 19.1
+26.0	20 table tap open	455ms	held max 3.3	frames 5	build max 2.7 p90 2.7	raster max 0.0 p90 0.0	total max 22.8 p90 22.8
+27.7	20 table tap close	457ms	held max 2.7	frames 5	build max 2.1 p90 2.1	raster max 0.0 p90 0.0	total max 5.6 p90 5.6
+29.0	200 seed	1006ms
+29.2	200 open parts	read text 3ms held 1.6	build elsewhere 22ms held 1.9	everyone 0ms	search "m" 0ms	200 patients
+30.5	200 list open	84ms	held max 23.1	frames 3	build max 20.2 p90 20.2	raster max 4.3 p90 4.3	total max 27.6 p90 27.6
+38.6	200 list scroll	6782ms	held max 15.0	frames 167	build max 8.7 p90 6.1	raster max 11.3 p90 4.6	total max 17.6 p90 12.4
+40.3	200 list search "m"	250ms	held max 11.7	frames 5	build max 140.9 p90 140.9	raster max 6.7 p90 6.7	total max 159.6 p90 159.6
+41.9	200 list search "ma"	359ms	held max 20.5	frames 4	build max 14.7 p90 14.7	raster max 5.4 p90 5.4	total max 23.8 p90 23.8
+43.3	200 list search "mar"	128ms	held max 8.5	frames 2	build max 4.2 p90 4.2	raster max 3.7 p90 3.7	total max 20.3 p90 20.3
+45.0	200 list tap open	470ms	held max 9.5	frames 5	build max 5.6 p90 5.6	raster max 4.7 p90 4.7	total max 32.9 p90 32.9
+46.7	200 list tap close	458ms	held max 11.1	frames 5	build max 4.6 p90 4.6	raster max 4.0 p90 4.0	total max 11.0 p90 11.0
+48.3	200 table open	97ms	held max 14.5	frames 4	build max 13.0 p90 13.0	raster max 3.4 p90 3.4	total max 15.7 p90 15.7
+59.2	200 table scroll	9582ms	held max 8.7	frames 191	build max 5.2 p90 3.7	raster max 0.0 p90 0.0	total max 7.9 p90 6.3
+60.8	200 table search "m"	251ms	held max 10.7	frames 5	build max 69.0 p90 69.0	raster max 0.0 p90 0.0	total max 81.7 p90 81.7
+62.4	200 table search "ma"	357ms	held max 7.8	frames 4	build max 6.3 p90 6.3	raster max 0.0 p90 0.0	total max 15.8 p90 15.8
+63.8	200 table search "mar"	131ms	held max 8.0	frames 2	build max 5.9 p90 5.9	raster max 0.0 p90 0.0	total max 17.8 p90 17.8
+65.5	200 table tap open	468ms	held max 8.1	frames 5	build max 4.3 p90 4.3	raster max 0.0 p90 0.0	total max 28.2 p90 28.2
+67.2	200 table tap close	456ms	held max 6.3	frames 5	build max 4.5 p90 4.5	raster max 0.0 p90 0.0	total max 8.3 p90 8.3
+69.3	2000 seed	1786ms
+69.6	2000 open parts	read text 19ms held 3.1	build elsewhere 206ms held 5.9	everyone 1ms	search "m" 1ms	2000 patients
+71.2	2000 list open	329ms	held max 62.2	frames 9	build max 59.3 p90 59.3	raster max 4.3 p90 4.3	total max 66.3 p90 66.3
+82.0	2000 list scroll	9482ms	held max 14.9	frames 190	build max 10.6 p90 6.8	raster max 12.1 p90 4.7	total max 20.6 p90 12.5
+83.8	2000 list search "m"	269ms	held max 18.4	frames 5	build max 231.6 p90 231.6	raster max 4.4 p90 4.4	total max 241.6 p90 241.6
+85.4	2000 list search "ma"	374ms	held max 14.3	frames 4	build max 11.6 p90 11.6	raster max 4.3 p90 4.3	total max 20.9 p90 20.9
+86.8	2000 list search "mar"	129ms	held max 6.7	frames 2	build max 5.0 p90 5.0	raster max 3.8 p90 3.8	total max 21.8 p90 21.8
+88.5	2000 list tap open	468ms	held max 10.5	frames 5	build max 7.7 p90 7.7	raster max 5.8 p90 5.8	total max 38.4 p90 38.4
+90.2	2000 list tap close	460ms	held max 8.7	frames 5	build max 5.2 p90 5.2	raster max 3.9 p90 3.9	total max 11.8 p90 11.8
+92.0	2000 table open	336ms	held max 53.2	frames 10	build max 51.9 p90 51.9	raster max 3.9 p90 3.9	total max 54.3 p90 54.3
+103.0	2000 table scroll	9584ms	held max 6.1	frames 191	build max 4.5 p90 3.9	raster max 0.0 p90 0.0	total max 8.2 p90 7.0
+104.6	2000 table search "m"	269ms	held max 22.5	frames 5	build max 58.4 p90 58.4	raster max 0.0 p90 0.0	total max 64.7 p90 64.7
+106.2	2000 table search "ma"	367ms	held max 21.0	frames 4	build max 13.0 p90 13.0	raster max 0.0 p90 0.0	total max 16.4 p90 16.4
+107.5	2000 table search "mar"	124ms	held max 8.1	frames 2	build max 6.1 p90 6.1	raster max 0.0 p90 0.0	total max 9.6 p90 9.6
+109.2	2000 table tap open	460ms	held max 8.9	frames 5	build max 6.8 p90 6.8	raster max 0.0 p90 0.0	total max 9.6 p90 9.6
+111.7	2000 table tap close	466ms	held max 11.5	frames 5	build max 5.8 p90 5.8	raster max 0.0 p90 0.0	total max 8.2 p90 8.2
+150.0	20000 seed	37209ms
+152.5	20000 open parts	read text 185ms held 3.8	build elsewhere 2121ms held 5.6	everyone 19ms	search "m" 20ms	20000 patients
+156.8	20000 list open	3118ms	held max 526.7	frames 81	build max 524.7 p90 0.4	raster max 5.6 p90 2.4	total max 541.6 p90 6.8
+169.2	20000 list scroll	9782ms	held max 15.6	frames 191	build max 9.6 p90 7.0	raster max 11.9 p90 5.0	total max 26.1 p90 15.0
+171.0	20000 list search "m"	284ms	held max 40.9	frames 5	build max 201.4 p90 201.4	raster max 4.7 p90 4.7	total max 214.2 p90 214.2
+172.6	20000 list search "ma"	363ms	held max 27.1	frames 4	build max 19.2 p90 19.2	raster max 4.3 p90 4.3	total max 26.6 p90 26.6
+173.9	20000 list search "mar"	129ms	held max 16.6	frames 2	build max 15.2 p90 15.2	raster max 4.2 p90 4.2	total max 22.4 p90 22.4
+175.6	20000 list tap open	466ms	held max 16.8	frames 5	build max 13.5 p90 13.5	raster max 7.3 p90 7.3	total max 30.3 p90 30.3
+177.3	20000 list tap close	466ms	held max 9.5	frames 5	build max 8.3 p90 8.3	raster max 3.9 p90 3.9	total max 15.3 p90 15.3
+182.1	20000 table open	3161ms	held max 516.2	frames 83	build max 515.3 p90 1.3	raster max 3.7 p90 0.0	total max 530.1 p90 5.1
+193.1	20000 table scroll	9584ms	held max 9.3	frames 191	build max 8.0 p90 4.0	raster max 0.0 p90 0.0	total max 10.4 p90 7.3
+194.7	20000 table search "m"	286ms	held max 30.7	frames 5	build max 76.9 p90 76.9	raster max 0.0 p90 0.0	total max 92.5 p90 92.5
+196.3	20000 table search "ma"	371ms	held max 15.3	frames 4	build max 14.0 p90 14.0	raster max 0.0 p90 0.0	total max 18.8 p90 18.8
+197.7	20000 table search "mar"	140ms	held max 14.7	frames 2	build max 13.4 p90 13.4	raster max 0.0 p90 0.0	total max 16.9 p90 16.9
+199.4	20000 table tap open	462ms	held max 9.9	frames 5	build max 8.8 p90 8.8	raster max 0.0 p90 0.0	total max 22.3 p90 22.3
+201.1	20000 table tap close	460ms	held max 5.2	frames 5	build max 3.8 p90 3.8	raster max 0.0 p90 0.0	total max 6.5 p90 6.5
+201.5	bodyMedium estimate	max error 0.0000 px over 741 strings ("")
+201.5	titleSmall estimate	max error 0.0000 px over 741 strings ("Robert Hernández")

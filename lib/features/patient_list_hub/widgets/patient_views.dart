@@ -46,7 +46,7 @@ String ageWords(AppLocalizations l, AgeShown a) {
 String? birthDateWords(AppLocalizations l, PatientFacts p) {
   if (p.birthDateEstimated) return null;
   final b = p.birthDate;
-  final time = b?.valueDateTime;
+  final time = p.birthTime;
   if (time == null) return null;
   final f = l.formatLocale;
   return switch (b!.valueString!.length) {

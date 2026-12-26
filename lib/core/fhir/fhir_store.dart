@@ -18,7 +18,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         SyncJob;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
-import 'package:scarab/core/fhir/store_watch.dart' show noteFound, noteRead;
+import 'package:scarab/core/fhir/store_watch.dart'
+    show foundLine, noteFound, noteFoundLines, noteRead;
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/sync/records_sync.dart'
     show RefusedChange, WaitingChange;
@@ -200,6 +201,26 @@ class DeviceStore {
     sort: sort,
     count: count,
   );
+
+  /// The stored JSON of every current [resourceType] resource, one string
+  /// each, never decoded here (fhirant_db `exportJson`). Whole type only,
+  /// in no set order: the same records [search] returns with no
+  /// parameters. See [FhirStore.searchText].
+  ///
+  /// `exportJson` reads in pages, 500 by default, each its own query,
+  /// ordered by save time. Between pages a record saved again moves to a
+  /// later page and would be read twice, and one synced in with an earlier
+  /// save time would be missed (Scarab security's review of scarab #85).
+  /// So it is asked for one page as large as any type can be: one query,
+  /// which SQLite answers from one view of the store, as [search]'s single
+  /// query is. Every row is kept in memory either way (the list). Wrapping
+  /// the pages in a transaction instead left widget tests that join a main
+  /// server hung (join_main_server_test, 2026-12-25).
+  Future<List<String>> searchText(String resourceType) =>
+      _db.exportJson(_type(resourceType), pageSize: _wholeType).toList();
+
+  /// Larger than any type's count: SQLite's LIMIT takes a 64-bit integer.
+  static const int _wholeType = 1 << 62;
 
   /// Stores [resource] as a new record and returns it as stored.
   ///
@@ -823,6 +844,27 @@ class FhirStore {
     }
     noteFound(shown);
     return shown;
+  }
+
+  /// The stored text of every current [resourceType] resource, for a
+  /// reader that decodes them away from the main thread: reading 20,000
+  /// patients through [search], decoded there, took 1,847 ms, the screen
+  /// frozen meanwhile (laptop, profile build,
+  /// tool/timing/patient_list_scale_linux_before_2026-12-25.tsv). Whole type only: no search parameters, sort
+  /// or count, so nobody takes it for filtered. In no set order.
+  ///
+  /// Checked as [search] is: the person may search [resourceType], or the
+  /// call is refused and reported. [search] also checks each record it
+  /// returns, because a search may bring back other types (`_include`);
+  /// every record here is of [resourceType], so that check is this one.
+  /// The reader reports what it decoded to a watched read with
+  /// [noteFoundLines], line by line as [foundLine] writes them, as
+  /// [search] does with [noteFound]. The text is patient data: it is
+  /// never logged.
+  Future<List<String>> searchText(String resourceType) async {
+    _check(Interaction.search, resourceType, null, const {});
+    noteRead(resourceType, '$resourceType (whole type, as text)');
+    return _device.searchText(resourceType);
   }
 
   // Each call is async, so a refusal is a failed future, never a throw

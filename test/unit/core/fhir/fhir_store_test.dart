@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -43,6 +44,12 @@ class _ScriptedDevice extends DeviceStore {
   }) async {
     calls++;
     return answer;
+  }
+
+  @override
+  Future<List<String>> searchText(String resourceType) async {
+    calls++;
+    return const [];
   }
 
   @override
@@ -197,6 +204,10 @@ void main() {
       store.search(resourceType: 'Observation'),
       throwsA(isA<AccessRefused>()),
     );
+    await expectLater(
+      store.searchText('Observation'),
+      throwsA(isA<AccessRefused>()),
+    );
     expect(device.calls, 0);
   });
 
@@ -229,6 +240,98 @@ void main() {
         'Observation/o2',
       ],
     );
+  });
+
+  // The Patients screen reads every patient as stored text and decodes it
+  // on another isolate (FhirStore.searchText): it must be the same records
+  // a search with no parameters returns, current versions only, and be
+  // refused as that search is.
+  group('every record of a type as stored text', () {
+    Set<String> asText(Iterable<Resource> rs) => {
+      for (final r in rs) jsonEncode(r.toJson()),
+    };
+
+    test('the same records as a search: a new version, not the old; a '
+        'deleted one gone; no other type', () async {
+      final device = await memoryDevice();
+      final store = await memoryStore(device: device);
+      for (final (id, family) in [
+        ('p1', 'Okello'),
+        ('p2', 'Akello'),
+        ('p3', 'Opio'),
+      ]) {
+        await store.create(buildPatient(id: id, family: family));
+      }
+      await store.create(_bp('o1'));
+      await store.update(buildPatient(id: 'p2', family: 'Akello-Okot'));
+      await store.delete(resourceType: 'Patient', id: 'p3');
+
+      final searched = await store.search(resourceType: 'Patient');
+      final text = await store.searchText('Patient');
+      final decoded = [for (final t in text) Resource.fromJsonString(t)];
+
+      // In whatever order each comes: compared as sets.
+      expect(asText(decoded), asText(searched));
+      expect(text, hasLength(2));
+      expect(
+        {for (final r in decoded) r.id?.valueString},
+        {'p1', 'p2'},
+      );
+      final p2 = decoded.whereType<Patient>().singleWhere(
+        (p) => p.id?.valueString == 'p2',
+      );
+      expect(p2.name?.first.family?.valueString, 'Akello-Okot');
+      expect(p2.meta?.versionId?.valueString, '2');
+    });
+
+    // Scarab security's review of #85: fhirant_db reads a type in pages
+    // of 500, each its own query. A patient saved again between pages
+    // moved to a later page and was read twice; one synced in with an
+    // earlier save time than the page reached was not read at all. The
+    // read is one query, so it sees the store at one moment.
+    test('a save made while the read is under way is not seen part-way: '
+        'every patient once, as the store was when the read began', () async {
+      final db = _SavesAfterFirstRow(NativeDatabase.memory());
+      await db.initialize();
+      final device = DeviceStore(db);
+      addTearDown(device.close);
+      final store = await memoryStore(device: device);
+      const count = 1001; // three of fhirant_db's pages of 500
+      await store.createAll([
+        for (var i = 0; i < count; i++) buildPatient(id: 'p$i', family: 'F$i'),
+      ]);
+
+      final text = await store.searchText('Patient');
+
+      expect(db.savedAgain, isNotNull, reason: 'the save ran mid-read');
+      final ids = [
+        for (final t in text)
+          (Resource.fromJsonString(t) as Patient).id!.valueString,
+      ];
+      expect(ids, hasLength(count));
+      expect(ids.toSet(), hasLength(count));
+      expect(text.where((t) => t.contains('Saved-Again')), isEmpty);
+      // The next read sees the save.
+      final after = await store.searchText('Patient');
+      expect(after.where((t) => t.contains('Saved-Again')), hasLength(1));
+    });
+
+    test('refused as a search is, and reported', () async {
+      final refused = <AccessRefused>[];
+      final store = await memoryStore(
+        seed: [buildPatient(id: 'p1')],
+        access: Access.of({ScarabRole.protection}),
+        refusals: refused,
+      );
+      await expectLater(
+        store.searchText('Patient'),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(
+        [for (final r in refused) '${r.interaction.name} ${r.resourceType}'],
+        ['search Patient'],
+      );
+    });
   });
 
   group('clinician', () {
@@ -310,4 +413,38 @@ void main() {
       await expectLater(store.mainServer(), throwsStateError);
     });
   });
+}
+
+/// A store that, as the first row of an `exportJson` read reaches the
+/// reader, saves that patient again: a sync landing mid-read.
+class _SavesAfterFirstRow extends FhirAntDb {
+  _SavesAfterFirstRow(super.e);
+
+  String? savedAgain;
+
+  @override
+  Stream<String> exportJson(
+    R4ResourceType resourceType, {
+    DateTime? since,
+    Iterable<String>? ids,
+    Coding? withoutTag,
+    int pageSize = 500,
+  }) async* {
+    await for (final t in super.exportJson(
+      resourceType,
+      since: since,
+      ids: ids,
+      withoutTag: withoutTag,
+      pageSize: pageSize,
+    )) {
+      yield t;
+      if (savedAgain == null) {
+        final id = (Resource.fromJsonString(t) as Patient).id!.valueString!;
+        savedAgain = id;
+        // So the new version's save time is later than the old one's.
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await saveResource(buildPatient(id: id, family: 'Saved-Again'));
+      }
+    }
+  }
 }

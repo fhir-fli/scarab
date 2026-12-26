@@ -171,19 +171,30 @@ void noteFound(List<Resource> found) {
   final seen = Zone.current[_readsKey];
   if (seen is! _Seen) return;
   for (final r in found) {
-    final type = r.resourceType.toString();
-    seen.types.add(type);
-    final meta = r.meta;
-    final version = meta?.versionId?.valueString;
-    final updated = meta?.lastUpdated?.valueString;
-    // The store gives each version its number and time; a resource
-    // without them is compared whole.
-    seen.text.writeln(
-      version != null && updated != null
-          ? '$type/${r.id?.valueString}/$version/$updated'
-          : jsonEncode(r.toJson()),
-    );
+    seen.types.add(r.resourceType.toString());
+    seen.text.writeln(foundLine(r));
   }
+}
+
+/// What a watched read keeps of [r] to tell whether it changed: its type,
+/// id, version and time (the store gives each version its number and
+/// time), or, without them, the whole resource.
+String foundLine(Resource r) {
+  final meta = r.meta;
+  final version = meta?.versionId?.valueString;
+  final updated = meta?.lastUpdated?.valueString;
+  return version != null && updated != null
+      ? '${r.resourceType}/${r.id?.valueString}/$version/$updated'
+      : jsonEncode(r.toJson());
+}
+
+/// [noteFound] for [type] resources decoded elsewhere (another isolate:
+/// [FhirStore.searchText]), given their [foundLine]s.
+void noteFoundLines(String type, List<String> lines) {
+  final seen = Zone.current[_readsKey];
+  if (seen is! _Seen || lines.isEmpty) return;
+  seen.types.add(type);
+  lines.forEach(seen.text.writeln);
 }
 
 /// A provider of records for each [A], following the store as

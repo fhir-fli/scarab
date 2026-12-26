@@ -17,14 +17,23 @@
 // - scroll: five flings down the list;
 // - search: "m", "ma", "mar" typed one letter at a time;
 // - tap: a patient opened in place, and closed;
-// each with the wall time to the last frame and the frames drawn in it
-// (build and raster times, from the engine's FrameTiming).
+// each with the wall time to the last frame, the frames drawn in it
+// (build and raster times, from the engine's FrameTiming), and the
+// longest the app's main thread was held (a timer that should tick every
+// 2 ms: a gap is work the screen waited on, inside a frame or not, which
+// FrameTiming does not see). A 200 ms hold is timed first, to show the
+// timer catches one. Then, for each count, how long each part of opening
+// the list takes on its own, as the app does it: reading the stored text,
+// making the list on another isolate, and searching it for everyone and
+// for "m".
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show FrameTiming;
 
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +41,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/fhir/patient_list_service.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
@@ -227,15 +237,38 @@ List<Resource> _fakes(int n) {
   return out;
 }
 
+/// [action]'s result, its wall milliseconds, and the longest the main
+/// thread was held while it ran, in milliseconds.
+Future<(T, int, double)> _held<T>(Future<T> Function() action) async {
+  const tick = Duration(milliseconds: 2);
+  final since = Stopwatch()..start();
+  var last = 0;
+  var held = 0;
+  final ticker = Timer.periodic(tick, (_) {
+    final now = since.elapsedMicroseconds;
+    held = max(held, now - last - tick.inMicroseconds);
+    last = now;
+  });
+  final wall = Stopwatch()..start();
+  final value = await action();
+  final ms = wall.elapsedMilliseconds;
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+  ticker.cancel();
+  return (value, ms, held / 1000);
+}
+
+/// The longest main-thread hold the last [_frames] saw, in milliseconds.
+double _lastHeldMs = 0;
+
 /// The frames the engine reports while [action] runs: wall milliseconds,
-/// frame count, worst and 90th-centile build and raster milliseconds.
+/// the longest the main thread was held, frame count, worst and
+/// 90th-centile build and raster milliseconds.
 Future<String> _frames(Future<void> Function() action) async {
   final timings = <FrameTiming>[];
   void take(List<FrameTiming> t) => timings.addAll(t);
   SchedulerBinding.instance.addTimingsCallback(take);
-  final wall = Stopwatch()..start();
-  await action();
-  final ms = wall.elapsedMilliseconds;
+  final (_, ms, held) = await _held(action);
+  _lastHeldMs = held;
   // The engine hands timings over in batches; let the last batch come.
   await Future<void>.delayed(const Duration(milliseconds: 1200));
   SchedulerBinding.instance.removeTimingsCallback(take);
@@ -255,7 +288,7 @@ Future<String> _frames(Future<void> Function() action) async {
     for (final t in timings) t.totalSpan.inMicroseconds / 1000,
   ];
   String f(double v) => v.toStringAsFixed(1);
-  return '${ms}ms\tframes ${timings.length}\t'
+  return '${ms}ms\theld max ${f(_lastHeldMs)}\tframes ${timings.length}\t'
       'build max ${f(at(build, 1))} p90 ${f(at(build, 0.9))}\t'
       'raster max ${f(at(raster, 1))} p90 ${f(at(raster, 0.9))}\t'
       'total max ${f(at(total, 1))} p90 ${f(at(total, 0.9))}';
@@ -275,6 +308,16 @@ void main() {
     tester.testTextInput.register();
     final dir = await getApplicationSupportDirectory();
     final phone = tester.view.physicalSize;
+
+    // The timer must see a hold it is shown: 200 ms of work, no frame.
+    step(
+      'held 200ms',
+      await _frames(() async {
+        final busy = Stopwatch()..start();
+        while (busy.elapsedMilliseconds < 200) {}
+      }),
+    );
+    expect(_lastHeldMs, inInclusiveRange(195, 260));
 
     for (final n in _counts) {
       final file = File('${dir.path}/scale-$n.db');
@@ -301,6 +344,34 @@ void main() {
         );
       });
       step('$n seed', '${seed.elapsedMilliseconds}ms');
+
+      // Opening the list, part by part as the app does it, each timed
+      // alone, wall time and the main thread's longest hold.
+      await tester.runAsync(() async {
+        final (texts, readMs, readHeld) = await _held(() async {
+          return (
+            patients: await store.searchText('Patient'),
+            carers: await store.searchText('RelatedPerson'),
+          );
+        });
+        final (list, buildMs, buildHeld) = await _held(
+          () => compute(buildPatientList, texts),
+        );
+        final (hits, allMs, _) = await _held(
+          () async => searchPatients(list.facts, '', DateTime.now()),
+        );
+        final (_, mMs, _) = await _held(
+          () async => searchPatients(list.facts, 'm', DateTime.now()),
+        );
+        String f(double v) => v.toStringAsFixed(1);
+        step(
+          '$n open parts',
+          'read text ${readMs}ms held ${f(readHeld)}\t'
+              'build elsewhere ${buildMs}ms held ${f(buildHeld)}\t'
+              'everyone ${allMs}ms\tsearch "m" ${mMs}ms\t'
+              '${hits.length} patients',
+        );
+      });
 
       for (final (label, size) in [
         ('list', phone),
