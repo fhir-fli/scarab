@@ -149,6 +149,72 @@ const patientCompartmentTypes = [
   'VisionPrescription',
 ];
 
+/// The record types a clinician may create, change and delete, as the
+/// main server has them (fhirant `role_scopes.dart` clinicianWriteTypes,
+/// #214, 5a58168; Grey 2026-12-26 "yes" to the same on phones): the 65
+/// [patientCompartmentTypes] less 20, plus Task (an order's progress; R4B
+/// gives Task no Patient compartment parameter). Left out, read and
+/// searched only:
+/// - Patient: registered and corrected, never deleted; its links (a
+///   merge) never changed on a phone ([FhirStore] refuses them);
+/// - billing: Account, ChargeItem, Claim, ClaimResponse, Coverage,
+///   CoverageEligibilityRequest, CoverageEligibilityResponse,
+///   EnrollmentRequest, ExplanationOfBenefit, Invoice;
+/// - Provenance (who saved what) and Person (links one person's records);
+/// - booking: Appointment, AppointmentResponse, Schedule;
+/// - Group, MeasureReport, ResearchSubject, Basic: administration,
+///   reporting, research, and a type for anything else.
+/// Copied, not imported: Scarab pins fhirant 88c9777, from before #214.
+/// access_test checks it against the compartment and the 20 by name.
+const clinicianWriteTypes = [
+  'AdverseEvent',
+  'AllergyIntolerance',
+  'BodyStructure',
+  'CarePlan',
+  'CareTeam',
+  'ClinicalImpression',
+  'Communication',
+  'CommunicationRequest',
+  'Composition',
+  'Condition',
+  'Consent',
+  'DetectedIssue',
+  'DeviceRequest',
+  'DeviceUseStatement',
+  'DiagnosticReport',
+  'DocumentManifest',
+  'DocumentReference',
+  'Encounter',
+  'EpisodeOfCare',
+  'FamilyMemberHistory',
+  'Flag',
+  'Goal',
+  'ImagingStudy',
+  'Immunization',
+  'ImmunizationEvaluation',
+  'ImmunizationRecommendation',
+  'List',
+  'Media',
+  'MedicationAdministration',
+  'MedicationDispense',
+  'MedicationRequest',
+  'MedicationStatement',
+  'MolecularSequence',
+  'NutritionOrder',
+  'Observation',
+  'Procedure',
+  'QuestionnaireResponse',
+  'RelatedPerson',
+  'RequestGroup',
+  'RiskAssessment',
+  'ServiceRequest',
+  'Specimen',
+  'SupplyDelivery',
+  'SupplyRequest',
+  'Task',
+  'VisionPrescription',
+];
+
 /// The types a chart names who did something and where by: the targets
 /// of Procedure.performer.actor and Procedure.location that are not in the
 /// Patient compartment (R4B `profiles-resources.json`).
@@ -162,21 +228,26 @@ const whoAndWhereTypes = [
 
 /// The scopes each role gives (ACCESS-ROLES "Roles", table "Sees / Does").
 List<String> scopesOf(ScarabRole role) => switch (role) {
-  // "Every standard chart"; "Records care". Types a chart uses that are
-  // not in the compartment:
+  // "Every standard chart"; "Records care": sees every type about a
+  // patient, and writes the clinical ones ([clinicianWriteTypes]).
+  // Patients: registers and corrects, never deletes. Types a chart uses
+  // that are not in the compartment:
   // - Medication, which a MedicationRequest can point to;
-  // - Task, which carries an order's progress on the Orders page (Task.for
-  //   names the patient, but R4B gives Task no compartment parameter);
   // - who and where, read by reference to name them (Procedures:
   //   performer and location): read only, never searched or written.
   ScarabRole.clinician => [
-    for (final type in patientCompartmentTypes) 'user/$type.cruds',
+    for (final type in patientCompartmentTypes)
+      if (type == 'Patient')
+        'user/Patient.crus'
+      else if (!clinicianWriteTypes.contains(type))
+        'user/$type.rs',
+    for (final type in clinicianWriteTypes) 'user/$type.cruds',
     'user/Medication.rs',
-    'user/Task.cruds',
     for (final type in whoAndWhereTypes) 'user/$type.r',
   ],
-  // Sees "Name, date of birth, age, sex, photo, record number"; "Registers,
-  // finds and merges patients"; and keeps patient lists (List). Not
+  // Sees "Name, date of birth, age, sex, photo, record number"; registers
+  // and finds patients (merging them is the main server administrator's,
+  // fhirant #214); and keeps patient lists (List). Not
   // "Chart contents: problems, vitals, notes, medicines". A Patient is
   // never deleted, so no d. And the caregiver of a child they register
   // (RelatedPerson, as HL7 v2 registration carries next of kin in NK1):
@@ -222,6 +293,7 @@ class AccessRefused implements Exception {
     this.resourceType, {
     this.id,
     this.parameters,
+    this.element,
   });
 
   final Interaction interaction;
@@ -233,8 +305,13 @@ class AccessRefused implements Exception {
   /// The search, when [interaction] is a refused search.
   final Map<String, List<String>>? parameters;
 
+  /// The element whose change was refused, when the type itself may be
+  /// written (`Patient.link`).
+  final String? element;
+
   @override
   String toString() =>
       'AccessRefused: ${interaction.name} '
-      '$resourceType${id == null ? '' : '/$id'}';
+      '$resourceType${id == null ? '' : '/$id'}'
+      '${element == null ? '' : ' ($element)'}';
 }

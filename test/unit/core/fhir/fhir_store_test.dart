@@ -264,7 +264,9 @@ void main() {
       }
       await store.create(_bp('o1'));
       await store.update(buildPatient(id: 'p2', family: 'Akello-Okot'));
-      await store.delete(resourceType: 'Patient', id: 'p3');
+      // Deleted on the phone's store itself: no person on a phone deletes
+      // a patient (fhirant #214); a sync from the main server can.
+      await device.delete(resourceType: 'Patient', id: 'p3');
 
       final searched = await store.search(resourceType: 'Patient');
       final text = await store.searchText('Patient');
@@ -365,6 +367,93 @@ void main() {
       );
       expect(refused, hasLength(1));
     });
+
+    test('registers and corrects a patient but never deletes one, and '
+        'writes no bill', () async {
+      final refused = <AccessRefused>[];
+      final store = await memoryStore(
+        seed: [buildPatient(id: 'p1', family: 'Okello')],
+        refusals: refused,
+      );
+      await store.create(buildPatient(id: 'p2', family: 'Achieng'));
+      await store.update(buildPatient(id: 'p1', family: 'Okello Opio'));
+      await expectLater(
+        store.delete(resourceType: 'Patient', id: 'p1'),
+        throwsA(isA<AccessRefused>()),
+      );
+      await expectLater(
+        store.create(
+          Invoice(id: 'i1'.toFhirString, status: InvoiceStatus.draft),
+        ),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(refused.map((r) => r.resourceType), ['Patient', 'Invoice']);
+      expect(await store.read(resourceType: 'Patient', id: 'p1'), isNotNull);
+    });
+  });
+
+  // A merge links two patients (Patient.link); only an administrator of
+  // the main server merges or unmerges (fhirant #214, Grey 2026-12-26).
+  group("a patient's links are never changed on a phone", () {
+    Patient linked(String id, String to) =>
+        buildPatient(id: id, family: 'Okello').copyWith(
+          link: [
+            PatientLink(
+              other: Reference(reference: 'Patient/$to'.toFhirString),
+              type: LinkType.replacedBy,
+            ),
+          ],
+        );
+
+    for (final (name, access) in [
+      ('clinician', clinicianAccess),
+      ('registration', _registration),
+    ]) {
+      test('$name: linking, unlinking or a new linked patient is refused; '
+          'other changes keep the links', () async {
+        final refused = <AccessRefused>[];
+        final device = await memoryDevice();
+        await device.create(buildPatient(id: 'p1', family: 'Okello'));
+        await device.create(linked('p2', 'p1'));
+        final store = await memoryStore(
+          device: device,
+          access: access,
+          refusals: refused,
+        );
+        await expectLater(
+          store.update(linked('p1', 'p2')),
+          throwsA(
+            isA<AccessRefused>().having(
+              (r) => r.element,
+              'element',
+              'Patient.link',
+            ),
+          ),
+        );
+        await expectLater(
+          store.update(buildPatient(id: 'p2', family: 'Okello')),
+          throwsA(isA<AccessRefused>()),
+        );
+        await expectLater(
+          store.create(linked('p3', 'p1')),
+          throwsA(isA<AccessRefused>()),
+        );
+        await expectLater(
+          store.createAll([linked('p4', 'p1')]),
+          throwsA(isA<AccessRefused>()),
+        );
+        expect(refused, hasLength(4));
+        // A change to the name keeps p2's link as stored: allowed.
+        await store.update(
+          linked('p2', 'p1').copyWith(
+            name: [HumanName(family: 'Opio'.toFhirString)],
+          ),
+        );
+        final p1 = await device.read(resourceType: 'Patient', id: 'p1');
+        expect((p1! as Patient).link, isNull);
+        expect(await device.read(resourceType: 'Patient', id: 'p3'), isNull);
+      });
+    }
   });
 
   test('protection and adding people alone open nothing', () async {
