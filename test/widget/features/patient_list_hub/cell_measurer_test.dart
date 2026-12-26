@@ -68,6 +68,54 @@ void main() {
     expect(m.estimate(span), moreOrLessEquals(m.exact(span), epsilon: 0.01));
   });
 
+  // The measurer finds a style's widths by the styles' identity; a style
+  // made anew for each cell, equal to the last, must still be measured as
+  // laid out, past the most styles it keeps (it then starts again).
+  test('a style made anew for every cell is estimated as laid out, past '
+      'the most styles kept', () {
+    final m = measurer(_styles[0], 'fresh styles');
+    for (var i = 0; i < 600; i++) {
+      final own = i.isEven
+          ? _styles[2].copyWith(color: const Color(0xFF000000))
+          : _styles[1].copyWith();
+      final span = TextSpan(
+        children: [
+          const TextSpan(text: 'Robert '),
+          TextSpan(text: 'Fortt $i', style: own),
+        ],
+      );
+      expect(
+        m.estimate(span),
+        moreOrLessEquals(m.exact(span), epsilon: 0.01),
+        reason: 'cell $i',
+      );
+    }
+  });
+
+  // The style a span is measured in is its parent's merged with its own;
+  // the same own style under two parents is two styles.
+  test('a span with no style of its own, two levels down, is measured in '
+      'the style it inherits', () {
+    final m = measurer(_styles[0], 'nested');
+    for (final outer in [_styles[1], _styles[2]]) {
+      final span = TextSpan(
+        children: [
+          TextSpan(
+            style: outer,
+            children: const [
+              TextSpan(children: [TextSpan(text: 'Lakwo-Oryema')]),
+            ],
+          ),
+        ],
+      );
+      expect(
+        m.estimate(span),
+        moreOrLessEquals(m.exact(span), epsilon: 0.01),
+        reason: '$outer',
+      );
+    }
+  });
+
   test('a pair across spans that differ only in colour counts, as the '
       'shaper joins them', () {
     final m = measurer(_styles[0], 'colour');
