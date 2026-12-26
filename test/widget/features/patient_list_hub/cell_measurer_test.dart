@@ -92,6 +92,30 @@ void main() {
     }
   });
 
+  // The style a span is measured in is its parent's merged with its own;
+  // the same own style under two parents is two styles.
+  test('a span with no style of its own, two levels down, is measured in '
+      'the style it inherits', () {
+    final m = measurer(_styles[0], 'nested');
+    for (final outer in [_styles[1], _styles[2]]) {
+      final span = TextSpan(
+        children: [
+          TextSpan(
+            style: outer,
+            children: const [
+              TextSpan(children: [TextSpan(text: 'Lakwo-Oryema')]),
+            ],
+          ),
+        ],
+      );
+      expect(
+        m.estimate(span),
+        moreOrLessEquals(m.exact(span), epsilon: 0.01),
+        reason: '$outer',
+      );
+    }
+  });
+
   test('a pair across spans that differ only in colour counts, as the '
       'shaper joins them', () {
     final m = measurer(_styles[0], 'colour');

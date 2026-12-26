@@ -207,18 +207,30 @@ String ageText(AppLocalizations l, Age a) {
 /// is taken: its DD-MMM-YYYY pattern is English (section 1.2.2 leaves
 /// other languages out), and this chart speaks seven, so each language's
 /// own medium date is used, the month always in words.
-DateFormat clinicalDay(AppLocalizations l) =>
+SharedDateFormat clinicalDay(AppLocalizations l) =>
     dateFormatFor(DateFormat.YEAR_ABBR_MONTH_DAY, l.formatLocale);
 
-/// The [DateFormat] for [skeleton] in [locale], made once and kept: making
+/// The date format for [skeleton] in [locale], made once and kept: making
 /// one reads its pattern each time, and the Patients table made one for
 /// every patient's date of birth. Opening the table with 20,000 held the
 /// screen 355 ms making them; 194 ms kept (laptop, profile build,
-/// 2026-12-25). A [DateFormat] keeps no state between calls to format.
-DateFormat dateFormatFor(String skeleton, String locale) =>
-    _dateFormats[(skeleton, locale)] ??= DateFormat(skeleton, locale);
+/// 2026-12-25).
+SharedDateFormat dateFormatFor(String skeleton, String locale) =>
+    _dateFormats[(skeleton, locale)] ??= SharedDateFormat._(
+      DateFormat(skeleton, locale),
+    );
 
-final _dateFormats = <(String, String), DateFormat>{};
+final _dateFormats = <(String, String), SharedDateFormat>{};
+
+/// A [DateFormat] every caller shares ([dateFormatFor]), offering only
+/// [format]: a [DateFormat] can be changed (`add_Hm`, `addPattern`,
+/// `useNativeDigits`), and one caller changing the shared one would
+/// change every date shown after in that language. Formatting keeps no
+/// state between calls.
+extension type const SharedDateFormat._(DateFormat _format) {
+  /// [time] as this format writes it.
+  String format(DateTime time) => _format.format(time);
+}
 
 /// The day of a time as precise as it was written: a time's day, in this
 /// device's time zone; a day; a month; a year. A month or a year never
