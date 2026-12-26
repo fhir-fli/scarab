@@ -255,9 +255,12 @@ class SessionRig {
   /// Writing a recovery record throws when this says so.
   bool Function(RecoveryRecord record)? failRecoveryWrite;
 
+  /// [kdf]: the Argon2id settings for new PINs; the fast ones unless a
+  /// timing needs the real ones.
   List<Object> overrides({
     PinWrap pinWrap = const PinWrap(),
     bool biometricsAllowed = true,
+    KdfParams kdf = fastKdf,
   }) => [
     keyVaultProvider.overrideWithValue(vault),
     biometricsAllowedProvider.overrideWithValue(biometricsAllowed),
@@ -267,7 +270,7 @@ class SessionRig {
     ),
     pinRulesProvider.overrideWithValue(realPinRules()),
     pinWrapProvider.overrideWithValue(pinWrap),
-    kdfParamsProvider.overrideWithValue(fastKdf),
+    kdfParamsProvider.overrideWithValue(kdf),
     clockProvider.overrideWithValue(() => clock.now),
     joinDeadlineProvider.overrideWith((ref) => joinDeadline),
     syncStallProvider.overrideWith((ref) => syncStall),
