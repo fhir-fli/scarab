@@ -2092,7 +2092,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// The person's Practitioner record: the one already in the store with
   /// their [personId], when another phone's records have reached this one,
-  /// or else a new one carrying it.
+  /// or else a new one carrying it, under the id every phone gives it
+  /// ([PersonId.practitionerId]).
   Future<Practitioner> _practitionerFor(
     DeviceStore store,
     String personId,
@@ -2107,6 +2108,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     if (found.isNotEmpty) return found.first as Practitioner;
     return await store.create(
       Practitioner(
+        id: FhirString(PersonId.practitionerId(personId)),
         identifier: [PersonId.identifier(personId)],
         active: FhirBoolean(true),
         name: [HumanName(text: FhirString(name))],
