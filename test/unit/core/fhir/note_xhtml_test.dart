@@ -367,6 +367,14 @@ void main() {
       'ten lists deep': '${'<ul><li>' * 10}x${'</li></ul>' * 10}',
       'a huge indent': '<p style="padding-left: 99em">x</p>',
       'a size of nothing': '<p><span style="font-size: 0px">x</span></p>',
+      'a reference past the last character': '<p>&#9999999;</p>',
+      'a hex reference past the last character': '<p>&#x110000;</p>',
+      'a size written another way':
+          '<p><span style="font-size: 18.50px">x</span></p>',
+      'a size with a leading zero':
+          '<p><span style="font-size: 018px">x</span></p>',
+      'an unmarked level in a numbered list':
+          '<ol><li style="list-style-type: none"><ol><li>x</li></ol></li></ol>',
     };
     for (final MapEntry(key: name, value: body) in foreign.entries) {
       test('reading $name', () {
@@ -384,6 +392,32 @@ void main() {
         () => xhtmlToDelta(
           '<div xmlns="http://www.w3.org/1999/xhtml" onclick="alert(1)">'
           '<p>x</p></div>',
+        ),
+        throwsA(isA<NoteXhtmlRefusal>()),
+      );
+    });
+
+    final outside = <String, String>{
+      'a DOCTYPE': '<!DOCTYPE div>',
+      'a DOCTYPE naming an outside entity':
+          '<!DOCTYPE div [<!ENTITY e SYSTEM "https://evil.example/x">]>',
+      'a stylesheet instruction': '<?xml-stylesheet type="text/css" href="https://evil.example/x.css"?>',
+    };
+    for (final MapEntry(key: name, value: before) in outside.entries) {
+      test('reading $name before the div', () {
+        expect(
+          () => xhtmlToDelta(
+            '$before<div xmlns="http://www.w3.org/1999/xhtml"><p>x</p></div>',
+          ),
+          throwsA(isA<NoteXhtmlRefusal>()),
+        );
+      });
+    }
+
+    test('reading a comment after the div', () {
+      expect(
+        () => xhtmlToDelta(
+          '<div xmlns="http://www.w3.org/1999/xhtml"><p>x</p></div><!-- hi -->',
         ),
         throwsA(isA<NoteXhtmlRefusal>()),
       );

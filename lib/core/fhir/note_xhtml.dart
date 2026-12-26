@@ -62,6 +62,7 @@ final _cssRgba = RegExp(
   r'^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0\.\d{4}|0|1)\)$',
 );
 final _indentStyle = RegExp(r'^(\d{1,2})em$');
+final _characterReference = RegExp('&#(x?)([0-9A-Fa-f]+);');
 final _foreignEntity = RegExp(
   r'&(?!(?:amp|lt|gt|quot|apos|#[0-9]{1,7}|#x[0-9A-Fa-f]{1,6});)[^;\s]*;?',
 );
@@ -330,12 +331,31 @@ List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
   if (entity != null) {
     throw NoteXhtmlRefusal('entity ${entity.group(0)}');
   }
-  final XmlElement div;
+  // A character reference must name a character XML allows: the xml
+  // package leaves one past U+10FFFF as plain text, so it is checked here.
+  for (final m in _characterReference.allMatches(xhtml)) {
+    final hex = m.group(1)!.isNotEmpty;
+    final code = int.parse(m.group(2)!, radix: hex ? 16 : 10);
+    if (!_allowed(code)) throw NoteXhtmlRefusal('reference ${m.group(0)}');
+  }
+  final XmlDocument document;
   try {
-    div = XmlDocument.parse(xhtml).rootElement;
+    document = XmlDocument.parse(xhtml);
   } on XmlException catch (e) {
     throw NoteXhtmlRefusal('not XML: ${e.message}');
   }
+  // Nothing beside the div but an XML declaration: no DOCTYPE (txt-1),
+  // no stylesheet instruction, no comment that would be lost.
+  for (final node in document.children) {
+    final ok =
+        node is XmlElement ||
+        node is XmlDeclaration ||
+        (node is XmlText && node.value.trim().isEmpty);
+    if (!ok) {
+      throw NoteXhtmlRefusal('${node.nodeType.name} outside the note');
+    }
+  }
+  final div = document.rootElement;
   if (div.name.local != 'div' || div.namespaceUri != _xhtmlNamespace) {
     throw const NoteXhtmlRefusal('not an XHTML div');
   }
@@ -396,7 +416,10 @@ void _readList(XmlElement list, int indent, List<Map<String, dynamic>> ops) {
     }
     final wrapper = item.getAttribute('style') == _wrapperStyle;
     if (wrapper) {
-      if (item.attributes.length != 1 || inner.isEmpty || own.isNotEmpty) {
+      if (item.attributes.length != 1 ||
+          inner.isEmpty ||
+          own.isNotEmpty ||
+          kind != 'bullet') {
         throw const NoteXhtmlRefusal('an unmarked item that is not a level');
       }
     } else {
@@ -528,11 +551,13 @@ void _readInlineStyle(String property, String value, Map<String, dynamic> a) {
           .firstOrNull;
       final digits = _px.firstMatch(value)?.group(1);
       final px = digits == null ? null : double.parse(digits);
+      // Only the form deltaToXhtml writes for that size, so nothing read
+      // is quietly tidied (not "18.50px" or "018px").
       if (named == null &&
           (px == null ||
               px <= 0 ||
               px > _largestSize ||
-              digits!.endsWith('.0'))) {
+              _cssSize(px) != value)) {
         throw NoteXhtmlRefusal('font-size: $value');
       }
       a['size'] = named ?? px;
@@ -607,13 +632,7 @@ bool _sameAttributes(Object? a, Object? b) {
 /// would not come back as written.
 String _checked(String text) {
   for (final r in text.runes) {
-    final ok =
-        r == 0x9 ||
-        r == 0xA ||
-        (r >= 0x20 && r <= 0xD7FF) ||
-        (r >= 0xE000 && r <= 0xFFFD) ||
-        (r >= 0x10000 && r <= 0x10FFFF);
-    if (!ok) {
+    if (!_allowed(r)) {
       throw NoteXhtmlRefusal(
         'character U+${r.toRadixString(16).toUpperCase().padLeft(4, '0')}',
       );
@@ -621,3 +640,10 @@ String _checked(String text) {
   }
   return text;
 }
+
+bool _allowed(int r) =>
+    r == 0x9 ||
+    r == 0xA ||
+    (r >= 0x20 && r <= 0xD7FF) ||
+    (r >= 0xE000 && r <= 0xFFFD) ||
+    (r >= 0x10000 && r <= 0x10FFFF);
