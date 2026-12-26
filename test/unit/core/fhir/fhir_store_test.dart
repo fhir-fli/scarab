@@ -7,6 +7,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 
@@ -282,6 +283,49 @@ void main() {
       );
       expect(p2.name?.first.family?.valueString, 'Akello-Okot');
       expect(p2.meta?.versionId?.valueString, '2');
+    });
+
+    // Scarab security's review of #85: the store reads a type in pages,
+    // each its own query, so a patient saved again between pages is read
+    // twice, at its old version and its new one.
+    test('a patient saved again while the pages are read is read twice, '
+        'and the list keeps them once, at the new version', () async {
+      final db = FhirAntDb(NativeDatabase.memory());
+      await db.initialize();
+      addTearDown(db.close);
+      for (final (id, family) in [
+        ('p1', 'Okello'),
+        ('p2', 'Akello'),
+        ('p3', 'Opio'),
+      ]) {
+        await db.saveResource(buildPatient(id: id, family: family));
+      }
+      final texts = <String>[];
+      await for (final t in db.exportJson(
+        R4ResourceType.Patient,
+        pageSize: 1,
+      )) {
+        texts.add(t);
+        if (texts.length == 1) {
+          final first = Resource.fromJsonString(t) as Patient;
+          // So the new version's save time is later than the old one's.
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+          await db.saveResource(
+            buildPatient(id: first.id!.valueString!, family: 'Saved-Again'),
+          );
+        }
+      }
+      // The store's own answer: four rows for three patients.
+      expect(texts, hasLength(4));
+
+      final list = buildPatientList((patients: texts, carers: const []));
+      expect(list.facts, hasLength(3));
+      expect(
+        list.facts.where((f) => f.name?.contains('Saved-Again') ?? false),
+        hasLength(1),
+      );
+      expect(list.patientLines, hasLength(3));
+      expect(list.patientLines.where((l) => l.contains('/2/')), hasLength(1));
     });
 
     test('refused as a search is, and reported', () async {

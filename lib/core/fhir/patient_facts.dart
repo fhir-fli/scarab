@@ -479,29 +479,49 @@ typedef PatientListText = ({List<String> patients, List<String> carers});
 /// that work held it 2.7 s as the list opened (laptop, profile build,
 /// 2026-12-25). It returns only what the list draws and searches.
 PatientList buildPatientList(PatientListText text) {
+  final carerList = _newest<RelatedPerson>(text.carers);
   final carers = <String, List<RelatedPerson>>{};
-  final carerLines = <String>[];
-  for (final t in text.carers) {
-    final c = Resource.fromJsonString(t);
-    if (c is! RelatedPerson) continue;
-    carerLines.add(foundLine(c));
+  for (final c in carerList) {
     final to = c.patient.reference?.valueString;
     if (to != null) (carers[to] ??= []).add(c);
   }
-  final facts = <PatientFacts>[];
-  final patientLines = <String>[];
-  for (final t in text.patients) {
-    final p = Resource.fromJsonString(t);
-    if (p is! Patient) continue;
-    patientLines.add(foundLine(p));
-    facts.add(
-      PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
-    );
-  }
+  final patients = _newest<Patient>(text.patients);
   // Sorting works out every search index (sortKey is part of it).
-  facts.sort((a, b) => a.sortKey.compareTo(b.sortKey));
-  return (facts: facts, patientLines: patientLines, carerLines: carerLines);
+  final facts = [
+    for (final p in patients)
+      PatientFacts.of(p, caregivers: carers['Patient/${p.id}'] ?? const []),
+  ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+  return (
+    facts: facts,
+    patientLines: [for (final p in patients) foundLine(p)],
+    carerLines: [for (final c in carerList) foundLine(c)],
+  );
 }
+
+/// The [R] records in [texts], one for each id: the newest. The store
+/// reads a whole type in pages, each its own query (fhirant_db
+/// `exportJson`), so a record saved again while the pages are read moves
+/// to a later page and is read twice, at its old version and its new one
+/// (Scarab security's review of scarab #85). The higher version number is
+/// kept; with either number missing, the one read later, which was saved
+/// later.
+List<R> _newest<R extends Resource>(List<String> texts) {
+  final byId = <String, R>{};
+  for (final t in texts) {
+    final r = Resource.fromJsonString(t);
+    if (r is! R) continue;
+    final id = r.id?.valueString ?? '';
+    final held = byId[id];
+    if (held != null && _version(held) > _version(r)) continue;
+    byId[id] = r;
+  }
+  return byId.values.toList();
+}
+
+/// A record's version number, or -1 when it has none: the store numbers
+/// each version 1, 2, 3, … (fhirant_db).
+int _version(Resource r) =>
+    int.tryParse(r.meta?.versionId?.valueString ?? '') ?? -1;
 
 /// For each patient in [hits], the names of the others in [hits] whose
 /// names are similar ([similarNames]), in [hits] order.
