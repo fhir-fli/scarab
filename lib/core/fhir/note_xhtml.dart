@@ -38,15 +38,33 @@ const _namedSizes = {'small': '0.75em', 'large': '1.5em', 'huge': '2.5em'};
 /// Quill.js indents a line 3em a step (quill.snow.css .ql-indent-N).
 const _indentStep = 3;
 
-final _number = RegExp(r'^\d{1,3}(\.\d{1,2})?$');
+/// The deepest indent the editor makes: flutter_quill 11.6.0 indents only
+/// while the level is below 5 (quill_controller.dart, indentSelection).
+const _deepest = 5;
+
+/// The item around a list for a level the note skips: no bullet of its own.
+const _wrapperStyle = 'list-style-type: none';
+
+/// Sizes a number may take, in px (flutter_quill stores a picked number
+/// size as a double, font_size_button.dart and common/utils/font.dart).
+const _largestSize = 200;
 final _px = RegExp(r'^(\d{1,3}(\.\d{1,2})?)px$');
-final _fontFamily = RegExp(r'^[A-Za-z0-9][A-Za-z0-9 ,\-]{0,63}$');
-final _hex = RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$');
+
+/// Font names: words joined by single spaces, hyphens or ", ", nothing
+/// that could end the CSS value or start another.
+final _fontFamily = RegExp(r'^[A-Za-z0-9]+(?:(?:, | |-)[A-Za-z0-9]+){0,15}$');
+
+/// The only colour form the editor writes: flutter_colorpicker's
+/// colorToHex, `#AARRGGBB` upper case.
+final _quillHex = RegExp(r'^#[0-9A-F]{8}$');
 final _cssHex = RegExp(r'^#([0-9a-f]{6})$');
 final _cssRgba = RegExp(
   r'^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0\.\d{4}|0|1)\)$',
 );
 final _indentStyle = RegExp(r'^(\d{1,2})em$');
+final _foreignEntity = RegExp(
+  r'&(?!(?:amp|lt|gt|quot|apos|#[0-9]{1,7}|#x[0-9A-Fa-f]{1,6});)[^;\s]*;?',
+);
 
 /// Links a note may hold: a web page, or a record on our own server by
 /// its relative reference (R4B references.html, "Type/id").
@@ -104,14 +122,15 @@ String deltaToXhtml(List<Map<String, dynamic>> ops) {
       }
     }
     // Opens the list at [indent], and one around it for each level the
-    // line skips: a level with no line of its own is an item holding only
-    // the inner list, which reads back as no line (see _readList).
+    // line skips: a level with no line of its own is an item marked with
+    // no bullet that holds only the inner list, which reads back as no
+    // line (see _readList). An empty item of the note's own has no mark.
     while (open.isEmpty || open.last.indent < indent) {
       final level = open.isEmpty ? 0 : open.last.indent + 1;
       final levelTag = level == indent ? tag : 'ul';
       out.write('<$levelTag>');
       open.add((tag: levelTag, indent: level));
-      if (level < indent) out.write('<li>');
+      if (level < indent) out.write('<li style="$_wrapperStyle">');
     }
     out
       ..write('<li${_blockAttributes(line.block, paddedBy: 0)}>')
@@ -152,6 +171,7 @@ List<_Line> _lines(List<Map<String, dynamic>> ops) {
     }
     final parts = insert.split('\n');
     for (var i = 0; i < parts.length; i++) {
+      _checked(parts[i]);
       if (parts[i].isNotEmpty) {
         final inline = {
           for (final e in attributes.entries)
@@ -163,6 +183,12 @@ List<_Line> _lines(List<Map<String, dynamic>> ops) {
         runs.add((text: parts[i], attributes: inline));
       }
       if (i < parts.length - 1) {
+        // flutter_quill keeps text formats off line ends (formatting a
+        // whole line leaves its "\n" plain); one there has no place in
+        // XHTML, so it is refused rather than lost.
+        if (attributes.keys.any(_inlineKeys.contains)) {
+          throw NoteXhtmlRefusal('a text format on a line end: $attributes');
+        }
         lines.add((runs: runs, block: _block(attributes)));
         runs = <_Run>[];
       }
@@ -181,7 +207,7 @@ Map<String, dynamic> _block(Map<String, dynamic> attributes) {
     final ok = switch (e.key) {
       'header' => _intIn(e.value, 1, 6),
       'list' => e.value == 'bullet' || e.value == 'ordered',
-      'indent' => _intIn(e.value, 1, 8),
+      'indent' => _intIn(e.value, 1, _deepest),
       'align' => const {'center', 'right', 'justify'}.contains(e.value),
       'direction' => e.value == 'rtl',
       _ => false,
@@ -244,32 +270,31 @@ String _inline(List<_Run> runs) {
 
 /// XML's own escapes only: XHTML in FHIR is plain XML, so HTML's named
 /// entities such as &nbsp; are not allowed (R4B narrative.html).
-String _escape(String text) => text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+String _escape(String text) =>
+    _checked(text)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
 
 String _link(Object? value) {
   if (value is String &&
+      _checked(value) == value &&
       (_webLink.hasMatch(value) || _recordLink.hasMatch(value))) {
     return value;
   }
   throw NoteXhtmlRefusal('link not allowed: $value');
 }
 
-/// Quill writes a colour as `#AARRGGBB` (flutter_colorpicker colorToHex)
-/// or `#RRGGBB`. Opaque colours become `#rrggbb`; others `rgba(...)`,
+/// [_quillHex] as CSS: opaque colours as `#rrggbb`, others as `rgba(...)`
 /// with the alpha to 4 places, which reads back to the same byte.
 String _cssColor(Object? value) {
-  if (value is! String || !_hex.hasMatch(value)) {
+  if (value is! String || !_quillHex.hasMatch(value)) {
     throw NoteXhtmlRefusal('colour: $value');
   }
   final hex = value.substring(1).toLowerCase();
-  final alpha = hex.length == 8
-      ? int.parse(hex.substring(0, 2), radix: 16)
-      : 255;
-  final rgb = hex.length == 8 ? hex.substring(2) : hex;
+  final alpha = int.parse(hex.substring(0, 2), radix: 16);
+  final rgb = hex.substring(2);
   if (alpha == 255) return '#$rgb';
   int channel(int i) => int.parse(rgb.substring(i, i + 2), radix: 16);
   final a = alpha == 0 ? '0' : (alpha / 255).toStringAsFixed(4);
@@ -279,7 +304,12 @@ String _cssColor(Object? value) {
 String _cssSize(Object? value) {
   final named = _namedSizes[value];
   if (named != null) return named;
-  if (value is String && _number.hasMatch(value)) return '${value}px';
+  if (value is double && value > 0 && value <= _largestSize) {
+    final px = value == value.truncateToDouble()
+        ? '${value.toInt()}'
+        : '$value';
+    if (_px.hasMatch('${px}px')) return '${px}px';
+  }
   throw NoteXhtmlRefusal('size: $value');
 }
 
@@ -294,6 +324,12 @@ String _cssFont(Object? value) {
 /// `em` and `br`. Anything else is refused: the note is then shown from
 /// its plain-text copy, never with parts silently missing.
 List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
+  // Only XML's own five entities and character references: HTML's named
+  // entities such as &nbsp; are not allowed in FHIR XHTML.
+  final entity = _foreignEntity.firstMatch(xhtml);
+  if (entity != null) {
+    throw NoteXhtmlRefusal('entity ${entity.group(0)}');
+  }
   final XmlElement div;
   try {
     div = XmlDocument.parse(xhtml).rootElement;
@@ -302,6 +338,18 @@ List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
   }
   if (div.name.local != 'div' || div.namespaceUri != _xhtmlNamespace) {
     throw const NoteXhtmlRefusal('not an XHTML div');
+  }
+  for (final a in div.attributes) {
+    if (a.name.qualified != 'xmlns') {
+      throw NoteXhtmlRefusal('attribute ${a.name.qualified} on the div');
+    }
+  }
+  // Characters a reference spelled out that XML does not allow (&#x1;).
+  for (final node in div.descendants) {
+    if (node is XmlText) _checked(node.value);
+    for (final a in node.attributes) {
+      _checked(a.value);
+    }
   }
   final ops = <Map<String, dynamic>>[];
   for (final node in div.children) {
@@ -325,22 +373,33 @@ List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
 }
 
 void _readList(XmlElement list, int indent, List<Map<String, dynamic>> ops) {
+  if (indent > _deepest) throw NoteXhtmlRefusal('a list $indent deep');
+  if (list.attributes.isNotEmpty) {
+    throw NoteXhtmlRefusal('attribute on <${list.name.local}>');
+  }
   final kind = list.name.local == 'ol' ? 'ordered' : 'bullet';
   for (final item in list.children) {
     if (item is XmlText && item.value.trim().isEmpty) continue;
     if (item is! XmlElement || item.name.local != 'li') {
       throw const NoteXhtmlRefusal('a list holds only <li>');
     }
-    final inner = item.children
-        .whereType<XmlElement>()
-        .where((e) => e.name.local == 'ul' || e.name.local == 'ol')
-        .toList();
-    final own = item.children
-        .where((n) => !(n is XmlElement && inner.contains(n)))
-        .toList();
-    final onlyWrapsAList =
-        inner.isNotEmpty && own.every((n) => n is XmlText && n.value.isEmpty);
-    if (!onlyWrapsAList) {
+    bool isList(XmlNode n) =>
+        n is XmlElement && (n.name.local == 'ul' || n.name.local == 'ol');
+    final children = item.children.toList();
+    final firstList = children.indexWhere(isList);
+    final own = firstList < 0 ? children : children.sublist(0, firstList);
+    final inner = firstList < 0 ? <XmlNode>[] : children.sublist(firstList);
+    // After the first inner list only more lists: a line's words come
+    // before its sub-items, as deltaToXhtml writes them.
+    if (inner.any((n) => !isList(n) && !(n is XmlText && n.value.isEmpty))) {
+      throw const NoteXhtmlRefusal('words after a sub-list in one item');
+    }
+    final wrapper = item.getAttribute('style') == _wrapperStyle;
+    if (wrapper) {
+      if (item.attributes.length != 1 || inner.isEmpty || own.isNotEmpty) {
+        throw const NoteXhtmlRefusal('an unmarked item that is not a level');
+      }
+    } else {
       final block = _readBlockAttributes(item, allowIndent: false)
         ..['list'] = kind;
       if (indent > 0) block['indent'] = indent;
@@ -348,7 +407,7 @@ void _readList(XmlElement list, int indent, List<Map<String, dynamic>> ops) {
       _lineEnd(ops, block);
     }
     for (final sub in inner) {
-      _readList(sub, indent + 1, ops);
+      _readList(sub as XmlElement, indent + 1, ops);
     }
   }
 }
@@ -370,7 +429,10 @@ Map<String, dynamic> _readBlockAttributes(
         } else if (property == 'padding-left' && allowIndent) {
           final m = _indentStyle.firstMatch(value);
           final em = m == null ? null : int.parse(m.group(1)!);
-          if (em == null || em % _indentStep != 0 || em == 0) {
+          if (em == null ||
+              em % _indentStep != 0 ||
+              em == 0 ||
+              em > _deepest * _indentStep) {
             throw NoteXhtmlRefusal('indent: $value');
           }
           block['indent'] = em ~/ _indentStep;
@@ -419,6 +481,9 @@ void _readInline(
           _readInlineStyle(property, value, next);
         }
       case 'br':
+        if (node.attributes.isNotEmpty || node.children.isNotEmpty) {
+          throw const NoteXhtmlRefusal('a <br> with attributes or content');
+        }
         _lineEnd(ops, block);
         continue;
       default:
@@ -461,8 +526,13 @@ void _readInlineStyle(String property, String value, Map<String, dynamic> a) {
           .where((e) => e.value == value)
           .map((e) => e.key)
           .firstOrNull;
-      final px = _px.firstMatch(value)?.group(1);
-      if (named == null && px == null) {
+      final digits = _px.firstMatch(value)?.group(1);
+      final px = digits == null ? null : double.parse(digits);
+      if (named == null &&
+          (px == null ||
+              px <= 0 ||
+              px > _largestSize ||
+              digits!.endsWith('.0'))) {
         throw NoteXhtmlRefusal('font-size: $value');
       }
       a['size'] = named ?? px;
@@ -529,4 +599,25 @@ bool _sameAttributes(Object? a, Object? b) {
   final y = (b as Map?) ?? const {};
   return x.length == y.length &&
       x.entries.every((e) => y.containsKey(e.key) && y[e.key] == e.value);
+}
+
+/// [text], if every character in it may stand in XML 1.0 (the Char
+/// production, section 2.2), else a refusal. A carriage return is refused
+/// too: an XML parser turns it into a line feed (section 2.11), so it
+/// would not come back as written.
+String _checked(String text) {
+  for (final r in text.runes) {
+    final ok =
+        r == 0x9 ||
+        r == 0xA ||
+        (r >= 0x20 && r <= 0xD7FF) ||
+        (r >= 0xE000 && r <= 0xFFFD) ||
+        (r >= 0x10000 && r <= 0x10FFFF);
+    if (!ok) {
+      throw NoteXhtmlRefusal(
+        'character U+${r.toRadixString(16).toUpperCase().padLeft(4, '0')}',
+      );
+    }
+  }
+  return text;
 }

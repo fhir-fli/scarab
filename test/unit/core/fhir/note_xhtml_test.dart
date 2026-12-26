@@ -68,8 +68,13 @@ void main() {
       t('h', {'size': 'huge'}),
       nl(),
     ],
+    // flutter_quill stores a picked number size as a double.
     'number size': [
-      t('Big', {'size': '18'}),
+      t('Big', {'size': 18.0}),
+      nl(),
+    ],
+    'half size': [
+      t('Mid', {'size': 14.5}),
       nl(),
     ],
     'font': [
@@ -161,6 +166,25 @@ void main() {
       t('a'),
       nl({'list': 'bullet'}),
       nl({'list': 'bullet'}),
+    ],
+    // Typed in flutter_quill: a, Enter, Enter, x, then x indented.
+    'empty bullet before a sub-item': [
+      t('a'),
+      nl({'list': 'bullet'}),
+      nl({'list': 'bullet'}),
+      t('x'),
+      nl({'list': 'bullet', 'indent': 1}),
+    ],
+    'centred empty bullet before a sub-item': [
+      t('a'),
+      nl({'list': 'bullet'}),
+      nl({'list': 'bullet', 'align': 'center'}),
+      t('x'),
+      nl({'list': 'bullet', 'indent': 1}),
+    ],
+    'deepest indent': [
+      t('five'),
+      nl({'list': 'bullet', 'indent': 5}),
     ],
     'list then text': [
       t('item'),
@@ -272,6 +296,50 @@ void main() {
         t('x', {'size': '1em'}),
         nl(),
       ],
+      'a size as text': [
+        t('x', {'size': '18'}),
+        nl(),
+      ],
+      'a size as a whole number': [
+        t('x', {'size': 18}),
+        nl(),
+      ],
+      'a size of nothing': [
+        t('x', {'size': 0.0}),
+        nl(),
+      ],
+      'a colour in lower case': [
+        t('x', {'color': '#ffd32f2f'}),
+        nl(),
+      ],
+      'a colour without alpha': [
+        t('x', {'color': '#D32F2F'}),
+        nl(),
+      ],
+      'a font name ending in a space': [
+        t('x', {'font': 'serif '}),
+        nl(),
+      ],
+      'bold on a line end': [
+        t('x\n', {'bold': true}),
+      ],
+      'a link on a list line end': [
+        t('x'),
+        nl({'list': 'bullet', 'link': 'https://a.example/'}),
+      ],
+      'deeper than the editor goes': [
+        t('x'),
+        nl({'list': 'bullet', 'indent': 6}),
+      ],
+      'a NUL': [t('a\u0000b\n')],
+      'a vertical tab': [t('a\u000bb\n')],
+      'a non-character': [t('a\ufffeb\n')],
+      'half a surrogate pair': [t('a\ud800b\n')],
+      'a carriage return': [t('a\rb\n')],
+      'a control character in a link': [
+        t('x', {'link': 'https://a.b/\u0001'}),
+        nl(),
+      ],
       'no line end': [t('x')],
     };
     for (final MapEntry(key: name, value: ops) in refused.entries) {
@@ -288,6 +356,17 @@ void main() {
           '<p><span style="background: url(https://t.example/p)">x</span></p>',
       'a script link': '<p><a href="javascript:alert(1)">x</a></p>',
       'a table': '<table><tr><td>x</td></tr></table>',
+      'a br with a handler': '<p>a<br onclick="alert(1)"/>b</p>',
+      'a br holding a script': '<p>a<br><script>alert(1)</script></br>b</p>',
+      'an unmarked level with a handler':
+          '<ul><li onclick="alert(1)"><ul><li>x</li></ul></li></ul>',
+      'an unmarked level with words': '<ul><li style="list-style-type: none">w<ul><li>x</li></ul></li></ul>',
+      'words after a sub-list': '<ul><li>a<ul><li>x</li></ul>b</li></ul>',
+      'an HTML entity': '<p>a&nbsp;b</p>',
+      'a reference to a control character': '<p>&#x1;</p>',
+      'ten lists deep': '${'<ul><li>' * 10}x${'</li></ul>' * 10}',
+      'a huge indent': '<p style="padding-left: 99em">x</p>',
+      'a size of nothing': '<p><span style="font-size: 0px">x</span></p>',
     };
     for (final MapEntry(key: name, value: body) in foreign.entries) {
       test('reading $name', () {
@@ -299,6 +378,16 @@ void main() {
         );
       });
     }
+
+    test('reading a div with attributes of its own', () {
+      expect(
+        () => xhtmlToDelta(
+          '<div xmlns="http://www.w3.org/1999/xhtml" onclick="alert(1)">'
+          '<p>x</p></div>',
+        ),
+        throwsA(isA<NoteXhtmlRefusal>()),
+      );
+    });
 
     test('reading something that is not an XHTML div', () {
       expect(() => xhtmlToDelta('<p>x</p>'), throwsA(isA<NoteXhtmlRefusal>()));
