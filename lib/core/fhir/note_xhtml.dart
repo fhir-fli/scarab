@@ -90,8 +90,79 @@ const _blockKeys = {'header', 'list', 'indent', 'align', 'direction'};
 /// Throws a [NoteXhtmlRefusal] for any insert, format or value this file
 /// does not write, and if the result is not a legal narrative.
 String deltaToXhtml(List<Map<String, dynamic>> ops) {
-  final lines = _lines(ops);
   final out = StringBuffer('<div xmlns="$_xhtmlNamespace">');
+  _writeBlocks(ops, out);
+  out.write('</div>');
+  return _legal(out.toString());
+}
+
+/// A note in named parts (a progress note's Interval history, Physical
+/// exam, Assessment and plan) as one XHTML div: each part a div of its
+/// own, its name the first line as an h2, then its words. A part with no
+/// words is left out, as the plain-text copy leaves it out.
+String notePartsToXhtml(
+  List<({String name, List<Map<String, dynamic>> ops})> parts,
+) {
+  final out = StringBuffer('<div xmlns="$_xhtmlNamespace">');
+  for (final part in parts) {
+    if (_plain(part.ops).trim().isEmpty) continue;
+    out.write('<div><h2>${_escape(_checked(part.name))}</h2>');
+    _writeBlocks(part.ops, out);
+    out.write('</div>');
+  }
+  out.write('</div>');
+  return _legal(out.toString());
+}
+
+/// The parts of a note [notePartsToXhtml] wrote, each name with its words
+/// in the editor's form. Refused, like [xhtmlToDelta], when anything in
+/// it is not what [notePartsToXhtml] writes.
+List<({String name, List<Map<String, dynamic>> ops})> xhtmlToNoteParts(
+  String xhtml,
+) {
+  final div = _rootDiv(xhtml);
+  final parts = <({String name, List<Map<String, dynamic>> ops})>[];
+  for (final node in div.children) {
+    if (node is XmlText && node.value.trim().isEmpty) continue;
+    if (node is! XmlElement ||
+        node.name.local != 'div' ||
+        node.attributes.isNotEmpty) {
+      throw const NoteXhtmlRefusal('a part that is not a plain div');
+    }
+    final kids = [
+      for (final k in node.children)
+        if (!(k is XmlText && k.value.trim().isEmpty)) k,
+    ];
+    final head = kids.firstOrNull;
+    if (head is! XmlElement ||
+        head.name.local != 'h2' ||
+        head.attributes.isNotEmpty ||
+        head.children.any((c) => c is! XmlText)) {
+      throw const NoteXhtmlRefusal('a part without its name first');
+    }
+    final ops = <Map<String, dynamic>>[];
+    _readBlocks(kids.skip(1), ops);
+    parts.add((name: head.innerText, ops: _merged(ops)));
+  }
+  return parts;
+}
+
+/// The words of [ops] with no formatting.
+String _plain(List<Map<String, dynamic>> ops) => [
+  for (final op in ops)
+    if (op['insert'] case final String text) text,
+].join();
+
+String _legal(String xhtml) {
+  final problems = FhirXhtml.narrativeProblems(xhtml, requireContent: false);
+  if (problems.isNotEmpty) {
+    throw NoteXhtmlRefusal('not a legal narrative: ${problems.join('; ')}');
+  }
+  return xhtml;
+}
+
+void _writeBlocks(List<Map<String, dynamic>> ops, StringBuffer out) {
+  final lines = _lines(ops);
   final open = <({String tag, int indent})>[];
 
   void closeListsAbove(int indent) {
@@ -138,13 +209,6 @@ String deltaToXhtml(List<Map<String, dynamic>> ops) {
       ..write(_inline(line.runs));
   }
   closeListsAbove(-1);
-  out.write('</div>');
-  final xhtml = out.toString();
-  final problems = FhirXhtml.narrativeProblems(xhtml, requireContent: false);
-  if (problems.isNotEmpty) {
-    throw NoteXhtmlRefusal('not a legal narrative: ${problems.join('; ')}');
-  }
-  return xhtml;
 }
 
 typedef _Run = ({String text, Map<String, dynamic> attributes});
@@ -325,6 +389,13 @@ String _cssFont(Object? value) {
 /// `em` and `br`. Anything else is refused: the note is then shown from
 /// its plain-text copy, never with parts silently missing.
 List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
+  final ops = <Map<String, dynamic>>[];
+  _readBlocks(_rootDiv(xhtml).children, ops);
+  return _merged(ops);
+}
+
+/// The note's root div, once everything around and in it is checked.
+XmlElement _rootDiv(String xhtml) {
   // Only XML's own five entities and character references: HTML's named
   // entities such as &nbsp; are not allowed in FHIR XHTML.
   final entity = _foreignEntity.firstMatch(xhtml);
@@ -371,8 +442,11 @@ List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
       _checked(a.value);
     }
   }
-  final ops = <Map<String, dynamic>>[];
-  for (final node in div.children) {
+  return div;
+}
+
+void _readBlocks(Iterable<XmlNode> nodes, List<Map<String, dynamic>> ops) {
+  for (final node in nodes) {
     if (node is XmlText && node.value.trim().isEmpty) continue;
     if (node is! XmlElement) {
       throw NoteXhtmlRefusal('unexpected ${node.nodeType.name} in the note');
@@ -389,7 +463,6 @@ List<Map<String, dynamic>> xhtmlToDelta(String xhtml) {
       throw NoteXhtmlRefusal('element <$tag> is not read');
     }
   }
-  return _merged(ops);
 }
 
 void _readList(XmlElement list, int indent, List<Map<String, dynamic>> ops) {

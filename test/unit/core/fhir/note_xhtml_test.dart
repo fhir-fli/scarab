@@ -443,4 +443,81 @@ void main() {
       ]),
     );
   });
+
+  group('a note in parts', () {
+    const x = 'xmlns="http://www.w3.org/1999/xhtml"';
+    final parts = [
+      (name: 'Interval history', ops: notes['everything at once']!),
+      (name: 'Physical exam', ops: [nl()]),
+      (name: 'Assessment & plan', ops: notes['nested']!),
+    ];
+
+    test('every part comes back with its name; an empty one is left out', () {
+      final xhtml = notePartsToXhtml(parts);
+      expect(
+        FhirXhtml.narrativeProblems(xhtml, requireContent: false),
+        isEmpty,
+        reason: xhtml,
+      );
+      final back = xhtmlToNoteParts(xhtml);
+      expect(
+        [for (final p in back) p.name],
+        [
+          'Interval history',
+          'Assessment & plan',
+        ],
+      );
+      expect(back[0].ops, quill(parts[0].ops));
+      expect(back[1].ops, quill(parts[2].ops));
+    });
+
+    test('each part is a div, its name an h2 first', () {
+      expect(
+        notePartsToXhtml([
+          (name: 'Plan', ops: [t('Walk'), nl()]),
+        ]),
+        '<div $x><div><h2>Plan</h2><p>Walk</p></div></div>',
+      );
+    });
+
+    test('a heading the writer made stays words of the part', () {
+      final ops = [
+        t('Big'),
+        nl({'header': 2}),
+        t('x'),
+        nl(),
+      ];
+      final back = xhtmlToNoteParts(
+        notePartsToXhtml([(name: 'Plan', ops: ops)]),
+      );
+      expect(back.single.name, 'Plan');
+      expect(back.single.ops, quill(ops));
+    });
+
+    final refused = <String, String>{
+      'words outside a part': '<p>x</p>',
+      'a part with attributes': '<div class="a"><h2>A</h2><p>x</p></div>',
+      'a part without a name': '<div><p>x</p></div>',
+      'a name with attributes': '<div><h2 style="color: #000000">A</h2></div>',
+      'a name with formatting': '<div><h2><b>A</b></h2></div>',
+      'a part holding a script': '<div><h2>A</h2><script>x</script></div>',
+    };
+    for (final MapEntry(key: name, value: inner) in refused.entries) {
+      test('refused: $name', () {
+        expect(
+          () => xhtmlToNoteParts('<div $x>$inner</div>'),
+          throwsA(isA<NoteXhtmlRefusal>()),
+        );
+      });
+    }
+
+    test('refused: a part name XML cannot hold', () {
+      expect(
+        () => notePartsToXhtml([
+          (name: 'A\u0000', ops: [t('x'), nl()]),
+        ]),
+        throwsA(isA<NoteXhtmlRefusal>()),
+      );
+    });
+  });
 }
