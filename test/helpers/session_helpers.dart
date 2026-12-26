@@ -256,11 +256,13 @@ class SessionRig {
   bool Function(RecoveryRecord record)? failRecoveryWrite;
 
   /// [kdf]: the Argon2id settings for new PINs; the fast ones unless a
-  /// timing needs the real ones.
+  /// timing needs the real ones. [pinRules]: on a phone, read from the
+  /// app's assets (the test's files are not there).
   List<Object> overrides({
     PinWrap pinWrap = const PinWrap(),
     bool biometricsAllowed = true,
     KdfParams kdf = fastKdf,
+    PinRules? pinRules,
   }) => [
     keyVaultProvider.overrideWithValue(vault),
     biometricsAllowedProvider.overrideWithValue(biometricsAllowed),
@@ -268,7 +270,7 @@ class SessionRig {
     storeOpenerProvider.overrideWithValue(
       _RigOpener(this, FileStoreOpener(storeFile)),
     ),
-    pinRulesProvider.overrideWithValue(realPinRules()),
+    pinRulesProvider.overrideWithValue(pinRules ?? realPinRules()),
     pinWrapProvider.overrideWithValue(pinWrap),
     kdfParamsProvider.overrideWithValue(kdf),
     clockProvider.overrideWithValue(() => clock.now),
