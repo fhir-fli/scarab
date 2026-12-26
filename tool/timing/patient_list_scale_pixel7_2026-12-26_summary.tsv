@@ -1,0 +1,59 @@
+step	worst frame ms (3 runs)	main thread held ms (3 runs)
+held 200ms	7 / 6 / 7	199 / 199 / 199
+first screen of the app	60 / 62 / 80	59 / 58 / 72
+20 list open	66 / 56 / 67	62 / 42 / 58
+20 list scroll	34 / 29 / 34	24 / 24 / 23
+20 list search "m"	64 / 56 / 56	70 / 58 / 58
+20 list search "ma"	48 / 45 / 36	54 / 50 / 41
+20 list search "mar"	34 / 43 / 38	35 / 46 / 23
+20 list tap open	106 / 114 / 118	68 / 65 / 71
+20 list tap close	63 / 104 / 93	36 / 62 / 51
+20 table open	97 / 118 / 88	97 / 125 / 89
+20 table scroll	62 / 16 / 55	79 / 35 / 76
+20 table search "m"	63 / 54 / 65	73 / 60 / 74
+20 table search "ma"	73 / 74 / 72	87 / 86 / 85
+20 table search "mar"	41 / 44 / 55	33 / 55 / 65
+20 table tap open	96 / 108 / 40	59 / 63 / 58
+20 table tap close	106 / 100 / 79	65 / 67 / 50
+200 list open	33 / 38 / 33	32 / 33 / 31
+200 list scroll	45 / 45 / 44	40 / 44 / 46
+200 list search "m"	60 / 62 / 64	60 / 62 / 60
+200 list search "ma"	56 / 85 / 63	56 / 86 / 64
+200 list search "mar"	44 / 51 / 41	34 / 55 / 42
+200 list tap open	58 / 124 / 127	61 / 68 / 70
+200 list tap close	133 / 55 / 114	74 / 77 / 62
+200 table open	114 / 91 / 98	116 / 90 / 100
+200 table scroll	62 / 60 / 58	81 / 78 / 75
+200 table search "m"	64 / 58 / 62	68 / 64 / 67
+200 table search "ma"	64 / 86 / 108	68 / 92 / 118
+200 table search "mar"	48 / 68 / 59	56 / 80 / 70
+200 table tap open	45 / 67 / 99	52 / 50 / 59
+200 table tap close	116 / 109 / 64	109 / 62 / 48
+2000 list open	39 / 40 / 47	39 / 41 / 52
+2000 list scroll	54 / 40 / 42	54 / 40 / 42
+2000 list search "m"	59 / 40 / 38	59 / 42 / 38
+2000 list search "ma"	72 / 86 / 66	71 / 86 / 62
+2000 list search "mar"	49 / 47 / 55	49 / 48 / 56
+2000 list tap open	89 / 123 / 120	47 / 64 / 68
+2000 list tap close	104 / 61 / 136	58 / 72 / 124
+2000 table open	130 / 101 / 125	131 / 98 / 126
+2000 table scroll	57 / 63 / 56	65 / 75 / 73
+2000 table search "m"	366 / 394 / 412	42 / 42 / 59
+2000 table search "ma"	146 / 125 / 124	150 / 127 / 128
+2000 table search "mar"	60 / 58 / 50	68 / 65 / 57
+2000 table tap open	92 / 126 / 49	56 / 74 / 60
+2000 table tap close	70 / 84 / 122	49 / 95 / 67
+20000 list open	143 / 128 / 71	80 / 65 / 50
+20000 list scroll	41 / 40 / 40	43 / 42 / 42
+20000 list search "m"	46 / 56 / 69	72 / 60 / 70
+20000 list search "ma"	44 / 51 / 46	81 / 52 / 89
+20000 list search "mar"	36 / 42 / 42	60 / 88 / 71
+20000 list tap open	145 / 140 / 36	71 / 93 / 33
+20000 list tap close	124 / 112 / 122	115 / 68 / 63
+20000 table open	427 / 430 / 384	354 / 337 / 337
+20000 table scroll	55 / 59 / 55	62 / 79 / 62
+20000 table search "m"	71 / 87 / 84	69 / 89 / 86
+20000 table search "ma"	176 / 179 / 136	131 / 134 / 106
+20000 table search "mar"	152 / 129 / 166	127 / 104 / 130
+20000 table tap open	132 / 127 / 140	74 / 71 / 72
+20000 table tap close	129 / 123 / 136	73 / 68 / 76
