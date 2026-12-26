@@ -84,6 +84,40 @@ void main() {
     }
   });
 
+  test('what a clinician writes is the compartment less 20 named types, '
+      'plus Task, as on the main server (fhirant #214)', () {
+    const notWritten = {
+      'Patient',
+      'Account',
+      'ChargeItem',
+      'Claim',
+      'ClaimResponse',
+      'Coverage',
+      'CoverageEligibilityRequest',
+      'CoverageEligibilityResponse',
+      'EnrollmentRequest',
+      'ExplanationOfBenefit',
+      'Invoice',
+      'Provenance',
+      'Person',
+      'Appointment',
+      'AppointmentResponse',
+      'Schedule',
+      'Group',
+      'MeasureReport',
+      'ResearchSubject',
+      'Basic',
+    };
+    expect(notWritten, hasLength(20));
+    expect(patientCompartmentTypes.toSet().containsAll(notWritten), isTrue);
+    expect(
+      clinicianWriteTypes.toSet(),
+      patientCompartmentTypes.toSet().difference(notWritten)..add('Task'),
+    );
+    expect(clinicianWriteTypes, hasLength(46));
+    expect(clinicianWriteTypes.toSet(), hasLength(46));
+  });
+
   // Every role against every R4B type and an unknown one: what is not
   // listed is refused (deny unless allowed).
   group('what each role may do', () {
@@ -110,14 +144,16 @@ void main() {
       }
     });
 
-    test('clinician: every type about a patient, order progress, and '
-        'reading medicines; never the log', () {
+    test('clinician: reads every type about a patient, writes the '
+        'clinical ones and order progress, reads medicines; never the '
+        'log', () {
       final a = Access.of({ScarabRole.clinician});
       for (final type in [..._allTypes, 'NotAType']) {
-        final expected =
-            patientCompartmentTypes.contains(type) || type == 'Task'
+        final expected = clinicianWriteTypes.contains(type)
             ? _cruds.toSet()
-            : type == 'Medication'
+            : type == 'Patient'
+            ? _cruds.toSet().difference({Interaction.delete})
+            : patientCompartmentTypes.contains(type) || type == 'Medication'
             ? {Interaction.read, Interaction.search}
             : whoAndWhereTypes.contains(type)
             ? {Interaction.read}
@@ -137,6 +173,12 @@ void main() {
       expect(a.allows(Interaction.search, 'AuditEvent'), isFalse);
       expect(a.allows(Interaction.create, 'Practitioner'), isFalse);
       expect(a.allows(Interaction.read, 'Observation'), isTrue);
+      expect(a.allows(Interaction.update, 'Patient'), isTrue);
+      expect(a.allows(Interaction.delete, 'Patient'), isFalse);
+      expect(a.allows(Interaction.read, 'Claim'), isTrue);
+      expect(a.allows(Interaction.create, 'Claim'), isFalse);
+      expect(a.allows(Interaction.update, 'Appointment'), isFalse);
+      expect(a.allows(Interaction.search, 'Appointment'), isTrue);
     });
 
     test('protection, and no role at all, open nothing', () {
