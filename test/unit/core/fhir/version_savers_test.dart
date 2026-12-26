@@ -53,10 +53,17 @@ void main() {
         'delete', () async {
       final device = await memoryDevice();
       final store = await memoryStore(device: device);
-      await store.create(_patient('p1'));
-      await store.update(_patient('p1', 'Okot'));
-      await store.delete(resourceType: 'Patient', id: 'p1');
-      expect(await _savers(device, 'Patient/p1'), {
+      // A problem, not a patient: no person on a phone deletes a patient
+      // (fhirant #214); a clinician creates, changes and deletes problems.
+      Condition problem(String text) => Condition(
+        id: FhirString('c1'),
+        subject: Reference(reference: FhirString('Patient/p1')),
+        code: CodeableConcept(text: FhirString(text)),
+      );
+      await store.create(problem('Malaria'));
+      await store.update(problem('Malaria, severe'));
+      await store.delete(resourceType: 'Condition', id: 'c1');
+      expect(await _savers(device, 'Condition/c1'), {
         '1': testPersonId,
         '2': testPersonId,
         '3': testPersonId,
