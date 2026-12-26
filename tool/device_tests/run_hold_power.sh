@@ -269,7 +269,7 @@ sh_ "nc -z -w 5 $HOST $PHONE_PORT" > /dev/null 2>&1 \
 
 # Call the owner: a buzz on the phone, a sound and a notice on this
 # laptop. The prompt comes when the app asks, so nobody has to watch for it.
-SOUND=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
+SOUND=/usr/share/sounds/freedesktop/stereo/message-new-instant.oga
 call_owner() {
   sh_ cmd vibrator_manager synced -f oneshot 800 > /dev/null 2>&1
   notify-send -u critical "Scarab power run" "$1" 2> /dev/null
