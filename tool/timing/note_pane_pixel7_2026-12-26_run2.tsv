@@ -1,0 +1,24 @@
+0.0	20 save	7ms	held max 2.8
+2.0	20 open	118ms	held max 48.2	frames 3	build max 39.0 p90 39.0	raster max 15.1 p90 15.1	total max 54.8 p90 54.8
+3.9	20 key at end	281ms	held max 19.8	frames 21	build max 2.2 p90 0.8	raster max 8.3 p90 5.0	total max 14.4 p90 6.9
+3.9	20 key at end slowest	14ms
+5.5	20 key in bold	426ms	held max 32.6	frames 20	build max 18.5 p90 7.1	raster max 12.1 p90 6.0	total max 33.5 p90 13.9
+5.6	20 key in bold slowest	48ms
+7.9	20 bold	49ms	held max 39.6	frames 2	build max 71.7 p90 71.7	raster max 6.4 p90 6.4	total max 81.8 p90 81.8
+11.6	20 read	no row; texts: JR | Ramírez, Jefferson | null | null | null | null | null | Demographics | Allergies (2) | Overview | Notes | Medicines | History | Studies | Notes | Write note
+12.7	350 save	23ms	held max 9.5
+14.9	350 open	271ms	held max 216.2	frames 3	build max 129.6 p90 129.6	raster max 7.9 p90 7.9	total max 190.6 p90 190.6
+16.8	350 key at end	273ms	held max 17.5	frames 21	build max 1.4 p90 0.5	raster max 7.6 p90 2.9	total max 12.1 p90 3.9
+16.8	350 key at end slowest	16ms
+18.8	350 key in bold	740ms	held max 58.7	frames 20	build max 34.2 p90 27.9	raster max 7.1 p90 7.0	total max 42.4 p90 34.7
+18.8	350 key in bold slowest	76ms
+21.2	350 bold	39ms	held max 33.1	frames 2	build max 85.2 p90 85.2	raster max 3.9 p90 3.9	total max 92.4 p90 92.4
+25.0	350 read	no row; texts: JR | Ramírez, Jefferson | null | null | null | null | null | Demographics | Allergies (2) | Overview | Notes | Medicines | History | Studies | Notes | Write note
+26.4	2000 save	155ms	held max 68.5
+29.4	2000 open	1211ms	held max 805.7	frames 3	build max 632.2 p90 632.2	raster max 10.9 p90 10.9	total max 974.3 p90 974.3
+32.0	2000 key at end	779ms	held max 68.6	frames 21	build max 1.4 p90 0.4	raster max 10.4 p90 8.4	total max 12.4 p90 9.1
+32.0	2000 key at end slowest	25ms
+36.9	2000 key in bold	3720ms	held max 236.0	frames 20	build max 167.1 p90 152.2	raster max 14.5 p90 14.0	total max 176.5 p90 163.2
+36.9	2000 key in bold slowest	240ms
+39.5	2000 bold	52ms	held max 47.5	frames 2	build max 189.2 p90 189.2	raster max 14.3 p90 14.3	total max 206.2 p90 206.2
+43.4	2000 read	no row; texts: JR | Ramírez, Jefferson | null | null | null | null | null | Demographics | Allergies (2) | Overview | Notes | Medicines | History | Studies | Notes | Write note
