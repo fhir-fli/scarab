@@ -93,6 +93,13 @@ void main() {
       }
     });
 
+    test("gives the person's one Practitioner id: the UUID, a FHIR id", () {
+      final id = PersonId.generate();
+      final p = PersonId.practitionerId(id);
+      expect('urn:uuid:$p', id);
+      expect(RegExp(r'^[A-Za-z0-9\-\.]{1,64}$').hasMatch(p), isTrue);
+    });
+
     test('is written as FHIR asks for a URI identifier', () {
       final i = PersonId.identifier(_known).toJson();
       expect(i, {'system': 'urn:ietf:rfc:3986', 'value': _known});
@@ -123,6 +130,9 @@ void main() {
         expect(onB.personId, id);
         final p = await _practitioner(b, onB.practitionerId);
         expect(PersonId.find(p.identifier), id);
+        // One record for the person on both phones: the main server takes
+        // one Practitioner per person id and refuses a second.
+        expect(onB.practitionerId, _in(a).account.practitionerId);
       },
     );
 
@@ -145,6 +155,7 @@ void main() {
         expect(added.personId, _known);
         final p = await _practitioner(c, added.practitionerId);
         expect(PersonId.find(p.identifier), _known);
+        expect(added.practitionerId, '3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b');
       },
     );
 

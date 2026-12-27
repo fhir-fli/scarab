@@ -874,6 +874,7 @@ class FhirStore {
   /// [DeviceStore.create].
   Future<Resource> create(Resource resource) async {
     _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
+    await _checkLinks(Interaction.create, resource);
     return _write(() => _device.create(resource));
   }
 
@@ -886,6 +887,7 @@ class FhirStore {
         throw ArgumentError.value(r, 'records', 'has no id');
       }
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
+      await _checkLinks(Interaction.create, r);
     }
     return _write(() => _device.addAllUnlessHeld(records));
   }
@@ -894,6 +896,7 @@ class FhirStore {
   /// [DeviceStore.update].
   Future<Resource> update(Resource resource) async {
     _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
+    await _checkLinks(Interaction.update, resource);
     return _write(() => _device.update(resource));
   }
 
@@ -928,6 +931,31 @@ class FhirStore {
     onRefused(refusal);
     throw refusal;
   }
+
+  /// Refuses a Patient whose links ([Patient.link]: replaced-by, replaces,
+  /// refer, seealso) are not those already stored: linking or unlinking
+  /// patients is a merge, done only by an administrator of the main server
+  /// (fhirant #214, Grey 2026-12-26), never on a phone, whatever the role.
+  Future<void> _checkLinks(Interaction interaction, Resource r) async {
+    if (r is! Patient) return;
+    final id = r.id?.valueString;
+    final before = id == null
+        ? null
+        : await _device.read(resourceType: 'Patient', id: id);
+    final had = before is Patient ? before.link : null;
+    if (_linksOf(had) == _linksOf(r.link)) return;
+    final refusal = AccessRefused(
+      interaction,
+      'Patient',
+      id: id,
+      element: 'Patient.link',
+    );
+    onRefused(refusal);
+    throw refusal;
+  }
+
+  static String _linksOf(List<PatientLink>? links) =>
+      (links ?? const <PatientLink>[]).map((l) => l.toJsonString()).join('\n');
 
   static String _typeOf(Resource r) => r.resourceType.toString();
 }
