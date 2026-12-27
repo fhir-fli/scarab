@@ -195,13 +195,16 @@ class KeyVault(
         val lockSet = keyguard.isDeviceSecure
         // A key needing the screen lock cannot be made without one. The
         // level is read from the vault key if it exists, otherwise from a
-        // probe key made the same way and deleted at once: making the vault
-        // key here would hide that an earlier one was destroyed.
+        // probe key behind the screen lock, deleted at once: making the vault
+        // key here would hide that an earlier one was destroyed. The probe
+        // is EC P-256, not the RSA-2048 the vault key is: on a Pixel 7 a
+        // StrongBox RSA pair took 2.0, 7.4, 10.9 and 33.3 s (2026-12-26
+        // logs), and the starting screen waited for the probe.
         val level = when {
             !lockSet -> "none"
             keyStore.getKey(ALIAS, null) != null -> securityLevel(keyStore.getKey(ALIAS, null)!!)
             else -> try {
-                securityLevel(generatePairEither(PROBE))
+                securityLevel(generateProbeEither())
             } finally {
                 keyStore.deleteEntry(PROBE)
             }
@@ -748,6 +751,32 @@ class KeyVault(
         generatePair(alias, strongBox = true)
     } catch (e: StrongBoxUnavailableException) {
         generatePair(alias, strongBox = false)
+    }
+
+    private fun generateProbeEither(): PrivateKey = try {
+        generateProbe(strongBox = true)
+    } catch (e: StrongBoxUnavailableException) {
+        generateProbe(strongBox = false)
+    }
+
+    /**
+     * Where a key behind the screen lock is made, found quickly: EC P-256,
+     * which StrongBox supports ("ECDSA, ECDH P-256",
+     * developer.android.com/privacy-and-security/keystore, read 2026-12-26)
+     * as it does RSA 2048, and the same fallback as the vault key pair.
+     */
+    private fun generateProbe(strongBox: Boolean): PrivateKey {
+        val spec = KeyGenParameterSpec.Builder(PROBE, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
+            .setIsStrongBoxBacked(strongBox)
+            .build()
+        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
+            .apply { initialize(spec) }
+            .generateKeyPair()
+            .private
     }
 
     /**
