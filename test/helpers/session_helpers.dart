@@ -80,6 +80,9 @@ class MemoryKeyVault implements KeyVault {
   /// refused, as "invalidated", until it has.
   bool screenLockPairMade = false;
 
+  /// How many times [prepare] was asked.
+  int prepares = 0;
+
   /// The tries left that each fingerprint prompt was given.
   final List<int> allowedFailures = [];
 
@@ -90,6 +93,13 @@ class MemoryKeyVault implements KeyVault {
 
   @override
   Future<VaultStatus> status() async => statusToReport;
+
+  /// As on Android (KeyVault.kt): makes the screen-lock key pair if missing.
+  @override
+  Future<void> prepare() async {
+    prepares++;
+    screenLockPairMade = true;
+  }
 
   @override
   Future<void> put(

@@ -55,4 +55,8 @@ class DevelopmentKeyVault implements KeyVault {
     final f = File('${dir.path}/$name');
     if (f.existsSync()) f.deleteSync();
   }
+
+  /// No hardware keys to make on a desktop.
+  @override
+  Future<void> prepare() async {}
 }

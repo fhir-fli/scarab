@@ -153,6 +153,12 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       }
     }
     final accounts = await _registry.read();
+    if (accounts.isEmpty) {
+      // The hardware keys are made while the person types their name and
+      // PIN, not after the second PIN: 2.0 s on a Pixel 7 (KeyVault.prepare).
+      // Not awaited, and a failure is left to the first store to report.
+      unawaited(_vault.prepare().catchError((Object _) {}));
+    }
     state = accounts.isEmpty
         ? const SessionNeedsFirstAccount()
         : SessionLocked(accounts);

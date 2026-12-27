@@ -72,6 +72,15 @@ abstract interface class KeyVault {
 
   /// Removes [name]. Needs no confirmation: removing only loses access.
   Future<void> remove(String name);
+
+  /// Makes the hardware keys that [put] would otherwise make on its first
+  /// call, and asks nothing. Run when a new phone shows first setup, so the
+  /// keys are made while the person types their name and PIN. On the Pixel 7
+  /// the screen-lock key pair took 2.0 s in StrongBox during Grey's first
+  /// setup (2026-12-26 log), all of it after the second PIN until this. Keys
+  /// already made are left alone. Best effort: a failure here is not
+  /// reported, as [put] makes the keys again and reports its own failure.
+  Future<void> prepare();
 }
 
 /// What confirms a use of the vault's hardware key.
@@ -239,4 +248,7 @@ class NoKeyVault implements KeyVault {
 
   @override
   Future<void> remove(String name) async {}
+
+  @override
+  Future<void> prepare() async {}
 }

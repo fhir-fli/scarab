@@ -180,6 +180,7 @@ class KeyVault(
                     file(call.argument<String>("name")!!).delete()
                     result.success(null)
                 }
+                "prepare" -> offMain(result) { prepare() }
                 else -> result.notImplemented()
             }
         } catch (e: KeyPermanentlyInvalidatedException) {
@@ -290,6 +291,22 @@ class KeyVault(
             // it is unreachable once this returns.
             aesKey.fill(0)
         }
+        return null
+    }
+
+    /**
+     * Makes the screen-lock key pair and the sign-in key if either is
+     * missing, asking nothing, so first setup does not wait for them: the
+     * pair took 2,001 ms in StrongBox on a Pixel 7 (2026-12-26 log). On
+     * [worker], so a store asked for meanwhile waits for it rather than
+     * making a second pair. A key already made is not touched or checked.
+     */
+    private fun prepare(): Any? {
+        if (keyStore.getKey(ALIAS, null) == null) {
+            keyStore.deleteEntry(ALIAS)
+            generatePairEither(ALIAS)
+        }
+        if (keyStore.getKey(SIGN_IN_ALIAS, null) == null) generateSignInEither()
         return null
     }
 
