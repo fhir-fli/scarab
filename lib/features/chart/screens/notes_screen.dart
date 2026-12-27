@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show Bidi, DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
+import 'package:scarab/core/fhir/note_xhtml.dart' show noteChunks;
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart'
@@ -399,43 +400,81 @@ class _Reader extends StatelessWidget {
         ],
       ),
     );
-    final body = Align(
+    // The words as rows of a lazy list: a long note draws only the rows in
+    // sight (a 350-line note laid out at once held a frame 163 ms on a
+    // Pixel 7, 2026-12-26). Each row keeps the reading measure.
+    Widget measured(Widget child, {double top = 0, double bottom = 0}) => Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _measure),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-          child: formatted != null
-              ? _FormattedNote(
-                  key: ValueKey(note),
-                  parts: formatted.parts,
-                  direction: _direction((
-                    text: words?.text ?? '',
-                    language: formatted.language,
-                  )),
-                )
-              : words == null
-              ? Text(l.notesNoText, style: muted)
-              : SelectableText(
-                  words.text,
-                  textDirection: _direction(words),
-                  style: const TextStyle(fontSize: 15, height: 1.55),
-                ),
+          padding: EdgeInsets.fromLTRB(18, top, 18, bottom),
+          child: child,
         ),
       ),
+    );
+    final rows = <Widget Function()>[];
+    if (formatted != null) {
+      final direction = _direction((
+        text: words?.text ?? '',
+        language: formatted.language,
+      ));
+      for (final (i, p) in formatted.parts.indexed) {
+        final name = p.name;
+        rows.add(
+          () => Text(
+            name,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+        );
+        final chunks = p.ops.isEmpty
+            ? [<Map<String, dynamic>>[]]
+            : noteChunks(p.ops);
+        for (final (k, c) in chunks.indexed) {
+          rows.add(
+            () => _NoteChunk(
+              key: ValueKey((note, i, k)),
+              ops: c,
+              direction: direction,
+              first: k == 0,
+            ),
+          );
+        }
+      }
+    } else if (words == null) {
+      rows.add(() => Text(l.notesNoText, style: muted));
+    } else {
+      rows.add(
+        () => SelectableText(
+          words.text,
+          textDirection: _direction(words),
+          style: const TextStyle(fontSize: 15, height: 1.55),
+        ),
+      );
+    }
+    Widget row(int i) => measured(
+      rows[i](),
+      top: i == 0 ? 12 : 0,
+      bottom: i == rows.length - 1 ? 20 : 0,
     );
     if (onBack == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           heading,
-          Expanded(child: SingleChildScrollView(child: body)),
+          Expanded(
+            child: ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, i) => row(i),
+            ),
+          ),
         ],
       );
     }
-    return ListView(
-      children: [
-        Align(
+    return ListView.builder(
+      itemCount: rows.length + 2,
+      itemBuilder: (_, i) => switch (i) {
+        0 => Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             onPressed: onBack,
@@ -443,85 +482,68 @@ class _Reader extends StatelessWidget {
             label: Text(l.notesAll),
           ),
         ),
-        heading,
-        body,
-      ],
+        1 => heading,
+        _ => row(i - 2),
+      },
     );
   }
 }
 
-/// A note shown as written: each part's name, then its words with their
-/// formatting, read only (the same editor that wrote them, so nothing is
-/// drawn differently from how it was typed).
-class _FormattedNote extends StatefulWidget {
-  const _FormattedNote({
-    required this.parts,
+/// A piece of one part of a note, as written: its lines with their
+/// formatting, read only, in the same editor that wrote them, so nothing
+/// is drawn differently from how it was typed. A part is cut into pieces
+/// only where the cut changes nothing on screen (noteChunks). The first
+/// piece of a part sits just under the part's name; parts are 12 apart.
+class _NoteChunk extends StatefulWidget {
+  const _NoteChunk({
+    required this.ops,
     required this.direction,
+    required this.first,
     super.key,
   });
 
-  final List<({String name, List<Map<String, dynamic>> ops})> parts;
+  final List<Map<String, dynamic>> ops;
   final TextDirection direction;
+  final bool first;
 
   @override
-  State<_FormattedNote> createState() => _FormattedNoteState();
+  State<_NoteChunk> createState() => _NoteChunkState();
 }
 
-class _FormattedNoteState extends State<_FormattedNote> {
-  late final List<QuillController> _parts = [
-    for (final p in widget.parts)
-      QuillController(
-        // A part with a name and no words (another writer's) is an empty
-        // document: flutter_quill refuses an empty one from JSON.
-        document: p.ops.isEmpty ? Document() : Document.fromJson(p.ops),
-        selection: const TextSelection.collapsed(offset: 0),
-        readOnly: true,
-      ),
-  ];
-  late final List<FocusNode> _focus = [for (final _ in _parts) FocusNode()];
-  late final List<ScrollController> _scroll = [
-    for (final _ in _parts) ScrollController(),
-  ];
+class _NoteChunkState extends State<_NoteChunk> {
+  late final QuillController _controller = QuillController(
+    // A part with a name and no words (another writer's) is an empty
+    // document: flutter_quill refuses an empty one from JSON.
+    document: widget.ops.isEmpty ? Document() : Document.fromJson(widget.ops),
+    selection: const TextSelection.collapsed(offset: 0),
+    readOnly: true,
+  );
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
 
   @override
   void dispose() {
-    for (final c in _parts) {
-      c.dispose();
-    }
-    for (final f in _focus) {
-      f.dispose();
-    }
-    for (final s in _scroll) {
-      s.dispose();
-    }
+    _controller.dispose();
+    _focus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: widget.direction,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (i, p) in widget.parts.indexed) ...[
-          if (i > 0) const SizedBox(height: 12),
-          Text(
-            p.name,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 2),
-          QuillEditor(
-            controller: _parts[i],
-            focusNode: _focus[i],
-            scrollController: _scroll[i],
-            config: const QuillEditorConfig(
-              scrollable: false,
-              transformLink: keepNoteLink,
-              onLaunchUrl: openNoteLink,
-            ),
-          ),
-        ],
-      ],
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: widget.first ? 2 : 0),
+    child: Directionality(
+      textDirection: widget.direction,
+      child: QuillEditor(
+        controller: _controller,
+        focusNode: _focus,
+        scrollController: _scroll,
+        config: const QuillEditorConfig(
+          scrollable: false,
+          transformLink: keepNoteLink,
+          onLaunchUrl: openNoteLink,
+        ),
+      ),
     ),
   );
 }

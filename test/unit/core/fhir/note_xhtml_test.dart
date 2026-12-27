@@ -707,4 +707,90 @@ void main() {
       );
     });
   });
+
+  group('noteChunks', () {
+    Map<String, dynamic> end([Map<String, dynamic>? a]) => {
+      'insert': '\n',
+      'attributes': ?a,
+    };
+    List<Map<String, dynamic>> line(int i, [Map<String, dynamic>? a]) => [
+      {'insert': 'line $i'},
+      end(a),
+    ];
+    int lineCount(List<Map<String, dynamic>> c) =>
+        c.where((o) => o['insert'] == '\n').length;
+
+    test('plain lines are cut every 20 and lose nothing', () {
+      final ops = [for (var i = 0; i < 50; i++) ...line(i)];
+      final chunks = noteChunks(ops);
+      expect(chunks.map(lineCount), [20, 20, 10]);
+      expect(chunks.expand((c) => c).toList(), ops);
+    });
+
+    test('a list is not cut in two; the cut moves to its end', () {
+      const bullet = {'list': 'bullet'};
+      final ops = [
+        for (var i = 0; i < 18; i++) ...line(i),
+        for (var i = 18; i < 26; i++) ...line(i, bullet),
+        for (var i = 26; i < 40; i++) ...line(i),
+      ];
+      final chunks = noteChunks(ops);
+      expect(chunks.map(lineCount), [26, 14]);
+    });
+
+    test('a cut may fall between a list and a plain line', () {
+      const ordered = {'list': 'ordered'};
+      final ops = [
+        for (var i = 0; i < 20; i++) ...line(i, ordered),
+        for (var i = 20; i < 25; i++) ...line(i),
+      ];
+      expect(noteChunks(ops).map(lineCount), [20, 5]);
+    });
+
+    test('indented, aligned and right-to-left lines join like lists', () {
+      for (final a in const <Map<String, dynamic>>[
+        {'indent': 1},
+        {'align': 'center'},
+        {'direction': 'rtl'},
+      ]) {
+        final ops = [for (var i = 0; i < 30; i++) ...line(i, a)];
+        expect(noteChunks(ops).map(lineCount), [30], reason: '$a');
+      }
+    });
+
+    test('an op holding several lines is split at its line ends', () {
+      final ops = [
+        {
+          'insert': 'a\nb\nc\n',
+          'attributes': {'bold': true},
+        },
+      ];
+      final chunks = noteChunks(ops, lines: 1);
+      expect(chunks.map(lineCount), [1, 1, 1]);
+      expect(chunks.first, [
+        {
+          'insert': 'a',
+          'attributes': {'bold': true},
+        },
+        {
+          'insert': '\n',
+          'attributes': {'bold': true},
+        },
+      ]);
+    });
+
+    test('text with no line end gets one', () {
+      expect(
+        noteChunks([
+          {'insert': 'last words'},
+        ]),
+        [
+          [
+            {'insert': 'last words'},
+            {'insert': '\n'},
+          ],
+        ],
+      );
+    });
+  });
 }
