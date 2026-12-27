@@ -76,8 +76,9 @@ class MemoryKeyVault implements KeyVault {
   final Map<String, VaultGate> gates = {};
 
   /// Whether the screen-lock key pair has been made: as on Android
-  /// (KeyVault.kt), by the first screen-lock store. The sign-in key is
-  /// refused, as "invalidated", until it has.
+  /// (KeyVault.kt), by [prepare] at first setup or by the first
+  /// screen-lock store. The sign-in key is refused, as "invalidated",
+  /// until it has.
   bool screenLockPairMade = false;
 
   /// How many times [prepare] was asked.

@@ -157,7 +157,9 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
       // The hardware keys are made while the person types their name and
       // PIN, not after the second PIN: 2.0 s on a Pixel 7 (KeyVault.prepare).
       // Not awaited, and a failure is left to the first store to report.
-      unawaited(_vault.prepare().catchError((Object _) {}));
+      unawaited(
+        _vault.prepare().catchError((Object _) {}, test: (e) => e is Exception),
+      );
     }
     state = accounts.isEmpty
         ? const SessionNeedsFirstAccount()
@@ -2280,7 +2282,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// biggest actions open ([_confirmBoth]).
   /// The screen-lock copy first: on Android the sign-in key is made only
   /// once the screen-lock key pair exists (KeyVault.kt, putSignIn), and
-  /// that pair is made by the first screen-lock store.
+  /// that pair is made by KeyVault.prepare at first setup or, if that
+  /// failed, by the first screen-lock store.
   ///
   /// The two copies and the account's salt change together or not at all:
   /// a screen-lock copy under the new PIN beside a sign-in copy and a salt
