@@ -1,8 +1,8 @@
 // A note drawn in pieces (noteChunks, NotePiece) must look the same as the
 // whole: same height, same list numbers, every line at the same place.
-import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart';
 import 'package:scarab/features/chart/widgets/note_piece.dart';
 
