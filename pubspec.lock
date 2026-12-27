@@ -454,8 +454,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/fhirant_crypto"
-      ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
-      resolved-ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
+      ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
+      resolved-ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -463,8 +463,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
-      resolved-ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
+      ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
+      resolved-ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -472,8 +472,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/fhirant_logging"
-      ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
-      resolved-ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
+      ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
+      resolved-ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -481,8 +481,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_server"
-      ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
-      resolved-ref: "4129c6e8319486c3cedfe2ac96a8eff688c40167"
+      ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
+      resolved-ref: "4c4f991008dcbcb48fba2b938fb1a5fff748de06"
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -834,7 +834,7 @@ packages:
     source: hosted
     version: "1.0.1"
   logging:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: logging
       sha256: c8245ada5f1717ed44271ed1c26b8ce85ca3228fd2ffdb75468ab01979309d61

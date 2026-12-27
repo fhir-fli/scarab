@@ -15,7 +15,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         MainServerSync,
         NudgeEvent,
         PhonePerson,
-        SyncJob;
+        SyncJob,
+        SyncJobs;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/fhir/store_watch.dart'
@@ -91,9 +92,13 @@ class DeviceStore {
   ///
   /// Drift tells of writes made through this database (`tableUpdates`), and
   /// fhirant's sync writes through it too (measured 2026-12-23: one event
-  /// for a record live updates brought in, one for a save here). Drift
-  /// tells of tables, not rows ("we can't filter for updates on specific
-  /// rows only", drift.simonbinder.eu/dart_api/streams, read 2026-12-23),
+  /// for a record live updates brought in, one for a save here). Its raw
+  /// deletes, records a sync takes off the phone among them, tell the
+  /// tables they emptied from fhirant #222 (test/unit/core/fhir/
+  /// store_watch_test.dart: before it, a taken-off patient stayed listed).
+  /// Drift tells of tables, not rows ("we can't filter for updates on
+  /// specific rows only", drift.simonbinder.eu/dart_api/streams, read
+  /// 2026-12-23),
   /// and every record sits in one table. So after each event the store
   /// counts, by type, the current versions (`resources`: a new record adds
   /// one, a delete takes one away) and the superseded versions and
@@ -531,10 +536,20 @@ class DeviceStore {
   /// only as the job's error text once a run is under way.
   bool get lastSyncUnreached => _runClient?.unreached ?? false;
 
+  /// How long a sync lease stands unrenewed, in place of fhirant's two
+  /// minutes (SyncJobs.staleAfter), for stores opened while set: a test of
+  /// a take-off waiting on the lease waits this long, not two minutes.
+  @visibleForTesting
+  static Duration? syncLeaseStaleAfter;
+
   late final MainServerSync _sync = MainServerSync(
     _db,
     router: _server.createRouter().call,
     localBase: Uri.parse('http://127.0.0.1'),
+    jobs: switch (syncLeaseStaleAfter) {
+      final d? => SyncJobs(staleAfter: d),
+      null => null,
+    },
     client: (certificate) {
       final limits = _runLimits!;
       final client = _CalledOff(
@@ -580,7 +595,16 @@ class DeviceStore {
     // is synced only while signed in (Grey 2026-12-18). The store and its
     // sync are dropped at the lock anyway; this clears the tokens now
     // rather than whenever the memory is reused.
-    if (_syncMade) _sync.forget();
+    if (_syncMade) {
+      _sync
+        ..forget()
+        // A take-off fhirant could not make at once (a person who lost access
+        // at the main server, while another sync held this store's lease)
+        // waits on a timer that would run against the closed store; the next
+        // sync of this store makes it instead (MainServerSync
+        // cancelWaitingTakeOffs, fhirant #219).
+        ..cancelWaitingTakeOffs();
+    }
     // Nothing more to tell the screens; no count runs on a closed store.
     await _watchStop();
     await _changes.close();
