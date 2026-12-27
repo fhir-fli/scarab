@@ -1,0 +1,30 @@
+0.0	20 save	9ms	held max 2.8
+0.1	20 open parts	find 5ms held 3.4	xhtml read 1ms held 2.8
+0.8	20 open pane shown	89ms
+2.0	20 open	93ms	held max 62.7	frames 3	build max 31.3 p90 31.3	raster max 17.3 p90 17.3	total max 50.8 p90 50.8
+3.9	20 key at end	254ms	held max 19.8	frames 21	build max 1.5 p90 0.6	raster max 9.4 p90 6.1	total max 13.9 p90 7.5
+3.9	20 key at end slowest	16ms
+5.6	20 key in bold	384ms	held max 35.4	frames 20	build max 17.1 p90 8.2	raster max 15.8 p90 11.7	total max 35.1 p90 18.3
+5.6	20 key in bold slowest	49ms
+7.8	20 bold	42ms	held max 31.1	frames 2	build max 28.8 p90 28.8	raster max 5.3 p90 5.3	total max 35.7 p90 35.7
+13.0	20 read	46ms	held max 32.3	frames 4	build max 61.3 p90 61.3	raster max 18.7 p90 18.7	total max 78.5 p90 78.5
+14.0	350 save	26ms	held max 13.1
+14.1	350 open parts	find 9ms held 5.9	xhtml read 14ms held 14.2
+15.0	350 open pane shown	306ms
+16.2	350 open	313ms	held max 228.4	frames 3	build max 142.0 p90 142.0	raster max 6.7 p90 6.7	total max 196.8 p90 196.8
+18.4	350 key at end	404ms	held max 33.1	frames 21	build max 2.9 p90 0.8	raster max 10.6 p90 7.7	total max 16.3 p90 10.3
+18.4	350 key at end slowest	32ms
+20.4	350 key in bold	777ms	held max 97.2	frames 20	build max 62.1 p90 23.8	raster max 8.0 p90 8.0	total max 69.5 p90 27.3
+20.4	350 key in bold slowest	129ms
+22.8	350 bold	70ms	held max 40.0	frames 2	build max 108.4 p90 108.4	raster max 8.7 p90 8.7	total max 116.2 p90 116.2
+28.1	350 read	89ms	held max 68.5	frames 4	build max 55.7 p90 55.7	raster max 5.0 p90 5.0	total max 61.7 p90 61.7
+29.5	2000 save	114ms	held max 49.1
+29.6	2000 open parts	find 38ms held 29.1	xhtml read 58ms held 59.1
+30.3	2000 open pane shown	63ms
+32.8	2000 open	1352ms	held max 862.0	frames 5	build max 645.0 p90 645.0	raster max 11.9 p90 11.9	total max 983.7 p90 983.7
+35.3	2000 key at end	697ms	held max 71.9	frames 21	build max 0.7 p90 0.3	raster max 10.0 p90 4.7	total max 11.1 p90 6.3
+35.3	2000 key at end slowest	18ms
+40.3	2000 key in bold	3819ms	held max 223.1	frames 20	build max 165.4 p90 146.4	raster max 18.9 p90 15.3	total max 177.4 p90 160.7
+40.3	2000 key in bold slowest	247ms
+43.1	2000 bold	154ms	held max 96.6	frames 2	build max 216.7 p90 216.7	raster max 15.2 p90 15.2	total max 234.4 p90 234.4
+48.7	2000 read	105ms	held max 81.5	frames 3	build max 77.7 p90 77.7	raster max 4.5 p90 4.5	total max 80.3 p90 80.3
