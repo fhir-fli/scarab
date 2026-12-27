@@ -111,6 +111,13 @@ class KeyVault(
         private const val TAG_BITS = 128
         private const val WRAP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
         /**
+         * Set once [notInvalidated] has found the screen-lock pair alive.
+         * Here, not on the instance: MainActivity makes a KeyVault each
+         * time its Flutter engine is configured, and this holds for the
+         * process.
+         */
+        @Volatile private var pairFoundAlive = false
+        /**
          * SHA-256 for OAEP, SHA-1 for its MGF1: a Keystore RSA key allows
          * only SHA-1 for MGF1 unless setMgf1Digests names others
          * (KeyGenParameterSpec.Builder.setMgf1Digests: "The default digest
@@ -317,8 +324,7 @@ class KeyVault(
      * The public key to seal with, made with its pair the first time. A pair
      * whose private key Android has invalidated is refused here, as a store
      * would otherwise succeed and every later read fail: sealing alone never
-     * touches the private key, so it is checked by starting a read, which
-     * needs no confirmation until the operation is used.
+     * touches the private key (notInvalidated).
      */
     private fun publicKeyForWriting(): PublicKey {
         val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
@@ -327,7 +333,7 @@ class KeyVault(
             keyStore.deleteEntry(ALIAS)
             generatePairEither(ALIAS)
         } else {
-            Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+            notInvalidated(privateKey)
         }
         // Encrypted by the default provider, outside the Keystore: the
         // public key is not secret, and a plain copy keeps any Keystore
@@ -358,13 +364,15 @@ class KeyVault(
             return
         }
         fun reader() = Cipher.getInstance(WRAP).apply { init(Cipher.DECRYPT_MODE, privateKey, OAEP) }
-        try {
+        // The read that finds an invalidated key is the one the prompt
+        // confirms, so no second one is left open (see notInvalidated).
+        var first: Cipher? = try {
             reader()
         } catch (e: KeyPermanentlyInvalidatedException) {
             result.error(prompt.invalidated, e.message, null)
             return
         }
-        confirm(::reader, prompt, result) { c ->
+        confirm({ first?.also { first = null } ?: reader() }, prompt, result) { c ->
             val aesKey = try {
                 c.doFinal(wrapped)
             } catch (e: Exception) {
@@ -435,11 +443,39 @@ class KeyVault(
     }
 
     /**
+     * Throws KeyPermanentlyInvalidatedException when Android has invalidated
+     * the screen-lock private key, which a key needing only the screen lock
+     * is when the lock is removed. Only starting a read with the key shows
+     * that. Starting one asks nothing, but Android's Cipher class cannot
+     * abort it and it is never used, so it holds one of the secure
+     * hardware's operation slots until garbage collection (Pixel 7
+     * StrongBox: TOO_MANY_OPERATIONS from about the fifth one open, measured
+     * 2026-12-26).
+     *
+     * From Android 15 (and Android 14 QPR3 builds with the
+     * fix_unlocked_device_required_keys_v2 flag on) the key store deletes
+     * such keys when the lock is removed (keystore2 maintenance.rs
+     * on_user_lskf_removed calls unbind_auth_bound_keys_for_user), so the
+     * missing key, which callers check first, finds it: measured on an
+     * Android 16 emulator 2026-12-27, lock removed and set again, the key
+     * was gone (integration_test/lock_removed_key_test.dart). There the
+     * read is started once per process, until it finds the pair alive: a
+     * pair invalidated under an older Android stays in place through an
+     * update to 15. Below 15 it is started every time.
+     */
+    private fun notInvalidated(privateKey: PrivateKey) {
+        val deletesOnRemoval = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        if (deletesOnRemoval && pairFoundAlive) return
+        Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+        if (deletesOnRemoval) pairFoundAlive = true
+    }
+
+
+    /**
      * Throws KeyPermanentlyInvalidatedException, and deletes the sign-in
      * key, when the screen-lock pair is gone or invalidated or no screen
      * lock is set: the sign-in key needs no confirmation, so Android would
-     * not invalidate it when the screen lock is removed. Starting a read
-     * with the private key asks nothing; only using it would.
+     * not invalidate it when the screen lock is removed (notInvalidated).
      */
     private fun screenLockKeyAlive() {
         val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -447,7 +483,7 @@ class KeyVault(
         try {
             if (!keyguard.isDeviceSecure) throw KeyPermanentlyInvalidatedException("no screen lock")
             if (privateKey == null) throw KeyPermanentlyInvalidatedException("vault key missing")
-            Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+            notInvalidated(privateKey)
         } catch (e: KeyPermanentlyInvalidatedException) {
             keyStore.deleteEntry(SIGN_IN_ALIAS)
             throw e
@@ -809,12 +845,10 @@ class KeyVault(
      * Unusable while the phone is locked. Available from API 28, but used
      * from API 35: reported broken on Android 12-14 and fixed in 15
      * (secondary source; unmeasured here). Public key operations are not
-     * restricted by it (setUnlockedDeviceRequired). A store behind the
-     * screen lock still starts a private-key read first, to find an
-     * invalidated pair (publicKeyForWriting), and that start may be
-     * refused while the phone is locked: unmeasured. Such a refusal
-     * arrives as "failure". Scarab writes only while someone is signed in,
-     * and it locks when sent to the background.
+     * restricted by it (setUnlockedDeviceRequired). From API 35 a store
+     * starts no private-key read either (notInvalidated). Scarab writes
+     * only while someone is signed in, and it locks when sent to the
+     * background.
      */
     private fun KeyGenParameterSpec.Builder.lockedPhoneRefused() {
         if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
