@@ -73,16 +73,32 @@ String sectionLabel(AppLocalizations l, ChartSection s) => switch (s) {
 /// Opens another page of the chart from inside a page (a procedure's note
 /// link opens that note on Notes).
 class ChartNav extends InheritedWidget {
-  const ChartNav({required this.open, required super.child, super.key});
+  const ChartNav({
+    required this.open,
+    required super.child,
+    this.copyIntoNote,
+    super.key,
+  });
 
   /// Opens [section]; on Notes, the note with id [note].
   final void Function(ChartSection section, {String? note}) open;
 
+  /// Puts words copied from another note into the note being written,
+  /// opening the note pane, marked with where they came from; false when
+  /// the note cannot take them now (not yet back, or being signed).
+  final Future<bool> Function(List<Map<String, dynamic>> ops, String source)?
+  copyIntoNote;
+
   static ChartNav of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChartNav>()!;
 
+  /// The chart's ChartNav, if this is inside a chart.
+  static ChartNav? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChartNav>();
+
   @override
-  bool updateShouldNotify(ChartNav old) => old.open != open;
+  bool updateShouldNotify(ChartNav old) =>
+      old.open != open || old.copyIntoNote != copyIntoNote;
 }
 
 /// Widths from the prototype: phone under 600, laptop over 1024; the menu
@@ -213,6 +229,18 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     if (s != null && s != _section) setState(() => _section = s);
   }
 
+  /// Copy into my note (the-tinkering visit-v55): the pane opens if it
+  /// was hidden, and the words go in at its cursor.
+  /// The pane opens first: a note it was never opened for is looked for
+  /// (NoteDraft.restore) as it opens, and takes the words once back.
+  Future<bool> _copyIntoNote(
+    List<Map<String, dynamic>> ops,
+    String source,
+  ) async {
+    if (_writing != true) setState(() => _writing = true);
+    return _draft.copyInto(ops, source);
+  }
+
   void _go(ChartSection s, {String? note}) {
     setState(() => _section = s);
     _scaffold.currentState?.closeDrawer();
@@ -275,6 +303,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         );
         final page = ChartNav(
           open: _go,
+          copyIntoNote: _copyIntoNote,
           child: AutoRouter(key: _pageKey),
         );
         if (_pages == null) {

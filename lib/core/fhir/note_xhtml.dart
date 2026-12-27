@@ -72,7 +72,7 @@ final _foreignEntity = RegExp(
 final _webLink = RegExp(r'^https?://[^\s<>"]+$');
 final _recordLink = RegExp(r'^[A-Z][A-Za-z]{1,63}/[A-Za-z0-9\-.]{1,64}$');
 
-const _inlineKeys = {
+const _inlineKeys = <String>{
   'bold',
   'italic',
   'underline',
@@ -82,7 +82,36 @@ const _inlineKeys = {
   'size',
   'font',
   'link',
+  noteCopiedKey,
 };
+
+/// The format marking words copied from another note into this one. Its
+/// value is the copy's key, a space, then the label of where the words
+/// came from ("k3f9a2c1 Copied from Progress note, Dr. B. Osei, Dec 7,
+/// 2026, 08:15"): the key keeps one copy apart from the next, even two
+/// from the same note that touch, or one copy over several lines, so an
+/// edit takes the mark off its own copy only (visit-v55: a span a copy).
+/// Written as `<span class="copied key" title="label">`, one span a line
+/// of the copy: `class` and `title` are allowed
+/// on any narrative element (R4B txt-1; fhir_r4 FhirXhtml, from the Java
+/// XhtmlValidator's HTML_ATTRIBUTES). Copied text stays marked once signed
+/// (Grey 2026-12-27; Epic marks copied text the same way, and the
+/// copy-paste task force asks that copied material be identifiable,
+/// Tsou 2017, PMID 28074211).
+const noteCopiedKey = 'copied';
+
+/// The class a copied run's span carries, before its key.
+const _copiedClass = 'copied';
+
+/// A copy's key: letters and digits, made by noteCopyKey.
+final _copyKey = RegExp(r'^[a-z0-9]{6,16}$');
+
+/// A copied span's class: "copied" and the copy's key.
+final _copiedSpanClass = RegExp(r'^copied ([a-z0-9]{6,16})$');
+
+/// The longest label a copied run may carry.
+const _longestLabel = 300;
+
 const _blockKeys = {'header', 'list', 'indent', 'align', 'direction'};
 
 /// [ops], a Quill Delta's operations, as one XHTML `div`.
@@ -328,6 +357,12 @@ String _inline(List<_Run> runs) {
     if (a['link'] != null) {
       html = '<a href="${_escape(_link(a['link']))}">$html</a>';
     }
+    if (a[noteCopiedKey] != null) {
+      final (key, label) = _copied(a[noteCopiedKey]);
+      html =
+          '<span class="$_copiedClass $key" '
+          'title="${_escape(label)}">$html</span>';
+    }
     out.write(html);
   }
   return out.toString();
@@ -395,6 +430,33 @@ String _cssSize(Object? value) {
     if (_px.hasMatch('${px}px')) return '${px}px';
   }
   throw NoteXhtmlRefusal('size: $value');
+}
+
+/// A copied run's value as its key and label.
+(String, String) _copied(Object? value) {
+  if (value is String) {
+    final space = value.indexOf(' ');
+    if (space > 0 && _copyKey.hasMatch(value.substring(0, space))) {
+      return (value.substring(0, space), _label(value.substring(space + 1)));
+    }
+  }
+  throw NoteXhtmlRefusal('copied: $value');
+}
+
+/// The label of a copied run's [value] (see [noteCopiedKey]).
+String noteCopiedLabel(String value) => _copied(value).$2;
+
+/// A copied run's label: words on one line, not too long.
+String _label(Object? value) {
+  if (value is String &&
+      value.trim().isNotEmpty &&
+      value.length <= _longestLabel &&
+      !value.contains('\n') &&
+      !value.contains('\t') &&
+      _checked(value) == value) {
+    return value;
+  }
+  throw NoteXhtmlRefusal('copied label: $value');
 }
 
 String _cssFont(Object? value) {
@@ -770,6 +832,15 @@ void _readInline(
         next['italic'] = true;
       case 'a':
         next['link'] = _link(node.getAttribute('href'));
+      case 'span' when node.getAttribute('class') != null:
+        // A copied run: exactly as written, class and key then its label.
+        final key = _copiedSpanClass.firstMatch(
+          node.getAttribute('class')!,
+        );
+        if (key == null || node.attributes.length != 2) {
+          throw const NoteXhtmlRefusal('a span that is not a copied run');
+        }
+        next[noteCopiedKey] = '${key[1]} ${_label(node.getAttribute('title'))}';
       case 'span':
         for (final (property, value) in _declarations(
           node.getAttribute('style') ?? '',
@@ -787,6 +858,11 @@ void _readInline(
     }
     final allowed = switch (node.name.local) {
       'a' => const {'href'},
+      'span'
+          when next.containsKey(noteCopiedKey) &&
+              !attributes.containsKey(noteCopiedKey) &&
+              node.getAttribute('class') != null =>
+        const {'class', 'title'},
       'span' => const {'style'},
       _ => const <String>{},
     };

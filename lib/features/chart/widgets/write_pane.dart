@@ -4,6 +4,7 @@ import 'package:fhir_r4/fhir_r4.dart' show DocumentReference, Patient;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_quill/flutter_quill.dart'
     show
+        Attribute,
         ChangeSource,
         Document,
         FlutterQuillLocalizations,
@@ -21,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart'
     show
+        noteCopiedKey,
         noteFormatKept,
         noteLinkAllowed,
         noteOpsKept,
@@ -29,6 +31,7 @@ import 'package:scarab/core/fhir/note_xhtml.dart'
         noteWebLink;
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
@@ -82,14 +85,121 @@ class NoteDraft extends ChangeNotifier {
   void _watch(int i) {
     unawaited(_edits[i]?.cancel());
     _edits[i] = _parts[i].changes.listen((change) {
-      if (change.source != ChangeSource.local) return;
+      // Every edit, the writer's or ours, moves what is waiting to be
+      // unmarked along with the words.
+      final waiting = _unmarkWaiting[i];
+      if (waiting != null) {
+        _unmarkWaiting[i] = change.change.transform(waiting, true);
+      }
+      if (change.source != ChangeSource.local) {
+        _unmarkWhenCaughtUp(i, change.before, change.change);
+        return;
+      }
       // Nothing changes words being signed (the pane is read-only then;
       // a format applied anyway would start a second draft of them).
       if (state == NoteState.signing) return;
+      // The mark first: its places are those of the edit just made, before
+      // anything is taken out to keep the note writable.
+      _unmarkEdited(i, change.before, change.change);
       if (change.change.operations.any(_mayNeedKeeping)) _keepWritable(i);
       _edited();
     });
   }
+
+  /// The unmarking still to do in each part, in the places of the last
+  /// edit this listener has seen; null when none.
+  final List<Delta?> _unmarkWaiting = List.filled(3, null);
+
+  /// Takes the copied mark off what the writer's edit made their own
+  /// (copiedToUnmark): typed words, and a copied run whose words changed.
+  ///
+  /// Edits reach this listener after they are made (flutter_quill 11.6.0's
+  /// Document.changes is an asynchronous stream), and one keystroke can be
+  /// two edits (replaceText puts the new words in, then takes the old
+  /// out). So the document may already hold edits not yet seen here: the
+  /// unmarking waits, moved along by each edit as it arrives, until the
+  /// document is the one this edit left.
+  void _unmarkEdited(int i, Delta before, Delta change) {
+    List<Map<String, dynamic>> json(Delta d) =>
+        d.toJson().cast<Map<String, dynamic>>();
+    final ranges = copiedToUnmark(json(before), json(change));
+    if (ranges.isNotEmpty) {
+      final unmark = Delta();
+      var at = 0;
+      for (final (start, length) in ranges) {
+        unmark
+          ..retain(start - at)
+          ..retain(length, {noteCopiedKey: null});
+        at = start + length;
+      }
+      final waiting = _unmarkWaiting[i];
+      _unmarkWaiting[i] = waiting == null ? unmark : waiting.compose(unmark);
+    }
+    _unmarkWhenCaughtUp(i, before, change);
+  }
+
+  /// Does the unmarking waiting in part [i] once the document is the one
+  /// the edit [change] to [before] left: no edit is still to come here.
+  void _unmarkWhenCaughtUp(int i, Delta before, Delta change) {
+    final c = _parts[i];
+    final waiting = _unmarkWaiting[i];
+    if (waiting == null) return;
+    if (before.compose(change) != c.document.toDelta()) return;
+    _unmarkWaiting[i] = null;
+    // Silent: the edit that led here is already being saved.
+    c.compose(waiting, c.selection, ChangeSource.silent);
+  }
+
+  /// Puts [ops], copied from another note, into the part in sight,
+  /// marked with where they came from: [source], as noteSource says it.
+  /// At the writer's cursor (over the words selected there); at the end of
+  /// the part's words when the writer never put the cursor in the part (a
+  /// new or reopened part keeps it at the start). The cursor then sits
+  /// after them.
+  ///
+  /// Waits for a draft left earlier to be back first, so a note the pane
+  /// was never opened for takes the words too (the pane opens with them).
+  /// False when nothing went in: no words, or the note is being signed.
+  Future<bool> copyInto(List<Map<String, dynamic>> ops, String source) async {
+    if (ops.isEmpty) return false;
+    if (!ready) await _readyNow.future;
+    if (_disposed || !editable) return false;
+    final c = _parts[_tab];
+    final marked = markedCopied(ops, source, key: noteCopyKey());
+    final length = c.document.length;
+    final sel = c.selection;
+    final placed = _placed[_tab] && sel.isValid && sel.end < length;
+    final at = placed ? sel.start : length - 1;
+    final delta = Delta()..retain(at);
+    if (placed && !sel.isCollapsed) delta.delete(sel.end - sel.start);
+    var n = 0;
+    for (final op in marked) {
+      final insert = op['insert'] as String;
+      delta.insert(insert, (op['attributes'] as Map?)?.cast<String, dynamic>());
+      n += insert.length;
+    }
+    // Silent, so the edit listener leaves the mark on; saved as typing is.
+    // compose works out its own cursor (flutter_quill 11.6.0
+    // quill_controller.dart), so the cursor is put after the words here.
+    c
+      ..compose(delta, c.selection, ChangeSource.silent)
+      ..updateSelection(
+        TextSelection.collapsed(offset: at + n),
+        ChangeSource.silent,
+      );
+    _edited();
+    return true;
+  }
+
+  /// Whether the writer has put the cursor in each part (it had focus)
+  /// since its words were last loaded.
+  final List<bool> _placed = List.filled(3, false);
+
+  /// The writer is in part [i]: its cursor is theirs.
+  void placedIn(int i) => _placed[i] = true;
+
+  /// Done once [restore] has looked for a draft ([ready]).
+  final Completer<void> _readyNow = Completer<void>();
 
   /// Whether an edit can bring in what a note cannot keep: a picture, a
   /// character XML cannot hold, or a format or value it does not write.
@@ -124,6 +234,8 @@ class NoteDraft extends ChangeNotifier {
   /// Puts [ops] in part [i] without saving it again.
   void _load(int i, List<Map<String, dynamic>> ops) {
     _parts[i].document = ops.isEmpty ? Document() : Document.fromJson(ops);
+    _placed[i] = false;
+    _unmarkWaiting[i] = null;
     _watch(i);
   }
 
@@ -259,6 +371,7 @@ class NoteDraft extends ChangeNotifier {
     _restored = true;
     if (me == null) {
       ready = true;
+      _readyNow.complete();
       if (!_disposed) notifyListeners();
       return;
     }
@@ -269,6 +382,7 @@ class NoteDraft extends ChangeNotifier {
       draft = null;
     }
     ready = true;
+    if (!_readyNow.isCompleted) _readyNow.complete();
     if (_disposed) return;
     if (draft == null) {
       notifyListeners();
@@ -468,6 +582,12 @@ class _WritePaneState extends State<WritePane>
   void initState() {
     super.initState();
     widget.draft.addListener(_changed);
+    // A part the writer is in keeps its cursor for Copy into my note.
+    for (final (i, f) in [_first, ..._others].indexed) {
+      f.addListener(() {
+        if (f.hasFocus) widget.draft.placedIn(i);
+      });
+    }
   }
 
   @override
@@ -891,11 +1011,12 @@ class _BoxState extends State<_Box> {
         controller: controller,
         focusNode: widget.focusNode,
         scrollController: _scroll,
-        config: const QuillEditorConfig(
+        config: QuillEditorConfig(
           expands: true,
-          padding: EdgeInsets.all(12),
+          padding: const EdgeInsets.all(12),
           transformLink: keepNoteLink,
           onLaunchUrl: openNoteLink,
+          customStyleBuilder: copiedStyle(context),
         ),
       ),
     );
@@ -1036,6 +1157,18 @@ class _RenderTall extends RenderProxyBox {
 /// A note link as written: flutter_quill would put "https://" before a
 /// record link ("Patient/123"), sending its id to a web host.
 String keepNoteLink(String link) => link;
+
+/// The shade under copied words (the-tinkering visit-v55, #e6ecf5 on a
+/// light page), in the note being written and in Notes alike.
+TextStyle Function(Attribute<dynamic>) copiedStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  final shade = theme.brightness == Brightness.light
+      ? const Color(0xFFE6ECF5)
+      : theme.colorScheme.secondaryContainer;
+  return (a) => a.key == noteCopiedKey
+      ? TextStyle(backgroundColor: shade)
+      : const TextStyle();
+}
 
 /// Opens a tapped note link: a web address in the browser; a record link
 /// opens nothing, there being no screen for it yet.

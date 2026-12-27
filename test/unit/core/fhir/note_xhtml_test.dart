@@ -25,6 +25,15 @@ Map<String, dynamic> t(String text, [Map<String, dynamic>? a]) => {
 
 Map<String, dynamic> nl([Map<String, dynamic>? a]) => t('\n', a);
 
+/// Labels of where copied words came from.
+/// Copied runs' values: the copy's key, then where the words came from.
+const src =
+    'k3f9a2c1zz Copied from Progress note, Dr. B. Osei, Dec 7, 2026, '
+    '08:15';
+const src2 =
+    'p0q9r8s7t6 Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 & '
+    '"x"';
+
 void main() {
   // Every format the note editor offers, alone and together, and every
   // shape of list. Each must be a legal narrative and come back exactly.
@@ -198,6 +207,14 @@ void main() {
       t('Sinus tachycardia 126.', {'bold': true}),
       t('\nNo ST changes.\n'),
     ],
+    'copied, with formats inside and words around': [
+      t('Plan: '),
+      t('Heparin 5,000 units SC ', {'copied': src}),
+      t('q8h', {'copied': src, 'bold': true, 'link': 'https://a.example/'}),
+      t(' — continue.\n'),
+      t('Chest tube to suction', {'copied': src2}),
+      nl({'list': 'bullet'}),
+    ],
   };
 
   group('a note comes back exactly', () {
@@ -246,6 +263,20 @@ void main() {
         '<div xmlns="http://www.w3.org/1999/xhtml"><ul><li>Pain<ol>'
         '<li>paracetamol 1 g q6h</li><li>ibuprofen 400 mg q8h</li></ol>'
         '</li><li>Lungs</li></ul></div>',
+      );
+    });
+
+    test('copied words are a span with class copied and their source as '
+        'its title, outside every other format', () {
+      expect(
+        deltaToXhtml([
+          t('q8h', {'copied': src2, 'bold': true}),
+          nl(),
+        ]),
+        '<div xmlns="http://www.w3.org/1999/xhtml"><p><span class="copied '
+        'p0q9r8s7t6" '
+        'title="Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 '
+        '&amp; &quot;x&quot;"><b>q8h</b></span></p></div>',
       );
     });
 
@@ -341,6 +372,38 @@ void main() {
         nl(),
       ],
       'no line end': [t('x')],
+      'a copied mark with no source': [
+        t('x', {'copied': ''}),
+        nl(),
+      ],
+      'a copied mark with no key': [
+        t('x', {'copied': 'Copied from a note'}),
+        nl(),
+      ],
+      'a copied mark with a key of other letters': [
+        t('x', {'copied': 'K3F9A2C1ZZ Copied from a note'}),
+        nl(),
+      ],
+      'a copied mark with a key and no source': [
+        t('x', {'copied': 'k3f9a2c1zz '}),
+        nl(),
+      ],
+      'a copied mark that is not words': [
+        t('x', {'copied': true}),
+        nl(),
+      ],
+      'a copied source on two lines': [
+        t('x', {'copied': 'k3f9a2c1zz a\nb'}),
+        nl(),
+      ],
+      'a copied source too long': [
+        t('x', {'copied': 'k3f9a2c1zz ${'a' * 301}'}),
+        nl(),
+      ],
+      'a copied mark on a line end': [
+        t('x'),
+        nl({'copied': src}),
+      ],
     };
     for (final MapEntry(key: name, value: ops) in refused.entries) {
       test(name, () {
@@ -375,6 +438,22 @@ void main() {
           '<p><span style="font-size: 018px">x</span></p>',
       'an unmarked level in a numbered list':
           '<ol><li style="list-style-type: none"><ol><li>x</li></ol></li></ol>',
+      'a span of another class': '<p><span class="red" title="t">x</span></p>',
+      'a copied span with no source':
+          '<p><span class="copied k3f9a2c1zz">x</span></p>',
+      'a copied span with no key':
+          '<p><span class="copied" title="t">x</span></p>',
+      'a copied span with a key that is not one':
+          '<p><span class="copied k3;x" title="t">x</span></p>',
+      'a copied span with a style too':
+          '<p><span class="copied k3f9a2c1zz" title="t" style="color: #d32f2f">x</span>'
+          '</p>',
+      'a copied span with a handler': '<p><span class="copied k3f9a2c1zz" title="t" onclick="alert(1)">x</span></p>',
+      'a copied span inside a copied span':
+          '<p><span class="copied k3f9a2c1zz" title="a">'
+          '<span class="copied p0q9r8s7t6" title="b">'
+          'x</span></span></p>',
+      'a title on a plain span': '<p><span title="t">x</span></p>',
     };
     for (final MapEntry(key: name, value: body) in foreign.entries) {
       test('reading $name', () {
@@ -538,6 +617,17 @@ void main() {
             [
               t('Big', {'size': 16.0}),
               nl(),
+            ],
+          ),
+          'a copied mark is kept; one with no source goes': (
+            [
+              t('Heparin', {'copied': src}),
+              t(' and ', {'copied': 'Copied with no key'}),
+              nl(),
+            ],
+            [
+              t('Heparin', {'copied': src}),
+              t(' and \n'),
             ],
           ),
           'pasted align left, the default, goes': (
