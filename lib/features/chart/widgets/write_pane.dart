@@ -89,8 +89,10 @@ class NoteDraft extends ChangeNotifier {
       // Nothing changes words being signed (the pane is read-only then;
       // a format applied anyway would start a second draft of them).
       if (state == NoteState.signing) return;
-      if (change.change.operations.any(_mayNeedKeeping)) _keepWritable(i);
+      // The mark first: its places are those of the edit just made, before
+      // anything is taken out to keep the note writable.
       _unmarkEdited(i, change.before, change.change);
+      if (change.change.operations.any(_mayNeedKeeping)) _keepWritable(i);
       _edited();
     });
   }
@@ -116,21 +118,30 @@ class NoteDraft extends ChangeNotifier {
     c.compose(unmark, c.selection, ChangeSource.silent);
   }
 
-  /// Puts [ops], copied from another note, into the part in sight at its
-  /// cursor (over the words selected there), marked with where they came
-  /// from: [source], as noteSource says it. Nothing goes in while the
-  /// note cannot be typed in.
-  bool copyInto(List<Map<String, dynamic>> ops, String source) {
-    if (!editable || ops.isEmpty) return false;
+  /// Puts [ops], copied from another note, into the part in sight,
+  /// marked with where they came from: [source], as noteSource says it.
+  /// At the writer's cursor (over the words selected there); at the end of
+  /// the part's words when the cursor was never placed (a new or reopened
+  /// part keeps it at the start). The cursor then sits after them.
+  ///
+  /// Waits for a draft left earlier to be back first, so a note the pane
+  /// was never opened for takes the words too (the pane opens with them).
+  /// False when nothing went in: no words, or the note is being signed.
+  Future<bool> copyInto(List<Map<String, dynamic>> ops, String source) async {
+    if (ops.isEmpty) return false;
+    if (!ready) await _readyNow.future;
+    if (_disposed || !editable) return false;
     final c = _parts[_tab];
     final marked = markedCopied(ops, source);
     final length = c.document.length;
     final sel = c.selection;
-    // At the cursor if it is in the box; else at the end of its words.
-    final valid = sel.isValid && sel.end < length;
-    final at = valid ? sel.start : length - 1;
+    final placed =
+        sel.isValid &&
+        sel.end < length &&
+        !(sel.isCollapsed && sel.start == 0 && length > 1);
+    final at = placed ? sel.start : length - 1;
     final delta = Delta()..retain(at);
-    if (valid && !sel.isCollapsed) delta.delete(sel.end - sel.start);
+    if (placed && !sel.isCollapsed) delta.delete(sel.end - sel.start);
     var n = 0;
     for (final op in marked) {
       final insert = op['insert'] as String;
@@ -138,14 +149,20 @@ class NoteDraft extends ChangeNotifier {
       n += insert.length;
     }
     // Silent, so the edit listener leaves the mark on; saved as typing is.
-    c.compose(
-      delta,
-      TextSelection.collapsed(offset: at + n),
-      ChangeSource.silent,
-    );
+    // compose works out its own cursor (flutter_quill 11.6.0
+    // quill_controller.dart), so the cursor is put after the words here.
+    c
+      ..compose(delta, c.selection, ChangeSource.silent)
+      ..updateSelection(
+        TextSelection.collapsed(offset: at + n),
+        ChangeSource.silent,
+      );
     _edited();
     return true;
   }
+
+  /// Done once [restore] has looked for a draft ([ready]).
+  final Completer<void> _readyNow = Completer<void>();
 
   /// Whether an edit can bring in what a note cannot keep: a picture, a
   /// character XML cannot hold, or a format or value it does not write.
@@ -315,6 +332,7 @@ class NoteDraft extends ChangeNotifier {
     _restored = true;
     if (me == null) {
       ready = true;
+      _readyNow.complete();
       if (!_disposed) notifyListeners();
       return;
     }
@@ -325,6 +343,7 @@ class NoteDraft extends ChangeNotifier {
       draft = null;
     }
     ready = true;
+    if (!_readyNow.isCompleted) _readyNow.complete();
     if (_disposed) return;
     if (draft == null) {
       notifyListeners();

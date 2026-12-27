@@ -105,6 +105,35 @@ void main() {
     });
   });
 
+  group('two runs from the same note', () {
+    // X[aaa] mid [bbb]Y, both copied from the same note.
+    List<Map<String, dynamic>> two() => [
+      t('X'),
+      t('aaa', {'copied': a}),
+      t(' mid '),
+      t('bbb', {'copied': a}),
+      t('Y\n'),
+    ];
+
+    test('deleting one run and the words after it leaves the other '
+        'marked', () {
+      final (before, change) = edit(two(), (d) => d.delete(1, 8));
+      expect(copiedToUnmark(before, change), isEmpty);
+    });
+
+    test('deleting the end of one run and the words up to the other '
+        'unmarks only what is left of the first', () {
+      // "X" "aa" then "bbb": the two runs now touch.
+      final (before, change) = edit(two(), (d) => d.delete(3, 6));
+      expect(copiedToUnmark(before, change), [(1, 2)]);
+    });
+
+    test('typing inside one run leaves the other marked', () {
+      final (before, change) = edit(two(), (d) => d.insert(2, 'z'));
+      expect(copiedToUnmark(before, change), [(1, 1), (3, 2)]);
+    });
+  });
+
   test('markedCopied marks words, not line ends', () {
     expect(
       markedCopied([

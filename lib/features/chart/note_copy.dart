@@ -103,13 +103,13 @@ List<String> copiedSources(List<Map<String, dynamic>> ops) => {
 /// copied mark goes after the writer edited [before] with [change] (both
 /// Quill Delta operations):
 ///
-/// - words typed take no mark, though the editor carries the formats of
+/// - words typed take no mark, though an editor may carry the formats of
 ///   the letter before them on to what is typed;
-/// - a copied run whose words changed loses its mark, all of it: words
-///   typed inside it, or some of its words deleted, make it the writer's
-///   own (visit-v55: a copied span is unmarked once its words differ from
-///   what was copied). Words typed just before or after a run leave it as
-///   it was.
+/// - a copied run whose words changed loses its mark, all that is left of
+///   it: words typed inside it, or some of its words deleted, make it the
+///   writer's own (visit-v55: a copied span is unmarked once its words
+///   differ from what was copied). Words typed just before or after a run,
+///   and another run beside it, are left as they were.
 ///
 /// Formatting copied words (bold, a colour) changes no words and keeps the
 /// mark.
@@ -117,74 +117,77 @@ List<(int, int)> copiedToUnmark(
   List<Map<String, dynamic>> before,
   List<Map<String, dynamic>> change,
 ) {
-  // Quick way out for typing and deleting away from copied words: nothing
-  // here costs more than a walk over the edit itself then.
-  final inserts = <(int, int, String?, int)>[];
-  final deletes = <(int, int, int)>[];
+  // The edit's inserts (where, in the new document, how long, carrying
+  // the mark or not, where in the old one) and deletes (old place, length).
+  final inserts = <(int, int, bool, int)>[];
+  final deletes = <(int, int)>[];
   var oldAt = 0;
   var newAt = 0;
-  var touches = false;
   for (final op in change) {
     if (op['retain'] case final int n) {
       oldAt += n;
       newAt += n;
     } else if (op['insert'] case final Object insert) {
       final n = insert is String ? insert.length : 1;
-      final label = (op['attributes'] as Map?)?[noteCopiedKey] as String?;
-      if (label != null) touches = true;
-      inserts.add((newAt, n, label, oldAt));
+      final marked = (op['attributes'] as Map?)?[noteCopiedKey] is String;
+      inserts.add((newAt, n, marked, oldAt));
       newAt += n;
     } else if (op['delete'] case final int n) {
-      deletes.add((oldAt, n, newAt));
+      deletes.add((oldAt, n));
       oldAt += n;
     }
   }
-  final oldRuns = _runs(before);
-  // Typed inside a run, whether or not the editor carried the mark on.
-  for (final (_, _, _, from) in inserts) {
-    if (oldRuns.any((r) => r.start < from && from < r.start + r.length)) {
-      touches = true;
-    }
-  }
-  for (final (from, n, _) in deletes) {
-    if (oldRuns.any((r) => r.start < from + n && from < r.start + r.length)) {
-      touches = true;
-    }
-  }
-  if (!touches) return const [];
-
-  final after = _compose(before, change);
-  final newRuns = _runs(after);
-  final out = <(int, int)>{};
-  ({int start, int length, String label})? runAt(int i) =>
-      newRuns.where((r) => r.start <= i && i < r.start + r.length).firstOrNull;
-  void unmarkRunAt(int i, String label) {
-    final r = runAt(i);
-    if (r != null && r.label == label) out.add((r.start, r.length));
-  }
-
-  for (final (at, n, label, _) in inserts) {
+  final out = <(int, int)>[
     // Typed words never carry the mark.
-    if (label != null) out.add((at, n));
-    // Inside a run: the letters either side are of the same run.
-    final left = runAt(at - 1);
-    final right = runAt(at + n);
-    if (left != null && right != null && left.label == right.label) {
-      out
-        ..add((left.start, left.length))
-        ..add((right.start, right.length));
+    for (final (at, n, marked, _) in inserts)
+      if (marked) (at, n),
+  ];
+  // Runs whose words the edit changed: typed strictly inside, or some of
+  // their letters deleted. All their letters left lose the mark.
+  for (final r in _runs(before)) {
+    final end = r.start + r.length;
+    final changed =
+        inserts.any((i) => r.start < i.$4 && i.$4 < end) ||
+        deletes.any((d) => r.start < d.$1 + d.$2 && d.$1 < end);
+    if (!changed) continue;
+    int? from;
+    var length = 0;
+    for (var i = r.start; i < end; i++) {
+      final at = _newPlace(change, i);
+      // A deleted letter is gone; the letters either side may now touch.
+      if (at == null) continue;
+      if (from != null && at == from + length) {
+        length++;
+        continue;
+      }
+      if (from != null) out.add((from, length));
+      from = at;
+      length = 1;
+    }
+    if (from != null) out.add((from, length));
+  }
+  out.sort((a, b) => a.$1.compareTo(b.$1));
+  return out;
+}
+
+/// Where letter [i] of the document before [change] is after it; null if
+/// the change deleted it.
+int? _newPlace(List<Map<String, dynamic>> change, int i) {
+  var oldAt = 0;
+  var newAt = 0;
+  for (final op in change) {
+    if (op['retain'] case final int n) {
+      if (i < oldAt + n) return newAt + i - oldAt;
+      oldAt += n;
+      newAt += n;
+    } else if (op['insert'] case final Object insert) {
+      newAt += insert is String ? insert.length : 1;
+    } else if (op['delete'] case final int n) {
+      if (i < oldAt + n) return null;
+      oldAt += n;
     }
   }
-  for (final (from, n, at) in deletes) {
-    for (final r in oldRuns) {
-      if (!(r.start < from + n && from < r.start + r.length)) continue;
-      // What is left of a run some of whose words went.
-      unmarkRunAt(at - 1, r.label);
-      unmarkRunAt(at, r.label);
-    }
-  }
-  final sorted = out.toList()..sort((a, b) => a.$1.compareTo(b.$1));
-  return sorted;
+  return newAt + i - oldAt;
 }
 
 /// The copied runs of [ops]: neighbouring letters with the same source
@@ -215,77 +218,4 @@ List<({int start, int length, String label})> _runs(
     at += n;
   }
   return runs;
-}
-
-/// [before] with [change] applied: only what [copiedToUnmark] needs,
-/// each letter's formats.
-List<Map<String, dynamic>> _compose(
-  List<Map<String, dynamic>> before,
-  List<Map<String, dynamic>> change,
-) {
-  // Each op of [before] as (text, attributes), consumed from the front.
-  final queue = <(Object, Map<String, dynamic>?)>[
-    for (final op in before)
-      (
-        op['insert'] as Object,
-        (op['attributes'] as Map?)?.cast<String, dynamic>(),
-      ),
-  ];
-  var q = 0;
-  var offset = 0;
-  final out = <Map<String, dynamic>>[];
-  // Takes [n] letters from [before], each with [apply] to its formats.
-  void take(
-    int count,
-    Map<String, dynamic>? Function(Map<String, dynamic>?) apply, {
-    required bool keep,
-  }) {
-    var n = count;
-    while (n > 0 && q < queue.length) {
-      final (insert, attributes) = queue[q];
-      final length = insert is String ? insert.length : 1;
-      final m = (length - offset) < n ? length - offset : n;
-      if (keep) {
-        out.add({
-          'insert': insert is String
-              ? insert.substring(offset, offset + m)
-              : insert,
-          'attributes': ?apply(attributes),
-        });
-      }
-      n -= m;
-      offset += m;
-      if (offset == length) {
-        q++;
-        offset = 0;
-      }
-    }
-  }
-
-  for (final op in change) {
-    if (op['retain'] case final int n) {
-      final formats = (op['attributes'] as Map?)?.cast<String, dynamic>();
-      take(n, (a) {
-        if (formats == null) return a;
-        final next = {...?a};
-        for (final e in formats.entries) {
-          if (e.value == null) {
-            next.remove(e.key);
-          } else {
-            next[e.key] = e.value;
-          }
-        }
-        return next.isEmpty ? null : next;
-      }, keep: true);
-    } else if (op['insert'] case final Object insert) {
-      out.add({
-        'insert': insert,
-        'attributes': ?(op['attributes'] as Map?)?.cast<String, dynamic>(),
-      });
-    } else if (op['delete'] case final int n) {
-      take(n, (a) => a, keep: false);
-    }
-  }
-  take(1 << 30, (a) => a, keep: true);
-  return out;
 }

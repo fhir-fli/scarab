@@ -86,7 +86,7 @@ class ChartNav extends InheritedWidget {
   /// Puts words copied from another note into the note being written,
   /// opening the note pane, marked with where they came from; false when
   /// the note cannot take them now (not yet back, or being signed).
-  final bool Function(List<Map<String, dynamic>> ops, String source)?
+  final Future<bool> Function(List<Map<String, dynamic>> ops, String source)?
   copyIntoNote;
 
   static ChartNav of(BuildContext context) =>
@@ -231,10 +231,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
 
   /// Copy into my note (the-tinkering visit-v55): the pane opens if it
   /// was hidden, and the words go in at its cursor.
-  bool _copyIntoNote(List<Map<String, dynamic>> ops, String source) {
-    if (!_draft.copyInto(ops, source)) return false;
+  /// The pane opens first: a note it was never opened for is looked for
+  /// (NoteDraft.restore) as it opens, and takes the words once back.
+  Future<bool> _copyIntoNote(
+    List<Map<String, dynamic>> ops,
+    String source,
+  ) async {
     if (_writing != true) setState(() => _writing = true);
-    return true;
+    return _draft.copyInto(ops, source);
   }
 
   void _go(ChartSection s, {String? note}) {

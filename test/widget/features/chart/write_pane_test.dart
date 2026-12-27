@@ -86,6 +86,7 @@ void main() {
     String page = 'overview',
     Locale locale = const Locale('en'),
     double height = 900,
+    bool pane = true,
   }) async {
     tester.view.physicalSize = Size(width, height) * 2;
     tester.view.devicePixelRatio = 2;
@@ -108,6 +109,7 @@ void main() {
       ),
     );
     await settle(tester);
+    if (!pane) return;
     // Phones and tablets open the note from the bar or the button.
     if (find.byType(WritePane).evaluate().isEmpty) {
       await tester.tap(
@@ -685,8 +687,10 @@ void main() {
     List<String> names,
     List<String> parts,
     String language,
-    String xhtml,
-  ) async {
+    String xhtml, {
+    double width = 1440,
+    bool pane = true,
+  }) async {
     final store = await demoStore(tester);
     final note = ProgressNote(
       patientId: id,
@@ -696,7 +700,7 @@ void main() {
       language: language,
     ).record(DateTime(2026, 12, 8, 7), signed: true);
     await tester.runAsync(() => store.create(withXhtml(note, xhtml)));
-    await open(tester, store, 1440, page: 'notes');
+    await open(tester, store, width, page: 'notes', pane: pane);
     // The new note's row, by its time (07:00).
     await tester.tap(
       find.descendant(
@@ -724,7 +728,11 @@ void main() {
   const signedNoteSource =
       'Copied from Progress note, Dr. B. Osei, Dec 8, 2026, 07:00';
 
-  Future<FhirStore> openSignedNote(WidgetTester tester) async {
+  Future<FhirStore> openSignedNote(
+    WidgetTester tester, {
+    double width = 1440,
+    bool pane = true,
+  }) async {
     final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
     return openFormatted(
       tester,
@@ -736,6 +744,8 @@ void main() {
           '<div><h2>${names[2].replaceAll('&', '&amp;')}</h2>'
           '<p><b>Heparin</b> 5,000 units SC '
           'q8h.</p></div></div>',
+      width: width,
+      pane: pane,
     );
   }
 
@@ -792,6 +802,85 @@ void main() {
     await settle(tester);
     expect(find.byType(WritePane), findsOneWidget);
     expect(copiedIn(tester, 0), isNotEmpty);
+  });
+
+  testWidgets('on a phone, Copy into my note works before the note pane '
+      'was ever opened, and opens it', (tester) async {
+    await openSignedNote(tester, width: 400, pane: false);
+    expect(find.byType(WritePane), findsNothing);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    expect(find.byType(WritePane), findsOneWidget);
+    expect(copiedIn(tester, 0).map((r) => r.$1), contains('Slept.'));
+  });
+
+  testWidgets('copied words go after the words of a part whose cursor was '
+      'never placed, and the cursor then sits after them', (tester) async {
+    await openSignedNote(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller
+      ..replaceText(0, 0, 'Own words.', null)
+      ..updateSelection(
+        const TextSelection.collapsed(offset: 0),
+        ChangeSource.silent,
+      );
+    await settle(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    final text = c.document.toPlainText();
+    expect(text, startsWith('Own words.${l.tabIntervalHistory}'));
+    final end = text.indexOf('q8h.') + 4;
+    expect(c.selection, TextSelection.collapsed(offset: end + 1));
+  });
+
+  testWidgets('copied words take the place of words selected in the part, '
+      'and the cursor sits after them, nothing selected', (tester) async {
+    await openSignedNote(tester);
+    final piece = find
+        .descendant(
+          of: find.byType(NotePiece),
+          matching: find.byType(QuillEditor),
+        )
+        .last;
+    tester
+        .widget<QuillEditor>(piece)
+        .controller
+        .updateSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 7),
+          ChangeSource.local,
+        );
+    final c = tester.widget<QuillEditor>(box(0)).controller
+      ..replaceText(0, 0, 'Own words here.', null)
+      ..updateSelection(
+        const TextSelection(baseOffset: 4, extentOffset: 9),
+        ChangeSource.silent,
+      );
+    await settle(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    expect(c.document.toPlainText(), startsWith('Own Heparin here.'));
+    expect(c.selection, const TextSelection.collapsed(offset: 11));
+  });
+
+  testWidgets('a paste the note cannot keep all of, inside copied words, '
+      'still unmarks them and saves', (tester) async {
+    final store = await openSignedNote(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller;
+    final at = c.document.toPlainText().indexOf('units');
+    // A vertical tab, as a soft line break comes from Word, is taken out.
+    c.replaceText(at, 0, 'X\u000BY ', null);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      copiedIn(tester, 0).where((r) => r.$1.contains('units')),
+      isEmpty,
+    );
+    final draft = (await mine(
+      tester,
+      store,
+    )).singleWhere((d) => d.docStatus?.valueString == 'preliminary');
+    expect(words(draft), contains('XY units'));
   });
 
   testWidgets('copied words the writer changes are no longer marked; words '

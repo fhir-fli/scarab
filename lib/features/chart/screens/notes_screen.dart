@@ -397,13 +397,13 @@ class _ReaderState extends State<_Reader> {
     });
   }
 
-  void _copyInto(AppLocalizations l, ChartNav nav) {
+  Future<void> _copyInto(AppLocalizations l, ChartNav nav) async {
     final ops = _picked ?? wholeNote(widget.note, language: l.localeName);
-    final done = nav.copyIntoNote!(
+    final done = await nav.copyIntoNote!(
       ops,
       l.notesCopiedFrom(noteSource(l, widget.note)),
     );
-    if (!done) return;
+    if (!done || !mounted) return;
     _intoTimer?.cancel();
     setState(() => _copiedInto = true);
     _intoTimer = Timer(_told, () {
@@ -459,7 +459,7 @@ class _ReaderState extends State<_Reader> {
         ),
       if (signed && nav?.copyIntoNote != null && plain.trim().isNotEmpty)
         TextButton.icon(
-          onPressed: () => _copyInto(l, nav!),
+          onPressed: () => unawaited(_copyInto(l, nav!)),
           icon: const Icon(Icons.post_add, size: 20),
           label: Text(_copiedInto ? l.notesCopiedInto : l.notesCopyInto),
         ),
