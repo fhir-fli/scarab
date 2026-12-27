@@ -1,6 +1,7 @@
 # Pixel 7 (API 37), debug builds with tool/timing/vault_split_timers.patch applied, tool/device_tests/run_vault_ops_alternating.sh.
 # before = 778ce32 + vault_ops_test.dart; after = 7d6df62. TOO_MANY_OPERATIONS lines per run: before 37, 37, 37; after 0, 0, 0.
 # Step columns in ms, from VAULT_SPLIT (the timers add one keyguard call and one pair lookup outside lock_key_check).
+# Key location, checked 2026-12-27 10:24 with a temporary KeyInfo.getSecurityLevel() log in putSignIn (one after run): sign-in AES key and screen-lock pair both 2 = KeyProperties.SECURITY_LEVEL_STRONGBOX; android.hardware.strongbox_keystore present.
 run	build	round	total_ms	keyguard	pair_lookup	lock_key_check	signin_key_lookup	cipher_start	cipher_finish	file_write
 1	before	0	106.464	2.89	2.24	22.74	28.75	20.42	13.77	2.56
 1	before	1	93.169	0.81	2.30	23.87	1.82	19.31	18.21	6.74
