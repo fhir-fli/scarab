@@ -92,9 +92,13 @@ class DeviceStore {
   ///
   /// Drift tells of writes made through this database (`tableUpdates`), and
   /// fhirant's sync writes through it too (measured 2026-12-23: one event
-  /// for a record live updates brought in, one for a save here). Drift
-  /// tells of tables, not rows ("we can't filter for updates on specific
-  /// rows only", drift.simonbinder.eu/dart_api/streams, read 2026-12-23),
+  /// for a record live updates brought in, one for a save here). Its raw
+  /// deletes, records a sync takes off the phone among them, tell the
+  /// tables they emptied from fhirant #222 (test/unit/core/fhir/
+  /// store_watch_test.dart: before it, a taken-off patient stayed listed).
+  /// Drift tells of tables, not rows ("we can't filter for updates on
+  /// specific rows only", drift.simonbinder.eu/dart_api/streams, read
+  /// 2026-12-23),
   /// and every record sits in one table. So after each event the store
   /// counts, by type, the current versions (`resources`: a new record adds
   /// one, a delete takes one away) and the superseded versions and

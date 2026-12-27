@@ -2,7 +2,9 @@
 // beneath the screens, as a sync or live updates write it, reaches the
 // providers that show it with nothing told; a write that changes nothing a
 // provider shows leaves its value as it was, so nothing redraws.
+import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -311,5 +313,32 @@ void main() {
     await device.create(buildPatient(id: 'p3'));
     await eventually(() => !c.read(chartPatientProvider('p1')).hasError);
     expect(_family(c.read(chartPatientProvider('p1')).value), 'Akello');
+  });
+
+  test('a patient a sync takes off the phone leaves the patient list with '
+      'nothing told', () async {
+    // fhirant takes off what nobody on the phone may read any more
+    // (FhirAntDb.removeLocally, #219), and from #222 tells the store's
+    // tables it emptied; before, it told nothing and the list kept them.
+    final db = FhirAntDb(NativeDatabase.memory());
+    await db.initialize();
+    final device = DeviceStore(db);
+    addTearDown(device.close);
+    final store = await memoryStore(
+      device: device,
+      seed: [
+        buildPatient(),
+        buildPatient(id: 'taken-off', family: 'Okot'),
+      ],
+    );
+    final c = createContainer(
+      overrides: [fhirStoreProvider.overrideWithValue(store)],
+    );
+    final seen = _values<List<PatientFacts>>(c, allPatientsProvider);
+    expect(await c.read(allPatientsProvider.future), hasLength(2));
+
+    await db.removeLocally(['Patient/taken-off']);
+    await eventually(() => seen.isNotEmpty && seen.last.length == 1);
+    expect([for (final p in seen.last) p.id], ['test-patient-1']);
   });
 }
