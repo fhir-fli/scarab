@@ -4,8 +4,8 @@
 // screen lock is gone (the host runs `locksettings clear`), prints
 // LOCK_TEST<TAB>cleared, waits until a screen lock is back (`locksettings
 // set-pin`), then writes behind an unlocked phone, which checks the pair
-// first, prints what came back, and fails unless it was refused as
-// invalidated. Emulators only: run by
+// first, prints what came back, and fails unless it was refused
+// because the key was gone. Android 15 or later only. Emulators only: run by
 // tool/device_tests/run_vault_test.sh.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +62,10 @@ void main() {
     } on PlatformException catch (e) {
       _say('sealed', '${e.code}: ${e.message}');
     }
-    expect(unlocked, startsWith('invalidated'));
+    // Android 15 and later delete the key when the lock is removed, and
+    // the vault relies on that there (KeyVault.kt notInvalidated): a key
+    // still in place would be refused as invalidated too, but not as
+    // missing. The emulator image here is Android 16.
+    expect(unlocked, 'invalidated: vault key missing');
   }, timeout: const Timeout(Duration(minutes: 12)));
 }

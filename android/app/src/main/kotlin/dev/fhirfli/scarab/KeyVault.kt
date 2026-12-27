@@ -111,6 +111,13 @@ class KeyVault(
         private const val TAG_BITS = 128
         private const val WRAP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
         /**
+         * Set once [notInvalidated] has found the screen-lock pair alive.
+         * Here, not on the instance: MainActivity makes a KeyVault each
+         * time its Flutter engine is configured, and this holds for the
+         * process.
+         */
+        @Volatile private var pairFoundAlive = false
+        /**
          * SHA-256 for OAEP, SHA-1 for its MGF1: a Keystore RSA key allows
          * only SHA-1 for MGF1 unless setMgf1Digests names others
          * (KeyGenParameterSpec.Builder.setMgf1Digests: "The default digest
@@ -463,8 +470,6 @@ class KeyVault(
         if (deletesOnRemoval) pairFoundAlive = true
     }
 
-    /** Set once [notInvalidated] has found the screen-lock pair alive. */
-    @Volatile private var pairFoundAlive = false
 
     /**
      * Throws KeyPermanentlyInvalidatedException, and deletes the sign-in
