@@ -15,7 +15,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         MainServerSync,
         NudgeEvent,
         PhonePerson,
-        SyncJob;
+        SyncJob,
+        SyncJobs;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/fhir/store_watch.dart'
@@ -531,10 +532,20 @@ class DeviceStore {
   /// only as the job's error text once a run is under way.
   bool get lastSyncUnreached => _runClient?.unreached ?? false;
 
+  /// How long a sync lease stands unrenewed, in place of fhirant's two
+  /// minutes (SyncJobs.staleAfter), for stores opened while set: a test of
+  /// a take-off waiting on the lease waits this long, not two minutes.
+  @visibleForTesting
+  static Duration? syncLeaseStaleAfter;
+
   late final MainServerSync _sync = MainServerSync(
     _db,
     router: _server.createRouter().call,
     localBase: Uri.parse('http://127.0.0.1'),
+    jobs: switch (syncLeaseStaleAfter) {
+      final d? => SyncJobs(staleAfter: d),
+      null => null,
+    },
     client: (certificate) {
       final limits = _runLimits!;
       final client = _CalledOff(
