@@ -104,6 +104,9 @@ class PlatformKeyVault implements KeyVault {
   @override
   Future<void> remove(String name) => _call<void>('remove', {'name': name});
 
+  @override
+  Future<void> prepare() => _call<void>('prepare', const {});
+
   static Future<T?> _call<T>(String method, Map<String, Object> args) async {
     try {
       return await _channel.invokeMethod<T>(method, args);

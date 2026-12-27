@@ -61,6 +61,15 @@ final class KeyVault: NSObject {
         let name = try validName(args["name"])
         try? FileManager.default.removeItem(at: try file(name))
         result(nil)
+      case "prepare":
+        // Makes both Secure Enclave keys if missing, as put would on its
+        // first call; asks nothing, as no key is used.
+        for (tag, signIn) in [(KeyVault.tag, false), (KeyVault.signInTag, true)] {
+          if try existingKey(tag: tag) == nil {
+            _ = try makeKey(tag: tag, signIn: signIn)
+          }
+        }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }

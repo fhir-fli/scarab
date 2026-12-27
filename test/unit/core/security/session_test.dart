@@ -109,6 +109,65 @@ void main() {
       await _ctl(c).start();
       expect(_state(c), isA<SessionNeedsFirstAccount>());
     });
+
+    test(
+      'a new device starts making its hardware keys as first setup '
+      'shows, so setup does not wait for them after the second PIN',
+      () async {
+        final rig = await SessionRig.create();
+        final c = rig.container();
+        await _ctl(c).start();
+        expect(_state(c), isA<SessionNeedsFirstAccount>());
+        expect(rig.vault.prepares, 1);
+        expect(rig.vault.screenLockPairMade, isTrue);
+      },
+    );
+
+    test('a device that already has people makes no keys at start', () async {
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _ctl(c).start();
+      await _ctl(c).createFirstAccount(
+        work: clinicianWork,
+        name: 'Achieng',
+        pin: goodPin,
+      );
+      final fresh = rig.container();
+      await _ctl(fresh).start();
+      expect(_state(fresh), isA<SessionLocked>());
+      expect(rig.vault.prepares, 1);
+    });
+
+    test('a phone the vault cannot be used on makes no keys', () async {
+      final rig = await SessionRig.create(
+        vault: MemoryKeyVault(
+          statusToReport: const VaultStatus(
+            screenLockSet: false,
+            securityLevel: VaultSecurityLevel.strongBox,
+          ),
+        ),
+      );
+      final c = rig.container();
+      await _ctl(c).start();
+      expect(_state(c), isA<SessionUnavailable>());
+      expect(rig.vault.prepares, 0);
+    });
+
+    test('keys that fail to be made early still leave first setup working: '
+        'the first store makes them', () async {
+      final rig = await SessionRig.create(vault: _FailingPrepareVault());
+      final c = rig.container();
+      await _ctl(c).start();
+      expect(_state(c), isA<SessionNeedsFirstAccount>());
+      expect(rig.vault.screenLockPairMade, isFalse);
+      await _ctl(c).createFirstAccount(
+        work: clinicianWork,
+        name: 'Achieng',
+        pin: goodPin,
+      );
+      expect(rig.vault.screenLockPairMade, isTrue);
+      expect(_state(c), isNot(isA<SessionNeedsFirstAccount>()));
+    });
   });
 
   group('first account', () {
@@ -573,3 +632,13 @@ final Matcher _notADatabase = throwsA(
     'fails as "file is not a database"',
   ),
 );
+
+/// A vault whose early key-making fails, as on a phone whose security chip
+/// refuses it; stores still work and make the key pair themselves.
+class _FailingPrepareVault extends MemoryKeyVault {
+  @override
+  Future<void> prepare() async {
+    prepares++;
+    throw const VaultFailure('keystore busy');
+  }
+}
