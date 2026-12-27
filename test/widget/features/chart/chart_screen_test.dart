@@ -979,7 +979,7 @@ void main() {
       String status, {
       List<Reference>? home,
     }) => MedicationRequest(
-      id: FhirString(id),
+      id: FhirId(id),
       status: MedicationRequestStatus(status),
       intent: MedicationRequestIntent('order'),
       medicationX: CodeableConcept(text: FhirString('Drug $id')),
@@ -987,7 +987,7 @@ void main() {
       supportingInformation: home,
     );
     MedicationStatement home(String id, String status) => MedicationStatement(
-      id: FhirString(id),
+      id: FhirId(id),
       status: MedicationStatementStatusCodes(status),
       medicationX: CodeableConcept(text: FhirString('Drug $id')),
       subject: patient,
@@ -1037,7 +1037,7 @@ void main() {
         // Named by reference: the Medication's code, or the reference's
         // words.
         Medication(
-          id: FhirString('m1'),
+          id: FhirId('m1'),
           code: CodeableConcept(text: FhirString('Drug by record')),
         ),
         order('byref', 'active').copyWith(
@@ -1278,7 +1278,7 @@ void main() {
       List<String> authors = const ['Author'],
       Reference? encounter,
     }) => DocumentReference(
-      id: FhirString(id),
+      id: FhirId(id),
       status: status,
       docStatus: docStatus == null ? null : CompositionStatus(docStatus),
       subject: Reference(reference: FhirString('Patient/$pid')),
@@ -1321,7 +1321,7 @@ void main() {
         buildPatient(id: pid),
         // This stay, under way since Nov 29; an older one, finished.
         Encounter(
-          id: FhirString('stay'),
+          id: FhirId('stay'),
           status: EncounterStatus.inProgress,
           class_: Coding(code: FhirCode('IMP')),
           subject: Reference(reference: FhirString('Patient/$pid')),
@@ -1698,7 +1698,7 @@ void main() {
       List<Reference>? who,
       String? name,
     }) => Procedure(
-      id: FhirString(id),
+      id: FhirId(id),
       status: EventStatus(status),
       subject: Reference(reference: FhirString('Patient/$pid')),
       code: CodeableConcept(text: FhirString(name ?? 'Proc $id')),
@@ -1717,7 +1717,7 @@ void main() {
       ],
     );
     final note = DocumentReference(
-      id: FhirString('pn'),
+      id: FhirId('pn'),
       status: DocumentReferenceStatus.current,
       subject: Reference(reference: FhirString('Patient/$pid')),
       type: CodeableConcept(text: FhirString('Operative note')),
@@ -1736,7 +1736,7 @@ void main() {
       seed: [
         buildPatient(id: pid),
         Encounter(
-          id: FhirString('stay'),
+          id: FhirId('stay'),
           status: EncounterStatus.inProgress,
           class_: Coding(code: FhirCode('IMP')),
           subject: Reference(reference: FhirString('Patient/$pid')),
@@ -1746,12 +1746,12 @@ void main() {
         ),
         note,
         note.copyWith(
-          id: FhirString('pn-err'),
+          id: FhirId('pn-err'),
           docStatus: CompositionStatus.enteredInError,
         ),
         // A note of an earlier stay.
         DocumentReference(
-          id: FhirString('oldnote'),
+          id: FhirId('oldnote'),
           status: DocumentReferenceStatus.current,
           subject: Reference(reference: FhirString('Patient/$pid')),
           type: CodeableConcept(text: FhirString('Old op note')),
@@ -1770,13 +1770,13 @@ void main() {
             encounter: [Reference(reference: FhirString('Encounter/old'))],
           ),
         ),
-        Location(id: FhirString('loc'), name: FhirString('Theatre 2')),
+        Location(id: FhirId('loc'), name: FhirString('Theatre 2')),
         PractitionerRole(
-          id: FhirString('role'),
+          id: FhirId('role'),
           practitioner: Reference(reference: FhirString('Practitioner/doc')),
         ),
         Device(
-          id: FhirString('robot'),
+          id: FhirId('robot'),
           deviceName: [
             DeviceDeviceName(
               name: FhirString('Surgical robot'),
@@ -1785,7 +1785,7 @@ void main() {
           ],
         ),
         Practitioner(
-          id: FhirString('doc'),
+          id: FhirId('doc'),
           name: [
             HumanName(
               given: [FhirString('Ama')],
@@ -1962,7 +1962,7 @@ void main() {
       seed: [
         buildPatient(id: 'p2'),
         Procedure(
-          id: FhirString('x'),
+          id: FhirId('x'),
           status: EventStatus.completed,
           subject: Reference(reference: FhirString('Patient/p2')),
           code: CodeableConcept(text: FhirString('Appendicectomy')),
@@ -2503,7 +2503,7 @@ void main() {
     const pid = 'p1';
     DocumentReference note(String id, {String? date, String? start}) =>
         DocumentReference(
-          id: FhirString(id),
+          id: FhirId(id),
           status: DocumentReferenceStatus.current,
           subject: Reference(reference: FhirString('Patient/$pid')),
           type: CodeableConcept(text: FhirString('Type $id')),
@@ -2593,7 +2593,7 @@ void main() {
       List<String>? replaces,
       String? profile,
     }) => ServiceRequest(
-      id: FhirString(id),
+      id: FhirId(id),
       meta: profile == null
           ? null
           : FhirMeta(profile: [FhirCanonical(profile)]),
@@ -2619,7 +2619,7 @@ void main() {
       String? start,
       bool focusOnly = false,
     }) => Task(
-      id: FhirString(id),
+      id: FhirId(id),
       status: TaskStatus(status),
       intent: TaskIntent('order'),
       businessStatus: words == null
@@ -2700,7 +2700,7 @@ void main() {
           ('ddraft', 'draft', 'order'),
         ])
           NutritionOrder(
-            id: FhirString(id),
+            id: FhirId(id),
             status: RequestStatus(status),
             intent: RequestIntent(intent),
             patient: patient,
@@ -2717,11 +2717,11 @@ void main() {
           ('mheld2', null),
         ])
           MedicationRequest(
-            id: FhirString(id),
+            id: FhirId(id),
             extension_: [
               if (changed != null)
                 FhirExtension(
-                  url: FhirString(statusChangedUrl),
+                  url: FhirUri(statusChangedUrl),
                   valueX: FhirDateTime.fromString(changed),
                 ),
             ],
@@ -2748,7 +2748,7 @@ void main() {
           ('mdraft', 'draft', 'order'),
         ])
           MedicationRequest(
-            id: FhirString(id),
+            id: FhirId(id),
             status: MedicationRequestStatus(status),
             intent: MedicationRequestIntent(intent),
             medicationX: CodeableConcept(text: FhirString('Med $id')),
@@ -2775,7 +2775,7 @@ void main() {
         sr('paused', category: '108252007', name: 'Paused test'),
         task('t8', 'paused', status: 'on-hold', start: '2026-12-02T09:00:00Z'),
         NutritionOrder(
-          id: FhirString('diet'),
+          id: FhirId('diet'),
           status: RequestStatus('revoked'),
           intent: RequestIntent('order'),
           patient: patient,
@@ -3028,7 +3028,7 @@ void main() {
     String? absent,
     String status = 'final',
   }) => Observation(
-    id: FhirString(id),
+    id: FhirId(id),
     status: ObservationStatus(status),
     category: [_code(sdoh, 'sdoh')],
     code: _code('http://snomed.info/sct', needFinding[area]!),
@@ -3090,7 +3090,7 @@ void main() {
       page: 'demographics',
       seed: [
         Patient(
-          id: FhirString(pid),
+          id: FhirId(pid),
           // The official name, wherever it is in the list; an old name is
           // not one they are known by now.
           name: [
@@ -3112,7 +3112,7 @@ void main() {
           birthDate: FhirDate.fromString('${DateTime.now().year - 40}'),
           extension_: [
             FhirExtension(
-              url: FhirString(birthDateEstimatedUrl),
+              url: FhirUri(birthDateEstimatedUrl),
               valueX: FhirBoolean(true),
             ),
           ],
@@ -3355,7 +3355,7 @@ void main() {
           ],
           extension_: [
             FhirExtension(
-              url: FhirString(
+              url: FhirUri(
                 'http://hl7.org/fhir/us/core/StructureDefinition/'
                 'us-core-genderIdentity',
               ),

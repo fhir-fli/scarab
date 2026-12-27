@@ -97,7 +97,7 @@ void main() {
           buildPatient(id: 'p2', family: 'Smithers', given: 'Ann'),
           buildPatient(id: 'p3', family: 'Okello', given: 'Grace'),
           RelatedPerson(
-            id: FhirString('c1'),
+            id: FhirId('c1'),
             patient: Reference(reference: FhirString('Patient/p3')),
             name: [
               HumanName(

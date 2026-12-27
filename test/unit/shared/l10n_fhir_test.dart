@@ -7,17 +7,17 @@ import '../../helpers/helpers.dart';
 void main() {
   test('a gender identity whose period is over is not given', () {
     FhirExtension identity(String words, [String? end]) => FhirExtension(
-      url: FhirString(
+      url: FhirUri(
         'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity',
       ),
       extension_: [
         FhirExtension(
-          url: FhirString('value'),
+          url: FhirUri('value'),
           valueX: CodeableConcept(text: FhirString(words)),
         ),
         if (end != null)
           FhirExtension(
-            url: FhirString('period'),
+            url: FhirUri('period'),
             valueX: Period(end: FhirDateTime.fromString(end)),
           ),
       ],

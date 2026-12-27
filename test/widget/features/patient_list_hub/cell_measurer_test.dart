@@ -138,7 +138,7 @@ void main() {
         SearchHit(
           PatientFacts.of(
             Patient(
-              id: 'p$i'.toFhirString,
+              id: 'p$i'.toFhirId,
               name: [HumanName(text: s.toFhirString)],
             ),
           ),
@@ -169,7 +169,7 @@ void main() {
         SearchHit(
           PatientFacts.of(
             Patient(
-              id: 'q$i'.toFhirString,
+              id: 'q$i'.toFhirId,
               name: [HumanName(text: s.toFhirString)],
             ),
           ),

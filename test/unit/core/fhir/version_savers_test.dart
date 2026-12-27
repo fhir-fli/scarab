@@ -17,7 +17,7 @@ import '../../../helpers/helpers.dart';
 const _okello = 'urn:uuid:00000000-0000-4000-8000-000000000002';
 
 Patient _patient(String id, [String family = 'Akello']) => Patient(
-  id: FhirString(id),
+  id: FhirId(id),
   name: [HumanName(family: FhirString(family))],
 );
 
@@ -56,7 +56,7 @@ void main() {
       // A problem, not a patient: no person on a phone deletes a patient
       // (fhirant #214); a clinician creates, changes and deletes problems.
       Condition problem(String text) => Condition(
-        id: FhirString('c1'),
+        id: FhirId('c1'),
         subject: Reference(reference: FhirString('Patient/p1')),
         code: CodeableConcept(text: FhirString(text)),
       );
@@ -88,6 +88,28 @@ void main() {
       expect(await _savers(device, 'Patient/p1'), {
         '1': testPersonId,
         '2': _okello,
+      });
+    });
+
+    // A List's Dart class is FhirList, its resource type "List". The saver
+    // is found by the resource type, as sync looks it up; fhirant before
+    // d49615d (#218) recorded it under the class name, so a patient list
+    // saved on a phone was never sent up.
+    test('records them as saving a patient list, under its resource '
+        'type', () async {
+      final device = await memoryDevice();
+      final store = await memoryStore(device: device);
+      FhirList list(String title) => FhirList(
+        id: FhirId('l1'),
+        status: ListStatus.current,
+        mode: ListMode.working,
+        title: FhirString(title),
+      );
+      await store.create(list('Ward 3'));
+      await store.update(list('Ward 3, beds 1 to 12'));
+      expect(await _savers(device, 'List/l1'), {
+        '1': testPersonId,
+        '2': testPersonId,
       });
     });
 

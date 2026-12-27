@@ -249,7 +249,7 @@ void main() {
       final more = [
         for (var i = 0; i < 2000; i++)
           Patient(
-            id: 'many-$i'.toFhirString,
+            id: 'many-$i'.toFhirId,
             name: [
               HumanName(
                 family: [

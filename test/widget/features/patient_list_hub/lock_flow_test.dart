@@ -72,7 +72,7 @@ Future<void> _typePin(WidgetTester tester, String pin) async {
 }
 
 Patient _patient(String id) => Patient(
-  id: FhirString(id),
+  id: FhirId(id),
   name: [HumanName(family: FhirString('Akello'))],
 );
 

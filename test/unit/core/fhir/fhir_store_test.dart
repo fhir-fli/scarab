@@ -19,7 +19,7 @@ import '../../../helpers/helpers.dart';
 // asks for records they must not get, and gets nothing.
 
 Observation _bp(String id) => Observation(
-  id: FhirString(id),
+  id: FhirId(id),
   status: ObservationStatus.final_,
   code: CodeableConcept(text: 'Blood pressure'.toFhirString),
   subject: Reference(reference: 'Patient/p1'.toFhirString),
@@ -71,7 +71,7 @@ void main() {
       await device.create(_bp('o1'));
       await device.create(
         DocumentReference(
-          id: 'd1'.toFhirString,
+          id: 'd1'.toFhirId,
           status: DocumentReferenceStatus.current,
           content: [
             DocumentReferenceContent(
@@ -383,7 +383,7 @@ void main() {
       );
       await expectLater(
         store.create(
-          Invoice(id: 'i1'.toFhirString, status: InvoiceStatus.draft),
+          Invoice(id: 'i1'.toFhirId, status: InvoiceStatus.draft),
         ),
         throwsA(isA<AccessRefused>()),
       );
