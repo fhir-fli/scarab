@@ -26,8 +26,13 @@ Map<String, dynamic> t(String text, [Map<String, dynamic>? a]) => {
 Map<String, dynamic> nl([Map<String, dynamic>? a]) => t('\n', a);
 
 /// Labels of where copied words came from.
-const src = 'Copied from Progress note, Dr. B. Osei, Dec 7, 2026, 08:15';
-const src2 = 'Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 & "x"';
+/// Copied runs' values: the copy's key, then where the words came from.
+const src =
+    'k3f9a2c1zz Copied from Progress note, Dr. B. Osei, Dec 7, 2026, '
+    '08:15';
+const src2 =
+    'p0q9r8s7t6 Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 & '
+    '"x"';
 
 void main() {
   // Every format the note editor offers, alone and together, and every
@@ -268,7 +273,8 @@ void main() {
           t('q8h', {'copied': src2, 'bold': true}),
           nl(),
         ]),
-        '<div xmlns="http://www.w3.org/1999/xhtml"><p><span class="copied" '
+        '<div xmlns="http://www.w3.org/1999/xhtml"><p><span class="copied '
+        'p0q9r8s7t6" '
         'title="Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 '
         '&amp; &quot;x&quot;"><b>q8h</b></span></p></div>',
       );
@@ -370,16 +376,28 @@ void main() {
         t('x', {'copied': ''}),
         nl(),
       ],
+      'a copied mark with no key': [
+        t('x', {'copied': 'Copied from a note'}),
+        nl(),
+      ],
+      'a copied mark with a key of other letters': [
+        t('x', {'copied': 'K3F9A2C1ZZ Copied from a note'}),
+        nl(),
+      ],
+      'a copied mark with a key and no source': [
+        t('x', {'copied': 'k3f9a2c1zz '}),
+        nl(),
+      ],
       'a copied mark that is not words': [
         t('x', {'copied': true}),
         nl(),
       ],
       'a copied source on two lines': [
-        t('x', {'copied': 'a\nb'}),
+        t('x', {'copied': 'k3f9a2c1zz a\nb'}),
         nl(),
       ],
       'a copied source too long': [
-        t('x', {'copied': 'a' * 301}),
+        t('x', {'copied': 'k3f9a2c1zz ${'a' * 301}'}),
         nl(),
       ],
       'a copied mark on a line end': [
@@ -421,14 +439,19 @@ void main() {
       'an unmarked level in a numbered list':
           '<ol><li style="list-style-type: none"><ol><li>x</li></ol></li></ol>',
       'a span of another class': '<p><span class="red" title="t">x</span></p>',
-      'a copied span with no source': '<p><span class="copied">x</span></p>',
+      'a copied span with no source':
+          '<p><span class="copied k3f9a2c1zz">x</span></p>',
+      'a copied span with no key':
+          '<p><span class="copied" title="t">x</span></p>',
+      'a copied span with a key that is not one':
+          '<p><span class="copied k3;x" title="t">x</span></p>',
       'a copied span with a style too':
-          '<p><span class="copied" title="t" style="color: #d32f2f">x</span>'
+          '<p><span class="copied k3f9a2c1zz" title="t" style="color: #d32f2f">x</span>'
           '</p>',
-      'a copied span with a handler':
-          '<p><span class="copied" title="t" onclick="alert(1)">x</span></p>',
+      'a copied span with a handler': '<p><span class="copied k3f9a2c1zz" title="t" onclick="alert(1)">x</span></p>',
       'a copied span inside a copied span':
-          '<p><span class="copied" title="a"><span class="copied" title="b">'
+          '<p><span class="copied k3f9a2c1zz" title="a">'
+          '<span class="copied p0q9r8s7t6" title="b">'
           'x</span></span></p>',
       'a title on a plain span': '<p><span title="t">x</span></p>',
     };
@@ -599,7 +622,7 @@ void main() {
           'a copied mark is kept; one with no source goes': (
             [
               t('Heparin', {'copied': src}),
-              t(' and ', {'copied': ''}),
+              t(' and ', {'copied': 'Copied with no key'}),
               nl(),
             ],
             [

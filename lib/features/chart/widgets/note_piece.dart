@@ -2,7 +2,8 @@ import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_quill/flutter_quill.dart'
     show Document, QuillController, QuillEditor, QuillEditorConfig;
-import 'package:scarab/core/fhir/note_xhtml.dart' show noteCopiedKey;
+import 'package:scarab/core/fhir/note_xhtml.dart'
+    show NoteXhtmlRefusal, noteCopiedKey, noteCopiedLabel;
 import 'package:scarab/features/chart/widgets/write_pane.dart'
     show copiedStyle, keepNoteLink, openNoteLink;
 
@@ -95,7 +96,12 @@ class _NotePieceState extends State<NotePiece> {
               leaf.style.attributes.containsKey('link')) {
             return null;
           }
-          final source = attribute.value as String;
+          final String source;
+          try {
+            source = noteCopiedLabel(attribute.value as String);
+          } on NoteXhtmlRefusal {
+            return null;
+          }
           return TapGestureRecognizer()
             ..onTap = () => widget.onSource?.call(source);
         },

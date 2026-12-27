@@ -15,7 +15,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
-import 'package:scarab/core/fhir/note_xhtml.dart' show noteWebLink;
+import 'package:scarab/core/fhir/note_xhtml.dart'
+    show noteCopiedLabel, noteWebLink;
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
@@ -721,8 +722,8 @@ void main() {
             .document
             .toDelta()
             .toJson())
-      if ((op['attributes'] as Map?)?['copied'] case final String source)
-        (op['insert'] as String, source),
+      if ((op['attributes'] as Map?)?['copied'] case final String value)
+        (op['insert'] as String, noteCopiedLabel(value)),
   ];
 
   const signedNoteSource =
@@ -786,7 +787,12 @@ void main() {
     );
     expect(
       xhtml,
-      contains('<span class="copied" title="$signedNoteSource"><b>Heparin</b>'),
+      matches(
+        RegExp(
+          '<span class="copied [a-z0-9]{10}" '
+          'title="${RegExp.escape(signedNoteSource)}"><b>Heparin</b>',
+        ),
+      ),
     );
     expect(find.text(l.notesCopyInto), findsOneWidget);
   });
@@ -832,6 +838,23 @@ void main() {
     expect(c.selection, TextSelection.collapsed(offset: end + 1));
   });
 
+  testWidgets('a cursor the writer put at the start of a part takes the '
+      'copied words there', (tester) async {
+    await openSignedNote(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller
+      ..replaceText(0, 0, 'Own words.', null);
+    await tester.quillGiveFocus(box(0));
+    c.updateSelection(
+      const TextSelection.collapsed(offset: 0),
+      ChangeSource.local,
+    );
+    await settle(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    expect(c.document.toPlainText(), startsWith(l.tabIntervalHistory));
+    expect(c.document.toPlainText(), contains('q8h.\nOwn words.'));
+  });
+
   testWidgets('copied words take the place of words selected in the part, '
       'and the cursor sits after them, nothing selected', (tester) async {
     await openSignedNote(tester);
@@ -848,6 +871,8 @@ void main() {
           const TextSelection(baseOffset: 0, extentOffset: 7),
           ChangeSource.local,
         );
+    // The writer is in the part: its cursor is theirs.
+    await tester.quillGiveFocus(box(0));
     final c = tester.widget<QuillEditor>(box(0)).controller
       ..replaceText(0, 0, 'Own words here.', null)
       ..updateSelection(
@@ -904,24 +929,30 @@ void main() {
       copiedIn(tester, 0).any((r) => r.$1.contains('bleeding')),
       isFalse,
     );
-    // Changing the dose inside the copied words makes that run the
-    // writer's own; the other runs stay marked.
+    // Changing the dose inside the copied words makes the whole copy the
+    // writer's own, every line of it (visit-v55 unmarkEdited: the copy is
+    // one span, unmarked once its words differ).
     final dose = c.document.toPlainText().indexOf('5,000');
     c.replaceText(dose, 5, '7,500', null);
     await settle(tester);
+    expect(copiedIn(tester, 0), isEmpty);
+  });
+
+  testWidgets('two copies stay apart: changing one leaves the other '
+      'marked', (tester) async {
+    await openSignedNote(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller;
+    // The second copy follows the first; change its dose.
+    final dose = c.document.toPlainText().lastIndexOf('5,000');
+    c.replaceText(dose, 5, '7,500', null);
+    await settle(tester);
     final runs = copiedIn(tester, 0).map((r) => r.$1).toList();
-    // Nothing of that run is marked now: not the new dose, not the words
-    // either side of it, not "Heparin" before it.
-    expect(
-      runs.where(
-        (r) =>
-            r.contains('7,500') ||
-            r.contains('units SC') ||
-            r.contains('Heparin'),
-      ),
-      isEmpty,
-    );
-    expect(runs, contains('Slept.'));
+    expect(runs.where((r) => r == 'Slept.'), hasLength(1));
+    expect(runs.where((r) => r.contains('7,500')), isEmpty);
   });
 
   testWidgets('selected words alone go in with Copy into my note', (
@@ -956,7 +987,7 @@ void main() {
       names,
       const ['Pain 3/10.', '', ''],
       'en',
-      '$div<div><h2>${names[0]}</h2><p>Seen. <span class="copied" '
+      '$div<div><h2>${names[0]}</h2><p>Seen. <span class="copied k3f9a2c1zz" '
           'title="$source">Pain 3/10 after morphine.</span></p></div></div>',
     );
     expect(

@@ -4,8 +4,15 @@ import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/features/chart/note_copy.dart';
 
-const a = 'Copied from Progress note, Dr. B. Osei, Dec 7, 2026, 08:15';
-const b = 'Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10';
+const labelA = 'Copied from Progress note, Dr. B. Osei, Dec 7, 2026, 08:15';
+const labelB = 'Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10';
+
+/// Copied runs' values: each copy's key, then its source.
+const a = 'k000000001 $labelA';
+const b = 'k000000002 $labelB';
+
+/// A second copy from the same note as [a].
+const a2 = 'k000000003 $labelA';
 
 Map<String, dynamic> t(String text, [Map<String, dynamic>? attributes]) => {
   'insert': text,
@@ -105,42 +112,83 @@ void main() {
     });
   });
 
-  group('two runs from the same note', () {
-    // X[aaa] mid [bbb]Y, both copied from the same note.
+  group('two copies from the same note', () {
+    // X[aaa] mid [bbb]Y, each copied from the same note.
     List<Map<String, dynamic>> two() => [
       t('X'),
       t('aaa', {'copied': a}),
       t(' mid '),
-      t('bbb', {'copied': a}),
+      t('bbb', {'copied': a2}),
       t('Y\n'),
     ];
 
-    test('deleting one run and the words after it leaves the other '
+    test('deleting one copy and the words after it leaves the other '
         'marked', () {
       final (before, change) = edit(two(), (d) => d.delete(1, 8));
       expect(copiedToUnmark(before, change), isEmpty);
     });
 
-    test('deleting the end of one run and the words up to the other '
+    test('deleting the end of one copy and the words up to the other '
         'unmarks only what is left of the first', () {
-      // "X" "aa" then "bbb": the two runs now touch.
       final (before, change) = edit(two(), (d) => d.delete(3, 6));
       expect(copiedToUnmark(before, change), [(1, 2)]);
     });
 
-    test('typing inside one run leaves the other marked', () {
+    test('typing inside one copy leaves the other marked', () {
       final (before, change) = edit(two(), (d) => d.insert(2, 'z'));
       expect(copiedToUnmark(before, change), [(1, 1), (3, 2)]);
+    });
+
+    test('two copies that touch stay apart: changing the second leaves the '
+        'first marked', () {
+      final touching = [
+        t('Slept.', {'copied': a}),
+        t('Heparin', {'copied': a2}),
+        t('\n'),
+      ];
+      final (before, change) = edit(touching, (d) => d.delete(8, 1));
+      expect(copiedToUnmark(before, change), [(6, 6)]);
+    });
+  });
+
+  group('a copy over several lines is one copy', () {
+    // [Line one.\nLine two.\nLine three.] copied at once.
+    List<Map<String, dynamic>> lines() => [
+      t('Line one.', {'copied': a}),
+      t('\n'),
+      t('Line two.', {'copied': a}),
+      t('\n'),
+      t('Line three.', {'copied': a}),
+      t('\n'),
+    ];
+
+    test('fixing a word on one line unmarks every line of it', () {
+      final (before, change) = edit(lines(), (d) => d.delete(15, 1));
+      expect(copiedToUnmark(before, change), [(0, 9), (10, 8), (19, 11)]);
+    });
+
+    test('typing at the end of a line inside it unmarks it', () {
+      final (before, change) = edit(lines(), (d) => d.insert(9, ' Yes.'));
+      expect(copiedToUnmark(before, change), [(0, 9), (15, 9), (25, 11)]);
+    });
+
+    test('typing after its last line leaves it marked', () {
+      final (before, change) = edit(lines(), (d) => d.insert(31, ' Yes.'));
+      expect(copiedToUnmark(before, change), isEmpty);
     });
   });
 
   test('markedCopied marks words, not line ends', () {
     expect(
-      markedCopied([
-        t('Pain', {'bold': true}),
-        t('\n', {'list': 'bullet'}),
-        t('Lungs clear\nWalk\n'),
-      ], a),
+      markedCopied(
+        [
+          t('Pain', {'bold': true}),
+          t('\n', {'list': 'bullet'}),
+          t('Lungs clear\nWalk\n'),
+        ],
+        labelA,
+        key: 'k000000001',
+      ),
       [
         t('Pain', {'bold': true, 'copied': a}),
         t('\n', {'list': 'bullet'}),
@@ -152,6 +200,12 @@ void main() {
     );
   });
 
+  test('noteCopyKey makes a new key each time', () {
+    final keys = {for (var i = 0; i < 1000; i++) noteCopyKey()};
+    expect(keys, hasLength(1000));
+    expect(keys.every(RegExp(r'^[a-z0-9]{10}$').hasMatch), isTrue);
+  });
+
   test('copiedSources lists each source once, in order', () {
     expect(
       copiedSources([
@@ -159,15 +213,19 @@ void main() {
         t('y'),
         t('z', {'copied': a}),
         t('w', {'copied': b}),
+        t('v', {'copied': a2}),
       ]),
-      [b, a],
+      [labelB, labelA],
     );
   });
 
   test('marked words go into a note through the editor with their mark', () {
     final d = Document.fromJson([t('Plan: \n')])
       ..compose(
-        _delta(start, markedCopied([t('Heparin\n')], a)),
+        _delta(
+          start,
+          markedCopied([t('Heparin\n')], labelA, key: 'k000000001'),
+        ),
         ChangeSource.local,
       );
     expect(

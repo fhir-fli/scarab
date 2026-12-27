@@ -1,7 +1,10 @@
+import 'dart:math' show Random;
+
 import 'package:fhir_r4/fhir_r4.dart' show DocumentReference;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:scarab/core/fhir/fhir_extensions.dart';
-import 'package:scarab/core/fhir/note_xhtml.dart' show noteCopiedKey;
+import 'package:scarab/core/fhir/note_xhtml.dart'
+    show noteCopiedKey, noteCopiedLabel;
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart' show writtenDay;
 import 'package:scarab/l10n/l10n.dart';
@@ -29,12 +32,23 @@ String noteSource(AppLocalizations l, DocumentReference note) {
   ].where((s) => s.isNotEmpty).join(', ');
 }
 
-/// [ops] with every run of words marked copied from [label]; line ends
-/// keep only their line formats (a text format has no place on them).
+final _random = Random.secure();
+
+/// A new copy's key: 10 letters and digits, so two copies in one note are
+/// told apart (36^10 keys).
+String noteCopyKey() => String.fromCharCodes([
+  for (var i = 0; i < 10; i++)
+    '0123456789abcdefghijklmnopqrstuvwxyz'.codeUnitAt(_random.nextInt(36)),
+]);
+
+/// [ops] with every run of words marked as one copy, [key], from [label];
+/// line ends keep only their line formats (a text format has no place on
+/// them).
 List<Map<String, dynamic>> markedCopied(
   List<Map<String, dynamic>> ops,
-  String label,
-) {
+  String label, {
+  required String key,
+}) {
   final out = <Map<String, dynamic>>[];
   for (final op in ops) {
     final insert = op['insert'];
@@ -45,7 +59,7 @@ List<Map<String, dynamic>> markedCopied(
       final piece = m[0]!;
       final formats = piece == '\n'
           ? Map.of(attributes)
-          : {...attributes, noteCopiedKey: label};
+          : {...attributes, noteCopiedKey: '$key $label'};
       out.add({
         'insert': piece,
         if (formats.isNotEmpty) 'attributes': formats,
@@ -95,8 +109,8 @@ List<Map<String, dynamic>> wholeNote(
 /// The sources of the copied runs in [ops], in the order first met.
 List<String> copiedSources(List<Map<String, dynamic>> ops) => {
   for (final op in ops)
-    if ((op['attributes'] as Map?)?[noteCopiedKey] case final String label)
-      label,
+    if ((op['attributes'] as Map?)?[noteCopiedKey] case final String value)
+      noteCopiedLabel(value),
 }.toList();
 
 /// The ranges, as (start, length) in the document after [change], whose
@@ -105,14 +119,16 @@ List<String> copiedSources(List<Map<String, dynamic>> ops) => {
 ///
 /// - words typed take no mark, though an editor may carry the formats of
 ///   the letter before them on to what is typed;
-/// - a copied run whose words changed loses its mark, all that is left of
-///   it: words typed inside it, or some of its words deleted, make it the
+/// - a copy whose words changed loses its mark, all of it, every line:
+///   words typed inside it, or some of its words deleted, make it the
 ///   writer's own (visit-v55: a copied span is unmarked once its words
-///   differ from what was copied). Words typed just before or after a run,
-///   and another run beside it, are left as they were.
+///   differ from what was copied). Words typed just before or after a
+///   copy, and other copies, even from the same note and touching it, are
+///   left as they were.
 ///
-/// Formatting copied words (bold, a colour) changes no words and keeps the
-/// mark.
+/// A copy runs from its first marked letter to its last, line ends
+/// within it included. Formatting copied words (bold, a colour) changes no
+/// words and keeps the mark.
 List<(int, int)> copiedToUnmark(
   List<Map<String, dynamic>> before,
   List<Map<String, dynamic>> change,
@@ -142,17 +158,29 @@ List<(int, int)> copiedToUnmark(
     for (final (at, n, marked, _) in inserts)
       if (marked) (at, n),
   ];
-  // Runs whose words the edit changed: typed strictly inside, or some of
-  // their letters deleted. All their letters left lose the mark.
-  for (final r in _runs(before)) {
-    final end = r.start + r.length;
-    final changed =
-        inserts.any((i) => r.start < i.$4 && i.$4 < end) ||
-        deletes.any((d) => r.start < d.$1 + d.$2 && d.$1 < end);
-    if (!changed) continue;
+  final runs = _runs(before);
+  // Each copy's first and last letter.
+  final extent = <String, (int, int)>{};
+  for (final r in runs) {
+    final e = extent[r.label];
+    extent[r.label] = e == null
+        ? (r.start, r.start + r.length)
+        : (e.$1, r.start + r.length);
+  }
+  // Copies whose words the edit changed: typed strictly inside, or some
+  // letters deleted from first to last.
+  final changed = {
+    for (final MapEntry(key: copy, value: (start, end)) in extent.entries)
+      if (inserts.any((i) => start < i.$4 && i.$4 < end) ||
+          deletes.any((d) => start < d.$1 + d.$2 && d.$1 < end))
+        copy,
+  };
+  // All the letters left of those copies lose the mark.
+  for (final r in runs) {
+    if (!changed.contains(r.label)) continue;
     int? from;
     var length = 0;
-    for (var i = r.start; i < end; i++) {
+    for (var i = r.start; i < r.start + r.length; i++) {
       final at = _newPlace(change, i);
       // A deleted letter is gone; the letters either side may now touch.
       if (at == null) continue;
@@ -190,8 +218,8 @@ int? _newPlace(List<Map<String, dynamic>> change, int i) {
   return newAt + i - oldAt;
 }
 
-/// The copied runs of [ops]: neighbouring letters with the same source
-/// make one run, whatever other formats they carry.
+/// The copied runs of [ops]: neighbouring letters of the same copy make
+/// one run, whatever other formats they carry.
 List<({int start, int length, String label})> _runs(
   List<Map<String, dynamic>> ops,
 ) {

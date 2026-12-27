@@ -85,7 +85,16 @@ class NoteDraft extends ChangeNotifier {
   void _watch(int i) {
     unawaited(_edits[i]?.cancel());
     _edits[i] = _parts[i].changes.listen((change) {
-      if (change.source != ChangeSource.local) return;
+      // Every edit, the writer's or ours, moves what is waiting to be
+      // unmarked along with the words.
+      final waiting = _unmarkWaiting[i];
+      if (waiting != null) {
+        _unmarkWaiting[i] = change.change.transform(waiting, true);
+      }
+      if (change.source != ChangeSource.local) {
+        _unmarkWhenCaughtUp(i, change.before, change.change);
+        return;
+      }
       // Nothing changes words being signed (the pane is read-only then;
       // a format applied anyway would start a second draft of them).
       if (state == NoteState.signing) return;
@@ -97,32 +106,56 @@ class NoteDraft extends ChangeNotifier {
     });
   }
 
+  /// The unmarking still to do in each part, in the places of the last
+  /// edit this listener has seen; null when none.
+  final List<Delta?> _unmarkWaiting = List.filled(3, null);
+
   /// Takes the copied mark off what the writer's edit made their own
   /// (copiedToUnmark): typed words, and a copied run whose words changed.
+  ///
+  /// Edits reach this listener after they are made (flutter_quill 11.6.0's
+  /// Document.changes is an asynchronous stream), and one keystroke can be
+  /// two edits (replaceText puts the new words in, then takes the old
+  /// out). So the document may already hold edits not yet seen here: the
+  /// unmarking waits, moved along by each edit as it arrives, until the
+  /// document is the one this edit left.
   void _unmarkEdited(int i, Delta before, Delta change) {
     List<Map<String, dynamic>> json(Delta d) =>
         d.toJson().cast<Map<String, dynamic>>();
     final ranges = copiedToUnmark(json(before), json(change));
-    if (ranges.isEmpty) return;
-    final c = _parts[i];
-    // Silent: the edit that led here is already being saved. Edits come
-    // to this listener after they are made, so this is the document now.
-    final unmark = Delta();
-    var at = 0;
-    for (final (start, length) in ranges) {
-      unmark
-        ..retain(start - at)
-        ..retain(length, {noteCopiedKey: null});
-      at = start + length;
+    if (ranges.isNotEmpty) {
+      final unmark = Delta();
+      var at = 0;
+      for (final (start, length) in ranges) {
+        unmark
+          ..retain(start - at)
+          ..retain(length, {noteCopiedKey: null});
+        at = start + length;
+      }
+      final waiting = _unmarkWaiting[i];
+      _unmarkWaiting[i] = waiting == null ? unmark : waiting.compose(unmark);
     }
-    c.compose(unmark, c.selection, ChangeSource.silent);
+    _unmarkWhenCaughtUp(i, before, change);
+  }
+
+  /// Does the unmarking waiting in part [i] once the document is the one
+  /// the edit [change] to [before] left: no edit is still to come here.
+  void _unmarkWhenCaughtUp(int i, Delta before, Delta change) {
+    final c = _parts[i];
+    final waiting = _unmarkWaiting[i];
+    if (waiting == null) return;
+    if (before.compose(change) != c.document.toDelta()) return;
+    _unmarkWaiting[i] = null;
+    // Silent: the edit that led here is already being saved.
+    c.compose(waiting, c.selection, ChangeSource.silent);
   }
 
   /// Puts [ops], copied from another note, into the part in sight,
   /// marked with where they came from: [source], as noteSource says it.
   /// At the writer's cursor (over the words selected there); at the end of
-  /// the part's words when the cursor was never placed (a new or reopened
-  /// part keeps it at the start). The cursor then sits after them.
+  /// the part's words when the writer never put the cursor in the part (a
+  /// new or reopened part keeps it at the start). The cursor then sits
+  /// after them.
   ///
   /// Waits for a draft left earlier to be back first, so a note the pane
   /// was never opened for takes the words too (the pane opens with them).
@@ -132,13 +165,10 @@ class NoteDraft extends ChangeNotifier {
     if (!ready) await _readyNow.future;
     if (_disposed || !editable) return false;
     final c = _parts[_tab];
-    final marked = markedCopied(ops, source);
+    final marked = markedCopied(ops, source, key: noteCopyKey());
     final length = c.document.length;
     final sel = c.selection;
-    final placed =
-        sel.isValid &&
-        sel.end < length &&
-        !(sel.isCollapsed && sel.start == 0 && length > 1);
+    final placed = _placed[_tab] && sel.isValid && sel.end < length;
     final at = placed ? sel.start : length - 1;
     final delta = Delta()..retain(at);
     if (placed && !sel.isCollapsed) delta.delete(sel.end - sel.start);
@@ -160,6 +190,13 @@ class NoteDraft extends ChangeNotifier {
     _edited();
     return true;
   }
+
+  /// Whether the writer has put the cursor in each part (it had focus)
+  /// since its words were last loaded.
+  final List<bool> _placed = List.filled(3, false);
+
+  /// The writer is in part [i]: its cursor is theirs.
+  void placedIn(int i) => _placed[i] = true;
 
   /// Done once [restore] has looked for a draft ([ready]).
   final Completer<void> _readyNow = Completer<void>();
@@ -197,6 +234,8 @@ class NoteDraft extends ChangeNotifier {
   /// Puts [ops] in part [i] without saving it again.
   void _load(int i, List<Map<String, dynamic>> ops) {
     _parts[i].document = ops.isEmpty ? Document() : Document.fromJson(ops);
+    _placed[i] = false;
+    _unmarkWaiting[i] = null;
     _watch(i);
   }
 
@@ -543,6 +582,12 @@ class _WritePaneState extends State<WritePane>
   void initState() {
     super.initState();
     widget.draft.addListener(_changed);
+    // A part the writer is in keeps its cursor for Copy into my note.
+    for (final (i, f) in [_first, ..._others].indexed) {
+      f.addListener(() {
+        if (f.hasFocus) widget.draft.placedIn(i);
+      });
+    }
   }
 
   @override
