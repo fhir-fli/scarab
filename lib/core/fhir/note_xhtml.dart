@@ -920,3 +920,76 @@ bool _allowed(int r) =>
     (r >= 0x20 && r <= 0xD7FF) ||
     (r >= 0xE000 && r <= 0xFFFD) ||
     (r >= 0x10000 && r <= 0x10FFFF);
+
+/// Line formats that join neighbouring lines into one block in the
+/// editor (flutter_quill's Attribute.blockKeysExceptHeader, as kept here).
+const _joiningKeys = {'list', 'align', 'indent', 'direction'};
+
+/// [ops] cut into pieces of about [lines] lines each, so a long note can
+/// be drawn a piece at a time. A cut never falls inside a run of joined
+/// lines that holds a numbered list item: each piece numbers from 1, so a
+/// numbered list cut in two would number again. Inside other runs a cut
+/// may fall: pieces stacked are drawn the same as the whole (measured in
+/// note_chunks_test.dart: same height, numbers and line places). Each
+/// piece ends with a line end; text with no line end at all gets one.
+List<List<Map<String, dynamic>>> noteChunks(
+  List<Map<String, dynamic>> ops, {
+  int lines = 20,
+}) {
+  // Each line: its ops, the last a line end carrying the line's formats.
+  final all = <List<Map<String, dynamic>>>[];
+  var current = <Map<String, dynamic>>[];
+  for (final op in ops) {
+    final insert = op['insert'];
+    if (insert is! String) {
+      current.add(op);
+      continue;
+    }
+    final attributes = op['attributes'];
+    for (final piece in RegExp('\n|[^\n]+').allMatches(insert)) {
+      current.add({
+        'insert': piece[0],
+        'attributes': ?attributes,
+      });
+      if (piece[0] == '\n') {
+        all.add(current);
+        current = [];
+      }
+    }
+  }
+  if (current.isNotEmpty) {
+    all.add([
+      ...current,
+      {'insert': '\n'},
+    ]);
+  }
+  Map<dynamic, dynamic> formats(int i) =>
+      (all[i].last['attributes'] as Map?) ?? const {};
+  bool joins(int i) => formats(i).keys.any(_joiningKeys.contains);
+  // The run of joined lines each line is in, and whether that run holds a
+  // numbered list item.
+  final run = List<int>.filled(all.length, -1);
+  final numbered = <int, bool>{};
+  for (var i = 0, r = -1; i < all.length; i++) {
+    if (!joins(i)) continue;
+    if (i == 0 || run[i - 1] < 0) r = i;
+    run[i] = r;
+    numbered[r] = (numbered[r] ?? false) || formats(i)['list'] == 'ordered';
+  }
+
+  final chunks = <List<Map<String, dynamic>>>[];
+  var chunk = <Map<String, dynamic>>[];
+  var count = 0;
+  for (var i = 0; i < all.length; i++) {
+    chunk.addAll(all[i]);
+    count++;
+    final last = i == all.length - 1;
+    final inside = !last && run[i] >= 0 && run[i] == run[i + 1];
+    if (last || (count >= lines && !(inside && numbered[run[i]]!))) {
+      chunks.add(chunk);
+      chunk = [];
+      count = 0;
+    }
+  }
+  return chunks;
+}

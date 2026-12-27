@@ -22,6 +22,7 @@ import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart' show noteXhtml;
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
+import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -677,6 +678,113 @@ void main() {
         e.controller.document.toPlainText(),
     ];
     expect(shown, ['Slept.\n', '\n']);
+  });
+
+  Future<void> openFormatted(
+    WidgetTester tester,
+    List<String> names,
+    List<String> parts,
+    String language,
+    String xhtml,
+  ) async {
+    final store = await demoStore(tester);
+    final note = ProgressNote(
+      patientId: id,
+      author: me,
+      names: names,
+      parts: parts,
+      language: language,
+    ).record(DateTime(2026, 12, 8, 7), signed: true);
+    await tester.runAsync(() => store.create(withXhtml(note, xhtml)));
+    await open(tester, store, 1440, page: 'notes');
+    // The new note's row, by its time (07:00).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NotesScreen),
+        matching: find.text(DateFormat.Hm().format(DateTime(2026, 12, 8, 7))),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('in Notes, parts are 12 apart: the next name sits 12 under '
+      'the last line of the part before', (tester) async {
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    await openFormatted(
+      tester,
+      names,
+      const ['Slept.', 'Soft abdomen.', ''],
+      'en',
+      '$div<div><h2>${names[0]}</h2><p>Slept.</p></div>'
+          '<div><h2>${names[1]}</h2><p>Soft abdomen.</p></div></div>',
+    );
+    final reader = find.byType(NotesScreen);
+    final firstPiece = find
+        .descendant(of: reader, matching: find.byType(NotePiece))
+        .first;
+    final secondName = find.descendant(
+      of: reader,
+      matching: find.text(names[1]),
+    );
+    expect(
+      tester.getTopLeft(secondName).dy - tester.getBottomLeft(firstPiece).dy,
+      moreOrLessEquals(12, epsilon: 0.5),
+    );
+  });
+
+  testWidgets('in Notes, a right-to-left note puts its part names at the '
+      'right, over their words', (tester) async {
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    await openFormatted(
+      tester,
+      names,
+      const ['نام جيدا.', '', ''],
+      'ar',
+      '$div<div><h2>${names[0]}</h2><p dir="rtl">نام جيدا.</p></div></div>',
+    );
+    final reader = find.byType(NotesScreen);
+    // The list's preview row shows the name too; the reader's is last.
+    final name = find
+        .descendant(of: reader, matching: find.text(names[0]))
+        .last;
+    final piece = find
+        .descendant(of: reader, matching: find.byType(NotePiece))
+        .first;
+    expect(
+      tester.getTopRight(name).dx,
+      moreOrLessEquals(tester.getTopRight(piece).dx, epsilon: 1),
+    );
+    expect(
+      tester.getTopLeft(name).dx,
+      greaterThan(tester.getTopLeft(piece).dx + 40),
+    );
+  });
+
+  testWidgets('in Notes, a long note builds only the pieces in sight', (
+    tester,
+  ) async {
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    final lines = [for (var i = 0; i < 300; i++) 'Heparin line $i.'];
+    await openFormatted(
+      tester,
+      names,
+      [lines.join('\n'), '', ''],
+      'en',
+      '$div<div><h2>${names[0]}</h2>'
+          '${lines.map((t) => '<p>$t</p>').join()}</div></div>',
+    );
+    // Built at all, in sight or not.
+    final built = find
+        .descendant(
+          of: find.byType(NotesScreen),
+          matching: find.byType(NotePiece, skipOffstage: false),
+          skipOffstage: false,
+        )
+        .evaluate()
+        .length;
+    expect(built, greaterThan(0));
+    // 300 lines are 15 pieces; a 900-high screen holds a few.
+    expect(built, lessThan(8));
   });
 
   testWidgets('a draft whose formatted parts are named otherwise reopens '
