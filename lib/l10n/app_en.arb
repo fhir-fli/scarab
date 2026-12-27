@@ -966,6 +966,40 @@
   "@notesAll": {
     "description": "Back from one note to the list, on a narrow screen."
   },
+  "notesCopy": "Copy",
+  "@notesCopy": {
+    "description": "Button in a note's heading: puts the whole note's words on the phone's clipboard."
+  },
+  "notesCopied": "Copied",
+  "@notesCopied": {
+    "description": "The Copy button's words for 2 seconds after it was pressed."
+  },
+  "notesCopyInto": "Copy into my note",
+  "@notesCopyInto": {
+    "description": "Button in a signed note's heading: puts the note (or the words selected in it) into the note being written, marked as copied."
+  },
+  "notesCopiedInto": "Copied into your note",
+  "@notesCopiedInto": {
+    "description": "The Copy into my note button's words for 2 seconds after it was pressed."
+  },
+  "notesCopiedFrom": "Copied from {source}",
+  "@notesCopiedFrom": {
+    "description": "Shown when copied words are tapped: where they came from (note type, author, day, time).",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "notesHasCopied": "Has text copied from {sources}. Copied text is shaded; tap it to see where it came from.",
+  "@notesHasCopied": {
+    "description": "Under a note's heading when it holds words copied from other notes; sources are joined with '; '.",
+    "placeholders": {
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
   "notesNoText": "This note has no text to show here.",
   "@notesNoText": {
     "description": "A note stored as a link or a PDF, not as text."

@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show Bidi, DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart' show noteChunks;
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/note_copy.dart';
+import 'package:scarab/features/chart/screens/chart_screen.dart' show ChartNav;
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -342,7 +347,13 @@ String? _author(DocumentReference n) => [
 /// One note in full: its type, author and time, then its words as written.
 /// Beside the list its heading stays put while the words scroll; in the
 /// list's place, everything scrolls together.
-class _Reader extends StatelessWidget {
+///
+/// The heading has Copy (the whole note's words to the phone's clipboard,
+/// as WhatsApp and Google Messages copy a whole message) and, on a signed
+/// note, Copy into my note (the-tinkering visit-v55, accepted 2026-12-27):
+/// the words selected in the note, or the whole note, go into the note
+/// being written, marked with where they came from.
+class _Reader extends StatefulWidget {
   const _Reader(this.note, {this.onBack, super.key});
 
   final DocumentReference note;
@@ -350,12 +361,79 @@ class _Reader extends StatelessWidget {
   /// Back to the list, where the list is not beside the note.
   final VoidCallback? onBack;
 
+  @override
+  State<_Reader> createState() => _ReaderState();
+}
+
+class _ReaderState extends State<_Reader> {
   /// About 72 characters a line: a comfortable reading measure.
   static const _measure = 640.0;
 
+  /// How long a button says it did its work (visit-v55: 2 s).
+  static const _told = Duration(seconds: 2);
+
+  /// The words selected in the note, if any.
+  List<Map<String, dynamic>>? _picked;
+  Object? _pickedIn;
+
+  bool _copied = false;
+  bool _copiedInto = false;
+  Timer? _copiedTimer;
+  Timer? _intoTimer;
+
+  @override
+  void dispose() {
+    _copiedTimer?.cancel();
+    _intoTimer?.cancel();
+    super.dispose();
+  }
+
+  void _copy(String text) {
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
+    _copiedTimer?.cancel();
+    setState(() => _copied = true);
+    _copiedTimer = Timer(_told, () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  void _copyInto(AppLocalizations l, ChartNav nav) {
+    final ops = _picked ?? wholeNote(widget.note, language: l.localeName);
+    final done = nav.copyIntoNote!(
+      ops,
+      l.notesCopiedFrom(noteSource(l, widget.note)),
+    );
+    if (!done) return;
+    _intoTimer?.cancel();
+    setState(() => _copiedInto = true);
+    _intoTimer = Timer(_told, () {
+      if (mounted) setState(() => _copiedInto = false);
+    });
+  }
+
+  void _showSource(String source) {
+    // A snack bar shows 4 s, as long as visit-v55 shows a source.
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(source)));
+  }
+
+  void _selected(Object piece, List<Map<String, dynamic>>? ops) {
+    if (ops != null) {
+      _picked = ops;
+      _pickedIn = piece;
+    } else if (_pickedIn == piece) {
+      _picked = null;
+      _pickedIn = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final note = widget.note;
+    final onBack = widget.onBack;
     final l = context.l10n;
+    final nav = ChartNav.maybeOf(context);
     final muted = chartMuted(context).copyWith(fontSize: 13.5);
     final t = noteTime(note);
     final when = [_day(l, t), _time(l, t)].where((s) => s.isNotEmpty);
@@ -364,6 +442,28 @@ class _Reader extends StatelessWidget {
     // The writer's formatting where the note has XHTML this app reads;
     // else its plain text.
     final formatted = noteXhtml(note, language: l.localeName);
+    final sources = formatted == null
+        ? const <String>[]
+        : copiedSources([for (final p in formatted.parts) ...p.ops]);
+    final signed = const {
+      'final',
+      'amended',
+    }.contains(note.docStatus?.valueString ?? 'final');
+    final plain = words?.text ?? '';
+    final buttons = [
+      if (plain.trim().isNotEmpty)
+        TextButton.icon(
+          onPressed: () => _copy(plain),
+          icon: const Icon(Icons.copy_outlined, size: 20),
+          label: Text(_copied ? l.notesCopied : l.notesCopy),
+        ),
+      if (signed && nav?.copyIntoNote != null && plain.trim().isNotEmpty)
+        TextButton.icon(
+          onPressed: () => _copyInto(l, nav!),
+          icon: const Icon(Icons.post_add, size: 20),
+          label: Text(_copiedInto ? l.notesCopiedInto : l.notesCopyInto),
+        ),
+    ];
     final heading = Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
       decoration: BoxDecoration(
@@ -374,26 +474,45 @@ class _Reader extends StatelessWidget {
           ),
         ),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            note.type?.display ?? '',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              Text(
+                note.type?.display ?? '',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                [
+                  ?_author(note),
+                  when.join(', '),
+                ].where((s) => s.isNotEmpty).join(' · '),
+                style: muted,
+              ),
+              if (status != null &&
+                  note.docStatus?.valueString == 'preliminary')
+                Text.rich(_badge(context, note, status, muted))
+              else if (status != null)
+                Text(status, style: muted),
+            ],
           ),
-          Text(
-            [
-              ?_author(note),
-              when.join(', '),
-            ].where((s) => s.isNotEmpty).join(' · '),
-            style: muted,
-          ),
-          if (status != null && note.docStatus?.valueString == 'preliminary')
-            Text.rich(_badge(context, note, status, muted))
-          else if (status != null)
-            Text(status, style: muted),
+          if (buttons.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 4, runSpacing: 0, children: buttons),
+            ),
+          if (sources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l.notesHasCopied(sources.join('; ')), style: muted),
+            ),
         ],
       ),
     );
@@ -446,6 +565,8 @@ class _Reader extends StatelessWidget {
               key: ValueKey((note, i, k)),
               ops: c,
               direction: direction,
+              onSource: _showSource,
+              onSelected: (ops) => _selected((i, k), ops),
             ),
             top: k == 0 ? 2 : 0,
           ));

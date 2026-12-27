@@ -72,7 +72,7 @@ final _foreignEntity = RegExp(
 final _webLink = RegExp(r'^https?://[^\s<>"]+$');
 final _recordLink = RegExp(r'^[A-Z][A-Za-z]{1,63}/[A-Za-z0-9\-.]{1,64}$');
 
-const _inlineKeys = {
+const _inlineKeys = <String>{
   'bold',
   'italic',
   'underline',
@@ -82,7 +82,26 @@ const _inlineKeys = {
   'size',
   'font',
   'link',
+  noteCopiedKey,
 };
+
+/// The format marking words copied from another note into this one, its
+/// value the label of where they came from ("Copied from Progress note,
+/// Dr. B. Osei, Dec 7, 2026, 08:15"). Written as
+/// `<span class="copied" title="label">`: `class` and `title` are allowed
+/// on any narrative element (R4B txt-1; fhir_r4 FhirXhtml, from the Java
+/// XhtmlValidator's HTML_ATTRIBUTES). Copied text stays marked once signed
+/// (Grey 2026-12-27; Epic marks copied text the same way, and the
+/// copy-paste task force asks that copied material be identifiable,
+/// Tsou 2017, PMID 28074211).
+const noteCopiedKey = 'copied';
+
+/// The class a copied run's span carries.
+const _copiedClass = 'copied';
+
+/// The longest label a copied run may carry.
+const _longestLabel = 300;
+
 const _blockKeys = {'header', 'list', 'indent', 'align', 'direction'};
 
 /// [ops], a Quill Delta's operations, as one XHTML `div`.
@@ -328,6 +347,11 @@ String _inline(List<_Run> runs) {
     if (a['link'] != null) {
       html = '<a href="${_escape(_link(a['link']))}">$html</a>';
     }
+    if (a[noteCopiedKey] != null) {
+      html =
+          '<span class="$_copiedClass" '
+          'title="${_escape(_label(a[noteCopiedKey]))}">$html</span>';
+    }
     out.write(html);
   }
   return out.toString();
@@ -395,6 +419,19 @@ String _cssSize(Object? value) {
     if (_px.hasMatch('${px}px')) return '${px}px';
   }
   throw NoteXhtmlRefusal('size: $value');
+}
+
+/// A copied run's label: words on one line, not too long.
+String _label(Object? value) {
+  if (value is String &&
+      value.trim().isNotEmpty &&
+      value.length <= _longestLabel &&
+      !value.contains('\n') &&
+      !value.contains('\t') &&
+      _checked(value) == value) {
+    return value;
+  }
+  throw NoteXhtmlRefusal('copied label: $value');
 }
 
 String _cssFont(Object? value) {
@@ -770,6 +807,13 @@ void _readInline(
         next['italic'] = true;
       case 'a':
         next['link'] = _link(node.getAttribute('href'));
+      case 'span' when node.getAttribute('class') != null:
+        // A copied run: exactly as written, class then its label.
+        if (node.getAttribute('class') != _copiedClass ||
+            node.attributes.length != 2) {
+          throw const NoteXhtmlRefusal('a span that is not a copied run');
+        }
+        next[noteCopiedKey] = _label(node.getAttribute('title'));
       case 'span':
         for (final (property, value) in _declarations(
           node.getAttribute('style') ?? '',
@@ -787,6 +831,11 @@ void _readInline(
     }
     final allowed = switch (node.name.local) {
       'a' => const {'href'},
+      'span'
+          when next.containsKey(noteCopiedKey) &&
+              !attributes.containsKey(noteCopiedKey) &&
+              node.getAttribute('class') != null =>
+        const {'class', 'title'},
       'span' => const {'style'},
       _ => const <String>{},
     };

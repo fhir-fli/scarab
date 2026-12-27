@@ -4,6 +4,7 @@ import 'package:fhir_r4/fhir_r4.dart' show DocumentReference, Patient;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_quill/flutter_quill.dart'
     show
+        Attribute,
         ChangeSource,
         Document,
         FlutterQuillLocalizations,
@@ -21,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart'
     show
+        noteCopiedKey,
         noteFormatKept,
         noteLinkAllowed,
         noteOpsKept,
@@ -29,6 +31,7 @@ import 'package:scarab/core/fhir/note_xhtml.dart'
         noteWebLink;
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
@@ -87,8 +90,61 @@ class NoteDraft extends ChangeNotifier {
       // a format applied anyway would start a second draft of them).
       if (state == NoteState.signing) return;
       if (change.change.operations.any(_mayNeedKeeping)) _keepWritable(i);
+      _unmarkEdited(i, change.before, change.change);
       _edited();
     });
+  }
+
+  /// Takes the copied mark off what the writer's edit made their own
+  /// (copiedToUnmark): typed words, and a copied run whose words changed.
+  void _unmarkEdited(int i, Delta before, Delta change) {
+    List<Map<String, dynamic>> json(Delta d) =>
+        d.toJson().cast<Map<String, dynamic>>();
+    final ranges = copiedToUnmark(json(before), json(change));
+    if (ranges.isEmpty) return;
+    final c = _parts[i];
+    // Silent: the edit that led here is already being saved. Edits come
+    // to this listener after they are made, so this is the document now.
+    final unmark = Delta();
+    var at = 0;
+    for (final (start, length) in ranges) {
+      unmark
+        ..retain(start - at)
+        ..retain(length, {noteCopiedKey: null});
+      at = start + length;
+    }
+    c.compose(unmark, c.selection, ChangeSource.silent);
+  }
+
+  /// Puts [ops], copied from another note, into the part in sight at its
+  /// cursor (over the words selected there), marked with where they came
+  /// from: [source], as noteSource says it. Nothing goes in while the
+  /// note cannot be typed in.
+  bool copyInto(List<Map<String, dynamic>> ops, String source) {
+    if (!editable || ops.isEmpty) return false;
+    final c = _parts[_tab];
+    final marked = markedCopied(ops, source);
+    final length = c.document.length;
+    final sel = c.selection;
+    // At the cursor if it is in the box; else at the end of its words.
+    final valid = sel.isValid && sel.end < length;
+    final at = valid ? sel.start : length - 1;
+    final delta = Delta()..retain(at);
+    if (valid && !sel.isCollapsed) delta.delete(sel.end - sel.start);
+    var n = 0;
+    for (final op in marked) {
+      final insert = op['insert'] as String;
+      delta.insert(insert, (op['attributes'] as Map?)?.cast<String, dynamic>());
+      n += insert.length;
+    }
+    // Silent, so the edit listener leaves the mark on; saved as typing is.
+    c.compose(
+      delta,
+      TextSelection.collapsed(offset: at + n),
+      ChangeSource.silent,
+    );
+    _edited();
+    return true;
   }
 
   /// Whether an edit can bring in what a note cannot keep: a picture, a
@@ -891,11 +947,12 @@ class _BoxState extends State<_Box> {
         controller: controller,
         focusNode: widget.focusNode,
         scrollController: _scroll,
-        config: const QuillEditorConfig(
+        config: QuillEditorConfig(
           expands: true,
-          padding: EdgeInsets.all(12),
+          padding: const EdgeInsets.all(12),
           transformLink: keepNoteLink,
           onLaunchUrl: openNoteLink,
+          customStyleBuilder: copiedStyle(context),
         ),
       ),
     );
@@ -1036,6 +1093,18 @@ class _RenderTall extends RenderProxyBox {
 /// A note link as written: flutter_quill would put "https://" before a
 /// record link ("Patient/123"), sending its id to a web host.
 String keepNoteLink(String link) => link;
+
+/// The shade under copied words (the-tinkering visit-v55, #e6ecf5 on a
+/// light page), in the note being written and in Notes alike.
+TextStyle Function(Attribute<dynamic>) copiedStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  final shade = theme.brightness == Brightness.light
+      ? const Color(0xFFE6ECF5)
+      : theme.colorScheme.secondaryContainer;
+  return (a) => a.key == noteCopiedKey
+      ? TextStyle(backgroundColor: shade)
+      : const TextStyle();
+}
 
 /// Opens a tapped note link: a web address in the browser; a record link
 /// opens nothing, there being no screen for it yet.
