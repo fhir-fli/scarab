@@ -23,7 +23,6 @@ val hasReleaseKey = keyNames.all { !keystoreProperties.getProperty(it).isNullOrB
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -36,10 +35,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -56,7 +51,7 @@ android {
         versionName = flutter.versionName
         // The device tests (integration_test/, run by
         // tool/device_tests/run_pair.sh): androidx's runner, as read in the
-        // Flutter SDK's packages/integration_test/README.md (Flutter 3.47.0).
+        // Flutter SDK's packages/integration_test/README.md (Flutter 3.50.4).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -107,6 +102,12 @@ tasks.matching {
     )
 }.configureEach { dependsOn(requireReleaseKey) }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 flutter {
     source = "../.."
 }
@@ -114,10 +115,11 @@ flutter {
 dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     // The device tests' runner, as the Flutter SDK's
-    // packages/integration_test/README.md asks, with the version ranges its
-    // own android/build.gradle uses (Flutter 3.47.0), which the app's debug
-    // build already resolves: a different version is refused.
-    androidTestImplementation("androidx.test:runner:1.2+")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.3+")
+    // packages/integration_test/README.md asks, at the versions its own
+    // android/build.gradle.kts gives (runner 1.3.0, espresso-core 3.3.0;
+    // Flutter 3.50.4), which the app's debug build already resolves: a
+    // different version is refused.
+    androidTestImplementation("androidx.test:runner:1.3.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.3.0")
 }
 

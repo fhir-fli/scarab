@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Kotlin Gradle plugin session files (KGP 2.x writes android/.kotlin/sessions
+# during a build): machine state, never source.
+.kotlin/
