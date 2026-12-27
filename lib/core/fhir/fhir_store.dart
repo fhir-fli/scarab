@@ -580,7 +580,16 @@ class DeviceStore {
     // is synced only while signed in (Grey 2026-12-18). The store and its
     // sync are dropped at the lock anyway; this clears the tokens now
     // rather than whenever the memory is reused.
-    if (_syncMade) _sync.forget();
+    if (_syncMade) {
+      _sync
+        ..forget()
+        // A take-off fhirant could not make at once (a person who lost access
+        // at the main server, while another sync held this store's lease)
+        // waits on a timer that would run against the closed store; the next
+        // sync of this store makes it instead (MainServerSync
+        // cancelWaitingTakeOffs, fhirant #219).
+        ..cancelWaitingTakeOffs();
+    }
     // Nothing more to tell the screens; no count runs on a closed store.
     await _watchStop();
     await _changes.close();
