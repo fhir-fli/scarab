@@ -1,0 +1,35 @@
+diff --git a/android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt b/android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt
+index a1b06f1..f2946f7 100644
+--- a/android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt
++++ b/android/app/src/main/kotlin/dev/fhirfli/scarab/KeyVault.kt
+@@ -406,10 +406,20 @@ class KeyVault(
+      * with its tag.
+      */
+     private fun putSignIn(name: String, secret: ByteArray): Any? {
++        val t0 = System.nanoTime()
++        val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
++        keyguard.isDeviceSecure
++        val t1 = System.nanoTime()
++        keyStore.getKey(ALIAS, null)
++        val t2 = System.nanoTime()
+         screenLockKeyAlive()
++        val t3 = System.nanoTime()
+         val key = (keyStore.getKey(SIGN_IN_ALIAS, null) as SecretKey?) ?: generateSignInEither()
++        val t4 = System.nanoTime()
+         val aes = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
++        val t5 = System.nanoTime()
+         val sealed = aes.doFinal(secret)
++        val t6 = System.nanoTime()
+         val iv = aes.iv
+         writeAtomically(name) { out ->
+             out.write(FORMAT_SIGN_IN)
+@@ -417,6 +427,9 @@ class KeyVault(
+             out.write(iv)
+             out.write(sealed)
+         }
++        val t7 = System.nanoTime()
++        fun ms(a: Long, b: Long) = "%.2f".format((b - a) / 1e6)
++        android.util.Log.i("VAULT_SPLIT", listOf(ms(t0,t1), ms(t1,t2), ms(t2,t3), ms(t3,t4), ms(t4,t5), ms(t5,t6), ms(t6,t7)).joinToString("\t"))
+         return null
+     }
+ 
