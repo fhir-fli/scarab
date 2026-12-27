@@ -33,6 +33,9 @@ trap 'cp "$OUT/build.gradle.kts.orig" "$GRADLE"' EXIT
 sed -i "s/applicationId = \"$KEEP\"/applicationId = \"$PKG\"/" "$GRADLE"
 ( cd "$ROOT" && exec flutter build apk --debug --config-only ) > "$OUT/config.log" 2>&1 \
   || { step build "config failed"; exit 1; }
+# A build with nothing changed leaves the test APK untouched, so the
+# check below for a fresh one needs the old one gone first.
+rm -rf "$ROOT/build/app/outputs/apk/androidTest" "$ROOT/build/app/outputs/flutter-apk/app-debug.apk"
 ( cd "$ROOT/android" && exec ./gradlew -q app:assembleAndroidTest app:assembleDebug \
     "-Ptarget=$ROOT/integration_test/vault_ops_test.dart" ) > "$OUT/build.log" 2>&1
 rc=$?; cp "$OUT/build.gradle.kts.orig" "$GRADLE"; step build "rc=$rc"; [ $rc -ne 0 ] && exit 1
