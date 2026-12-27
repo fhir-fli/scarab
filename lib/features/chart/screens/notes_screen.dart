@@ -1,11 +1,15 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_quill/flutter_quill.dart'
+    show Document, QuillController, QuillEditor, QuillEditorConfig;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show Bidi, DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
+import 'package:scarab/features/chart/widgets/write_pane.dart'
+    show keepNoteLink, openNoteLink;
 import 'package:scarab/l10n/l10n.dart';
 
 /// The Notes page (the-tinkering visit-v41): the notes as a list beside a
@@ -359,6 +363,9 @@ class _Reader extends StatelessWidget {
     final when = [_day(l, t), _time(l, t)].where((s) => s.isNotEmpty);
     final status = _docStatus(l, note);
     final words = noteText(note, language: l.localeName);
+    // The writer's formatting where the note has XHTML this app reads;
+    // else its plain text.
+    final formatted = noteXhtml(note, language: l.localeName);
     final heading = Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
       decoration: BoxDecoration(
@@ -398,7 +405,16 @@ class _Reader extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: _measure),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-          child: words == null
+          child: formatted != null
+              ? _FormattedNote(
+                  key: ValueKey(note),
+                  parts: formatted.parts,
+                  direction: _direction((
+                    text: words?.text ?? '',
+                    language: formatted.language,
+                  )),
+                )
+              : words == null
               ? Text(l.notesNoText, style: muted)
               : SelectableText(
                   words.text,
@@ -432,4 +448,80 @@ class _Reader extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A note shown as written: each part's name, then its words with their
+/// formatting, read only (the same editor that wrote them, so nothing is
+/// drawn differently from how it was typed).
+class _FormattedNote extends StatefulWidget {
+  const _FormattedNote({
+    required this.parts,
+    required this.direction,
+    super.key,
+  });
+
+  final List<({String name, List<Map<String, dynamic>> ops})> parts;
+  final TextDirection direction;
+
+  @override
+  State<_FormattedNote> createState() => _FormattedNoteState();
+}
+
+class _FormattedNoteState extends State<_FormattedNote> {
+  late final List<QuillController> _parts = [
+    for (final p in widget.parts)
+      QuillController(
+        // A part with a name and no words (another writer's) is an empty
+        // document: flutter_quill refuses an empty one from JSON.
+        document: p.ops.isEmpty ? Document() : Document.fromJson(p.ops),
+        selection: const TextSelection.collapsed(offset: 0),
+        readOnly: true,
+      ),
+  ];
+  late final List<FocusNode> _focus = [for (final _ in _parts) FocusNode()];
+  late final List<ScrollController> _scroll = [
+    for (final _ in _parts) ScrollController(),
+  ];
+
+  @override
+  void dispose() {
+    for (final c in _parts) {
+      c.dispose();
+    }
+    for (final f in _focus) {
+      f.dispose();
+    }
+    for (final s in _scroll) {
+      s.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: widget.direction,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, p) in widget.parts.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          Text(
+            p.name,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          QuillEditor(
+            controller: _parts[i],
+            focusNode: _focus[i],
+            scrollController: _scroll[i],
+            config: const QuillEditorConfig(
+              scrollable: false,
+              transformLink: keepNoteLink,
+              onLaunchUrl: openNoteLink,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }

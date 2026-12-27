@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/note_xhtml.dart';
 import 'package:scarab/core/fhir/store_watch.dart';
 import 'package:scarab/shared/l10n_fhir.dart';
 
@@ -568,6 +569,49 @@ final StoreWatchFamily<List<DocumentReference>, String> notesProvider =
   final start = d.context?.period?.start;
   final at = start?.valueDateTime;
   return at == null ? null : (at: at, written: start!);
+}
+
+/// A note's formatted words: the parts of its XHTML attachment
+/// (note_xhtml.dart's form) in [language] if it has one, else of its first
+/// XHTML attachment; with the attachment's language. Null when it has none
+/// this app can read: a note's XHTML from elsewhere, or anything the
+/// reader refuses, is then read from its plain-text copy instead.
+({
+  List<({String name, List<Map<String, dynamic>> ops})> parts,
+  String? language,
+})?
+noteXhtml(DocumentReference d, {String? language}) {
+  final found =
+      <
+        ({
+          List<({String name, List<Map<String, dynamic>> ops})> parts,
+          String? language,
+        })
+      >[];
+  for (final c in d.content) {
+    final a = c.attachment;
+    final type = (a.contentType?.valueString ?? '').toLowerCase().trim();
+    final data = a.data?.valueString;
+    if (data == null || !type.startsWith('application/xhtml+xml')) continue;
+    try {
+      final xhtml = utf8.decode(
+        base64.decode(data.replaceAll(RegExp(r'\s'), '')),
+      );
+      found.add((
+        parts: xhtmlToNoteParts(xhtml),
+        language: a.language?.valueString,
+      ));
+    } on FormatException {
+      continue;
+    } on NoteXhtmlRefusal {
+      continue;
+    }
+  }
+  String? base(String? tag) => tag?.split(RegExp('[-_]')).first.toLowerCase();
+  return found
+          .where((t) => language != null && base(t.language) == base(language))
+          .firstOrNull ??
+      found.firstOrNull;
 }
 
 /// A note's words: the plain text of its attachment in [language] if it

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/note_xhtml.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 
@@ -24,12 +25,16 @@ const noteProfile =
 /// signed once (docStatus final, its signer as authenticator). A signed
 /// note's words are never changed here; anything later is a new note.
 ///
-/// The words are one plain-text attachment, each part under its name, and
-/// empty parts left out. The parts are not attachments of their own: in R4
-/// each content repetition is the whole document in another format
+/// The words are saved twice, the same note in two formats: as XHTML with
+/// the writer's formatting (application/xhtml+xml, each part a div under
+/// its name: note_xhtml.dart), then as plain text, each part under its
+/// name, for a reader that takes only text. Empty parts are left out of
+/// both. The parts are not attachments of their own: in R4 each content
+/// repetition is the whole document in another format
 /// (StructureDefinition-DocumentReference.json 4.0.1, read 2026-12-12:
 /// "There may be multiple content element repetitions, each with a
-/// different format").
+/// different format"). US Core's clinical notes: "systems use text,
+/// XHTML, PDF, and CDA".
 class ProgressNote {
   const ProgressNote({
     required this.patientId,
@@ -37,6 +42,7 @@ class ProgressNote {
     required this.names,
     required this.parts,
     required this.language,
+    this.formatted,
     this.id,
     this.encounter,
     this.test = false,
@@ -55,6 +61,33 @@ class ProgressNote {
   final List<String> names;
   final List<String> parts;
 
+  /// Each part as the editor keeps it (Quill Delta operations), with its
+  /// formatting; null when the parts are plain words only.
+  final List<List<Map<String, dynamic>>>? formatted;
+
+  /// The note as XHTML: [formatted] where given, else the plain words.
+  ///
+  /// Null if the converter refuses it: the pane keeps only formats it
+  /// writes (noteOpsKept), so this is a last guard, and the plain copy is
+  /// saved alone rather than the words not at all.
+  String? get xhtml {
+    try {
+      return notePartsToXhtml([
+        for (final (i, name) in names.indexed)
+          (
+            name: name,
+            ops:
+                formatted?[i] ??
+                [
+                  {'insert': '${parts[i].trim()}\n'},
+                ],
+          ),
+      ]);
+    } on NoteXhtmlRefusal {
+      return null;
+    }
+  }
+
   /// The writer's language (BCP-47): the attachment's language.
   final String language;
 
@@ -65,8 +98,13 @@ class ProgressNote {
   /// The words as stored: each written part under its name.
   String get text => [
     for (final (i, p) in parts.indexed)
-      if (p.trim().isNotEmpty) '${names[i]}\n${p.trim()}',
+      if (p.trim().isNotEmpty) '${names[i]}\n${kept(p)}',
   ].join('\n\n');
+
+  /// [words] without blank lines before them or space after: the first
+  /// line keeps its indent (an indented list item, notePlainText).
+  static String kept(String words) =>
+      words.replaceFirst(RegExp(r'^([ \t]*\n)+'), '').trimRight();
 
   bool get isEmpty => text.isEmpty;
 
@@ -127,6 +165,14 @@ class ProgressNote {
         // (StructureDefinition-DocumentReference.json 4.0.1).
         authenticator: signed ? author.reference : null,
         content: [
+          if (xhtml case final x?)
+            DocumentReferenceContent(
+              attachment: Attachment(
+                contentType: FhirCode(noteXhtmlType),
+                language: CommonLanguages(language),
+                data: FhirBase64Binary(base64.encode(utf8.encode(x))),
+              ),
+            ),
           DocumentReferenceContent(
             attachment: Attachment(
               contentType: FhirCode('text/plain; charset=utf-8'),
@@ -152,7 +198,7 @@ class ProgressNote {
     var blank = true;
     final lines = <String>[];
     void put() {
-      final words = lines.join('\n').trim();
+      final words = kept(lines.join('\n'));
       if (words.isNotEmpty) {
         parts[at] = parts[at].isEmpty ? words : '${parts[at]}\n$words';
       }
@@ -179,6 +225,9 @@ class ProgressNote {
     return parts;
   }
 }
+
+/// The XHTML copy's media type (RFC 3236).
+const noteXhtmlType = 'application/xhtml+xml';
 
 /// [t] as an R4 instant in the phone's own time zone
 /// ("2026-12-08T07:40:00-06:00"), as the chart's other records are written.

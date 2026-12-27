@@ -674,14 +674,22 @@ void main() {
           'presentedForm': final List<dynamic> pf,
         })
           for (final f in pf.cast<Map<String, dynamic>>())
-            utf8.decode(base64.decode(f['data'] as String)),
+            (
+              f['contentType'] as String,
+              utf8.decode(base64.decode(f['data'] as String)),
+            ),
     ];
     expect(forms, hasLength(5));
+    // XHTML, as notes are (2026-12-26 rich-text notes): one div in the
+    // XHTML namespace, not a loose HTML fragment.
     expect(
       forms,
-      contains(
-        '<b>Sinus tachycardia 126.</b> No ST changes.',
-      ),
+      contains((
+        'application/xhtml+xml',
+        '<div xmlns="http://www.w3.org/1999/xhtml"><b>Sinus tachycardia '
+            '126.</b> No ST changes.</div>',
+      )),
     );
+    expect(forms.map((f) => f.$1).toSet(), {'application/xhtml+xml'});
   });
 }

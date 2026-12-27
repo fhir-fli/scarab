@@ -812,7 +812,9 @@ class _ReportRow extends StatelessWidget {
       if (parts.isNotEmpty) parts.add(const TextSpan(text: _newLine));
       if (unreadable) {
         parts.add(TextSpan(text: l.studyUnreadable(type), style: muted));
-      } else if (text != null && type.startsWith('text/html')) {
+      } else if (text != null &&
+          (type.startsWith('text/html') ||
+              type.startsWith('application/xhtml+xml'))) {
         parts.addAll(htmlSpans(text));
       } else if (text != null && type.startsWith('text/plain')) {
         parts.add(TextSpan(text: text.trim()));

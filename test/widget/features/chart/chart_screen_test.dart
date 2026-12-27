@@ -5,6 +5,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter_quill/flutter_quill.dart'
+    show QuillEditor, QuillSimpleToolbar;
+import 'package:flutter_quill_test/flutter_quill_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -213,7 +216,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 1440);
-    await tester.enterText(find.byType(TextField), 'Slept better.');
+    await typeNote(tester, 'Slept better.');
     await tester.tap(find.text(l.menuStudies));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
@@ -232,7 +235,7 @@ void main() {
     tester.view.physicalSize = const Size(820, 900) * 2;
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(StudiesScreen), findsOneWidget);
-    expect(find.text('Slept better.'), findsOneWidget);
+    expect(noteShown(tester), ['Slept better.\n']);
     expect(tester.takeException(), isNull);
   });
 
@@ -428,7 +431,7 @@ void main() {
       await open(tester, 390, height: 844);
       await phoneBars(tester);
       await openNote(tester);
-      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.quillGiveFocus(find.byType(QuillEditor).first);
       tester.view.viewInsets = const FakeViewPadding(bottom: 363 * 2);
       addTearDown(tester.view.resetViewInsets);
       await settle(tester);
@@ -476,10 +479,15 @@ void main() {
       );
       await openNote(tester);
       expect(tester.takeException(), isNull);
-      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.quillGiveFocus(find.byType(QuillEditor).first);
       tester.view.viewInsets = const FakeViewPadding(bottom: 363 * 2);
       addTearDown(tester.view.resetViewInsets);
       await settle(tester);
+      expect(tester.takeException(), isNull);
+      // The formatting row open too (visit-v53).
+      await tester.tap(find.byTooltip(l.textFormatting));
+      await settle(tester);
+      expect(find.byType(QuillSimpleToolbar), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -515,7 +523,7 @@ void main() {
       await until(tester, find.widgetWithText(Tab, l.tabIntervalHistory));
       expect(find.widgetWithText(Tab, l.tabIntervalHistory), findsOne);
       expect(find.text(l.hideNote), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Slept better.');
+      await typeNote(tester, 'Slept better.');
 
       await tester.tap(find.text(l.hideNote));
       await until(
@@ -527,8 +535,8 @@ void main() {
       expect(find.text(l.hideNote), findsNothing);
 
       await tester.tap(find.text(l.writeNote));
-      await until(tester, find.text('Slept better.'));
-      expect(find.text('Slept better.'), findsOneWidget);
+      await until(tester, find.byType(QuillEditor));
+      expect(noteShown(tester), ['Slept better.\n']);
       expect(tester.takeException(), isNull);
     });
 
@@ -538,12 +546,12 @@ void main() {
       await settle(tester);
       await tester.tap(find.widgetWithText(Tab, l.tabExam));
       await settle(tester);
-      await tester.enterText(find.byType(TextField), 'Chest clear.');
+      await typeNote(tester, 'Chest clear.');
       await tester.tap(find.text(l.hideNote));
       await settle(tester);
       await tester.tap(find.text(l.writeNote));
       await settle(tester);
-      expect(find.text('Chest clear.'), findsOneWidget);
+      expect(noteShown(tester), ['Chest clear.\n']);
     });
 
     testWidgets('the bar is 54 high with a line above, and says whether the '
@@ -578,13 +586,13 @@ void main() {
     tester,
   ) async {
     await open(tester, 1440);
-    await tester.enterText(find.byType(TextField), 'Slept better.');
+    await typeNote(tester, 'Slept better.');
     await tester.tap(find.byTooltip(l.closeNote));
     await settle(tester);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(QuillEditor), findsNothing);
     await tester.tap(find.byType(FloatingActionButton));
     await settle(tester);
-    expect(find.text('Slept better.'), findsOneWidget);
+    expect(noteShown(tester), ['Slept better.\n']);
   });
 
   testWidgets('tablets keep the menu at the side and no bottom bar', (
@@ -3470,3 +3478,21 @@ String day(String iso) {
 /// A time as the Orders page writes it.
 String at(String iso) =>
     '${day(iso)} ${DateFormat.Hm('en').format(DateTime.parse(iso).toLocal())}';
+
+/// Types [text] into the note box in sight, in place of what it held, as
+/// enterText does into a TextField (flutter_quill_test).
+Future<void> typeNote(WidgetTester tester, String text) async {
+  final f = find.byType(QuillEditor);
+  await tester.quillGiveFocus(f);
+  await tester.quillUpdateEditingValueWithSelection(
+    f,
+    '$text\n',
+    TextSelection.collapsed(offset: text.length),
+  );
+}
+
+/// The words of each note box in sight.
+List<String> noteShown(WidgetTester tester) => [
+  for (final e in tester.widgetList<QuillEditor>(find.byType(QuillEditor)))
+    e.controller.document.toPlainText(),
+];
