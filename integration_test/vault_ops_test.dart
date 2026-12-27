@@ -3,7 +3,7 @@
 // screenLockKeyAlive); a check that leaves a key store operation open
 // fills the secure chip's operation slots, and the key store then has to
 // end an old one before each new one starts. Prints
-// VAULT_OPS<TAB>round<TAB>ms. Run by tool/device_tests/run_vault_test.sh with TEST set.
+// VAULT_OPS<TAB>round<TAB>ms. A timing, with no limit to fail against. Run by tool/device_tests/run_vault_test.sh with TEST set.
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

@@ -39,8 +39,7 @@ $A install -r "$APK" > "$OUT/install.log" 2>&1 && $A install -r "$TAPK" >> "$OUT
 rc=$?; step install "rc=$rc"; [ $rc -ne 0 ] && exit 1
 # A PIN left by an earlier run is cleared first: set-pin refuses over one.
 $A shell locksettings clear --old $PIN > /dev/null 2>&1
-$A shell locksettings set-pin $PIN > /dev/null 2>&1
-step lock "set $($A shell locksettings get-disabled 2>&1 | tr -d '\r')"
+step lock "set: $($A shell locksettings set-pin $PIN 2>&1 | tr -d '\r')"
 # Neither the app nor the vault's keys work behind the lock screen
 # (measured 2026-12-27: "Keystore operation failed" with the lock screen
 # up). Wake the phone and unlock it with the PIN, telling a stalled System
@@ -50,7 +49,7 @@ clear_way() {
   local f
   f=$($A shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
   case "$f" in
-    *"Not Responding"*) SCARAB_UI_DIR=$OUT/ui "$ROOT/tool/emulator/ui.sh" tap Wait > /dev/null
+    *"Not Responding"*) SERIAL=$S SCARAB_UI_DIR=$OUT/ui "$ROOT/tool/emulator/ui.sh" tap Wait > /dev/null
       return 1 ;;
     *NotificationShade*|*"=null"*) $A shell input keyevent 224; $A shell wm dismiss-keyguard
       sleep 2; $A shell input text $PIN; $A shell input keyevent 66; sleep 2

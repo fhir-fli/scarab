@@ -4,7 +4,8 @@
 // screen lock is gone (the host runs `locksettings clear`), prints
 // LOCK_TEST<TAB>cleared, waits until a screen lock is back (`locksettings
 // set-pin`), then writes behind an unlocked phone, which checks the pair
-// first, and prints what came back. Emulators only: run by
+// first, prints what came back, and fails unless it was refused as
+// invalidated. Emulators only: run by
 // tool/device_tests/run_vault_test.sh.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,16 +39,19 @@ void main() {
     await _until(false);
     _say('cleared');
     await _until(true);
+    // The sign-in key would outlive the screen lock (it needs no
+    // confirmation), so the write behind an unlocked phone must be refused.
+    var unlocked = 'stored';
     try {
       await _channel.invokeMethod<void>('put', {
         'name': 'lock-test-2',
         'secret': Uint8List(32),
         'gate': VaultGate.unlockedPhone.name,
       });
-      _say('result', 'stored');
     } on PlatformException catch (e) {
-      _say('result', '${e.code}: ${e.message}');
+      unlocked = '${e.code}: ${e.message}';
     }
+    _say('result', unlocked);
     try {
       await _channel.invokeMethod<void>('put', {
         'name': 'lock-test-3',
@@ -58,5 +62,6 @@ void main() {
     } on PlatformException catch (e) {
       _say('sealed', '${e.code}: ${e.message}');
     }
+    expect(unlocked, startsWith('invalidated'));
   }, timeout: const Timeout(Duration(minutes: 12)));
 }

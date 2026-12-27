@@ -357,13 +357,15 @@ class KeyVault(
             return
         }
         fun reader() = Cipher.getInstance(WRAP).apply { init(Cipher.DECRYPT_MODE, privateKey, OAEP) }
-        try {
+        // The read that finds an invalidated key is the one the prompt
+        // confirms, so no second one is left open (see notInvalidated).
+        var first: Cipher? = try {
             reader()
         } catch (e: KeyPermanentlyInvalidatedException) {
             result.error(prompt.invalidated, e.message, null)
             return
         }
-        confirm(::reader, prompt, result) { c ->
+        confirm({ first?.also { first = null } ?: reader() }, prompt, result) { c ->
             val aesKey = try {
                 c.doFinal(wrapped)
             } catch (e: Exception) {
@@ -436,23 +438,33 @@ class KeyVault(
     /**
      * Throws KeyPermanentlyInvalidatedException when Android has invalidated
      * the screen-lock private key, which a key needing only the screen lock
-     * is when the lock is removed. From Android 15 the key store deletes
-     * such keys then (keystore2 maintenance.rs on_user_lskf_removed calls
-     * unbind_auth_bound_keys_for_user; neither is in android14-release), so
-     * the missing key, which callers check first, is all there is to find:
-     * measured on an Android 16 emulator 2026-12-27, lock removed and set
-     * again, the key was gone (integration_test/lock_removed_key_test.dart).
-     * Before Android 15 the entry stays, and only starting a read with it
-     * shows the invalidation. Starting one asks nothing, but Android's Cipher
-     * class cannot abort it and it is never used, so it holds one of the
-     * secure hardware's operation slots until garbage collection (Pixel 7
-     * StrongBox: TOO_MANY_OPERATIONS from the fifth one open, measured
-     * 2026-12-26); hence it is started only where it can find something.
+     * is when the lock is removed. Only starting a read with the key shows
+     * that. Starting one asks nothing, but Android's Cipher class cannot
+     * abort it and it is never used, so it holds one of the secure
+     * hardware's operation slots until garbage collection (Pixel 7
+     * StrongBox: TOO_MANY_OPERATIONS from about the fifth one open, measured
+     * 2026-12-26).
+     *
+     * From Android 15 (and Android 14 QPR3 builds with the
+     * fix_unlocked_device_required_keys_v2 flag on) the key store deletes
+     * such keys when the lock is removed (keystore2 maintenance.rs
+     * on_user_lskf_removed calls unbind_auth_bound_keys_for_user), so the
+     * missing key, which callers check first, finds it: measured on an
+     * Android 16 emulator 2026-12-27, lock removed and set again, the key
+     * was gone (integration_test/lock_removed_key_test.dart). There the
+     * read is started once per process, until it finds the pair alive: a
+     * pair invalidated under an older Android stays in place through an
+     * update to 15. Below 15 it is started every time.
      */
     private fun notInvalidated(privateKey: PrivateKey) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val deletesOnRemoval = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        if (deletesOnRemoval && pairFoundAlive) return
         Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
+        if (deletesOnRemoval) pairFoundAlive = true
     }
+
+    /** Set once [notInvalidated] has found the screen-lock pair alive. */
+    @Volatile private var pairFoundAlive = false
 
     /**
      * Throws KeyPermanentlyInvalidatedException, and deletes the sign-in
