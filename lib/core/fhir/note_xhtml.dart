@@ -922,16 +922,16 @@ bool _allowed(int r) =>
     (r >= 0x10000 && r <= 0x10FFFF);
 
 /// Line formats that join neighbouring lines into one block in the
-/// editor (flutter_quill's Attribute.blockKeysExceptHeader, as kept here):
-/// a block split in two is drawn with an extra gap, and an ordered list
-/// split in two numbers again from 1.
+/// editor (flutter_quill's Attribute.blockKeysExceptHeader, as kept here).
 const _joiningKeys = {'list', 'align', 'indent', 'direction'};
 
 /// [ops] cut into pieces of about [lines] lines each, so a long note can
-/// be drawn a piece at a time. A cut falls only where one of the two
-/// lines around it has none of the formats that join lines into a block,
-/// so the pieces drawn one under another look the same as the whole.
-/// Each piece ends with a line end; text with no line end at all gets one.
+/// be drawn a piece at a time. A cut never falls inside a run of joined
+/// lines that holds a numbered list item: each piece numbers from 1, so a
+/// numbered list cut in two would number again. Inside other runs a cut
+/// may fall: pieces stacked are drawn the same as the whole (measured in
+/// note_chunks_test.dart: same height, numbers and line places). Each
+/// piece ends with a line end; text with no line end at all gets one.
 List<List<Map<String, dynamic>>> noteChunks(
   List<Map<String, dynamic>> ops, {
   int lines = 20,
@@ -963,9 +963,18 @@ List<List<Map<String, dynamic>>> noteChunks(
       {'insert': '\n'},
     ]);
   }
-  bool joins(List<Map<String, dynamic>> line) {
-    final a = line.last['attributes'];
-    return a is Map && a.keys.any(_joiningKeys.contains);
+  Map<dynamic, dynamic> formats(int i) =>
+      (all[i].last['attributes'] as Map?) ?? const {};
+  bool joins(int i) => formats(i).keys.any(_joiningKeys.contains);
+  // The run of joined lines each line is in, and whether that run holds a
+  // numbered list item.
+  final run = List<int>.filled(all.length, -1);
+  final numbered = <int, bool>{};
+  for (var i = 0, r = -1; i < all.length; i++) {
+    if (!joins(i)) continue;
+    if (i == 0 || run[i - 1] < 0) r = i;
+    run[i] = r;
+    numbered[r] = (numbered[r] ?? false) || formats(i)['list'] == 'ordered';
   }
 
   final chunks = <List<Map<String, dynamic>>>[];
@@ -975,7 +984,8 @@ List<List<Map<String, dynamic>>> noteChunks(
     chunk.addAll(all[i]);
     count++;
     final last = i == all.length - 1;
-    if (last || (count >= lines && !(joins(all[i]) && joins(all[i + 1])))) {
+    final inside = !last && run[i] >= 0 && run[i] == run[i + 1];
+    if (last || (count >= lines && !(inside && numbered[run[i]]!))) {
       chunks.add(chunk);
       chunk = [];
       count = 0;

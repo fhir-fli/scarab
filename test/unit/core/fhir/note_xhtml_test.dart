@@ -727,35 +727,44 @@ void main() {
       expect(chunks.expand((c) => c).toList(), ops);
     });
 
-    test('a list is not cut in two; the cut moves to its end', () {
-      const bullet = {'list': 'bullet'};
-      final ops = [
-        for (var i = 0; i < 18; i++) ...line(i),
-        for (var i = 18; i < 26; i++) ...line(i, bullet),
-        for (var i = 26; i < 40; i++) ...line(i),
-      ];
-      final chunks = noteChunks(ops);
-      expect(chunks.map(lineCount), [26, 14]);
-    });
-
-    test('a cut may fall between a list and a plain line', () {
+    test('a numbered list is not cut in two; the cut moves to its end', () {
       const ordered = {'list': 'ordered'};
       final ops = [
-        for (var i = 0; i < 20; i++) ...line(i, ordered),
-        for (var i = 20; i < 25; i++) ...line(i),
+        for (var i = 0; i < 18; i++) ...line(i),
+        for (var i = 18; i < 26; i++) ...line(i, ordered),
+        for (var i = 26; i < 40; i++) ...line(i),
       ];
-      expect(noteChunks(ops).map(lineCount), [20, 5]);
+      expect(noteChunks(ops).map(lineCount), [26, 14]);
     });
 
-    test('indented, aligned and right-to-left lines join like lists', () {
+    test('a run holding any numbered item is not cut, even nested', () {
+      final ops = [
+        for (var i = 0; i < 15; i++) ...line(i, const {'list': 'bullet'}),
+        ...line(15, const {'list': 'ordered', 'indent': 1}),
+        for (var i = 16; i < 30; i++) ...line(i, const {'list': 'bullet'}),
+      ];
+      expect(noteChunks(ops).map(lineCount), [30]);
+    });
+
+    test('bulleted, indented, aligned and right-to-left runs are cut', () {
       for (final a in const <Map<String, dynamic>>[
+        {'list': 'bullet'},
         {'indent': 1},
         {'align': 'center'},
         {'direction': 'rtl'},
       ]) {
-        final ops = [for (var i = 0; i < 30; i++) ...line(i, a)];
-        expect(noteChunks(ops).map(lineCount), [30], reason: '$a');
+        final chunks = noteChunks([for (var i = 0; i < 30; i++) ...line(i, a)]);
+        expect(chunks.map(lineCount), [20, 10], reason: '$a');
       }
+    });
+
+    test('a cut may fall between a numbered list and a plain line', () {
+      const ordered = {'list': 'ordered'};
+      final chunks = noteChunks([
+        for (var i = 0; i < 20; i++) ...line(i, ordered),
+        for (var i = 20; i < 25; i++) ...line(i),
+      ]);
+      expect(chunks.map(lineCount), [20, 5]);
     });
 
     test('an op holding several lines is split at its line ends', () {
@@ -783,12 +792,10 @@ void main() {
       expect(
         noteChunks([
           {'insert': 'last words'},
-        ]),
+        ]).single,
         [
-          [
-            {'insert': 'last words'},
-            {'insert': '\n'},
-          ],
+          {'insert': 'last words'},
+          {'insert': '\n'},
         ],
       );
     });

@@ -1,7 +1,5 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:flutter_quill/flutter_quill.dart'
-    show Document, QuillController, QuillEditor, QuillEditorConfig;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show Bidi, DateFormat;
 import 'package:material_ui/material_ui.dart';
@@ -9,8 +7,7 @@ import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart' show noteChunks;
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
-import 'package:scarab/features/chart/widgets/write_pane.dart'
-    show keepNoteLink, openNoteLink;
+import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/l10n/l10n.dart';
 
 /// The Notes page (the-tinkering visit-v41): the notes as a list beside a
@@ -413,7 +410,8 @@ class _Reader extends StatelessWidget {
         ),
       ),
     );
-    final rows = <Widget Function()>[];
+    // Each row: how to build it, and the room above it.
+    final rows = <({Widget Function() build, double top})>[];
     if (formatted != null) {
       final direction = _direction((
         text: words?.text ?? '',
@@ -421,40 +419,53 @@ class _Reader extends StatelessWidget {
       ));
       for (final (i, p) in formatted.parts.indexed) {
         final name = p.name;
-        rows.add(
-          () => Text(
-            name,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        // The name runs the way the note's words do: in a right-to-left
+        // note it sits at the right, over its words. Parts are 12 apart.
+        rows.add((
+          build: () => Directionality(
+            textDirection: direction,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
-        );
+          top: 12,
+        ));
         final chunks = p.ops.isEmpty
             ? [<Map<String, dynamic>>[]]
             : noteChunks(p.ops);
         for (final (k, c) in chunks.indexed) {
-          rows.add(
-            () => _NoteChunk(
+          rows.add((
+            build: () => NotePiece(
               key: ValueKey((note, i, k)),
               ops: c,
               direction: direction,
-              first: k == 0,
             ),
-          );
+            top: k == 0 ? 2 : 0,
+          ));
         }
       }
     } else if (words == null) {
-      rows.add(() => Text(l.notesNoText, style: muted));
+      rows.add((build: () => Text(l.notesNoText, style: muted), top: 12));
     } else {
-      rows.add(
-        () => SelectableText(
+      rows.add((
+        build: () => SelectableText(
           words.text,
           textDirection: _direction(words),
           style: const TextStyle(fontSize: 15, height: 1.55),
         ),
-      );
+        top: 12,
+      ));
     }
     Widget row(int i) => measured(
-      rows[i](),
-      top: i == 0 ? 12 : 0,
+      rows[i].build(),
+      top: rows[i].top,
       bottom: i == rows.length - 1 ? 20 : 0,
     );
     if (onBack == null) {
@@ -487,63 +498,4 @@ class _Reader extends StatelessWidget {
       },
     );
   }
-}
-
-/// A piece of one part of a note, as written: its lines with their
-/// formatting, read only, in the same editor that wrote them, so nothing
-/// is drawn differently from how it was typed. A part is cut into pieces
-/// only where the cut changes nothing on screen (noteChunks). The first
-/// piece of a part sits just under the part's name; parts are 12 apart.
-class _NoteChunk extends StatefulWidget {
-  const _NoteChunk({
-    required this.ops,
-    required this.direction,
-    required this.first,
-    super.key,
-  });
-
-  final List<Map<String, dynamic>> ops;
-  final TextDirection direction;
-  final bool first;
-
-  @override
-  State<_NoteChunk> createState() => _NoteChunkState();
-}
-
-class _NoteChunkState extends State<_NoteChunk> {
-  late final QuillController _controller = QuillController(
-    // A part with a name and no words (another writer's) is an empty
-    // document: flutter_quill refuses an empty one from JSON.
-    document: widget.ops.isEmpty ? Document() : Document.fromJson(widget.ops),
-    selection: const TextSelection.collapsed(offset: 0),
-    readOnly: true,
-  );
-  final _focus = FocusNode();
-  final _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _focus.dispose();
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: widget.first ? 2 : 0),
-    child: Directionality(
-      textDirection: widget.direction,
-      child: QuillEditor(
-        controller: _controller,
-        focusNode: _focus,
-        scrollController: _scroll,
-        config: const QuillEditorConfig(
-          scrollable: false,
-          transformLink: keepNoteLink,
-          onLaunchUrl: openNoteLink,
-        ),
-      ),
-    ),
-  );
 }
