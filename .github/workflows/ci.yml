@@ -35,9 +35,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # The Flutter the laptop runs, as the other jobs: unpinned, a new
+      # stable could add an analyzer rule that fails here what passed there.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.4'
 
       - name: Format, analyze & test each package
         run: |
@@ -93,13 +96,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The Flutter the app is built with (3.47.0, as fhirant's release):
-      # its Gradle plugin brings its own Android libraries, so the list must
-      # come from the Flutter in use, and a newer one refuses Gradle 8.14.
+      # The Flutter the app is built with (3.50.4): its Gradle plugin brings
+      # its own Android libraries, so the list must come from the Flutter in
+      # use. 3.50.4 refuses Gradle below 9.3.1, the Android Gradle plugin
+      # below 9.1.1 and Kotlin below 2.4.10 (its DependencyVersionChecker.kt);
+      # android/ uses its template's 9.5.0, 9.3.1 and 2.4.20.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.50.4'
 
       # The Android Gradle plugin needs Java 17 or later.
       - uses: actions/setup-java@v4
@@ -141,7 +146,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.50.4'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
