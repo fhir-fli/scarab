@@ -2,15 +2,44 @@ import 'dart:async';
 
 import 'package:fhir_r4/fhir_r4.dart' show DocumentReference, Patient;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter_quill/flutter_quill.dart'
+    show
+        ChangeSource,
+        Document,
+        FlutterQuillLocalizations,
+        QuillController,
+        QuillEditor,
+        QuillEditorConfig,
+        QuillSimpleToolbar,
+        QuillSimpleToolbarButtonOptions,
+        QuillSimpleToolbarConfig,
+        QuillToolbarFontFamilyButtonOptions,
+        QuillToolbarLinkStyleButtonOptions;
+import 'package:flutter_quill/quill_delta.dart' show Delta, Operation;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/note_xhtml.dart'
+    show
+        noteFormatKept,
+        noteLinkAllowed,
+        noteOpsKept,
+        notePlainText,
+        noteTextAllowed,
+        noteWebLink;
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 enum _NoteType { progress, procedure, criticalCare }
+
+/// The parts' words, plain and as the editor keeps them.
+typedef _Words = ({
+  List<String> plain,
+  List<List<Map<String, dynamic>>> formatted,
+});
 
 /// What the note's foot says.
 enum NoteState { empty, saving, saved, asking, signing, signed, failed }
@@ -35,9 +64,67 @@ class NoteDraft extends ChangeNotifier {
     this.clock = DateTime.now,
     this.pause = const Duration(milliseconds: 800),
   }) {
-    for (final c in _parts) {
-      c.addListener(_edited);
+    for (var i = 0; i < _parts.length; i++) {
+      _watch(i);
     }
+  }
+
+  /// Each part as the editor keeps it, so its formatting is saved with it
+  /// (note_xhtml.dart).
+  final List<QuillController> _parts = List.generate(
+    3,
+    (_) => QuillController.basic(),
+  );
+  final List<StreamSubscription<Object?>?> _edits = List.filled(3, null);
+
+  /// Saves after an edit the writer made: words or formatting, not a
+  /// move of the cursor.
+  void _watch(int i) {
+    unawaited(_edits[i]?.cancel());
+    _edits[i] = _parts[i].changes.listen((change) {
+      if (change.source != ChangeSource.local) return;
+      // Nothing changes words being signed (the pane is read-only then;
+      // a format applied anyway would start a second draft of them).
+      if (state == NoteState.signing) return;
+      if (change.change.operations.any(_mayNeedKeeping)) _keepWritable(i);
+      _edited();
+    });
+  }
+
+  /// Whether an edit can bring in what a note cannot keep: a picture, a
+  /// character XML cannot hold, or a format or value it does not write.
+  /// Typing, plain or inside kept formats, cannot (and so costs nothing).
+  static bool _mayNeedKeeping(Operation op) {
+    if (op.isInsert &&
+        (op.data is! String || !noteTextAllowed(op.data! as String))) {
+      return true;
+    }
+    final formats = op.attributes;
+    return formats != null &&
+        formats.entries.any((e) => !noteFormatKept(e.key, e.value));
+  }
+
+  /// Takes out of part [i], on screen, whatever note XHTML does not keep
+  /// (noteOpsKept): formats from a pasted web page, a keyboard shortcut
+  /// or the editor's own link-making, so what is seen is what is saved.
+  void _keepWritable(int i) {
+    final c = _parts[i];
+    final now = c.document.toDelta();
+    final kept = Delta();
+    for (final op in noteOpsKept(now.toJson().cast<Map<String, dynamic>>())) {
+      kept.insert(
+        op['insert'],
+        (op['attributes'] as Map?)?.cast<String, dynamic>(),
+      );
+    }
+    if (kept == now) return;
+    c.compose(now.diff(kept), c.selection, ChangeSource.silent);
+  }
+
+  /// Puts [ops] in part [i] without saving it again.
+  void _load(int i, List<Map<String, dynamic>> ops) {
+    _parts[i].document = ops.isEmpty ? Document() : Document.fromJson(ops);
+    _watch(i);
   }
 
   final String patientId;
@@ -76,10 +163,6 @@ class NoteDraft extends ChangeNotifier {
 
   /// The part last shown, so the note reopens where it was left.
   int _tab = 0;
-  final List<TextEditingController> _parts = List.generate(
-    3,
-    (_) => TextEditingController(),
-  );
 
   NoteState state = NoteState.empty;
 
@@ -89,26 +172,46 @@ class NoteDraft extends ChangeNotifier {
   String? _id;
   String? _encounter;
   bool? _test;
-  bool _quiet = false;
   bool _restored = false;
   bool _disposed = false;
   Timer? _timer;
   Future<void> _last = Future.value();
 
-  List<String> get _words => [for (final c in _parts) c.text];
+  /// A part's words with no formatting: the editor ends every document
+  /// with a line break, which is not a word.
+  static String _plain(QuillController c) {
+    final text = c.document.toPlainText();
+    return text.endsWith('\n') ? text.substring(0, text.length - 1) : text;
+  }
 
-  ProgressNote _note(List<String> parts) => ProgressNote(
+  _Words get _words => (
+    // The plain copy keeps what the formatting says: list marks, indents,
+    // struck words (notePlainText).
+    plain: [
+      for (final c in _parts)
+        notePlainText(
+          c.document.toDelta().toJson().cast<Map<String, dynamic>>(),
+        ),
+    ],
+    formatted: [
+      for (final c in _parts)
+        c.document.toDelta().toJson().cast<Map<String, dynamic>>(),
+    ],
+  );
+
+  ProgressNote _note(_Words words) => ProgressNote(
     id: _id,
     patientId: patientId,
     author: author!,
     names: names,
-    parts: parts,
+    parts: words.plain,
+    formatted: words.formatted,
     language: language,
     encounter: _encounter,
     test: _test ?? false,
   );
 
-  bool get hasWords => _words.any((w) => w.trim().isNotEmpty);
+  bool get hasWords => _parts.any((c) => _plain(c).trim().isNotEmpty);
 
   void _set(NoteState s, [DateTime? when]) {
     state = s;
@@ -117,7 +220,6 @@ class NoteDraft extends ChangeNotifier {
   }
 
   void _edited() {
-    if (_quiet) return;
     _timer?.cancel();
     if (state == NoteState.asking || state == NoteState.signed) {
       _set(_id == null ? NoteState.empty : NoteState.saved);
@@ -174,30 +276,60 @@ class NoteDraft extends ChangeNotifier {
     }
     _id = draft.id?.valueString;
     _encounter = draft.context?.encounter?.firstOrNull?.reference?.valueString;
+    // The formatted copy if this app can read it, else the plain words.
+    final formatted = noteXhtml(draft);
     final words = noteText(draft);
-    if (words?.language case final lang? when lang.isNotEmpty) {
+    final written = formatted?.language ?? words?.language;
+    if (written case final lang? when lang.isNotEmpty) {
       _draftLanguage = lang;
       language = lang;
       names = namesIn(lang);
     }
-    final parts = ProgressNote.partsOf(words?.text ?? '', names);
-    _quiet = true;
-    for (final (i, c) in _parts.indexed) {
-      c.text = parts[i];
+    // Formatted only if every part is one of this note's: a part named
+    // otherwise (another writer's) would be dropped, so the plain words,
+    // which keep it, are used instead.
+    if (formatted != null &&
+        (words == null ||
+            formatted.parts.every((p) => names.contains(p.name)))) {
+      for (var i = 0; i < _parts.length; i++) {
+        final part = formatted.parts
+            .where((p) => p.name == names[i])
+            .firstOrNull;
+        _load(i, part?.ops ?? const []);
+      }
+    } else {
+      final parts = ProgressNote.partsOf(words?.text ?? '', names);
+      for (var i = 0; i < _parts.length; i++) {
+        _load(i, [
+          if (parts[i].isNotEmpty) {'insert': '${parts[i]}\n'},
+        ]);
+      }
     }
-    _quiet = false;
     _set(NoteState.saved, draft.date?.valueDateTime);
   }
 
   /// Saves the words now (a pending save included), one save at a time.
+  /// The words to save or sign. A format the edit check let by that the
+  /// writer still refuses (two line formats it writes alone but not
+  /// together) is taken off on screen first, so it is saved as shown,
+  /// rather than the formatting saved not at all.
+  _Words _writable() {
+    final words = _words;
+    if (author == null || _note(words).xhtml != null) return words;
+    for (var i = 0; i < _parts.length; i++) {
+      _keepWritable(i);
+    }
+    return _words;
+  }
+
   Future<void> save() {
     _timer?.cancel();
     _timer = null;
-    final words = _words;
+    final words = _writable();
     return _last = _last.then((_) => _write(words));
   }
 
-  Future<void> _write(List<String> words) async {
+  Future<void> _write(_Words words) async {
     if (author == null) return;
     try {
       _test ??= isTestRecord(
@@ -238,7 +370,7 @@ class NoteDraft extends ChangeNotifier {
   /// empties. Signed words are not changed again here.
   Future<void> sign() async {
     if (author == null || !hasWords) return;
-    final words = _words;
+    final words = _writable();
     // The pending save is the signature now: nothing saves these words
     // again as a draft once they are signed.
     _timer?.cancel();
@@ -259,11 +391,9 @@ class NoteDraft extends ChangeNotifier {
         _encounter = null;
         _draftLanguage = null;
         if (_namesIn != null) useLanguage(appLanguage, _namesIn!);
-        _quiet = true;
-        for (final c in _parts) {
-          c.clear();
+        for (var i = 0; i < _parts.length; i++) {
+          _load(i, const []);
         }
-        _quiet = false;
         _set(NoteState.signed, now);
         onSaved();
       } on Object {
@@ -286,6 +416,9 @@ class NoteDraft extends ChangeNotifier {
     if (due) unawaited(save());
     _disposed = true;
     final parts = [..._parts];
+    for (final e in _edits) {
+      unawaited(e?.cancel());
+    }
     unawaited(
       _last.whenComplete(() {
         for (final c in parts) {
@@ -313,12 +446,21 @@ class WritePane extends StatefulWidget {
 
 class _WritePaneState extends State<WritePane>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(
-    length: 3,
-    initialIndex: widget.draft._tab,
-    vsync: this,
-  )..addListener(() => widget.draft._tab = _tabs.index);
+  late final TabController _tabs =
+      TabController(
+        length: 3,
+        initialIndex: widget.draft._tab,
+        vsync: this,
+      )..addListener(() {
+        widget.draft._tab = _tabs.index;
+        // The formatting row acts on the part in sight.
+        if (_formatting && mounted) setState(() {});
+      });
   final _first = FocusNode();
+  final _others = [FocusNode(), FocusNode()];
+
+  /// Whether the formatting row is open (the-tinkering visit-v53).
+  bool _formatting = false;
   final _signNote = FocusNode();
   final _yes = FocusNode();
 
@@ -381,7 +523,7 @@ class _WritePaneState extends State<WritePane>
   /// Whether a part has focus.
   bool get _typing =>
       FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<TextField>() !=
+          ?.findAncestorWidgetOfExactType<QuillEditor>() !=
       null;
 
   @override
@@ -389,6 +531,9 @@ class _WritePaneState extends State<WritePane>
     widget.draft.removeListener(_changed);
     _tabs.dispose();
     _first.dispose();
+    for (final f in _others) {
+      f.dispose();
+    }
     _signNote.dispose();
     _yes.dispose();
     super.dispose();
@@ -466,58 +611,132 @@ class _WritePaneState extends State<WritePane>
     // The foot's words are one live region that stays in place, so a
     // screen reader hears each change; the question is also the Sign
     // button's hint.
+    // The underlined A opens one row of formatting above the foot
+    // (the-tinkering visit-v53, accepted 2026-12-26: Google Keep's text
+    // formatting button; Grey found "Aa" and the word "Format" unclear).
+    final formatButton = IconButton(
+      tooltip: l.textFormatting,
+      isSelected: _formatting && draft.editable,
+      // Nothing to format while the words cannot be typed in (a draft not
+      // back yet, or being signed).
+      onPressed: draft.editable
+          ? () => setState(() => _formatting = !_formatting)
+          : null,
+      icon: const Icon(Icons.text_format),
+      style: IconButton.styleFrom(
+        side: BorderSide(
+          color: _formatting ? scheme.primary : scheme.outlineVariant,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+    final statusText = Semantics(
+      liveRegion: true,
+      child: Text(
+        status,
+        style: TextStyle(
+          color: draft.state == NoteState.failed
+              ? scheme.error
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    final signNoteButton = FilledButton.tonal(
+      focusNode: _signNote,
+      onPressed: draft.hasWords && draft.editable ? draft.ask : null,
+      child: Text(l.noteSign),
+    );
+    final footWords = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        statusText,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: asking
+              ? [
+                  TextButton(
+                    onPressed: draft.cancel,
+                    child: Text(l.cancel),
+                  ),
+                  const SizedBox(width: 8),
+                  Semantics(
+                    hint: status,
+                    child: FilledButton.tonal(
+                      focusNode: _yes,
+                      onPressed: () => unawaited(draft.sign()),
+                      child: Text(l.noteSignConfirm),
+                    ),
+                  ),
+                ]
+              : [
+                  signNoteButton,
+                ],
+        ),
+      ],
+    );
     final foot = Container(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              status,
-              style: TextStyle(
-                color: draft.state == NoteState.failed
-                    ? scheme.error
-                    : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: asking
-                ? [
-                    TextButton(
-                      onPressed: draft.cancel,
-                      child: Text(l.cancel),
-                    ),
-                    const SizedBox(width: 8),
-                    Semantics(
-                      hint: status,
-                      child: FilledButton.tonal(
-                        focusNode: _yes,
-                        onPressed: () => unawaited(draft.sign()),
-                        child: Text(l.noteSignConfirm),
-                      ),
-                    ),
-                  ]
-                : [
-                    FilledButton.tonal(
-                      focusNode: _signNote,
-                      onPressed: draft.hasWords && draft.editable
-                          ? draft.ask
-                          : null,
-                      child: Text(l.noteSign),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 0),
+      // The formatting button at the start of the line (visit-v53), the
+      // words beside it, Sign note at the end. The words wrap beside the
+      // button (as visit-v52's saved-time text gives way at 360 px) while
+      // every one of their words still fits whole; with less room than
+      // that (large text) the words take a line of their own above the
+      // button and Sign note. While Sign is
+      // being asked there is nothing to format: the question and its two
+      // buttons have the whole line, as before.
+      child: asking
+          ? footWords
+          : LayoutBuilder(
+              builder: (context, box) {
+                final besideRoom =
+                    box.maxWidth -
+                    _formatButtonWidth -
+                    16 -
+                    _textWidth(context, l.noteSign, _labelStyle(context)) -
+                    _filledButtonPadding;
+                final longestWord = status
+                    .split(RegExp(r'\s+'))
+                    .map((w) => _textWidth(context, w, null))
+                    .fold<double>(0, (a, b) => b > a ? b : a);
+                if (besideRoom >= longestWord) {
+                  return Row(
+                    children: [
+                      formatButton,
+                      const SizedBox(width: 8),
+                      Expanded(child: statusText),
+                      const SizedBox(width: 8),
+                      signNoteButton,
+                    ],
+                  );
+                }
+                // The words on their own line, then the button and Sign
+                // note together: no taller than the foot was before the
+                // button (a 200% text phone with the keyboard up has
+                // no height to spare).
+                return Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    statusText,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        formatButton,
+                        const SizedBox(width: 8),
+                        signNoteButton,
+                      ],
                     ),
                   ],
-          ),
-        ],
-      ),
+                );
+              },
+            ),
     );
 
     return DecoratedBox(
@@ -597,14 +816,12 @@ class _WritePaneState extends State<WritePane>
                                           // a screen reader is told it too.
                                           child: Semantics(
                                             label: t,
-                                            child: TextField(
-                                              focusNode: i == 0 ? _first : null,
-                                              controller: draft._parts[i],
-                                              readOnly: !draft.editable,
-                                              expands: true,
-                                              maxLines: null,
-                                              textAlignVertical:
-                                                  TextAlignVertical.top,
+                                            child: _Box(
+                                              controller: draft._parts[i]
+                                                ..readOnly = !draft.editable,
+                                              focusNode: i == 0
+                                                  ? _first
+                                                  : _others[i - 1],
                                             ),
                                           ),
                                         ),
@@ -612,6 +829,15 @@ class _WritePaneState extends State<WritePane>
                                   ),
                                 ),
                               ),
+                              // Right above the foot (visit-v53), and
+                              // scrolled with the box where the pane is
+                              // too short for both (200% text with the
+                              // keyboard up), never pushing Sign note out.
+                              if (_formatting && draft.editable)
+                                _FormatRow(
+                                  key: ValueKey(_tabs.index),
+                                  controller: draft._parts[_tabs.index],
+                                ),
                             ],
                           ),
                         ),
@@ -624,6 +850,139 @@ class _WritePaneState extends State<WritePane>
             ),
     );
   }
+}
+
+/// One part's box: the words with their formatting, at the box's height.
+class _Box extends StatefulWidget {
+  const _Box({required this.controller, required this.focusNode});
+
+  final QuillController controller;
+  final FocusNode focusNode;
+
+  @override
+  State<_Box> createState() => _BoxState();
+}
+
+class _BoxState extends State<_Box> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final controller = widget.controller;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border.all(color: scheme.outline),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      // A new editor when it turns typeable or not: flutter_quill 11.6.0
+      // listens for focus only if it starts typeable
+      // (raw_editor_state.dart initState), so one built read-only, as the
+      // box is until a left draft is back, never took typing.
+      child: QuillEditor(
+        key: ValueKey(controller.readOnly),
+        controller: controller,
+        focusNode: widget.focusNode,
+        scrollController: _scroll,
+        config: const QuillEditorConfig(
+          expands: true,
+          padding: EdgeInsets.all(12),
+          transformLink: keepNoteLink,
+          onLaunchUrl: openNoteLink,
+        ),
+      ),
+    );
+  }
+}
+
+/// The formatting row (the-tinkering visit-v53): one line that scrolls
+/// sideways where the pane is narrow, with exactly the formats note
+/// XHTML keeps: bold, italic, underline, strikethrough, colour,
+/// highlight, size, font, bullets, numbers, indent and outdent, a link,
+/// and clearing them. Nothing else the editor offers is shown.
+class _FormatRow extends StatelessWidget {
+  const _FormatRow({required this.controller, super.key});
+
+  final QuillController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l = context.l10n;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: QuillSimpleToolbar(
+        controller: controller,
+        config: QuillSimpleToolbarConfig(
+          multiRowsDisplay: false,
+          buttonOptions: QuillSimpleToolbarButtonOptions(
+            // The three generic families every phone has (the-tinkering
+            // visit-v53's list); the editor's default list names fonts
+            // the app does not carry.
+            fontFamily: QuillToolbarFontFamilyButtonOptions(
+              items: {
+                l.fontSansSerif: 'sans-serif',
+                l.fontSerif: 'serif',
+                l.fontMonospace: 'monospace',
+                FlutterQuillLocalizations.of(context)!.clear: 'Clear',
+              },
+            ),
+            // Only links a note may keep (noteLinkAllowed): the dialog
+            // says no before the note would fail to save.
+            linkStyle: const QuillToolbarLinkStyleButtonOptions(
+              validateLink: noteLinkAllowed,
+            ),
+          ),
+          showUndo: false,
+          showRedo: false,
+          showSearchButton: false,
+          showSubscript: false,
+          showSuperscript: false,
+          showInlineCode: false,
+          showCodeBlock: false,
+          showQuote: false,
+          showListCheck: false,
+          showHeaderStyle: false,
+        ),
+      ),
+    );
+  }
+}
+
+/// An icon button's width: Material's 48-point touch target.
+const _formatButtonWidth = 48.0;
+
+/// A filled button's padding either side of its label: Material 3's 24.
+const _filledButtonPadding = 48.0;
+
+TextStyle? _labelStyle(BuildContext context) =>
+    Theme.of(context).textTheme.labelLarge;
+
+/// How wide [text] is drawn in [style] (the body text when null), at the
+/// reader's text size.
+double _textWidth(BuildContext context, String text, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: style ?? DefaultTextStyle.of(context).style,
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
 }
 
 /// The note box's least height: visit-v50's textarea, `min-height: 200px`.
@@ -672,4 +1031,19 @@ class _RenderTall extends RenderProxyBox {
 
   @override
   double computeMaxIntrinsicWidth(double height) => 0;
+}
+
+/// A note link as written: flutter_quill would put "https://" before a
+/// record link ("Patient/123"), sending its id to a web host.
+String keepNoteLink(String link) => link;
+
+/// Opens a tapped note link: a web address in the browser; a record link
+/// opens nothing, there being no screen for it yet.
+void openNoteLink(String link) {
+  if (!noteWebLink(link)) return;
+  // A link the writer keeps may still not parse ("http://[x").
+  final uri = Uri.tryParse(link);
+  if (uri == null) return;
+  // No browser, or it refused: the tap does nothing, as on the web.
+  unawaited(launchUrl(uri).then((_) {}, onError: (Object _) {}));
 }

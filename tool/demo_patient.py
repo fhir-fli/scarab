@@ -796,8 +796,12 @@ for kind, items in OTHER.items():
         body = dict(category=RAD if kind == 'imaging' else CARD,
                     code={'coding': [{'system': LOINC, 'code': code, 'display': display}], 'text': x['p']},
                     subject=PT, encounter=ENC, effectiveDateTime=stamp(x['t']),
-                    presentedForm=[{'contentType': 'text/html',
-                                    'data': base64.b64encode(x['r'].encode('utf-8')).decode('ascii')}])
+                    # XHTML, as the notes are (FHIR's narrative form:
+                    # one div in the XHTML namespace), not loose HTML.
+                    presentedForm=[{'contentType': 'application/xhtml+xml',
+                                    'data': base64.b64encode(
+                                        f'<div xmlns="http://www.w3.org/1999/xhtml">{x["r"]}</div>'
+                                        .encode('utf-8')).decode('ascii')}])
         if x['s'].startswith('Final '):
             body = dict(status='final', **body,
                         issued=stamp(x['t'][:6] + x['s'].removeprefix('Final ')))

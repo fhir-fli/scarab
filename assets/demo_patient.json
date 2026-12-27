@@ -11859,8 +11859,8 @@
     "effectiveDateTime": "2026-12-07T07:30:00-06:00",
     "presentedForm": [
      {
-      "contentType": "text/html",
-      "data": "TGVmdCBwbmV1bW90aG9yYXggcmVzb2x2ZWQuIExlZnQgcmliIGZyYWN0dXJlcyA34oCTOSB1bmNoYW5nZWQu"
+      "contentType": "application/xhtml+xml",
+      "data": "PGRpdiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+TGVmdCBwbmV1bW90aG9yYXggcmVzb2x2ZWQuIExlZnQgcmliIGZyYWN0dXJlcyA34oCTOSB1bmNoYW5nZWQuPC9kaXY+"
      }
     ],
     "issued": "2026-12-07T08:10:00-06:00",
@@ -11924,8 +11924,8 @@
     "effectiveDateTime": "2026-12-06T10:40:00-06:00",
     "presentedForm": [
      {
-      "contentType": "text/html",
-      "data": "TGVmdCBjaGVzdCB0dWJlIGluIHBsYWNlLCB0aXAgYXQgdGhlIGFwZXguIEx1bmcgcmUtZXhwYW5kZWQu"
+      "contentType": "application/xhtml+xml",
+      "data": "PGRpdiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+TGVmdCBjaGVzdCB0dWJlIGluIHBsYWNlLCB0aXAgYXQgdGhlIGFwZXguIEx1bmcgcmUtZXhwYW5kZWQuPC9kaXY+"
      }
     ],
     "issued": "2026-12-06T11:00:00-06:00",
@@ -11989,8 +11989,8 @@
     "effectiveDateTime": "2026-12-06T09:20:00-06:00",
     "presentedForm": [
      {
-      "contentType": "text/html",
-      "data": "PGI+RnJhY3R1cmVzIG9mIGxlZnQgcmlicyA34oCTOTwvYj4sIHRoZSA4dGggZGlzcGxhY2VkLiA8Yj5TbWFsbCBsZWZ0IHBuZXVtb3Rob3JheC48L2I+IE5vIHNvbGlkLW9yZ2FuIGluanVyeS4="
+      "contentType": "application/xhtml+xml",
+      "data": "PGRpdiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+PGI+RnJhY3R1cmVzIG9mIGxlZnQgcmlicyA34oCTOTwvYj4sIHRoZSA4dGggZGlzcGxhY2VkLiA8Yj5TbWFsbCBsZWZ0IHBuZXVtb3Rob3JheC48L2I+IE5vIHNvbGlkLW9yZ2FuIGluanVyeS48L2Rpdj4="
      }
     ],
     "issued": "2026-12-06T10:05:00-06:00",
@@ -12054,8 +12054,8 @@
     "effectiveDateTime": "2026-12-06T08:44:00-06:00",
     "presentedForm": [
      {
-      "contentType": "text/html",
-      "data": "PGI+U21hbGwgbGVmdCBhcGljYWwgcG5ldW1vdGhvcmF4PC9iPiwgYWJvdXQgMSBjbSwgYWZ0ZXIgbmVlZGxlIGRlY29tcHJlc3Npb24uIDxiPkxlZnQgcmliIGZyYWN0dXJlcyA34oCTOS48L2I+"
+      "contentType": "application/xhtml+xml",
+      "data": "PGRpdiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+PGI+U21hbGwgbGVmdCBhcGljYWwgcG5ldW1vdGhvcmF4PC9iPiwgYWJvdXQgMSBjbSwgYWZ0ZXIgbmVlZGxlIGRlY29tcHJlc3Npb24uIDxiPkxlZnQgcmliIGZyYWN0dXJlcyA34oCTOS48L2I+PC9kaXY+"
      }
     ],
     "issued": "2026-12-06T09:02:00-06:00",
@@ -12178,8 +12178,8 @@
     "effectiveDateTime": "2026-12-06T08:25:00-06:00",
     "presentedForm": [
      {
-      "contentType": "text/html",
-      "data": "PGI+U2ludXMgdGFjaHljYXJkaWEgMTI2LjwvYj4gTm8gU1QgY2hhbmdlcy4="
+      "contentType": "application/xhtml+xml",
+      "data": "PGRpdiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+PGI+U2ludXMgdGFjaHljYXJkaWEgMTI2LjwvYj4gTm8gU1QgY2hhbmdlcy48L2Rpdj4="
      }
     ],
     "result": [

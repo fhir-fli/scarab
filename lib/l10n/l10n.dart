@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter_quill/flutter_quill.dart'
+    show FlutterQuillLocalizations;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/l10n/app_localizations.dart';
@@ -18,6 +20,10 @@ export 'package:scarab/l10n/app_localizations.dart';
 final List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates = [
   AppLocalizations.delegate,
   for (final d in GlobalMaterialLocalizations.delegates) _Borrowing(d),
+  // The note editor's own text (its formatting row's tooltips, the link
+  // and colour dialogs), borrowed the same way: flutter_quill 11.6.0 has
+  // no Haitian Creole, so Kreyòl uses its borrowed language's.
+  const _Borrowing(FlutterQuillLocalizations.delegate),
 ];
 
 /// Loads [inner]'s localizations for every language of ours: Flutter's own

@@ -520,4 +520,191 @@ void main() {
       );
     });
   });
+
+  // The editor makes formats the writer refuses (a pasted web page, the
+  // keyboard shortcuts, its own link-making); noteOpsKept takes out exactly
+  // those, so a note is never left unsaveable.
+  group('noteOpsKept', () {
+    // What flutter_quill 11.6.0 makes: DeltaX.fromHtml (paste) writes
+    // sizes as text and align left; the shortcuts write code, code-block,
+    // blockquote and list "unchecked" (editor_keyboard_shortcut_actions).
+    final cases =
+        <String, (List<Map<String, dynamic>>, List<Map<String, dynamic>>)>{
+          'a pasted size as text is kept as a number': (
+            [
+              t('Big', {'size': '16'}),
+              nl(),
+            ],
+            [
+              t('Big', {'size': 16.0}),
+              nl(),
+            ],
+          ),
+          'pasted align left, the default, goes': (
+            [
+              t('Left'),
+              nl({'align': 'left'}),
+            ],
+            [t('Left\n')],
+          ),
+          'inline code goes, bold beside it stays': (
+            [
+              t('x', {'code': true, 'bold': true}),
+              nl(),
+            ],
+            [
+              t('x', {'bold': true}),
+              nl(),
+            ],
+          ),
+          'a code block, a quote and a checklist line go': (
+            [
+              t('a'),
+              nl({'code-block': true}),
+              t('b'),
+              nl({'blockquote': true}),
+              t('c'),
+              nl({'list': 'unchecked'}),
+            ],
+            [t('a\nb\nc\n')],
+          ),
+          'a link the writer refuses goes; the words stay': (
+            [
+              t('http:', {'link': 'http:'}),
+              t(' and '),
+              t('page', {'link': 'https://who.int'}),
+              nl(),
+            ],
+            [
+              t('http: and '),
+              t('page', {'link': 'https://who.int'}),
+              nl(),
+            ],
+          ),
+          'a pasted CSS colour is kept as Quill writes it': (
+            [
+              t('High', {'color': '#c00000', 'background': '#ff0'}),
+              nl(),
+            ],
+            [
+              t('High', {'color': '#FFC00000', 'background': '#FFFFFF00'}),
+              nl(),
+            ],
+          ),
+          'a picture goes': (
+            [
+              t('Rash'),
+              {
+                'insert': {'image': 'file:///x.png'},
+              },
+              nl(),
+            ],
+            [t('Rash\n')],
+          ),
+          'characters XML cannot hold go': (
+            [t('a\u0000b\rc￿d\n')],
+            [t('abcd\n')],
+          ),
+          'a heading in a list keeps the list': (
+            [
+              t('Item'),
+              nl({'header': 2, 'list': 'bullet'}),
+            ],
+            [
+              t('Item'),
+              nl({'list': 'bullet'}),
+            ],
+          ),
+          'a text format on a line end goes': (
+            [
+              t('a'),
+              nl({'bold': true, 'list': 'ordered'}),
+            ],
+            [
+              t('a'),
+              nl({'list': 'ordered'}),
+            ],
+          ),
+          'what is kept is untouched': (
+            notes['everything at once']!,
+            notes['everything at once']!,
+          ),
+        };
+    for (final MapEntry(key: name, value: (given, want)) in cases.entries) {
+      test(name, () {
+        final kept = noteOpsKept(given);
+        expect(quill(kept), quill(want));
+        // Whatever it keeps, the writer writes.
+        expect(() => deltaToXhtml(kept), returnsNormally);
+      });
+    }
+    test('a whole-number size is not a double: 16 goes, 16.0 stays, in '
+        'either order', () {
+      expect(noteFormatKept('size', 16), isFalse);
+      expect(noteFormatKept('size', 16.0), isTrue);
+      expect(noteFormatKept('size', 18.0), isTrue);
+      expect(noteFormatKept('size', 18), isFalse);
+      expect(noteFormatKept('size', double.nan), isFalse);
+    });
+    test('every note above is kept as it is', () {
+      for (final MapEntry(key: name, value: ops) in notes.entries) {
+        expect(quill(noteOpsKept(ops)), quill(ops), reason: name);
+      }
+    });
+  });
+
+  group('notePlainText', () {
+    test('list marks, numbers by level, indents and struck words', () {
+      expect(
+        notePlainText([
+          t('Plan'),
+          nl(),
+          t('Heparin', {'strike': true}),
+          t(' stopped'),
+          nl({'list': 'bullet'}),
+          t('Labs'),
+          nl({'list': 'ordered'}),
+          t('CBC'),
+          nl({'list': 'ordered', 'indent': 1}),
+          t('BMP'),
+          nl({'list': 'ordered', 'indent': 1}),
+          t('Imaging'),
+          nl({'list': 'ordered'}),
+          nl({'list': 'ordered'}),
+          t('Note'),
+          nl({'indent': 2}),
+          t('Again'),
+          nl({'list': 'ordered'}),
+        ]),
+        'Plan\n'
+        '• ~~Heparin~~ stopped\n'
+        '1. Labs\n'
+        '  1. CBC\n'
+        '  2. BMP\n'
+        '2. Imaging\n'
+        '\n'
+        '    Note\n'
+        '1. Again',
+      );
+    });
+    test('struck words holding other formats have one pair of marks', () {
+      expect(
+        notePlainText([
+          t('Hep', {'strike': true, 'bold': true}),
+          t('arin', {'strike': true}),
+          t(' held'),
+          nl(),
+          t('struck to the end', {'strike': true}),
+          nl(),
+        ]),
+        '~~Heparin~~ held\n~~struck to the end~~',
+      );
+    });
+    test('plain words are as typed', () {
+      expect(
+        notePlainText([t('Slept well.\nNo pain.\n')]),
+        'Slept well.\nNo pain.',
+      );
+    });
+  });
 }

@@ -6,15 +6,20 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_quill/quill_delta.dart' show Delta;
+import 'package:flutter_quill_test/flutter_quill_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/note_xhtml.dart' show noteWebLink;
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
+import 'package:scarab/features/chart/chart_data.dart' show noteXhtml;
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
@@ -137,23 +142,67 @@ void main() {
         r,
   ];
 
+  /// The note's plain-text copy.
   String words(DocumentReference d) => utf8.decode(
-    base64.decode(d.content.single.attachment.data!.valueString!),
+    base64.decode(
+      d.content
+          .singleWhere(
+            (c) => c.attachment.contentType!.valueString!.startsWith(
+              'text/plain',
+            ),
+          )
+          .attachment
+          .data!
+          .valueString!,
+    ),
   );
+
+  /// The note's XHTML copy, read back into its parts' plain words: the
+  /// same words as the plain copy, part by part.
+  List<String> xhtmlWords(DocumentReference d) => [
+    for (final p in noteXhtml(d)!.parts)
+      [
+        for (final op in p.ops)
+          if (op['insert'] case final String s) s,
+      ].join().trim(),
+  ];
 
   Finder box(int i) => find
       .descendant(
         of: find.byType(WritePane),
-        matching: find.byType(TextField),
+        matching: find.byType(QuillEditor),
       )
       .at(i);
+
+  /// Types [text] into the box [f] in place of what it held, as enterText
+  /// does into a TextField (flutter_quill_test).
+  Future<void> type(WidgetTester tester, Finder f, String text) async {
+    await tester.quillGiveFocus(f);
+    // The cursor at the end of the new words (quillUpdateEditingValue
+    // leaves it at the old words' length, past the end of shorter ones).
+    await tester.quillUpdateEditingValueWithSelection(
+      f,
+      '$text\n',
+      TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// The words in the box [f], with no formatting.
+  String textOf(WidgetTester tester, Finder f) {
+    final text = tester
+        .widget<QuillEditor>(f)
+        .controller
+        .document
+        .toPlainText();
+    return text.substring(0, text.length - 1);
+  }
 
   /// The box of the part named [name] (its Semantics label).
   Finder part(String name) => find.descendant(
     of: find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.label == name,
     ),
-    matching: find.byType(TextField),
+    matching: find.byType(QuillEditor),
   );
 
   ButtonStyleButton signNote(WidgetTester tester) =>
@@ -200,7 +249,7 @@ void main() {
       expect(find.text(l.noteNothingWritten), findsOneWidget);
       expect(signNote(tester).onPressed, isNull);
 
-      await tester.enterText(box(0), 'Slept well. Chest tube draining less.');
+      await type(tester, box(0), 'Slept well. Chest tube draining less.');
       await settle(tester);
       var notes = await mine(tester, store);
       expect(notes, hasLength(1));
@@ -212,6 +261,13 @@ void main() {
         words(draft),
         '${l.tabIntervalHistory}\nSlept well. Chest tube draining less.',
       );
+      // The same words saved first as XHTML, under the part's name.
+      expect(
+        draft.content.first.attachment.contentType?.valueString,
+        'application/xhtml+xml',
+      );
+      expect(noteXhtml(draft)!.parts.single.name, l.tabIntervalHistory);
+      expect(xhtmlWords(draft), ['Slept well. Chest tube draining less.']);
       expect(draft.meta?.profile?.single.valueString, noteProfile);
       expect(draft.type?.coding?.single.code?.valueString, '11506-3');
       expect(draft.subject?.reference?.valueString, 'Patient/$id');
@@ -231,7 +287,7 @@ void main() {
       await close(tester);
       await open(tester, store, width);
       expect(
-        tester.widget<TextField>(box(0)).controller!.text,
+        textOf(tester, box(0)),
         'Slept well. Chest tube draining less.',
       );
       expect(
@@ -247,14 +303,15 @@ void main() {
       await settle(tester);
       expect(find.text(l.noteSign), findsOneWidget);
       expect(
-        tester.widget<TextField>(box(0)).controller!.text,
+        textOf(tester, box(0)),
         isNotEmpty,
       );
 
       // Typing while the question shows takes it back.
       await tester.tap(find.text(l.noteSign));
       await settle(tester);
-      await tester.enterText(
+      await type(
+        tester,
         box(0),
         'Slept well. Chest tube draining less. Pain 3/10.',
       );
@@ -281,7 +338,10 @@ void main() {
         '${l.tabIntervalHistory}\n'
         'Slept well. Chest tube draining less. Pain 3/10.',
       );
-      expect(tester.widget<TextField>(box(0)).controller!.text, isEmpty);
+      expect(xhtmlWords(signed), [
+        'Slept well. Chest tube draining less. Pain 3/10.',
+      ]);
+      expect(textOf(tester, box(0)), isEmpty);
       expect(
         find.text(l.noteSigned(hm(signed.date!.valueDateTime!))),
         findsOneWidget,
@@ -297,7 +357,7 @@ void main() {
     final store = await demoStore(tester);
     await open(tester, store, 1440, page: 'notes');
     expect(find.byType(NotesScreen), findsOneWidget);
-    await tester.enterText(box(0), 'Slept well.');
+    await type(tester, box(0), 'Slept well.');
     await tester.tap(
       find.descendant(
         of: find.byType(WritePane),
@@ -305,18 +365,25 @@ void main() {
       ),
     );
     await settle(tester);
-    await tester.enterText(part(l.tabAssessmentPlan), 'Keep chest tube.');
+    await type(tester, part(l.tabAssessmentPlan), 'Keep chest tube.');
     await settle(tester);
     expect(find.text(l.notesPreliminary), findsWidgets);
     // The list's preview is the words, not the part's name.
     expect(find.text('Slept well.'), findsWidgets);
+    // The reader shows the note as written: each part's name, then its
+    // words, from the note's XHTML.
+    Finder inNotes(Finder f) =>
+        find.descendant(of: find.byType(NotesScreen), matching: f);
+    expect(inNotes(find.text(l.tabIntervalHistory)), findsOneWidget);
+    expect(inNotes(find.text(l.tabAssessmentPlan)), findsOneWidget);
     expect(
-      find.text(
-        '${l.tabIntervalHistory}\nSlept well.\n\n'
-        '${l.tabAssessmentPlan}\nKeep chest tube.',
-        findRichText: true,
-      ),
-      findsWidgets,
+      [
+        for (final e in tester.widgetList<QuillEditor>(
+          inNotes(find.byType(QuillEditor)),
+        ))
+          e.controller.document.toPlainText(),
+      ],
+      ['Slept well.\n', 'Keep chest tube.\n'],
     );
     await tester.tap(find.text(l.noteSign));
     await settle(tester);
@@ -326,18 +393,475 @@ void main() {
     expect(find.text('Slept well.'), findsWidgets);
   });
 
+  // the-tinkering visit-v53 (accepted 2026-12-26): the underlined A opens
+  // one row with exactly the formats note XHTML keeps; a format chosen
+  // there is saved with the words.
+  testWidgets('the underlined A opens the formatting row; bold is saved '
+      'as XHTML', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 390);
+    expect(find.byType(QuillSimpleToolbar), findsNothing);
+    await tester.tap(find.byTooltip(l.textFormatting));
+    await settle(tester);
+    expect(find.byType(QuillSimpleToolbar), findsOneWidget);
+    expect(
+      {
+        for (final b in tester.widgetList<QuillToolbarToggleStyleButton>(
+          find.byType(QuillToolbarToggleStyleButton),
+        ))
+          b.attribute.key +
+              (b.attribute.value is String ? ':${b.attribute.value}' : ''),
+      },
+      {'bold', 'italic', 'underline', 'strike', 'list:bullet', 'list:ordered'},
+    );
+    for (final t in [
+      QuillToolbarHistoryButton,
+      QuillToolbarSearchButton,
+      QuillToolbarToggleCheckListButton,
+      QuillToolbarSelectHeaderStyleDropdownButton,
+    ]) {
+      expect(find.byType(t), findsNothing, reason: '$t');
+    }
+    expect(find.byType(QuillToolbarColorButton), findsNWidgets(2));
+    expect(find.byType(QuillToolbarFontFamilyButton), findsOneWidget);
+    expect(find.byType(QuillToolbarFontSizeButton), findsOneWidget);
+    expect(find.byType(QuillToolbarIndentButton), findsNWidgets(2));
+    expect(find.byType(QuillToolbarLinkStyleButton), findsOneWidget);
+    expect(find.byType(QuillToolbarClearFormatButton), findsOneWidget);
+
+    await type(tester, box(0), 'Afebrile overnight');
+    await settle(tester);
+    expect(noteXhtml((await mine(tester, store)).single)!.parts.single.ops, [
+      {'insert': 'Afebrile overnight\n'},
+    ]);
+    // Bold alone, after the words were saved, is saved too.
+    await tester.quillUpdateSelection(box(0), 0, 8);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(QuillSimpleToolbar),
+        matching: find.byIcon(Icons.format_bold),
+      ),
+    );
+    await settle(tester);
+    final note = (await mine(tester, store)).single;
+    expect(noteXhtml(note)!.parts.single.ops, [
+      {
+        'insert': 'Afebrile',
+        'attributes': {'bold': true},
+      },
+      {'insert': ' overnight\n'},
+    ]);
+    expect(words(note), '${l.tabIntervalHistory}\nAfebrile overnight');
+    await tester.tap(find.byTooltip(l.textFormatting));
+    await settle(tester);
+    expect(find.byType(QuillSimpleToolbar), findsNothing);
+  });
+
+  // Review 2026-12-26: a format the writer refuses (here inline code, as
+  // Ctrl+` makes) used to stop every save. It is taken off the words on
+  // screen, and the note saves.
+  testWidgets('a format note XHTML does not keep is taken off and the note '
+      'still saves', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'Heparin stopped');
+    await settle(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller
+      ..formatText(0, 7, Attribute.inlineCode)
+      ..formatText(0, 7, Attribute.bold)
+      ..formatText(15, 0, Attribute.blockQuote);
+    await settle(tester);
+    expect(c.document.toDelta().toJson(), [
+      {
+        'insert': 'Heparin',
+        'attributes': {'bold': true},
+      },
+      {'insert': ' stopped\n'},
+    ]);
+    final note = (await mine(tester, store)).single;
+    expect(noteXhtml(note)!.parts.single.ops, c.document.toDelta().toJson());
+    expect(find.text(l.noteNotSaved), findsNothing);
+
+    // A heading and a list each pass alone; together the writer refuses
+    // them (no heading in a list): the save keeps the list. (The editor's
+    // own heading button swaps one for the other; a raw edit, as a paste
+    // can make, holds both.)
+    c.compose(
+      Delta()
+        ..retain(15)
+        ..retain(1, {'header': 2, 'list': 'bullet'}),
+      c.selection,
+      ChangeSource.local,
+    );
+    await settle(tester);
+    expect(c.document.toDelta().toJson().last, {
+      'insert': '\n',
+      'attributes': {'list': 'bullet'},
+    });
+    expect(
+      noteXhtml((await mine(tester, store)).single)!.parts.single.ops.last,
+      {
+        'insert': '\n',
+        'attributes': {'list': 'bullet'},
+      },
+    );
+  });
+
+  testWidgets('the plain copy keeps list marks and struck words', (
+    tester,
+  ) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'Heparin\nLabs');
+    await settle(tester);
+    tester.widget<QuillEditor>(box(0)).controller
+      ..formatText(0, 7, Attribute.strikeThrough)
+      ..formatText(0, 12, Attribute.ol);
+    await settle(tester);
+    expect(
+      words((await mine(tester, store)).single),
+      '${l.tabIntervalHistory}\n1. ~~Heparin~~\n2. Labs',
+    );
+  });
+
+  testWidgets('the formatting row formats the part in sight after the tab '
+      'changes', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    Finder tab(String name) => find.descendant(
+      of: find.byType(WritePane),
+      matching: find.text(name),
+    );
+    await type(tester, box(0), 'History words');
+    await tester.tap(tab(l.tabExam));
+    await settle(tester);
+    await type(tester, part(l.tabExam), 'Exam words');
+    await settle(tester);
+    await tester.tap(tab(l.tabIntervalHistory));
+    await settle(tester);
+    await tester.tap(find.byTooltip(l.textFormatting));
+    await settle(tester);
+    // Only the tab changes now: nothing else redraws the pane.
+    await tester.tap(tab(l.tabExam));
+    await settle(tester);
+    tester
+        .widget<QuillEditor>(part(l.tabExam))
+        .controller
+        .updateSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 4),
+          ChangeSource.local,
+        );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(QuillSimpleToolbar),
+        matching: find.byIcon(Icons.format_bold),
+      ),
+    );
+    await settle(tester);
+    final parts = noteXhtml((await mine(tester, store)).single)!.parts;
+    expect(parts.map((p) => p.ops), [
+      [
+        {'insert': 'History words\n'},
+      ],
+      [
+        {
+          'insert': 'Exam',
+          'attributes': {'bold': true},
+        },
+        {'insert': ' words\n'},
+      ],
+    ]);
+  });
+
+  testWidgets('a draft reopens with its formatting; one with only plain '
+      'words reopens with them', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'Afebrile overnight');
+    await tester.quillUpdateSelection(box(0), 0, 8);
+    tester
+        .widget<QuillEditor>(box(0))
+        .controller
+        .formatSelection(
+          Attribute.italic,
+        );
+    await settle(tester);
+    await close(tester);
+    await open(tester, store, 1440);
+    expect(
+      tester.widget<QuillEditor>(box(0)).controller.document.toDelta().toJson(),
+      [
+        {
+          'insert': 'Afebrile',
+          'attributes': {'italic': true},
+        },
+        {'insert': ' overnight\n'},
+      ],
+    );
+    await close(tester);
+
+    // A draft with only its text/plain copy (another app's, or one whose
+    // XHTML this app refuses).
+    final draft = (await mine(tester, store)).single;
+    await tester.runAsync(
+      () => store.update(
+        draft.copyWith(
+          content: [
+            draft.content.singleWhere(
+              (c) => c.attachment.contentType!.valueString!.startsWith(
+                'text/plain',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await open(tester, store, 1440);
+    expect(textOf(tester, box(0)), 'Afebrile overnight');
+  });
+
+  // Second review 2026-12-26.
+  DocumentReference withXhtml(DocumentReference d, String xhtml) => d.copyWith(
+    content: [
+      for (final c in d.content)
+        if (c.attachment.contentType!.valueString == 'application/xhtml+xml')
+          c.copyWith(
+            attachment: c.attachment.copyWith(
+              data: FhirBase64Binary(base64.encode(utf8.encode(xhtml))),
+            ),
+          )
+        else
+          c,
+    ],
+  );
+  const div = '<div xmlns="http://www.w3.org/1999/xhtml">';
+
+  testWidgets('Notes shows a note whose part has a name and no words', (
+    tester,
+  ) async {
+    final store = await demoStore(tester);
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    final note = ProgressNote(
+      patientId: id,
+      author: me,
+      names: names,
+      parts: const ['Slept.', '', ''],
+      language: 'en',
+    ).record(DateTime(2026, 12, 8, 7), signed: true);
+    await tester.runAsync(
+      () => store.create(
+        withXhtml(
+          note,
+          '$div<div><h2>${names[0]}</h2><p>Slept.</p></div>'
+          '<div><h2>${names[1]}</h2></div></div>',
+        ),
+      ),
+    );
+    await open(tester, store, 1440, page: 'notes');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NotesScreen),
+        matching: find.text('Slept.'),
+      ),
+    );
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final shown = [
+      for (final e in tester.widgetList<QuillEditor>(
+        find.descendant(
+          of: find.byType(NotesScreen),
+          matching: find.byType(QuillEditor),
+        ),
+      ))
+        e.controller.document.toPlainText(),
+    ];
+    expect(shown, ['Slept.\n', '\n']);
+  });
+
+  testWidgets('a draft whose formatted parts are named otherwise reopens '
+      'from its plain words, none lost', (tester) async {
+    final store = await demoStore(tester);
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    final note = ProgressNote(
+      patientId: id,
+      author: me,
+      names: names,
+      parts: const ['Slept.', 'Soft abdomen.', ''],
+      language: 'en',
+    ).record(DateTime(2026, 12, 8, 7));
+    await tester.runAsync(
+      () => store.create(
+        withXhtml(
+          note,
+          '$div<div><h2>${names[0]}</h2><p>Slept.</p></div>'
+          '<div><h2>Examen</h2><p>Soft abdomen.</p></div></div>',
+        ),
+      ),
+    );
+    await open(tester, store, 1440);
+    expect(textOf(tester, box(0)), 'Slept.');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(WritePane),
+        matching: find.text(l.tabExam),
+      ),
+    );
+    await settle(tester);
+    expect(textOf(tester, part(l.tabExam)), 'Soft abdomen.');
+  });
+
+  testWidgets('signing at once after a refused pair of formats still signs '
+      'the formatting', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'Heparin');
+    await settle(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller
+      ..formatText(0, 7, Attribute.bold)
+      ..compose(
+        Delta()
+          ..retain(7)
+          ..retain(1, {'header': 2, 'list': 'bullet'}),
+        const TextSelection.collapsed(offset: 0),
+        ChangeSource.local,
+      );
+    // Sign within the save's pause: no draft save runs first.
+    await tester.pump();
+    await tester.tap(find.text(l.noteSign));
+    await tester.pump();
+    await tester.tap(find.text(l.noteSignConfirm));
+    await settle(tester);
+    final signed = (await mine(tester, store)).single;
+    expect(signed.docStatus?.valueString, 'final');
+    expect(noteXhtml(signed)!.parts.single.ops, [
+      {
+        'insert': 'Heparin',
+        'attributes': {'bold': true},
+      },
+      {
+        'insert': '\n',
+        'attributes': {'list': 'bullet'},
+      },
+    ]);
+    expect(c.document.toPlainText(), '\n');
+  });
+
+  // Review 2026-12-26: the formatting row ignores read-only, and a format
+  // made while a slow signature is written started the save timer; that
+  // save, after the signature, made a second draft of the signed words.
+  testWidgets('a format made while a slow signature is written starts no '
+      'second draft', (tester) async {
+    final store = _SlowStore(device: await demoDevice(tester));
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'First words.');
+    await settle(tester);
+    store.slow = true;
+    await tester.tap(find.text(l.noteSign));
+    await settle(tester);
+    await tester.tap(find.text(l.noteSignConfirm));
+    await tester.pump();
+    expect(find.text(l.noteSigning), findsOneWidget);
+    tester
+        .widget<QuillEditor>(box(0))
+        .controller
+        .formatText(
+          0,
+          5,
+          Attribute.bold,
+        );
+    // The save's pause passes while the signature is still being written.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(l.noteSigning), findsOneWidget);
+    await settle(tester);
+    await settle(tester);
+    final notes = await mine(tester, store);
+    expect(notes.map((n) => n.docStatus?.valueString), ['final']);
+  });
+
+  testWidgets('the plain copy keeps an indented first line indented', (
+    tester,
+  ) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'a\nb');
+    await settle(tester);
+    tester.widget<QuillEditor>(box(0)).controller
+      ..formatText(0, 3, Attribute.ul)
+      ..formatText(0, 1, Attribute.indentL1)
+      ..formatText(2, 1, Attribute.indentL2);
+    await settle(tester);
+    expect(
+      words((await mine(tester, store)).single),
+      '${l.tabIntervalHistory}\n  • a\n    • b',
+    );
+  });
+
+  test('a note the converter refuses is saved with its plain copy alone', () {
+    final record = const ProgressNote(
+      patientId: id,
+      author: me,
+      names: ['A', 'B', 'C'],
+      parts: ['code', '', ''],
+      formatted: [
+        [
+          {
+            'insert': 'code',
+            'attributes': {'code': true},
+          },
+          {'insert': '\n'},
+        ],
+        [],
+        [],
+      ],
+      language: 'en',
+    ).record(DateTime(2026, 12, 8, 7));
+    expect(
+      [for (final c in record.content) c.attachment.contentType!.valueString],
+      ['text/plain; charset=utf-8'],
+    );
+  });
+
+  testWidgets('every note editor keeps record links as written and opens '
+      'only web links', (tester) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440, page: 'notes');
+    await type(tester, box(0), 'Slept.');
+    await settle(tester);
+    // The pane's part in sight and the reader's.
+    final editors = [
+      for (final on in [WritePane, NotesScreen])
+        tester.widget<QuillEditor>(
+          find
+              .descendant(
+                of: find.byType(on),
+                matching: find.byType(QuillEditor),
+              )
+              .first,
+        ),
+    ];
+    for (final e in editors) {
+      expect(e.config.transformLink, same(keepNoteLink));
+      expect(e.config.onLaunchUrl, same(openNoteLink));
+    }
+    expect(keepNoteLink('Patient/123'), 'Patient/123');
+    expect(noteWebLink('Patient/123'), isFalse);
+    // A kept link that does not parse opens nothing, and does not throw.
+    expect(() => openNoteLink('http://[x'), returnsNormally);
+  });
+
   testWidgets('words that are only spaces make no draft; typed then deleted, '
       'the draft goes', (tester) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), '   ');
+    await type(tester, box(0), '   ');
     await settle(tester);
     expect(await mine(tester, store), isEmpty);
     expect(find.text(l.noteNothingWritten), findsOneWidget);
-    await tester.enterText(box(0), 'x');
+    await type(tester, box(0), 'x');
     await settle(tester);
     expect(await mine(tester, store), hasLength(1));
-    await tester.enterText(box(0), '');
+    await type(tester, box(0), '');
     await settle(tester);
     expect(await mine(tester, store), isEmpty);
     expect(find.text(l.noteNothingWritten), findsOneWidget);
@@ -348,7 +872,7 @@ void main() {
   ) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'Typed, then closed at once.');
+    await type(tester, box(0), 'Typed, then closed at once.');
     await tester.tap(find.byTooltip(l.closeNote));
     await close(tester);
     final notes = await mine(tester, store);
@@ -360,10 +884,10 @@ void main() {
       'alone, not a draft copy beside it', (tester) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'First words.');
+    await type(tester, box(0), 'First words.');
     await settle(tester);
     // More words, signed before the pause ends, then the chart closes.
-    await tester.enterText(box(0), 'First words. More.');
+    await type(tester, box(0), 'First words. More.');
     await tester.pump();
     await tester.tap(find.text(l.noteSign));
     await tester.pump();
@@ -380,16 +904,26 @@ void main() {
       'so nothing typed then is wiped', (tester) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'First words.');
+    await type(tester, box(0), 'First words.');
     await settle(tester);
     await tester.tap(find.text(l.noteSign));
     await settle(tester);
     await tester.tap(find.text(l.noteSignConfirm));
     await tester.pump();
     expect(find.text(l.noteSigning), findsOneWidget);
-    expect(tester.widget<TextField>(box(0)).readOnly, isTrue);
+    expect(tester.widget<QuillEditor>(box(0)).controller.readOnly, isTrue);
+    // Nothing to format either: the row's buttons do not heed read-only.
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.text_format),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.byType(QuillSimpleToolbar), findsNothing);
     await settle(tester);
-    expect(tester.widget<TextField>(box(0)).readOnly, isFalse);
+    expect(tester.widget<QuillEditor>(box(0)).controller.readOnly, isFalse);
     final notes = await mine(tester, store);
     expect(notes.single.docStatus?.valueString, 'final');
   });
@@ -411,17 +945,20 @@ void main() {
       ),
     );
     await open(tester, store, 1440);
-    expect(tester.widget<TextField>(box(0)).controller!.text, 'A dormi.');
+    expect(textOf(tester, box(0)), 'A dormi.');
     await tester.tap(find.text(l.tabExam));
     await settle(tester);
     expect(
-      tester.widget<TextField>(part(l.tabExam)).controller!.text,
+      textOf(tester, part(l.tabExam)),
       'Abdomen souple.',
     );
-    await tester.enterText(part(l.tabExam), 'Abdomen souple. Pas de douleur.');
+    await type(tester, part(l.tabExam), 'Abdomen souple. Pas de douleur.');
     await settle(tester);
     final note = (await mine(tester, store)).single;
-    expect(note.content.single.attachment.language?.valueString, 'fr');
+    expect(note.content.map((c) => c.attachment.language?.valueString), [
+      'fr',
+      'fr',
+    ]);
     expect(
       words(note),
       '${names[0]}\nA dormi.\n\n${names[1]}\nAbdomen souple. Pas de '
@@ -432,7 +969,7 @@ void main() {
   testWidgets('a save that fails says so', (tester) async {
     final store = _FailingStore(device: await demoDevice(tester));
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'Words that will not save.');
+    await type(tester, box(0), 'Words that will not save.');
     await settle(tester);
     expect(find.text(l.noteNotSaved), findsOneWidget);
     final live = tester.widget<Semantics>(
@@ -494,7 +1031,7 @@ void main() {
       final r = tester.getRect(find.byType(TabBarView));
       // Four lines of text (96) and the box's padding (12 above, 12 below).
       expect(r.height, greaterThanOrEqualTo(120), reason: '$locale: $r');
-      await tester.enterText(box(0), 'Words.');
+      await type(tester, box(0), 'Words.');
       await settle(tester);
       for (final f in [find.byType(TabBar), find.text(x.noteSign)]) {
         final s = tester.getRect(f);
@@ -516,7 +1053,7 @@ void main() {
   testWidgets('another note type shows no Sign', (tester) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'Progress words.');
+    await type(tester, box(0), 'Progress words.');
     await settle(tester);
     await tester.tap(find.text(l.noteProgress));
     await settle(tester);
@@ -530,7 +1067,7 @@ void main() {
       'part once signed', (tester) async {
     final store = await demoStore(tester);
     await open(tester, store, 1440);
-    await tester.enterText(box(0), 'Words.');
+    await type(tester, box(0), 'Words.');
     await settle(tester);
     await tester.tap(find.text(l.noteSign));
     await settle(tester);
@@ -554,9 +1091,9 @@ void main() {
     await settle(tester);
     expect(
       FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<TextField>()
+          ?.findAncestorWidgetOfExactType<QuillEditor>()
           ?.controller,
-      same(tester.widget<TextField>(box(0)).controller),
+      same(tester.widget<QuillEditor>(box(0)).controller),
     );
   });
 
@@ -618,6 +1155,32 @@ void main() {
       '${two(o.inHours.abs())}:${two(o.inMinutes.abs() % 60)}',
     );
   });
+}
+
+/// A store whose writes take [delay] once [slow] is set, as a busy phone
+/// might.
+class _SlowStore extends FhirStore {
+  _SlowStore({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  bool slow = false;
+  static const delay = Duration(seconds: 2);
+
+  @override
+  Future<Resource> create(Resource resource) async {
+    if (slow) await Future<void>.delayed(delay);
+    return super.create(resource);
+  }
+
+  @override
+  Future<Resource> update(Resource resource) async {
+    if (slow) await Future<void>.delayed(delay);
+    return super.update(resource);
+  }
 }
 
 /// A store whose writes all fail, as a full disk would.

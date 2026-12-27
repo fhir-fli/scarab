@@ -629,6 +629,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.5.3"
+  flutter_quill_test:
+    dependency: "direct dev"
+    description:
+      name: flutter_quill_test
+      sha256: "5fd62987cc05e28b363d9dabca7bc3ad3f7bcc08fe7b3f71de23f53721d5352c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "11.1.0"
   flutter_riverpod:
     dependency: "direct main"
     description:
@@ -1407,7 +1415,7 @@ packages:
     source: hosted
     version: "0.3.4"
   url_launcher:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: url_launcher
       sha256: e8cc955c97e06df9879140a1fe301f3d493f01b7c62dec7f46834be31d7e9fda

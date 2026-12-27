@@ -342,6 +342,25 @@ String _escape(String text) =>
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;');
 
+/// Whether [link] is a web address (http or https), the only kind a
+/// tapped note link opens; a record link ("Patient/123") has no screen
+/// to open yet.
+bool noteWebLink(String link) => _webLink.hasMatch(link);
+
+/// Whether every character of [text] may stand in a note (XML 1.0's Char
+/// production, carriage return excepted; see [noteOpsKept]).
+bool noteTextAllowed(String text) => text.runes.every(_allowed);
+
+/// Whether a note may link to [link]: a web address (http or https) or a
+/// record here ("Patient/123"); nothing else is written (note_xhtml.dart).
+bool noteLinkAllowed(String link) {
+  try {
+    return _link(link) == link;
+  } on NoteXhtmlRefusal {
+    return false;
+  }
+}
+
 String _link(Object? value) {
   if (value is String &&
       _checked(value) == value &&
@@ -381,6 +400,187 @@ String _cssSize(Object? value) {
 String _cssFont(Object? value) {
   if (value is String && _fontFamily.hasMatch(value)) return value;
   throw NoteXhtmlRefusal('font: $value');
+}
+
+/// [ops] with everything [deltaToXhtml] would refuse taken out: pictures
+/// and other embeds, characters XML cannot hold, and each format or value
+/// it does not write (a size pasted as the text "16" is kept as 16).
+///
+/// The editor applies this to what is on screen, so what a writer sees is
+/// what is saved: formats arrive from pasted web pages, keyboard
+/// shortcuts and the editor's own link-making, not only from the
+/// formatting row.
+List<Map<String, dynamic>> noteOpsKept(List<Map<String, dynamic>> ops) {
+  final kept = <Map<String, dynamic>>[];
+  for (final op in ops) {
+    final insert = op['insert'];
+    if (insert is! String) continue;
+    final text = String.fromCharCodes(
+      insert.runes.where(_allowed),
+    );
+    if (text.isEmpty) continue;
+    final attributes =
+        (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const {};
+    // A line end carries line formats, text carries text formats
+    // (_lines); an op holding both is split so each keeps its own.
+    final pieces = RegExp('\n|[^\n]+').allMatches(text).map((m) => m[0]!);
+    for (final piece in pieces) {
+      final line = piece == '\n';
+      final formats = <String, dynamic>{};
+      for (final e in attributes.entries) {
+        final value = _keptValue(e.key, e.value, line: line);
+        if (value != null) formats[e.key] = value;
+      }
+      if (line &&
+          formats.containsKey('header') &&
+          formats.containsKey('list')) {
+        formats.remove('header');
+      }
+      final last = kept.lastOrNull;
+      if (last != null &&
+          !line &&
+          last['insert'] != '\n' &&
+          _sameFormats(last['attributes'] as Map?, formats)) {
+        last['insert'] = '${last['insert']}$piece';
+        continue;
+      }
+      kept.add({
+        'insert': piece,
+        if (formats.isNotEmpty) 'attributes': formats,
+      });
+    }
+  }
+  if (kept.isEmpty || kept.last['insert'] != '\n') kept.add({'insert': '\n'});
+  return kept;
+}
+
+bool _sameFormats(Map<dynamic, dynamic>? a, Map<String, dynamic> b) {
+  final x = a ?? const {};
+  return x.length == b.length && b.entries.every((e) => x[e.key] == e.value);
+}
+
+/// Whether [deltaToXhtml] writes format [key] with [value] as it is, on
+/// text or on a line end: an edit bringing only such formats needs no
+/// keeping (noteOpsKept).
+bool noteFormatKept(String key, Object? value) =>
+    _keptValue(key, value, line: false) == value ||
+    _keptValue(key, value, line: true) == value;
+
+const _tryText = 'x';
+
+/// [css] ("#rgb", "#rrggbb", any case) as Quill's "#AARRGGBB", opaque.
+String? _quillColour(String css) {
+  final short = RegExp(r'^#([0-9a-fA-F]{3})$').firstMatch(css);
+  if (short != null) {
+    return '#FF${short[1]!.split('').map((c) => '$c$c').join()}'.toUpperCase();
+  }
+  final long = RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').firstMatch(css);
+  if (long == null) return null;
+  final hex = long[1]!.toUpperCase();
+  return hex.length == 6 ? '#FF$hex' : '#$hex';
+}
+
+/// Keyed by the value's type as well: 16 and 16.0 are equal in Dart, but
+/// only the double is a size the writer keeps.
+final _keptCache = <String, Object?>{};
+
+/// [value] if [deltaToXhtml] writes format [key] with it on a line end
+/// ([line]) or on text, else null.
+Object? _keptValue(String key, Object? value, {required bool line}) {
+  if (value is Map || value is List) return _keptValueOf(key, value, line);
+  return _keptCache.putIfAbsent(
+    '$key\u0000${value.runtimeType}\u0000$value\u0000$line',
+    () => _keptValueOf(key, value, line),
+  );
+}
+
+Object? _keptValueOf(String key, Object? value, bool line) {
+  final candidates = [
+    value,
+    if (key == 'size' && value is String) ?double.tryParse(value),
+    // A pasted colour as CSS writes it, "#c00000" (flutter_quill keeps
+    // it as given), is the same colour as Quill's own "#FFC00000".
+    if ((key == 'color' || key == 'background') && value is String)
+      ?_quillColour(value),
+  ];
+  for (final v in candidates) {
+    try {
+      if (line) {
+        if (!_blockKeys.contains(key)) continue;
+        _block({key: v});
+      } else {
+        if (!_inlineKeys.contains(key)) continue;
+        // One letter of text, only to try the format on.
+        _inline([
+          (text: _tryText, attributes: {key: v}),
+        ]);
+      }
+      return v;
+    } on NoteXhtmlRefusal {
+      continue;
+    }
+  }
+  return null;
+}
+
+/// [ops] as plain text that keeps what the formatting says, for the
+/// note's text/plain copy: list marks ("• ", "1. "), indents (two spaces
+/// a level) and struck words between "~~" (Markdown's mark), so a
+/// crossed-out drug never reads as an ordered one.
+String notePlainText(List<Map<String, dynamic>> ops) {
+  final out = StringBuffer();
+  final numbers = <int, int>{};
+  final line = StringBuffer();
+  var struck = false;
+  for (final op in ops) {
+    final insert = op['insert'];
+    if (insert is! String) continue;
+    final attributes =
+        (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final pieces = insert.split('\n');
+    for (var i = 0; i < pieces.length; i++) {
+      final piece = pieces[i];
+      if (piece.isNotEmpty) {
+        // One pair of marks around struck words however many formats
+        // they hold ("~~Heparin~~", not "~~Hep~~~~arin~~").
+        final strike = attributes['strike'] == true;
+        if (strike != struck) line.write('~~');
+        struck = strike;
+        line.write(piece);
+      }
+      if (i == pieces.length - 1) break;
+      if (struck) line.write('~~');
+      struck = false;
+      final list = attributes['list'];
+      final indent = attributes['indent'] is int
+          ? attributes['indent'] as int
+          : 0;
+      numbers.removeWhere((level, _) => level > indent);
+      final String mark;
+      if (line.isEmpty) {
+        // An empty line is not an item: no mark, no number used.
+        mark = '';
+      } else if (list == 'ordered') {
+        final n = (numbers[indent] ?? 0) + 1;
+        numbers[indent] = n;
+        mark = '$n. ';
+      } else {
+        numbers.remove(indent);
+        mark = list == 'bullet' ? '• ' : '';
+      }
+      if (list == null) numbers.clear();
+      out
+        ..write('  ' * indent)
+        ..write(mark)
+        ..write(line)
+        ..write('\n');
+      line.clear();
+    }
+  }
+  if (struck) line.write('~~');
+  out.write(line);
+  final text = out.toString();
+  return text.endsWith('\n') ? text.substring(0, text.length - 1) : text;
 }
 
 /// [xhtml], a `div` [deltaToXhtml] wrote, as Quill Delta operations.
