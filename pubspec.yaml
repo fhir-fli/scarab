@@ -48,6 +48,7 @@ dependencies:
   # its Material and widget localizations from material_ui.
   flutter_localizations:
     sdk: flutter
+  flutter_quill: 11.6.0
   flutter_riverpod: ^3.2.1
   http: ^1.6.0
   intl: ^0.20.2
@@ -56,6 +57,9 @@ dependencies:
   path_provider: ^2.1.5
   qr_flutter: ^4.1.0
   unorm_dart: ^0.3.4
+  # Opens a note's web links (the version flutter_quill already uses).
+  url_launcher: ^6.3.3
+  xml: ^6.6.1
 
 dev_dependencies:
   auto_route_generator: ^10.4.0
@@ -70,6 +74,9 @@ dev_dependencies:
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4
+  # Types into the note editor in widget tests (quillEnterText), as
+  # enterText does into a TextField.
+  flutter_quill_test: 11.1.0
   flutter_test:
     sdk: flutter
   # Tests that drive the app on phones (tool/device_tests/run_pair.sh).

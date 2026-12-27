@@ -738,6 +738,16 @@
   "noteProcedure": "Procedure note",
   "noteCriticalCare": "Critical care time",
   "closeNote": "Close note",
+  "textFormatting": "Text formatting",
+  "@textFormatting": {
+    "description": "The note pane's underlined-A button that opens and closes the row of formatting (bold, colour, lists...); said by screen readers and shown on hover."
+  },
+  "@fontSansSerif": {
+    "description": "A font choice in the note's formatting row: letters without serifs."
+  },
+  "fontSansSerif": "Sans serif",
+  "fontSerif": "Serif",
+  "fontMonospace": "Monospace",
   "hideNote": "Hide note",
   "@hideNote": {
     "description": "The phone bar's note button while the note is open; hides it, keeping what was typed."
