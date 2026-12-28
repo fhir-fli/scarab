@@ -1,0 +1,51 @@
+0.0	20 save	13ms	held max 2.8
+0.1	20 open parts	find 8ms held 3.9	xhtml read 1ms held 3.0
+0.8	20 open pane shown	35ms
+2.0	20 open	98ms	held max 35.9	frames 4	build max 74.7 p90 74.7	raster max 17.9 p90 17.9	total max 130.7 p90 130.7
+3.9	20 key at end	231ms	held max 11.4	frames 21	build max 1.0 p90 0.5	raster max 9.2 p90 4.0	total max 13.7 p90 7.1
+3.9	20 key at end slowest	12ms
+5.5	20 key in bold	328ms	held max 31.2	frames 20	build max 16.7 p90 7.6	raster max 12.4 p90 5.9	total max 31.1 p90 14.1
+5.5	20 key in bold slowest	47ms
+7.8	20 bold	54ms	held max 34.8	frames 2	build max 40.4 p90 40.4	raster max 7.9 p90 7.9	total max 50.0 p90 50.0
+13.0	20 read	39ms	held max 29.6	frames 5	build max 48.2 p90 48.2	raster max 18.4 p90 18.4	total max 84.5 p90 84.5
+14.3	20 copy into words shown	113ms
+15.6	20 copy into	114ms	held max 42.8	frames 4	build max 31.0 p90 31.0	raster max 6.3 p90 6.3	total max 36.5 p90 36.5
+18.7	20 copy into again words shown	13ms
+20.0	20 copy into again	15ms	held max 38.5	frames 2	build max 110.8 p90 110.8	raster max 6.2 p90 6.2	total max 119.9 p90 119.9
+23.2	20 sign with copies pane empty	109ms
+24.5	20 sign with copies	111ms	held max 31.2	frames 7	build max 66.1 p90 66.1	raster max 6.3 p90 6.3	total max 73.0 p90 73.0
+24.5	20 sign with copies records	0 with 0 source(s)
+26.6	350 save	27ms	held max 13.6
+26.7	350 open parts	find 10ms held 7.8	xhtml read 17ms held 17.5
+27.4	350 open pane shown	70ms
+28.9	350 open	366ms	held max 194.4	frames 4	build max 150.2 p90 150.2	raster max 6.7 p90 6.7	total max 236.5 p90 236.5
+30.9	350 key at end	287ms	held max 20.9	frames 21	build max 1.3 p90 0.5	raster max 12.2 p90 4.5	total max 15.9 p90 5.8
+30.9	350 key at end slowest	20ms
+32.8	350 key in bold	733ms	held max 87.0	frames 20	build max 64.6 p90 29.2	raster max 27.1 p90 7.7	total max 70.3 p90 56.0
+32.9	350 key in bold slowest	99ms
+35.3	350 bold	86ms	held max 51.6	frames 2	build max 104.5 p90 104.5	raster max 4.5 p90 4.5	total max 112.0 p90 112.0
+40.6	350 read	75ms	held max 68.0	frames 5	build max 62.6 p90 62.6	raster max 6.2 p90 6.2	total max 104.2 p90 104.2
+42.3	350 copy into words shown	447ms
+43.6	350 copy into	448ms	held max 268.5	frames 3	build max 213.0 p90 213.0	raster max 7.2 p90 7.2	total max 307.1 p90 307.1
+46.9	350 copy into again words shown	72ms
+48.3	350 copy into again	73ms	held max 173.8	frames 2	build max 219.2 p90 219.2	raster max 8.9 p90 8.9	total max 224.7 p90 224.7
+52.6	350 sign with copies pane empty	839ms
+53.8	350 sign with copies	840ms	held max 439.2	frames 8	build max 331.8 p90 331.8	raster max 12.7 p90 12.7	total max 482.3 p90 482.3
+53.8	350 sign with copies records	0 with 0 source(s)
+56.7	2000 save	188ms	held max 105.0
+56.8	2000 open parts	find 41ms held 31.3	xhtml read 94ms held 94.3
+57.5	2000 open pane shown	63ms
+59.9	2000 open	1219ms	held max 819.8	frames 4	build max 642.2 p90 642.2	raster max 5.0 p90 5.0	total max 645.7 p90 645.7
+62.4	2000 key at end	715ms	held max 74.2	frames 21	build max 8.6 p90 0.4	raster max 14.1 p90 6.2	total max 25.8 p90 7.3
+62.4	2000 key at end slowest	18ms
+67.4	2000 key in bold	3719ms	held max 224.3	frames 20	build max 156.7 p90 127.2	raster max 18.5 p90 14.7	total max 185.7 p90 166.3
+67.4	2000 key in bold slowest	228ms
+70.0	2000 bold	152ms	held max 95.6	frames 2	build max 199.5 p90 199.5	raster max 14.8 p90 14.8	total max 215.9 p90 215.9
+75.6	2000 read	131ms	held max 122.9	frames 3	build max 119.3 p90 119.3	raster max 3.6 p90 3.6	total max 165.9 p90 165.9
+80.0	2000 copy into words shown	2933ms
+81.4	2000 copy into	2934ms	held max 1726.6	frames 5	build max 1382.9 p90 1382.9	raster max 16.0 p90 16.0	total max 2134.4 p90 2134.4
+86.2	2000 copy into again words shown	1346ms
+88.7	2000 copy into again	1347ms	held max 1348.5	frames 2	build max 992.6 p90 992.6	raster max 25.8 p90 25.8	total max 2305.5 p90 2305.5
+99.1	2000 sign with copies pane empty	5613ms
+100.3	2000 sign with copies	5615ms	held max 2823.2	frames 9	build max 2085.8 p90 2085.8	raster max 32.3 p90 32.3	total max 3128.9 p90 3128.9
+100.4	2000 sign with copies records	0 with 0 source(s)
