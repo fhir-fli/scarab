@@ -1,0 +1,42 @@
+STEP	0.0	20 save	9ms	held max 3.3
+STEP	0.1	20 open parts	find 10ms held 3.4	xhtml read 1ms held 3.4
+STEP	0.8	20 open pane shown	34ms
+STEP	2.0	20 open	88ms	held max 36.0	frames 4	build max 67.0 p90 67.0	raster max 18.5 p90 18.5	total max 118.1 p90 118.1
+STEP	4.0	20 key at end	234ms	held max 11.5	frames 21	build max 0.9 p90 0.4	raster max 7.7 p90 4.1	total max 11.3 p90 6.9
+STEP	4.0	20 key at end slowest	13ms
+STEP	5.5	20 key in bold	338ms	held max 31.0	frames 20	build max 16.0 p90 8.4	raster max 13.5 p90 9.2	total max 31.5 p90 14.1
+STEP	5.5	20 key in bold slowest	45ms
+STEP	7.8	20 bold	76ms	held max 35.0	frames 2	build max 50.2 p90 50.2	raster max 7.7 p90 7.7	total max 59.7 p90 59.7
+STEP	13.0	20 read	33ms	held max 25.4	frames 5	build max 62.9 p90 62.9	raster max 17.2 p90 17.2	total max 88.2 p90 88.2
+STEP	14.4	20 copy into words shown	107ms
+STEP	15.7	20 copy into	109ms	held max 47.5	frames 4	build max 36.0 p90 36.0	raster max 7.0 p90 7.0	total max 41.8 p90 41.8
+STEP	18.7	20 copy into again words shown	19ms
+STEP	20.0	20 copy into again	20ms	held max 32.8	frames 2	build max 36.6 p90 36.6	raster max 4.8 p90 4.8	total max 41.8 p90 41.8
+STEP	25.4	350 save	41ms	held max 22.1
+STEP	25.5	350 open parts	find 12ms held 9.4	xhtml read 15ms held 15.7
+STEP	26.2	350 open pane shown	61ms
+STEP	27.6	350 open	279ms	held max 153.6	frames 4	build max 106.8 p90 106.8	raster max 27.1 p90 27.1	total max 162.4 p90 162.4
+STEP	29.7	350 key at end	382ms	held max 31.9	frames 21	build max 2.6 p90 0.8	raster max 9.8 p90 6.1	total max 16.4 p90 8.0
+STEP	29.8	350 key at end slowest	23ms
+STEP	31.8	350 key in bold	791ms	held max 93.0	frames 20	build max 67.1 p90 34.5	raster max 8.6 p90 8.5	total max 75.0 p90 40.5
+STEP	31.8	350 key in bold slowest	130ms
+STEP	34.2	350 bold	70ms	held max 40.4	frames 2	build max 134.2 p90 134.2	raster max 5.2 p90 5.2	total max 140.5 p90 140.5
+STEP	39.5	350 read	63ms	held max 56.0	frames 6	build max 57.7 p90 57.7	raster max 6.1 p90 6.1	total max 108.1 p90 108.1
+STEP	41.2	350 copy into words shown	434ms
+STEP	42.5	350 copy into	437ms	held max 268.6	frames 4	build max 211.2 p90 211.2	raster max 8.7 p90 8.7	total max 252.4 p90 252.4
+STEP	45.8	350 copy into again words shown	84ms
+STEP	47.2	350 copy into again	86ms	held max 173.3	frames 2	build max 214.8 p90 214.8	raster max 9.2 p90 9.2	total max 223.3 p90 223.3
+STEP	53.2	2000 save	142ms	held max 108.1
+STEP	53.4	2000 open parts	find 37ms held 24.8	xhtml read 98ms held 98.2
+STEP	54.1	2000 open pane shown	55ms
+STEP	56.5	2000 open	1254ms	held max 822.9	frames 5	build max 612.5 p90 612.5	raster max 11.3 p90 11.3	total max 624.8 p90 624.8
+STEP	58.9	2000 key at end	654ms	held max 75.4	frames 21	build max 1.6 p90 0.4	raster max 19.0 p90 6.2	total max 24.9 p90 7.0
+STEP	58.9	2000 key at end slowest	16ms
+STEP	64.0	2000 key in bold	3871ms	held max 237.9	frames 20	build max 154.9 p90 151.2	raster max 17.0 p90 14.4	total max 190.8 p90 172.0
+STEP	64.0	2000 key in bold slowest	250ms
+STEP	66.7	2000 bold	177ms	held max 109.5	frames 2	build max 200.5 p90 200.5	raster max 14.5 p90 14.5	total max 207.8 p90 207.8
+STEP	72.4	2000 read	117ms	held max 110.0	frames 4	build max 106.7 p90 106.7	raster max 2.9 p90 2.9	total max 139.8 p90 139.8
+STEP	76.9	2000 copy into words shown	2986ms
+STEP	78.3	2000 copy into	2988ms	held max 1757.7	frames 5	build max 1390.9 p90 1390.9	raster max 6.1 p90 6.1	total max 2121.9 p90 2121.9
+STEP	83.1	2000 copy into again words shown	1290ms
+STEP	85.5	2000 copy into again	1291ms	held max 1292.5	frames 2	build max 1011.1 p90 1011.1	raster max 23.5 p90 23.5	total max 2251.2 p90 2251.2
