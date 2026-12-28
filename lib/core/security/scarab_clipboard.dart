@@ -216,12 +216,33 @@ class ClipboardGateMessenger extends BinaryMessenger {
       delegate.setMessageHandler(channel, handler);
 }
 
+/// What the phone asks of Scarab on [ScarabClipboard.channel]: the
+/// keyboard's own Copy, Cut or Paste (ScarabFlutterView.kt), done as a
+/// key press in the field in use would do it, so it goes through Scarab's
+/// clipboard, and a field that does not allow it (a password) does
+/// nothing. The recovery code copied this way stays in Scarab too: only
+/// its own menu's Copy sends it to the phone ([ScarabClipboard.copySensitive]).
+Future<void> keyboardAsked(MethodCall call) async {
+  if (call.method != 'keyboard') return;
+  final context = primaryFocus?.context;
+  if (context == null) return;
+  final intent = switch (call.arguments) {
+    'copy' => CopySelectionTextIntent.copy,
+    'cut' => const CopySelectionTextIntent.cut(SelectionChangedCause.keyboard),
+    'paste' => const PasteTextIntent(SelectionChangedCause.keyboard),
+    _ => null,
+  };
+  if (intent != null) Actions.maybeInvoke(context, intent);
+}
+
 /// The app's binding: Flutter's own, with [ScarabClipboard.instance] in
 /// front of every message to the phone.
 class ScarabBinding extends WidgetsFlutterBinding {
   /// Made once, first thing in main(). A device test makes its own binding
   /// before it starts the app, and puts the clipboard in front itself.
-  ScarabBinding();
+  ScarabBinding() {
+    ScarabClipboard.channel.setMethodCallHandler(keyboardAsked);
+  }
 
   @override
   BinaryMessenger createBinaryMessenger() => ClipboardGateMessenger(

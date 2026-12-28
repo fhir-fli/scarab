@@ -2,6 +2,7 @@ package dev.fhirfli.scarab
 
 import android.os.Bundle
 import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterFragmentActivity() {
     private var clipboard: ScarabClipboard? = null
+    private var clipboardChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // No screenshots or screen recording of records, and a blank card in
@@ -31,8 +33,21 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler(HardwareKeys(this))
         val clip = ScarabClipboard(this)
         clipboard = clip
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ScarabClipboard.CHANNEL)
-            .setMethodCallHandler(clip)
+        clipboardChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ScarabClipboard.CHANNEL)
+                .also { it.setMethodCallHandler(clip) }
+    }
+
+    /**
+     * Flutter's fragment, as Flutter would make it, but showing Scarab's
+     * view ([ScarabFlutterFragment]).
+     */
+    override fun createFlutterFragment(): FlutterFragment =
+        ScarabFlutterFragment().apply { arguments = super.createFlutterFragment().arguments }
+
+    /** The keyboard's own "copy", "cut" or "paste", for Dart to do. */
+    fun keyboard(action: String) {
+        clipboardChannel?.invokeMethod("keyboard", action)
     }
 
     override fun onResume() {
