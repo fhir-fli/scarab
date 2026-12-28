@@ -27,6 +27,7 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.AEADBadTagException
@@ -107,6 +108,8 @@ class KeyVault(
         private const val BIOMETRIC_ALIAS = "scarab_biometric_key"
         private const val SIGN_IN_ALIAS = "scarab_sign_in_key"
         private const val PROBE = "scarab_vault_probe"
+        /** Android 11's text for a pair it invalidated (screenLockPrivateKey). */
+        private const val ANDROID_11_INVALIDATED = "User changed or deleted their auth credentials"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
         private const val WRAP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
@@ -209,8 +212,7 @@ class KeyVault(
         // logs), and the starting screen waited for the probe.
         val level = when {
             !lockSet -> "none"
-            keyStore.getKey(ALIAS, null) != null -> securityLevel(keyStore.getKey(ALIAS, null)!!)
-            else -> try {
+            else -> screenLockPrivateKey()?.let(::securityLevel) ?: try {
                 securityLevel(generateProbeEither())
             } finally {
                 keyStore.deleteEntry(PROBE)
@@ -312,28 +314,79 @@ class KeyVault(
      * making a second pair. A key already made is not touched or checked.
      */
     private fun prepare(): Any? {
-        if (keyStore.getKey(ALIAS, null) == null) {
-            keyStore.deleteEntry(ALIAS)
-            generatePairEither(ALIAS)
-        }
+        if (screenLockPrivateKey() == null) replacePair()
         if (keyStore.getKey(SIGN_IN_ALIAS, null) == null) generateSignInEither()
         return null
     }
 
     /**
+     * The screen-lock private key, or null when there is none. Android 11
+     * reports a pair it invalidated (screen lock removed) here, as an
+     * UnrecoverableKeyException with only the message of the
+     * KeyPermanentlyInvalidatedException it replaced
+     * (AndroidKeyStoreSpi.engineGetKey, android11-release, read 2026-12-27);
+     * measured on an Android 11 emulator 2026-12-27, lock removed and set
+     * again. That pair can never be used again, so it is deleted, with the
+     * sign-in key tied to it, and reads as missing, as Android 12 and later
+     * leave it (Android 12, 13, 14 and 16 emulators, same day). Any other
+     * failure is thrown: deleting the pair destroys every account's copy.
+     */
+    private fun screenLockPrivateKey(): PrivateKey? = try {
+        keyStore.getKey(ALIAS, null) as PrivateKey?
+    } catch (e: UnrecoverableKeyException) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || e.message != ANDROID_11_INVALIDATED) throw e
+        deletePair()
+        keyStore.deleteEntry(SIGN_IN_ALIAS)
+        null
+    }
+
+    /**
+     * Deletes the screen-lock pair. Android 11 removes an invalidated key's
+     * files and then reports failure, as it cannot decrypt them to tell the
+     * secure hardware (KeyStore::del, android11-release: deleteBlobs before
+     * the error is returned; measured on an Android 11 emulator 2026-12-27,
+     * "Failed to delete entry"). The failure is thrown only if the entry is
+     * still there.
+     */
+    private fun deletePair() {
+        try {
+            keyStore.deleteEntry(ALIAS)
+        } catch (e: java.security.KeyStoreException) {
+            if (keyStore.containsAlias(ALIAS)) throw e
+        }
+    }
+
+    /**
+     * Makes a new screen-lock pair in place of a missing or invalidated one
+     * (a stale certificate entry without its key goes too). The sign-in key
+     * goes with the old pair, whichever call finds it first: otherwise
+     * sign-in copies made before the screen lock was removed would open
+     * again under the new pair.
+     */
+    private fun replacePair() {
+        deletePair()
+        keyStore.deleteEntry(SIGN_IN_ALIAS)
+        generatePairEither(ALIAS)
+    }
+
+    /**
      * The public key to seal with, made with its pair the first time. A pair
-     * whose private key Android has invalidated is refused here, as a store
-     * would otherwise succeed and every later read fail: sealing alone never
-     * touches the private key (notInvalidated).
+     * whose private key Android has invalidated is replaced here, as sealing
+     * with it would succeed and every later read fail: sealing alone never
+     * touches the private key (notInvalidated). Android 12 to 14 can leave
+     * such a pair in place; without this, every store would be refused for
+     * good, recovery included.
      */
     private fun publicKeyForWriting(): PublicKey {
-        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        val privateKey = screenLockPrivateKey()
         if (privateKey == null) {
-            // A stale certificate entry without its key is replaced.
-            keyStore.deleteEntry(ALIAS)
-            generatePairEither(ALIAS)
+            replacePair()
         } else {
-            notInvalidated(privateKey)
+            try {
+                notInvalidated(privateKey)
+            } catch (e: KeyPermanentlyInvalidatedException) {
+                replacePair()
+            }
         }
         // Encrypted by the default provider, outside the Keystore: the
         // public key is not secret, and a plain copy keeps any Keystore
@@ -358,7 +411,7 @@ class KeyVault(
         val sealed = ByteArray(bytes.remaining()).also { bytes.get(it) }
         // Something was stored but the key that sealed it is gone: Android
         // deletes a screen-lock-bound key when the screen lock is removed.
-        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        val privateKey = screenLockPrivateKey()
         if (privateKey == null) {
             result.error(prompt.invalidated, "vault key missing", null)
             return
@@ -479,7 +532,7 @@ class KeyVault(
      */
     private fun screenLockKeyAlive() {
         val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val privateKey = keyStore.getKey(ALIAS, null) as PrivateKey?
+        val privateKey = screenLockPrivateKey()
         try {
             if (!keyguard.isDeviceSecure) throw KeyPermanentlyInvalidatedException("no screen lock")
             if (privateKey == null) throw KeyPermanentlyInvalidatedException("vault key missing")
