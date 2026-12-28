@@ -151,7 +151,8 @@ class NoteDraft extends ChangeNotifier {
   }
 
   /// Puts [ops], copied from another note, into the part in sight,
-  /// marked with where they came from: [source], as noteSource says it.
+  /// marked with where they came from: the note whose id is [from], said
+  /// as noteSource says it, [source].
   /// At the writer's cursor (over the words selected there); at the end of
   /// the part's words when the writer never put the cursor in the part (a
   /// new or reopened part keeps it at the start). The cursor then sits
@@ -160,12 +161,21 @@ class NoteDraft extends ChangeNotifier {
   /// Waits for a draft left earlier to be back first, so a note the pane
   /// was never opened for takes the words too (the pane opens with them).
   /// False when nothing went in: no words, or the note is being signed.
-  Future<bool> copyInto(List<Map<String, dynamic>> ops, String source) async {
+  Future<bool> copyInto(
+    List<Map<String, dynamic>> ops,
+    String source, {
+    required String from,
+  }) async {
     if (ops.isEmpty) return false;
     if (!ready) await _readyNow.future;
     if (_disposed || !editable) return false;
     final c = _parts[_tab];
-    final marked = markedCopied(ops, source, key: noteCopyKey());
+    final marked = markedCopied(
+      ops,
+      source,
+      key: noteCopyKey(),
+      source: from,
+    );
     final length = c.document.length;
     final sel = c.selection;
     final placed = _placed[_tab] && sel.isValid && sel.end < length;
@@ -188,6 +198,9 @@ class NoteDraft extends ChangeNotifier {
         ChangeSource.silent,
       );
     _edited();
+    // The pane hears of words it did not type: Sign note can sign them
+    // now, not only once they are saved.
+    notifyListeners();
     return true;
   }
 
@@ -311,8 +324,8 @@ class NoteDraft extends ChangeNotifier {
     ],
   );
 
-  ProgressNote _note(_Words words) => ProgressNote(
-    id: _id,
+  ProgressNote _note(_Words words, {String? id}) => ProgressNote(
+    id: id ?? _id,
     patientId: patientId,
     author: author!,
     names: names,
@@ -497,10 +510,32 @@ class NoteDraft extends ChangeNotifier {
         );
         _encounter ??= await stayEncounter(store, patientId);
         final now = clock();
-        final note = _note(words);
-        await (_id == null
-            ? store.create(note.record(now, signed: true))
-            : store.update(note.record(now, signed: true)));
+        // Words still marked copied: the record of where they came from
+        // is saved with the signature, both or neither (Grey 2026-12-27;
+        // FhirStore.writeTogether). A note never saved yet is named here,
+        // so the record can name it.
+        final sources = [
+          ...{for (final ops in words.formatted) ...copiedSourceIds(ops)},
+        ];
+        if (sources.isEmpty) {
+          final note = _note(words);
+          await (_id == null
+              ? store.create(note.record(now, signed: true))
+              : store.update(note.record(now, signed: true)));
+        } else {
+          final note = _note(words, id: _id ?? newRecordId());
+          final signed = note.record(now, signed: true);
+          final record = note.copiedFrom(
+            now,
+            provenanceId: newRecordId(),
+            sources: sources,
+          );
+          final stored = await store.writeTogether(
+            update: [if (_id != null) signed],
+            create: [if (_id == null) signed, record],
+          );
+          if (!stored) throw StateError('an id was already held');
+        }
         _id = null;
         _encounter = null;
         _draftLanguage = null;

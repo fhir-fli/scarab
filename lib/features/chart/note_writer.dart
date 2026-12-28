@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scarab/core/fhir/copied_from_rule.dart'
+    show participantTypeSystem;
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart';
 import 'package:scarab/core/security/session.dart';
@@ -107,6 +110,80 @@ class ProgressNote {
       words.replaceFirst(RegExp(r'^([ \t]*\n)+'), '').trimRight();
 
   bool get isEmpty => text.isEmpty;
+
+  /// The record of the notes copied into this one (whose [id] is set),
+  /// made as it is signed at [now]: a Provenance with id [provenanceId]
+  /// naming each note in [sources] (their ids) as quoted. Grey
+  /// 2026-12-27; the copy-paste task force: "Ensure the provenance of copy
+  /// and paste material is readily available" (Tsou 2017, PMID 28074211,
+  /// recommendation 2).
+  ///
+  /// The shape the phone and the main server take from a clinician
+  /// (copied_from_rule.dart; fhirant #227): target this note; one agent,
+  /// the signer, type author ("An agent that originates, or significant
+  /// changes to, the entity and therefore has responsibility for the
+  /// information given in the entity", hl7.terminology.r4 7.5.0
+  /// CodeSystem-provenance-participant-type.json), acting for no one
+  /// else; each source a DocumentReference, role quotation ("The repeat
+  /// of (some or all of) an entity, such as text or image, by someone who
+  /// might or might not be its original author", hl7.fhir.r4b.core 4.3.0
+  /// CodeSystem-provenance-entity-role.json). References are relative and
+  /// name no version: each server numbers its own versions.
+  ///
+  /// Not US Core Provenance: its provenance-1 ("onBehalfOf SHALL be
+  /// present when Provenance.agent.who is a Practitioner or Device", US
+  /// Core 8.0.0 StructureDefinition-us-core-provenance.json) the rule
+  /// refuses; raised with Grey 2026-12-27. Valid base R4B Provenance,
+  /// which has no such rule.
+  Provenance copiedFrom(
+    DateTime now, {
+    required String provenanceId,
+    required List<String> sources,
+  }) {
+    final note = id;
+    if (note == null) throw StateError('the note has no id yet');
+    return Provenance(
+      id: FhirId(provenanceId),
+      meta: test
+          ? FhirMeta(
+              security: [
+                Coding(
+                  system: FhirUri(
+                    'http://terminology.hl7.org/CodeSystem/v3-ActReason',
+                  ),
+                  code: FhirCode('HTEST'),
+                  display: FhirString('test health data'),
+                ),
+              ],
+            )
+          : null,
+      target: [Reference(reference: FhirString('DocumentReference/$note'))],
+      recorded: FhirInstant.fromString(offsetTime(now)),
+      agent: [
+        ProvenanceAgent(
+          type: CodeableConcept(
+            coding: [
+              Coding(
+                system: FhirUri(participantTypeSystem),
+                code: FhirCode('author'),
+                display: FhirString('Author'),
+              ),
+            ],
+          ),
+          who: author.reference,
+        ),
+      ],
+      entity: [
+        for (final source in sources)
+          ProvenanceEntity(
+            role: ProvenanceEntityRole.quotation,
+            what: Reference(
+              reference: FhirString('DocumentReference/$source'),
+            ),
+          ),
+      ],
+    );
+  }
 
   /// The record: a draft, or [signed] at [now].
   DocumentReference record(DateTime now, {bool signed = false}) =>
@@ -272,3 +349,18 @@ Future<DocumentReference?> findDraft(
 /// Whether a record is test data (v3-ActReason HTEST).
 bool isTestRecord(Resource r) =>
     (r.meta?.security ?? []).any((c) => c.code?.valueString == 'HTEST');
+
+final _random = Random.secure();
+
+/// A new record's id: a random (version 4) UUID, a FHIR id (36 letters,
+/// digits and dashes), made here when a record must be named before it
+/// is stored (a note and the record of what was copied into it, saved
+/// together).
+String newRecordId() {
+  final b = List<int>.generate(16, (_) => _random.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+      '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}

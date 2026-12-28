@@ -398,10 +398,13 @@ class _ReaderState extends State<_Reader> {
   }
 
   Future<void> _copyInto(AppLocalizations l, ChartNav nav) async {
+    final from = widget.note.id?.valueString;
+    if (from == null) return;
     final ops = _picked ?? wholeNote(widget.note, language: l.localeName);
     final done = await nav.copyIntoNote!(
       ops,
       l.notesCopiedFrom(noteSource(l, widget.note)),
+      from: from,
     );
     if (!done || !mounted) return;
     _intoTimer?.cancel();
@@ -457,7 +460,11 @@ class _ReaderState extends State<_Reader> {
           icon: const Icon(Icons.copy_outlined, size: 20),
           label: Text(_copied ? l.notesCopied : l.notesCopy),
         ),
-      if (signed && nav?.copyIntoNote != null && plain.trim().isNotEmpty)
+      // A stored note has an id: the record made at signing names it.
+      if (signed &&
+          nav?.copyIntoNote != null &&
+          note.id?.valueString != null &&
+          plain.trim().isNotEmpty)
         TextButton.icon(
           onPressed: () => unawaited(_copyInto(l, nav!)),
           icon: const Icon(Icons.post_add, size: 20),

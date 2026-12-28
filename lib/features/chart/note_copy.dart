@@ -4,7 +4,7 @@ import 'package:fhir_r4/fhir_r4.dart' show DocumentReference;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart'
-    show noteCopiedKey, noteCopiedLabel;
+    show noteCopiedKey, noteCopiedLabel, noteCopiedSource;
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart' show writtenDay;
 import 'package:scarab/l10n/l10n.dart';
@@ -41,13 +41,14 @@ String noteCopyKey() => String.fromCharCodes([
     '0123456789abcdefghijklmnopqrstuvwxyz'.codeUnitAt(_random.nextInt(36)),
 ]);
 
-/// [ops] with every run of words marked as one copy, [key], from [label];
-/// line ends keep only their line formats (a text format has no place on
-/// them).
+/// [ops] with every run of words marked as one copy, [key], from the
+/// note whose id is [source], said as [label]; line ends keep only their
+/// line formats (a text format has no place on them).
 List<Map<String, dynamic>> markedCopied(
   List<Map<String, dynamic>> ops,
   String label, {
   required String key,
+  required String source,
 }) {
   final out = <Map<String, dynamic>>[];
   for (final op in ops) {
@@ -59,7 +60,7 @@ List<Map<String, dynamic>> markedCopied(
       final piece = m[0]!;
       final formats = piece == '\n'
           ? Map.of(attributes)
-          : {...attributes, noteCopiedKey: '$key $label'};
+          : {...attributes, noteCopiedKey: '$key $source $label'};
       out.add({
         'insert': piece,
         if (formats.isNotEmpty) 'attributes': formats,
@@ -111,6 +112,14 @@ List<String> copiedSources(List<Map<String, dynamic>> ops) => {
   for (final op in ops)
     if ((op['attributes'] as Map?)?[noteCopiedKey] case final String value)
       noteCopiedLabel(value),
+}.toList();
+
+/// The ids of the notes the copied runs in [ops] came from, in the order
+/// first met: the sources the record made at signing names.
+List<String> copiedSourceIds(List<Map<String, dynamic>> ops) => {
+  for (final op in ops)
+    if ((op['attributes'] as Map?)?[noteCopiedKey] case final String value)
+      noteCopiedSource(value),
 }.toList();
 
 /// The ranges, as (start, length) in the document after [change], whose

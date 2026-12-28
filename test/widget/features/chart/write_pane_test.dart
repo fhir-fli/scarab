@@ -13,11 +13,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/copied_from_rule.dart'
+    show participantTypeSystem;
 import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart'
     show noteCopiedLabel, noteWebLink;
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart' show noteXhtml;
@@ -38,7 +41,7 @@ void main() {
   final l = lookupAppLocalizations(const Locale('en'));
   const me = AuditPerson(
     practitionerId: 'pr-osei',
-    personId: 'person-osei',
+    personId: testPersonId,
     name: 'Dr. B. Osei',
   );
 
@@ -785,11 +788,16 @@ void main() {
             .valueString!,
       ),
     );
+    // The mark names the signed note it came from by its id.
+    final source = (await mine(
+      tester,
+      store,
+    )).singleWhere((d) => d.docStatus?.valueString == 'final').id!.valueString!;
     expect(
       xhtml,
       matches(
         RegExp(
-          '<span class="copied [a-z0-9]{10}" '
+          '<span class="copied [a-z0-9]{10} from-${RegExp.escape(source)}" '
           'title="${RegExp.escape(signedNoteSource)}"><b>Heparin</b>',
         ),
       ),
@@ -955,6 +963,143 @@ void main() {
     expect(runs.where((r) => r.contains('7,500')), isEmpty);
   });
 
+  /// The Provenance records stored about anything.
+  Future<List<Provenance>> provenances(
+    WidgetTester tester,
+    FhirStore store,
+  ) async => [
+    for (final r in (await tester.runAsync(
+      () => store.search(resourceType: 'Provenance', parameters: {}),
+    ))!)
+      if (r is Provenance) r,
+  ];
+
+  /// The signed note Notes opened (openSignedNote), by its id.
+  Future<String> sourceId(WidgetTester tester, FhirStore store) async =>
+      (await mine(tester, store))
+          .singleWhere((d) => d.docStatus?.valueString == 'final')
+          .id!
+          .valueString!;
+
+  Future<void> signNow(WidgetTester tester) async {
+    await tester.tap(find.text(l.noteSign));
+    await tester.pump();
+    await tester.tap(find.text(l.noteSignConfirm));
+    await settle(tester);
+  }
+
+  /// What a copied-from record says, checked whole: target the signed
+  /// note, recorded at its signing, one agent (the signer, type author,
+  /// for no one else), each source quoted, no version in any reference.
+  void expectCopiedFrom(
+    Provenance p, {
+    required DocumentReference signed,
+    required List<String> sources,
+  }) {
+    expect(p.target.map((t) => t.reference?.valueString), [
+      'DocumentReference/${signed.id!.valueString}',
+    ]);
+    expect(p.recorded.valueString, signed.date!.valueString);
+    final agent = p.agent.single;
+    expect(agent.who.reference?.valueString, 'Practitioner/pr-osei');
+    expect(agent.onBehalfOf, isNull);
+    expect(
+      agent.type!.coding!.map(
+        (c) => '${c.system?.valueString}|${c.code?.valueString}',
+      ),
+      ['$participantTypeSystem|author'],
+    );
+    expect(p.entity!.map((e) => e.role.valueString), [
+      for (final _ in sources) 'quotation',
+    ]);
+    expect(p.entity!.map((e) => e.what.reference?.valueString), [
+      for (final s in sources) 'DocumentReference/$s',
+    ]);
+    expect(p.signature, isNull);
+  }
+
+  testWidgets('signing a note with copied words saves the record of the '
+      'note they came from with it', (tester) async {
+    final store = await openSignedNote(tester);
+    final source = await sourceId(tester, store);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    // Copied twice from the one note: it is named once.
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    await signNow(tester);
+    final signed = (await mine(tester, store)).singleWhere(
+      (d) => d.docStatus?.valueString == 'final' && d.id!.valueString != source,
+    );
+    expectCopiedFrom(
+      (await provenances(tester, store)).single,
+      signed: signed,
+      sources: [source],
+    );
+    // The draft became the signed note: no second note.
+    expect(await mine(tester, store), hasLength(2));
+  });
+
+  testWidgets('signing at once after Copy into my note, before the words '
+      'were ever saved, saves the note and its record together', (
+    tester,
+  ) async {
+    final store = await openSignedNote(tester);
+    final source = await sourceId(tester, store);
+    await tester.tap(find.text(l.notesCopyInto));
+    // The words go in once the store answers; no clock time passes, so
+    // the save's pause never ends: the note has no id yet.
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(await mine(tester, store), hasLength(1));
+    await signNow(tester);
+    final notes = await mine(tester, store);
+    expect(notes, hasLength(2));
+    final signed = notes.singleWhere((d) => d.id!.valueString != source);
+    expect(signed.docStatus?.valueString, 'final');
+    expectCopiedFrom(
+      (await provenances(tester, store)).single,
+      signed: signed,
+      sources: [source],
+    );
+  });
+
+  testWidgets('copied words the writer made their own name no source: no '
+      'record is made', (tester) async {
+    final store = await openSignedNote(tester);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    final c = tester.widget<QuillEditor>(box(0)).controller;
+    final dose = c.document.toPlainText().indexOf('5,000');
+    c.replaceText(dose, 5, '7,500', null);
+    await settle(tester);
+    await signNow(tester);
+    expect(
+      (await mine(
+        tester,
+        store,
+      )).where((d) => d.docStatus?.valueString == 'final'),
+      hasLength(2),
+    );
+    expect(await provenances(tester, store), isEmpty);
+  });
+
+  testWidgets('a note with no copied words is signed with no record', (
+    tester,
+  ) async {
+    final store = await demoStore(tester);
+    await open(tester, store, 1440);
+    await type(tester, box(0), 'Own words.');
+    await settle(tester);
+    await signNow(tester);
+    expect((await mine(tester, store)).single.docStatus?.valueString, 'final');
+    expect(await provenances(tester, store), isEmpty);
+  });
+
   testWidgets('selected words alone go in with Copy into my note', (
     tester,
   ) async {
@@ -987,7 +1132,8 @@ void main() {
       names,
       const ['Pain 3/10.', '', ''],
       'en',
-      '$div<div><h2>${names[0]}</h2><p>Seen. <span class="copied k3f9a2c1zz" '
+      '$div<div><h2>${names[0]}</h2><p>Seen. <span class="copied k3f9a2c1zz '
+          'from-n2" '
           'title="$source">Pain 3/10 after morphine.</span></p></div></div>',
     );
     expect(
@@ -1687,5 +1833,18 @@ class _FailingStore extends FhirStore {
 Future<DeviceStore> _loadDemo() async {
   final d = await memoryDevice();
   await loadDemoPatient(d, File('assets/demo_patient.json').readAsStringSync());
+  // The signed-in person's Practitioner, carrying their person id, as the
+  // phone keeps it: whose own notes a copied-from record may target.
+  await d.create(
+    Practitioner(
+      id: FhirId('pr-osei'),
+      identifier: [
+        Identifier(
+          system: FhirUri(PersonId.system),
+          value: FhirString(testPersonId),
+        ),
+      ],
+    ),
+  );
   return d;
 }

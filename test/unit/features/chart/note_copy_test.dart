@@ -7,12 +7,13 @@ import 'package:scarab/features/chart/note_copy.dart';
 const labelA = 'Copied from Progress note, Dr. B. Osei, Dec 7, 2026, 08:15';
 const labelB = 'Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10';
 
-/// Copied runs' values: each copy's key, then its source.
-const a = 'k000000001 $labelA';
-const b = 'k000000002 $labelB';
+/// Copied runs' values: each copy's key, the id of the note it came
+/// from, then its source.
+const a = 'k000000001 note-a $labelA';
+const b = 'k000000002 note-b $labelB';
 
 /// A second copy from the same note as [a].
-const a2 = 'k000000003 $labelA';
+const a2 = 'k000000003 note-a $labelA';
 
 Map<String, dynamic> t(String text, [Map<String, dynamic>? attributes]) => {
   'insert': text,
@@ -188,6 +189,7 @@ void main() {
         ],
         labelA,
         key: 'k000000001',
+        source: 'note-a',
       ),
       [
         t('Pain', {'bold': true, 'copied': a}),
@@ -219,12 +221,31 @@ void main() {
     );
   });
 
+  test('copiedSourceIds lists each note copied from once, in order', () {
+    expect(
+      copiedSourceIds([
+        t('x', {'copied': b}),
+        t('y'),
+        t('z', {'copied': a}),
+        t('w', {'copied': b}),
+        t('v', {'copied': a2}),
+      ]),
+      ['note-b', 'note-a'],
+    );
+    expect(copiedSourceIds([t('typed\n')]), isEmpty);
+  });
+
   test('marked words go into a note through the editor with their mark', () {
     final d = Document.fromJson([t('Plan: \n')])
       ..compose(
         _delta(
           start,
-          markedCopied([t('Heparin\n')], labelA, key: 'k000000001'),
+          markedCopied(
+            [t('Heparin\n')],
+            labelA,
+            key: 'k000000001',
+            source: 'note-a',
+          ),
         ),
         ChangeSource.local,
       );
