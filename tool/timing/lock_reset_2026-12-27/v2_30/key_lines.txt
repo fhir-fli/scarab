@@ -1,0 +1,45 @@
+12-27 19:57:04.394 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:04.394 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:04.394 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:04.395 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:04.396 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:04.396 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:04.396 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:04.396 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:04.397 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:04.397 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:04.397 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:04.398 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:04.400 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:04.400 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:04.400 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:04.400 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:04.573 I/flutter ( 4229): LOCK_TEST	ready	
+12-27 19:57:05.104 I/flutter ( 4229): LOCK_TEST	cleared	
+12-27 19:57:05.798 E/keystore(  442): Failed to decrypt blob; ciphertext or tag is likely corrupted
+12-27 19:57:05.799 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:05.799 E/keystore(  442): Failed to decrypt blob; ciphertext or tag is likely corrupted
+12-27 19:57:05.799 E/keystore(  442): get keyblob failed 17
+12-27 19:57:05.799 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:05.799 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:05.824 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:05.824 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:05.824 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:05.824 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:05.825 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:05.825 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:05.826 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:05.826 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:05.827 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:05.827 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:05.827 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:05.827 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:05.828 I/keystore(  442): del USRPKEY_scarab_vault_pair 10175
+12-27 19:57:05.828 I/keystore(  442): del USRSKEY_scarab_vault_pair 10175
+12-27 19:57:05.828 I/keystore(  442): del USRCERT_scarab_vault_pair 10175
+12-27 19:57:05.828 I/keystore(  442): del CACERT_scarab_vault_pair 10175
+12-27 19:57:05.833 E/libc    (  430): The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-27 19:57:05.971 I/flutter ( 4229): LOCK_TEST	sealed	ok
+12-27 19:57:05.991 I/flutter ( 4229): LOCK_TEST	old sign-in	invalidated: sign-in key missing
+12-27 19:57:06.021 I/flutter ( 4229): LOCK_TEST	new sign-in	ok
+12-27 19:57:06.043 I/flutter ( 4229): 00:03 +2: All tests passed!

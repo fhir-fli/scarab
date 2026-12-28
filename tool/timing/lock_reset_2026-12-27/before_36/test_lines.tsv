@@ -1,0 +1,5 @@
+LOCK_TEST	ready	
+LOCK_TEST	cleared	
+LOCK_TEST	sealed	ok
+LOCK_TEST	old sign-in	ok
+LOCK_TEST	new sign-in	ok

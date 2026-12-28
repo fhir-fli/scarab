@@ -326,17 +326,23 @@ class KeyVault(
      * KeyPermanentlyInvalidatedException it replaced
      * (AndroidKeyStoreSpi.engineGetKey, android11-release, read 2026-12-27);
      * measured on an Android 11 emulator 2026-12-27, lock removed and set
-     * again. That pair can never be used again, so it is deleted, with the
-     * sign-in key tied to it, and reads as missing, as Android 12 and later
-     * leave it (Android 12, 13, 14 and 16 emulators, same day). Any other
+     * again. That pair can never be used again, so it reads as missing, as
+     * Android 12 and later leave it: their key store deletes screen-lock
+     * keys when the lock is removed (keystore2 super_key.rs reset_user,
+     * android12-release and android14-release, read 2026-12-27; Android 12,
+     * 13, 14 and 16 emulators, same day). With [delete], on [worker] only,
+     * it is also deleted, with the sign-in key tied to it: a delete from the
+     * main thread could remove a pair the worker had just made. Any other
      * failure is thrown: deleting the pair destroys every account's copy.
      */
-    private fun screenLockPrivateKey(): PrivateKey? = try {
+    private fun screenLockPrivateKey(delete: Boolean = true): PrivateKey? = try {
         keyStore.getKey(ALIAS, null) as PrivateKey?
     } catch (e: UnrecoverableKeyException) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || e.message != ANDROID_11_INVALIDATED) throw e
-        deletePair()
-        keyStore.deleteEntry(SIGN_IN_ALIAS)
+        if (delete) {
+            deletePair()
+            keyStore.deleteEntry(SIGN_IN_ALIAS)
+        }
         null
     }
 
@@ -344,9 +350,11 @@ class KeyVault(
      * Deletes the screen-lock pair. Android 11 removes an invalidated key's
      * files and then reports failure, as it cannot decrypt them to tell the
      * secure hardware (KeyStore::del, android11-release: deleteBlobs before
-     * the error is returned; measured on an Android 11 emulator 2026-12-27,
-     * "Failed to delete entry"). The failure is thrown only if the entry is
-     * still there.
+     * the error is returned). On an Android 11 emulator, 2026-12-27, the
+     * delete threw KeyStoreException "Failed to delete entry" after the key
+     * store logged "Failed to decrypt blob" and "get keyblob failed 17", and
+     * the entry was gone. The failure is thrown only if the entry is still
+     * there.
      */
     private fun deletePair() {
         try {
@@ -373,9 +381,9 @@ class KeyVault(
      * The public key to seal with, made with its pair the first time. A pair
      * whose private key Android has invalidated is replaced here, as sealing
      * with it would succeed and every later read fail: sealing alone never
-     * touches the private key (notInvalidated). Android 12 to 14 can leave
-     * such a pair in place; without this, every store would be refused for
-     * good, recovery included.
+     * touches the private key (notInvalidated). No emulator left such a pair
+     * in place (Android 11 to 16, 2026-12-27), but the exception is final:
+     * refusing would block every store for good, recovery included.
      */
     private fun publicKeyForWriting(): PublicKey {
         val privateKey = screenLockPrivateKey()
@@ -411,7 +419,8 @@ class KeyVault(
         val sealed = ByteArray(bytes.remaining()).also { bytes.get(it) }
         // Something was stored but the key that sealed it is gone: Android
         // deletes a screen-lock-bound key when the screen lock is removed.
-        val privateKey = screenLockPrivateKey()
+        // Main thread: found, not deleted (screenLockPrivateKey).
+        val privateKey = screenLockPrivateKey(delete = false)
         if (privateKey == null) {
             result.error(prompt.invalidated, "vault key missing", null)
             return
@@ -505,19 +514,19 @@ class KeyVault(
      * StrongBox: TOO_MANY_OPERATIONS from about the fifth one open, measured
      * 2026-12-26).
      *
-     * From Android 15 (and Android 14 QPR3 builds with the
-     * fix_unlocked_device_required_keys_v2 flag on) the key store deletes
-     * such keys when the lock is removed (keystore2 maintenance.rs
-     * on_user_lskf_removed calls unbind_auth_bound_keys_for_user), so the
-     * missing key, which callers check first, finds it: measured on an
-     * Android 16 emulator 2026-12-27, lock removed and set again, the key
-     * was gone (integration_test/lock_removed_key_test.dart). There the
-     * read is started once per process, until it finds the pair alive: a
-     * pair invalidated under an older Android stays in place through an
-     * update to 15. Below 15 it is started every time.
+     * From Android 12 the key store deletes such keys when the lock is
+     * removed (keystore2 super_key.rs reset_user, android12-release and
+     * android14-release; Android 15 moved it to maintenance.rs
+     * on_user_lskf_removed), so the missing key, which callers check first,
+     * finds it: measured on Android 12, 13, 14 and 16 emulators 2026-12-27,
+     * lock removed and set again, the key was gone
+     * (integration_test/lock_removed_key_test.dart). There the read is
+     * started once per process, until it finds the pair alive. On Android
+     * 11 getKey reports such a pair (screenLockPrivateKey), and the read is
+     * started every time.
      */
     private fun notInvalidated(privateKey: PrivateKey) {
-        val deletesOnRemoval = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        val deletesOnRemoval = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         if (deletesOnRemoval && pairFoundAlive) return
         Cipher.getInstance(WRAP).init(Cipher.DECRYPT_MODE, privateKey, OAEP)
         if (deletesOnRemoval) pairFoundAlive = true

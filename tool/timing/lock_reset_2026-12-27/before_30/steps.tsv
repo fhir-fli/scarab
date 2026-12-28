@@ -1,0 +1,8 @@
+19:30:20	build	rc=0
+19:30:21	install	rc=0
+19:30:24	lock	set: Pin set to '1357'
+19:30:35	unlock	ready=1   mCurrentFocus=Window{8348daf u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+19:30:38	ready	seen
+19:30:38	lock	cleared rc=0
+19:30:39	lock	set again rc=0
+19:31:25	test	fail

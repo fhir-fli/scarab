@@ -1,0 +1,22 @@
+12-27 19:30:36.488 I/keystore(  441): del USRPKEY_scarab_vault_pair 10169
+12-27 19:30:36.488 I/keystore(  441): del USRSKEY_scarab_vault_pair 10169
+12-27 19:30:36.488 I/keystore(  441): del USRCERT_scarab_vault_pair 10169
+12-27 19:30:36.488 I/keystore(  441): del CACERT_scarab_vault_pair 10169
+12-27 19:30:36.489 I/keystore(  441): del USRPKEY_scarab_vault_pair 10169
+12-27 19:30:36.490 I/keystore(  441): del USRSKEY_scarab_vault_pair 10169
+12-27 19:30:36.490 I/keystore(  441): del USRCERT_scarab_vault_pair 10169
+12-27 19:30:36.490 I/keystore(  441): del CACERT_scarab_vault_pair 10169
+12-27 19:30:36.490 I/keystore(  441): del USRPKEY_scarab_vault_pair 10169
+12-27 19:30:36.490 I/keystore(  441): del USRSKEY_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del USRCERT_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del CACERT_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del USRPKEY_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del USRSKEY_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del USRCERT_scarab_vault_pair 10169
+12-27 19:30:36.491 I/keystore(  441): del CACERT_scarab_vault_pair 10169
+12-27 19:30:36.635 I/flutter ( 4444): LOCK_TEST	ready	
+12-27 19:30:37.166 I/flutter ( 4444): LOCK_TEST	cleared	
+12-27 19:30:38.202 E/keystore(  441): Failed to decrypt blob; ciphertext or tag is likely corrupted
+12-27 19:30:38.221 I/flutter ( 4444):   VaultFailure: failure: UnrecoverableKeyException: User changed or deleted their auth credentials
+12-27 19:30:38.243 I/flutter ( 4444): 00:01 +1 -1: Some tests failed.
+12-27 19:30:40.420 E/libc    (  431): The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
