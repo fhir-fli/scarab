@@ -968,7 +968,7 @@
   },
   "notesCopy": "Copy",
   "@notesCopy": {
-    "description": "Button in a note's heading: puts the whole note's words on the phone's clipboard."
+    "description": "Button in a note's heading: copies the whole note's words to Scarab's own clipboard, for pasting inside Scarab."
   },
   "notesCopied": "Copied",
   "@notesCopied": {
