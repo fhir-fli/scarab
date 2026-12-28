@@ -19,9 +19,11 @@ import 'package:fhirant_server/fhirant_server.dart'
         SyncJobs;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/fhir/store_watch.dart'
     show foundLine, noteFound, noteFoundLines, noteRead;
 import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/sync/records_sync.dart'
     show RefusedChange, WaitingChange;
 
@@ -285,6 +287,33 @@ class DeviceStore {
   static R4ResourceType _type(String name) =>
       R4ResourceType.fromString(name) ??
       (throw ArgumentError.value(name, 'resourceType', 'not an R4 type'));
+
+  /// Stores [update] as the next versions of the records with their ids,
+  /// then [create] as new records, all in one transaction: every one or
+  /// none. False, with nothing stored, when the store already holds one of
+  /// [create]. One transaction, so a sync sees all of it or none. The
+  /// main server takes a copied-from Provenance only with or after its
+  /// signed note (fhirant #227); a sync sends records in key order
+  /// (fhirant sync_job.dart `_keysUp`, page by page), so a
+  /// `DocumentReference/` goes before a `Provenance/`. Not when the note
+  /// has an earlier version waiting that another person saved: versions go
+  /// up in rounds, one saver each, so the signed one may follow the
+  /// Provenance. The main server then refuses the Provenance and the next
+  /// sync sends it again (read in sync_job.dart `_up`, not run).
+  Future<bool> writeTogether({
+    required List<Resource> update,
+    required List<Resource> create,
+  }) async {
+    for (final r in update) {
+      _refuseAudit(r.resourceType.toString());
+      if (r.id?.valueString == null) {
+        throw ArgumentError.value(r, 'update', 'has no id to update');
+      }
+    }
+    if ((await _db.heldKeys(create)).isNotEmpty) return false;
+    await _db.saveResourceList([...update, ...create]);
+    return true;
+  }
 
   /// Stores [records] under their own ids, all in one transaction, unless
   /// the store already holds any of them. False when it held one.
@@ -899,6 +928,7 @@ class FhirStore {
   Future<Resource> create(Resource resource) async {
     _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
     await _checkLinks(Interaction.create, resource);
+    await _checkContent(resource, const []);
     return _write(() => _device.create(resource));
   }
 
@@ -912,8 +942,37 @@ class FhirStore {
       }
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
       await _checkLinks(Interaction.create, r);
+      await _checkContent(r, records);
     }
     return _write(() => _device.addAllUnlessHeld(records));
+  }
+
+  /// Stores [update] as the next versions of their records and [create]
+  /// as new records, all in one transaction: every one or none (a note is
+  /// never signed without the record of what was copied into it). Each is
+  /// checked first, a record in [create] against the others as this write
+  /// leaves them; false when the store already holds one of [create]. See
+  /// [DeviceStore.writeTogether].
+  Future<bool> writeTogether({
+    List<Resource> update = const [],
+    List<Resource> create = const [],
+  }) async {
+    final batch = [...update, ...create];
+    for (final r in update) {
+      _check(Interaction.update, _typeOf(r), r.id?.valueString);
+      await _checkLinks(Interaction.update, r);
+    }
+    for (final r in create) {
+      if (r.id?.valueString == null) {
+        throw ArgumentError.value(r, 'create', 'has no id');
+      }
+      _check(Interaction.create, _typeOf(r), r.id?.valueString);
+      await _checkLinks(Interaction.create, r);
+      await _checkContent(r, batch);
+    }
+    return _write(
+      () => _device.writeTogether(update: update, create: create),
+    );
   }
 
   /// Stores [resource] as the next version of the record with its id. See
@@ -973,6 +1032,61 @@ class FhirStore {
       'Patient',
       id: id,
       element: 'Patient.link',
+    );
+    onRefused(refusal);
+    throw refusal;
+  }
+
+  /// Refuses a Provenance that is not the record of the notes copied from
+  /// into a note the person signed (copied_from_rule.dart), each note read
+  /// as [batch] leaves it, else as stored, or one whose id is held: a
+  /// store's create saves the next version of a record it holds, and the
+  /// main server refuses a change to one ("made once and never changed",
+  /// fhirant #227). Only a create reaches here: no role may change or
+  /// delete a Provenance (access.dart).
+  Future<void> _checkContent(Resource r, List<Resource> batch) async {
+    if (r is! Provenance) return;
+    final id = r.id?.valueString;
+    final held =
+        id != null &&
+        await _device.read(resourceType: 'Provenance', id: id) != null;
+    final reason = held
+        ? 'A Provenance is made once and never changed or made again.'
+        : await copiedFromRefusal(
+            r,
+            ownPractitioners: {
+              for (final p in [
+                ...await _device.search(
+                  resourceType: 'Practitioner',
+                  parameters: {
+                    'identifier': [PersonId.token(personId)],
+                  },
+                ),
+                for (final b in batch)
+                  if (b is Practitioner &&
+                      (b.identifier ?? const <Identifier>[]).any(
+                        (i) =>
+                            i.system?.valueString == PersonId.system &&
+                            i.value?.valueString == personId,
+                      ))
+                    b,
+              ])
+                'Practitioner/${p.id?.valueString}',
+            },
+            find: (reference) async {
+              for (final b in batch.reversed) {
+                if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
+              }
+              final parts = reference.split('/');
+              return _device.read(resourceType: parts[0], id: parts[1]);
+            },
+          );
+    if (reason == null) return;
+    final refusal = AccessRefused(
+      Interaction.create,
+      'Provenance',
+      id: r.id?.valueString,
+      reason: reason,
     );
     onRefused(refusal);
     throw refusal;
