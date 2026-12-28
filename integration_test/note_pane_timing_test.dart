@@ -20,7 +20,11 @@
 // - bold: a word made bold from the formatting row;
 // - save: the save's own work, outside the screen (both copies made and
 //   the record written);
-// - read: the note opened in Notes, to the frame that shows it.
+// - read: the note opened in Notes, to the frame that shows it;
+// - copy into: in Notes, a signed note of the same length by someone else,
+//   Copy into my note tapped with the note pane closed, to the frame that
+//   shows its words in the draft (the pane opens, the draft comes back,
+//   the words go in); copy into again: the same with the pane open.
 // Each step is written as it ends (device_steps.dart): wall time, the
 // longest the main thread was held, frames, worst and 90th-centile build,
 // raster and total times; per key, the slowest key's wall time.
@@ -68,12 +72,19 @@ const _me = AuditPerson(
   name: 'Timing Clinician',
 );
 
-/// A draft's first part: [lines] lines, each a bold drug, plain words and
-/// a struck word; every other line a bullet.
-List<Map<String, dynamic>> _ops(int lines) => [
+/// Someone else, whose signed note is copied from.
+const _other = AuditPerson(
+  practitionerId: 'pr-other',
+  personId: 'person-other',
+  name: 'Other Clinician',
+);
+
+/// A draft's first part: [lines] lines, each a bold [drug], plain words
+/// and a struck word; every other line a bullet.
+List<Map<String, dynamic>> _ops(int lines, {String drug = 'Heparin'}) => [
   for (var i = 0; i < lines; i++) ...[
     {
-      'insert': 'Heparin',
+      'insert': drug,
       'attributes': {'bold': true},
     },
     {'insert': ' 5000 units twice daily, line $i, '},
@@ -186,6 +197,21 @@ void main() {
             formatted: [ops, const [], const []],
             language: 'en',
           ).record(DateTime.now()),
+        );
+        // A signed note by someone else, an hour before, to copy from.
+        final theirs = _ops(lines, drug: 'Enoxaparin');
+        await store.create(
+          ProgressNote(
+            patientId: _patient,
+            author: _other,
+            names: names,
+            parts: [notePlainText(theirs), '', ''],
+            formatted: [theirs, const [], const []],
+            language: 'en',
+          ).record(
+            DateTime.now().subtract(const Duration(hours: 1)),
+            signed: true,
+          ),
         );
       });
 
@@ -393,6 +419,41 @@ void main() {
           }),
         );
       }
+
+      // Copy into my note, from the signed note, the pane closed first.
+      await app('notes');
+      final theirs = find.textContaining('Enoxaparin 5000');
+      await _until(tester, () => theirs.evaluate().isNotEmpty);
+      await tester.tap(theirs.first);
+      await _until(
+        tester,
+        () => find.text(l.notesCopyInto).evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      int copied() => find.byType(WritePane).evaluate().isEmpty
+          ? 0
+          : RegExp('Enoxaparin')
+                .allMatches(part().document.toPlainText())
+                .length;
+      for (final (name, want) in [
+        ('copy into', lines),
+        ('copy into again', 2 * lines),
+      ]) {
+        step(
+          '$lines $name',
+          await _frames(() async {
+            final wall = Stopwatch()..start();
+            await tester.tap(find.text(l.notesCopyInto));
+            await _until(tester, () => copied() >= want);
+            step('$lines $name words shown', '${wall.elapsedMilliseconds}ms');
+          }),
+        );
+        await tester.pump(const Duration(seconds: 3));
+      }
+      // Let the pending save run before the next note.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)),
+      );
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 500)),
