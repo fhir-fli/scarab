@@ -183,8 +183,8 @@ R4 examples): `status` current, `mode` working, `code` LOINC 52472-8
 
 | Element | Holds |
 |---|---|
-| `entry.item` | each AllergyIntolerance that is in force |
-| `emptyReason` | only when there are no entries (rule lst-1): `nilknown` = none known, `unavailable` = unable to ascertain, `notasked` = nobody has asked |
+| `entry.item` | each AllergyIntolerance that is in force; for "none known", the one AllergyIntolerance coded SNOMED CT 716186003 |
+| `emptyReason` | only when there are no entries (rule lst-1): `unavailable` = unable to ascertain, `notasked` = nobody has asked |
 | `emptyReason.text` | the reason for "unable to ascertain" (unconscious, no shared language, no time) |
 | `date` | last confirmed |
 | `source` | who confirmed it |
@@ -197,9 +197,14 @@ was for (VISIT-WALKTHROUGH step 5 item 6). NICE 1.2.6 asks for a check
 before every prescription. The screen shows "Last confirmed 28 Dec, by
 Dr X".
 
-`nilknown` is defined as "a positive statement by a clinical user, and not
-a default position asserted by a computer system" (list-empty-reason,
-hl7.terminology.r4 7.5.0). Scarab never sets it on its own. When the last
+"None known" is the 716186003 record on the list, not `emptyReason`
+`nilknown`. Bumblebee's alignment finding 3 (2026-12-12) showed that a
+system reading allergy records the US Core and IPS way sees nothing
+otherwise; IPS 2.0.1's example AllergyIntolerance-eumfh-39-07-1 is this
+record. FHIR defines `nilknown` as "a positive statement by a clinical
+user, and not a default position asserted by a computer system"
+(list-empty-reason, hl7.terminology.r4 7.5.0). The same holds for the
+716186003 record: Scarab never writes it on its own. When the last
 allergy is retired, the list goes back to `notasked` until a person
 confirms, as OpenMRS returns to Unknown.
 
