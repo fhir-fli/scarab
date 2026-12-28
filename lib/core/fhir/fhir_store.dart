@@ -304,11 +304,13 @@ class DeviceStore {
   /// main server takes a copied-from Provenance only with or after its
   /// signed note (fhirant #227); a sync sends records in key order
   /// (fhirant sync_job.dart `_keysUp`, page by page), so a
-  /// `DocumentReference/` goes before a `Provenance/`. Not when the note
-  /// has an earlier version waiting that another person saved: versions go
-  /// up in rounds, one saver each, so the signed one may follow the
-  /// Provenance. The main server then refuses the Provenance and the next
-  /// sync sends it again (read in sync_job.dart `_up`, not run).
+  /// `DocumentReference/` goes before a `Provenance/`. Versions go up in
+  /// runs of one saver each, so a signed note would follow its Provenance
+  /// behind an earlier version another person saved; but only a note's
+  /// writer changes it here (signed_note_rule.dart), and another person
+  /// sending it back unchanged makes a version that is never sent up
+  /// (test/unit/core/sync/copied_from_sync_test.dart). Were the main
+  /// server to refuse the Provenance, the sync keeps it and sends it again.
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,

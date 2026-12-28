@@ -57,10 +57,11 @@ Future<String?> copiedFromRefusal(
   bool isOwn(Reference? reference) =>
       ownPractitioners.contains(reference?.reference?.valueString);
 
-  String? subjectOf(DocumentReference n) {
-    final r = n.subject?.reference?.valueString ?? '';
-    return _isPlain(r, 'Patient') ? r : null;
-  }
+  // A note's patient read as the main server reads it: `Patient/[id]`,
+  // a version after it named the same patient (fhirant
+  // request_authorization.dart subjectOf, `_typedReference`).
+  String? subjectOf(DocumentReference n) =>
+      _idOf(n.subject?.reference?.valueString ?? '', 'Patient');
 
   if (provenance.target.isEmpty) return '${only}Its target is the signed note.';
   String? patient;
@@ -112,6 +113,21 @@ Future<String?> copiedFromRefusal(
       return '${only}Each source is a note (DocumentReference) about the '
           'same patient, role quotation, with no agents of its own.';
     }
+  }
+  return null;
+}
+
+/// The id a relative reference to a [type] names, `[type]/[id]` or
+/// `[type]/[id]/_history/[vid]`; null for anything else (fhirant
+/// `_typedReference`).
+String? _idOf(String reference, String type) {
+  final parts = reference.split('/');
+  if (parts.first != type || parts.length < 2 || parts[1].isEmpty) {
+    return null;
+  }
+  if (parts.length == 2) return parts[1];
+  if (parts.length == 4 && parts[2] == '_history' && parts[3].isNotEmpty) {
+    return parts[1];
   }
   return null;
 }

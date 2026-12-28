@@ -237,6 +237,10 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
   // - Medication, which a MedicationRequest can point to;
   // - who and where, read by reference to name them (Procedures:
   //   performer and location): read only, never searched or written.
+  //   A person's own Practitioner and PractitionerRole are still written
+  //   on this phone, but by the session through the device store, past
+  //   these checks: when the person is added, and when their occupation
+  //   or specialty changes (session.dart _practitionerFor, _saveRole).
   ScarabRole.clinician => [
     for (final type in patientCompartmentTypes)
       if (type == 'Patient')
