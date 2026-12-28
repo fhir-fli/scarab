@@ -1,7 +1,7 @@
 #!/bin/bash
-# SERIAL=<phone> run_vault_ops_phone.sh OUTDIR
+# SERIAL=<phone> [TEST=integration_test/hardware_keys_timing_test.dart] run_vault_ops_phone.sh OUTDIR
 #
-# Runs integration_test/vault_ops_test.dart on a real phone that holds a
+# Runs integration_test/vault_ops_test.dart (or TEST) on a real phone that holds a
 # Scarab install someone needs, without touching that install: the app and
 # its test are built under their own application id (dev.fhirfli.scarab.vaultops),
 # so the install and uninstall below reach only that copy, and its key store
@@ -9,7 +9,7 @@
 # changes the phone's screen lock. It checks dev.fhirfli.scarab's install
 # time before and after, and fails if it changed.
 #
-# Writes OUTDIR/steps.tsv, OUTDIR/test_lines.tsv (VAULT_OPS round ms),
+# Writes OUTDIR/steps.tsv, OUTDIR/test_lines.tsv (VAULT_OPS and HW_KEYS lines),
 # OUTDIR/logcat.txt, OUTDIR/instrument.txt, and OUTDIR/too_many.txt (every
 # log line naming TOO_MANY_OPERATIONS). Exit 0 only when the Dart test
 # reported every test passed and the other install is untouched.
@@ -21,6 +21,7 @@ ROOT=$(cd "$HERE/../.." && pwd)
 KEEP=dev.fhirfli.scarab
 PKG=dev.fhirfli.scarab.vaultops
 A="adb -s $S"
+TEST=${TEST:-integration_test/vault_ops_test.dart}
 GRADLE=$ROOT/android/app/build.gradle.kts
 STEPS=$OUT/steps.tsv; : > "$STEPS"
 step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"; }
@@ -37,7 +38,7 @@ sed -i "s/applicationId = \"$KEEP\"/applicationId = \"$PKG\"/" "$GRADLE"
 # check below for a fresh one needs the old one gone first.
 rm -rf "$ROOT/build/app/outputs/apk/androidTest" "$ROOT/build/app/outputs/flutter-apk/app-debug.apk"
 ( cd "$ROOT/android" && exec ./gradlew -q app:assembleAndroidTest app:assembleDebug \
-    "-Ptarget=$ROOT/integration_test/vault_ops_test.dart" ) > "$OUT/build.log" 2>&1
+    "-Ptarget=$ROOT/$TEST" ) > "$OUT/build.log" 2>&1
 rc=$?; cp "$OUT/build.gradle.kts.orig" "$GRADLE"; step build "rc=$rc"; [ $rc -ne 0 ] && exit 1
 APK=$ROOT/build/app/outputs/flutter-apk/app-debug.apk
 TAPK=$(find "$ROOT/build/app/outputs/apk/androidTest" -name '*.apk' -newer "$OUT/config.log" | head -1)
@@ -57,7 +58,7 @@ $A shell am instrument -w -r -e class $KEEP.MainActivityTest \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
 step instrument "rc=$?"
 sleep 2; kill $CAT 2>/dev/null
-sed -n 's/^.*I\/flutter *( *[0-9]*): VAULT_OPS\t//p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
+sed -n 's/^.*I\/flutter *( *[0-9]*): \(VAULT_OPS\|HW_KEYS\)\t/\1\t/p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
 grep -i "TOO_MANY_OPERATIONS" "$OUT/logcat.txt" > "$OUT/too_many.txt"
 step too_many "$(wc -l < "$OUT/too_many.txt")"
 

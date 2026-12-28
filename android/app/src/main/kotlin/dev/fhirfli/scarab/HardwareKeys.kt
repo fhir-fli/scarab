@@ -65,6 +65,7 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
             "open" -> offMain(result) { open(alias(call), call.argument<ByteArray>("sealed")!!) }
             "delete" -> offMain(result) { keyStore.deleteEntry(alias(call)); null }
             "names" -> offMain(result) { names(call.argument<String>("prefix")!!) }
+            "level" -> offMain(result) { level(alias(call)) }
             else -> result.notImplemented()
         }
     }
@@ -163,6 +164,20 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
         }
         return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+    }
+
+    /** Where the key lives: strongbox, tee, software or unknown (API 31 KeyInfo). */
+    private fun level(alias: String): String {
+        val key = key(alias)
+        val info = javax.crypto.SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+            .getKeySpec(key, android.security.keystore.KeyInfo::class.java) as android.security.keystore.KeyInfo
+        if (Build.VERSION.SDK_INT < 31) return "unknown"
+        return when (info.securityLevel) {
+            KeyProperties.SECURITY_LEVEL_STRONGBOX -> "strongbox"
+            KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "tee"
+            KeyProperties.SECURITY_LEVEL_SOFTWARE -> "software"
+            else -> "unknown"
+        }
     }
 
     private fun names(prefix: String): List<String> =
