@@ -244,8 +244,8 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
       // The record of the notes they copied from, made when they sign
       // their own note (Grey 2026-12-27; fhirant #227 gives the same,
       // `cu` there only because a phone sends what it saved up as PUTs).
-      // FhirStore lets no other Provenance through; with no u or d, one
-      // made is never changed or deleted.
+      // FhirStore lets no other Provenance through, nor a create over one
+      // held; with no u or d, one made is never changed or deleted.
       else if (type == 'Provenance')
         'user/Provenance.crs'
       else if (!clinicianWriteTypes.contains(type))

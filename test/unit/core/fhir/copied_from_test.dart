@@ -15,6 +15,7 @@ import '../../../helpers/helpers.dart';
 
 final _me = 'Practitioner/${PersonId.practitionerId(testPersonId)}';
 const _other = 'Practitioner/someone-else';
+const _otherPersonId = 'urn:uuid:00000000-0000-4000-8000-000000000002';
 
 DocumentReference _note(
   String id, {
@@ -90,6 +91,14 @@ void main() {
     refused = [];
     store = await memoryStore(
       seed: [
+        Practitioner(
+          id: FhirId(PersonId.practitionerId(testPersonId)),
+          identifier: [PersonId.identifier(testPersonId)],
+        ),
+        Practitioner(
+          id: FhirId('made-on-the-main-server'),
+          identifier: [PersonId.identifier(testPersonId)],
+        ),
         _note('mine'),
         _note('source', author: _other, docStatus: 'final'),
         _note('elsewhere', patient: 'Patient/p2', docStatus: 'final'),
@@ -150,11 +159,35 @@ void main() {
     final signed = (await stored('mine')).copyWith(
       docStatus: CompositionStatus.final_,
     );
+    await expectLater(
+      store.writeTogether(update: [signed], create: [_copiedFrom()]),
+      throwsA(
+        isA<AccessRefused>().having(
+          (r) => r.reason,
+          'reason',
+          contains('made once'),
+        ),
+      ),
+    );
+    expect((await stored('mine')).docStatus?.valueString, 'preliminary');
+  });
+
+  test('any other record whose id is held stores nothing', () async {
+    final signed = (await stored('mine')).copyWith(
+      docStatus: CompositionStatus.final_,
+    );
     expect(
-      await store.writeTogether(update: [signed], create: [_copiedFrom()]),
+      await store.writeTogether(
+        update: [signed],
+        create: [
+          _copiedFrom(),
+          _note('source', docStatus: 'final'),
+        ],
+      ),
       isFalse,
     );
     expect((await stored('mine')).docStatus?.valueString, 'preliminary');
+    expect(await store.read(resourceType: 'Provenance', id: 'prov1'), isNull);
   });
 
   group('refused, as the main server refuses them', () {
@@ -218,13 +251,59 @@ void main() {
         targets: const ['DocumentReference/signed-before'],
         sources: const ['Patient/p1'],
       ),
+      'a source with agents of its own': () =>
+          _copiedFrom(
+            targets: const ['DocumentReference/signed-before'],
+          ).copyWith(
+            entity: [
+              ProvenanceEntity(
+                role: ProvenanceEntityRole.quotation,
+                what: Reference(
+                  reference: 'DocumentReference/source'.toFhirString,
+                ),
+                agent: [
+                  ProvenanceAgent(who: Reference(reference: _me.toFhirString)),
+                ],
+              ),
+            ],
+          ),
+      'a signature acting for someone': () =>
+          _copiedFrom(
+            targets: const ['DocumentReference/signed-before'],
+          ).copyWith(
+            signature: [
+              Signature(
+                type: [Coding(code: '1.2.840.10065.1.12.1.1'.toFhirCode)],
+                when: FhirInstant.fromDateTime(DateTime.utc(2026, 12, 27, 12)),
+                who: Reference(reference: _me.toFhirString),
+                onBehalfOf: Reference(reference: _other.toFhirString),
+              ),
+            ],
+          ),
+      'a target that is missing': () => _copiedFrom(
+        targets: const ['DocumentReference/missing'],
+      ),
+    };
+    // The part of the reason each case must give.
+    String about(String name) => switch (name) {
+      'no target' => 'target is the signed note.',
+      'no source' => 'names the notes the text was copied from',
+      'targets about two patients' => 'about one patient',
+      _ when name.contains('signature') => 'signature',
+      _ when name.contains('source') => 'source',
+      _ when name.contains('agent') => 'agent',
+      _ => 'docStatus final or amended',
     };
     for (final MapEntry(key: name, value: make) in cases.entries) {
       test(name, () async {
         await expectLater(
           store.create(make()),
           throwsA(
-            isA<AccessRefused>().having((r) => r.reason, 'reason', isNotNull),
+            isA<AccessRefused>().having(
+              (r) => r.reason,
+              'reason',
+              contains(about(name)),
+            ),
           ),
         );
         expect(refused, hasLength(1));
@@ -250,11 +329,87 @@ void main() {
     });
   });
 
-  test('a record made is never changed or deleted', () async {
+  test("the person's Practitioner under another id is theirs too, as "
+      'author or authenticator, agent and signer', () async {
+    const theirs = 'Practitioner/made-on-the-main-server';
+    await store.create(
+      _note('other-id', docStatus: 'final', author: _other).copyWith(
+        authenticator: Reference(reference: theirs.toFhirString),
+      ),
+    );
+    await store.create(
+      _copiedFrom(
+        targets: const ['DocumentReference/other-id'],
+        agentWho: theirs,
+        signer: _me,
+      ),
+    );
+    expect(refused, isEmpty);
+  });
+
+  test('a Practitioner id that is not theirs on this phone is refused, '
+      'even one shaped like their person id', () async {
+    await expectLater(
+      store.create(
+        _copiedFrom(
+          targets: const ['DocumentReference/signed-before'],
+          agentWho: 'Practitioner/${PersonId.practitionerId(_otherPersonId)}',
+        ),
+      ),
+      throwsA(
+        isA<AccessRefused>().having(
+          (r) => r.reason,
+          'reason',
+          contains('agent'),
+        ),
+      ),
+    );
+  });
+
+  test('createAll checks each against the others', () async {
+    expect(
+      await store.createAll([
+        _note('new-signed', docStatus: 'final'),
+        _copiedFrom(targets: const ['DocumentReference/new-signed']),
+      ]),
+      isTrue,
+    );
+    await expectLater(
+      store.createAll([
+        _note('new-draft'),
+        _copiedFrom(
+          id: 'prov2',
+          targets: const ['DocumentReference/new-draft'],
+        ),
+      ]),
+      throwsA(isA<AccessRefused>()),
+    );
+    expect(
+      await store.read(resourceType: 'DocumentReference', id: 'new-draft'),
+      isNull,
+    );
+  });
+
+  test('a record made is never changed, deleted or made again', () async {
     final made = _copiedFrom(
       targets: const ['DocumentReference/signed-before'],
     );
     await store.create(made);
+    await expectLater(
+      store.create(
+        _copiedFrom(
+          targets: const ['DocumentReference/signed-before'],
+          sources: const ['DocumentReference/source', 'DocumentReference/mine'],
+        ),
+      ),
+      throwsA(
+        isA<AccessRefused>().having(
+          (r) => r.reason,
+          'reason',
+          contains('made once'),
+        ),
+      ),
+    );
     await expectLater(store.update(made), throwsA(isA<AccessRefused>()));
     await expectLater(
       store.delete(resourceType: 'Provenance', id: 'prov1'),

@@ -8,8 +8,10 @@ import 'package:fhir_r4/fhir_r4.dart';
 const participantTypeSystem =
     'http://terminology.hl7.org/CodeSystem/provenance-participant-type';
 
-/// Why the person whose Practitioner is [ownPractitioner] (`Practitioner/`
-/// and the id) may not create [provenance], or null when they may.
+/// Why the person whose Practitioner records are [ownPractitioners]
+/// (`Practitioner/` and the id: those on this phone that carry their person
+/// id, as the main server takes a Practitioner whose whole history is
+/// theirs) may not create [provenance], or null when they may.
 ///
 /// A clinician saves one kind of Provenance: when they sign their own
 /// note, the record of the notes they copied text from (Grey 2026-12-27;
@@ -20,10 +22,10 @@ const participantTypeSystem =
 /// 644d549):
 /// - every target is a DocumentReference that is signed (docStatus final
 ///   or amended), not entered in error, whose author or authenticator is
-///   [ownPractitioner], and all about one patient;
-/// - one agent: [ownPractitioner], of type `author`, acting for no one
-///   else (no onBehalfOf);
-/// - every signature is [ownPractitioner]'s, for no one else;
+///   one of [ownPractitioners], and all about one patient;
+/// - one agent: one of [ownPractitioners], of type `author`, acting for
+///   no one else (no onBehalfOf);
+/// - every signature is theirs, for no one else;
 /// - at least one entity, each `quotation` (R4B provenance-entity-role),
 ///   naming a DocumentReference about the same patient, with no agents of
 ///   its own.
@@ -34,11 +36,11 @@ const participantTypeSystem =
 ///
 /// [find] gives a note as the write being checked leaves it, or as stored:
 /// a note signed in the same write as its Provenance is read as signed.
-/// Never changed or deleted once made: the clinician's scope has no `u`
-/// or `d` for Provenance (access.dart).
+/// Made once: FhirStore refuses one whose id is held, and the clinician's
+/// scope has no `u` or `d` for Provenance (access.dart).
 Future<String?> copiedFromRefusal(
   Provenance provenance, {
-  required String ownPractitioner,
+  required Set<String> ownPractitioners,
   required Future<Resource?> Function(String reference) find,
 }) async {
   const only =
@@ -53,7 +55,7 @@ Future<String?> copiedFromRefusal(
   }
 
   bool isOwn(Reference? reference) =>
-      reference?.reference?.valueString == ownPractitioner;
+      ownPractitioners.contains(reference?.reference?.valueString);
 
   String? subjectOf(DocumentReference n) {
     final r = n.subject?.reference?.valueString ?? '';

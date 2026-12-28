@@ -295,7 +295,11 @@ class DeviceStore {
   /// main server takes a copied-from Provenance only with or after its
   /// signed note (fhirant #227); a sync sends records in key order
   /// (fhirant sync_job.dart `_keysUp`, page by page), so a
-  /// `DocumentReference/` goes before a `Provenance/`.
+  /// `DocumentReference/` goes before a `Provenance/`. Not when the note
+  /// has an earlier version waiting that another person saved: versions go
+  /// up in rounds, one saver each, so the signed one may follow the
+  /// Provenance. The main server then refuses the Provenance and the next
+  /// sync sends it again (read in sync_job.dart `_up`, not run).
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
@@ -1035,21 +1039,48 @@ class FhirStore {
 
   /// Refuses a Provenance that is not the record of the notes copied from
   /// into a note the person signed (copied_from_rule.dart), each note read
-  /// as [batch] leaves it, else as stored. Only a create reaches here: no
-  /// role may change or delete a Provenance (access.dart).
+  /// as [batch] leaves it, else as stored, or one whose id is held: a
+  /// store's create saves the next version of a record it holds, and the
+  /// main server refuses a change to one ("made once and never changed",
+  /// fhirant #227). Only a create reaches here: no role may change or
+  /// delete a Provenance (access.dart).
   Future<void> _checkContent(Resource r, List<Resource> batch) async {
     if (r is! Provenance) return;
-    final reason = await copiedFromRefusal(
-      r,
-      ownPractitioner: 'Practitioner/${PersonId.practitionerId(personId)}',
-      find: (reference) async {
-        for (final b in batch.reversed) {
-          if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
-        }
-        final parts = reference.split('/');
-        return _device.read(resourceType: parts[0], id: parts[1]);
-      },
-    );
+    final id = r.id?.valueString;
+    final held =
+        id != null &&
+        await _device.read(resourceType: 'Provenance', id: id) != null;
+    final reason = held
+        ? 'A Provenance is made once and never changed or made again.'
+        : await copiedFromRefusal(
+            r,
+            ownPractitioners: {
+              for (final p in [
+                ...await _device.search(
+                  resourceType: 'Practitioner',
+                  parameters: {
+                    'identifier': [PersonId.token(personId)],
+                  },
+                ),
+                for (final b in batch)
+                  if (b is Practitioner &&
+                      (b.identifier ?? const <Identifier>[]).any(
+                        (i) =>
+                            i.system?.valueString == PersonId.system &&
+                            i.value?.valueString == personId,
+                      ))
+                    b,
+              ])
+                'Practitioner/${p.id?.valueString}',
+            },
+            find: (reference) async {
+              for (final b in batch.reversed) {
+                if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
+              }
+              final parts = reference.split('/');
+              return _device.read(resourceType: parts[0], id: parts[1]);
+            },
+          );
     if (reason == null) return;
     final refusal = AccessRefused(
       Interaction.create,
