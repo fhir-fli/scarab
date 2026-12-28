@@ -160,11 +160,13 @@ const patientCompartmentTypes = [
 /// - billing: Account, ChargeItem, Claim, ClaimResponse, Coverage,
 ///   CoverageEligibilityRequest, CoverageEligibilityResponse,
 ///   EnrollmentRequest, ExplanationOfBenefit, Invoice;
-/// - Provenance (who saved what) and Person (links one person's records);
+/// - Provenance (who saved what): created only, and only the record of the
+///   notes copied from when a clinician signs their own note ([scopesOf],
+///   copied_from_rule.dart); Person (links one person's records);
 /// - booking: Appointment, AppointmentResponse, Schedule;
 /// - Group, MeasureReport, ResearchSubject, Basic: administration,
 ///   reporting, research, and a type for anything else.
-/// Copied, not imported: Scarab pins fhirant 88c9777, from before #214.
+/// Copied, not imported: fhirant_server does not export it.
 /// access_test checks it against the compartment and the 20 by name.
 const clinicianWriteTypes = [
   'AdverseEvent',
@@ -239,6 +241,13 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
     for (final type in patientCompartmentTypes)
       if (type == 'Patient')
         'user/Patient.crus'
+      // The record of the notes they copied from, made when they sign
+      // their own note (Grey 2026-12-27; fhirant #227 gives the same,
+      // `cu` there only because a phone sends what it saved up as PUTs).
+      // FhirStore lets no other Provenance through; with no u or d, one
+      // made is never changed or deleted.
+      else if (type == 'Provenance')
+        'user/Provenance.crs'
       else if (!clinicianWriteTypes.contains(type))
         'user/$type.rs',
     for (final type in clinicianWriteTypes) 'user/$type.cruds',
@@ -294,6 +303,7 @@ class AccessRefused implements Exception {
     this.id,
     this.parameters,
     this.element,
+    this.reason,
   });
 
   final Interaction interaction;
@@ -309,9 +319,15 @@ class AccessRefused implements Exception {
   /// written (`Patient.link`).
   final String? element;
 
+  /// Why a record of a type the person may write was refused, when a rule
+  /// on its content refused it (copied_from_rule.dart). Holds no patient
+  /// data.
+  final String? reason;
+
   @override
   String toString() =>
       'AccessRefused: ${interaction.name} '
       '$resourceType${id == null ? '' : '/$id'}'
-      '${element == null ? '' : ' ($element)'}';
+      '${element == null ? '' : ' ($element)'}'
+      '${reason == null ? '' : ': $reason'}';
 }

@@ -153,6 +153,8 @@ void main() {
             ? _cruds.toSet()
             : type == 'Patient'
             ? _cruds.toSet().difference({Interaction.delete})
+            : type == 'Provenance'
+            ? {Interaction.create, Interaction.read, Interaction.search}
             : patientCompartmentTypes.contains(type) || type == 'Medication'
             ? {Interaction.read, Interaction.search}
             : whoAndWhereTypes.contains(type)
@@ -179,6 +181,9 @@ void main() {
       expect(a.allows(Interaction.create, 'Claim'), isFalse);
       expect(a.allows(Interaction.update, 'Appointment'), isFalse);
       expect(a.allows(Interaction.search, 'Appointment'), isTrue);
+      expect(a.allows(Interaction.create, 'Provenance'), isTrue);
+      expect(a.allows(Interaction.update, 'Provenance'), isFalse);
+      expect(a.allows(Interaction.delete, 'Provenance'), isFalse);
     });
 
     test('protection, and no role at all, open nothing', () {
