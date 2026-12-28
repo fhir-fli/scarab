@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 /// step 4 wires to this. Each name is its own AES-256-GCM key in the phone's
 /// key hardware (HardwareKeys.kt): deleting it erases what it sealed.
 ///
-/// Names are 1 to 100 letters, digits, `.`, `_` or `-`.
+/// A name is any text but the empty one, as Tremulator's KeyVault takes.
 abstract class HardwareKeys {
   /// Makes a fresh key called [name]. Does nothing if it already exists.
   Future<void> make(String name);
@@ -54,12 +54,8 @@ class HardwareKeysLocked implements Exception {
   String toString() => 'HardwareKeysLocked';
 }
 
-final _name = RegExp(r'^[A-Za-z0-9._-]{1,100}$');
-
 void _checkName(String name) {
-  if (!_name.hasMatch(name)) {
-    throw ArgumentError.value(name, 'name', 'not a key name');
-  }
+  if (name.isEmpty) throw ArgumentError.value(name, 'name', 'is empty');
 }
 
 /// The phone's own, on Android.

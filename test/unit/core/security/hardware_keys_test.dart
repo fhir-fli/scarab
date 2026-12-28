@@ -34,6 +34,13 @@ void main() {
       throwsA(isA<HardwareKeyMissing>()),
     );
     expect(await keys.names('a-'), ['a-2']);
-    expect(() => keys.make('a 1'), throwsArgumentError);
+    expect(() => keys.make(''), throwsArgumentError);
+    await keys.make('tremulator-wrap-achieng@clinic: 1');
+    expect(await keys.names('tremulator-'), [
+      'tremulator-wrap-achieng@clinic: 1',
+    ]);
+    await keys.make('b');
+    final empty = await keys.seal('b', Uint8List(0));
+    expect(await keys.open('b', empty), isEmpty);
   });
 }

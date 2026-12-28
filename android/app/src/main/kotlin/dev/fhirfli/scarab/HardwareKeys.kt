@@ -6,10 +6,10 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
-import android.security.keystore.UserNotAuthenticatedException
 import androidx.fragment.app.FragmentActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.util.concurrent.Executors
 import javax.crypto.AEADBadTagException
@@ -42,7 +42,6 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
         private const val IV_BYTES = 12
-        private val NAME = Regex("^[A-Za-z0-9._-]{1,100}$")
     }
 
     private val keyStore: KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -72,7 +71,7 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
 
     private fun alias(call: MethodCall): String {
         val name = call.argument<String>("name")!!
-        require(NAME.matches(name)) { "not a key name: letters, digits, . _ - and at most 100" }
+        require(name.isNotEmpty()) { "a key name is not empty" }
         return PREFIX + name
     }
 
@@ -88,12 +87,33 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
                     when (e) {
                         is MissingKey -> result.error("missing", e.message, null)
                         is AEADBadTagException -> result.error("changed", "the sealed bytes were changed", null)
-                        is UserNotAuthenticatedException -> result.error("locked", e.message, null)
+                        is InvalidKeyException ->
+                            if (deviceLocked(e)) result.error("locked", e.message, null)
+                            else result.error("failure", "${e.javaClass.simpleName}: ${e.message}", null)
                         else -> result.error("failure", "${e.javaClass.simpleName}: ${e.message}", null)
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Whether [e] is the key store refusing a key made with
+     * setUnlockedDeviceRequired while the phone is locked. keystore2
+     * answers KM_ERROR_DEVICE_LOCKED (enforcements.rs "device is locked",
+     * seen in the log of an Android 16 emulator run 2026-12-27), which the
+     * framework wraps as InvalidKeyException("Keystore operation failed")
+     * with an android.security.KeyStoreException cause
+     * (KeyStoreCryptoOperationUtils.getInvalidKeyException, android-36
+     * sources). Its public code for DEVICE_LOCKED is
+     * ERROR_USER_AUTHENTICATION_REQUIRED (KeyStoreException
+     * sErrorCodeToFailureInfo); these keys need no user authentication, so
+     * that code means the lock. Only from API 35 are they gated.
+     */
+    private fun deviceLocked(e: InvalidKeyException): Boolean {
+        if (Build.VERSION.SDK_INT < 35) return false
+        val cause = e.cause as? android.security.KeyStoreException ?: return false
+        return cause.numericErrorCode == android.security.KeyStoreException.ERROR_USER_AUTHENTICATION_REQUIRED
     }
 
     private class MissingKey(alias: String) : Exception("no key ${alias.removePrefix(PREFIX)}")
@@ -137,8 +157,8 @@ class HardwareKeys(private val activity: FragmentActivity) : MethodChannel.Metho
     }
 
     private fun open(alias: String, sealed: ByteArray): ByteArray {
-        if (sealed.size < IV_BYTES + TAG_BITS / 8) throw AEADBadTagException("too short")
         val key = key(alias)
+        if (sealed.size < IV_BYTES + TAG_BITS / 8) throw AEADBadTagException("too short")
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
         }
