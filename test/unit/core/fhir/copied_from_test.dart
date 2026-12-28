@@ -153,6 +153,17 @@ void main() {
     expect(refused.single.reason, contains('quotation'));
   });
 
+  test('a note whose patient names a version of the patient is about that '
+      'patient, as the main server reads it', () async {
+    await store.deviceForTesting.create(
+      _note('versioned', docStatus: 'final', patient: 'Patient/p1/_history/2'),
+    );
+    await store.create(
+      _copiedFrom(targets: const ['DocumentReference/versioned']),
+    );
+    expect(refused, isEmpty);
+  });
+
   test('a record whose id is held already stores nothing', () async {
     await store.create(
       _copiedFrom(targets: const ['DocumentReference/signed-before']),
@@ -239,6 +250,10 @@ void main() {
       'a source about another patient': () => _copiedFrom(
         targets: const ['DocumentReference/signed-before'],
         sources: const ['DocumentReference/elsewhere'],
+      ),
+      'an agent naming a version of the Practitioner': () => _copiedFrom(
+        targets: const ['DocumentReference/signed-before'],
+        agentWho: '$_me/_history/1',
       ),
       'a source naming a version': () => _copiedFrom(
         targets: const ['DocumentReference/signed-before'],
