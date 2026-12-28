@@ -86,12 +86,16 @@ const _inlineKeys = <String>{
 };
 
 /// The format marking words copied from another note into this one. Its
-/// value is the copy's key, a space, then the label of where the words
-/// came from ("k3f9a2c1 Copied from Progress note, Dr. B. Osei, Dec 7,
+/// value is the copy's key, the id of the note copied from, then the
+/// label of where the words came from, a space between each
+/// ("k3f9a2c1zz 1a2b-3c Copied from Progress note, Dr. B. Osei, Dec 7,
 /// 2026, 08:15"): the key keeps one copy apart from the next, even two
 /// from the same note that touch, or one copy over several lines, so an
 /// edit takes the mark off its own copy only (visit-v55: a span a copy).
-/// Written as `<span class="copied key" title="label">`, one span a line
+/// The note's id is what the record made at signing names as the source
+/// (Provenance.entity.what; Tsou 2017 recommendation 2, provenance
+/// readily available). Written as
+/// `<span class="copied key from-id" title="label">`, one span a line
 /// of the copy: `class` and `title` are allowed
 /// on any narrative element (R4B txt-1; fhir_r4 FhirXhtml, from the Java
 /// XhtmlValidator's HTML_ATTRIBUTES). Copied text stays marked once signed
@@ -106,8 +110,15 @@ const _copiedClass = 'copied';
 /// A copy's key: letters and digits, made by noteCopyKey.
 final _copyKey = RegExp(r'^[a-z0-9]{6,16}$');
 
-/// A copied span's class: "copied" and the copy's key.
-final _copiedSpanClass = RegExp(r'^copied ([a-z0-9]{6,16})$');
+/// A FHIR id (R4B datatypes, id: `[A-Za-z0-9\-\.]{1,64}`), the note
+/// copied from.
+final _sourceId = RegExp(r'^[A-Za-z0-9\-.]{1,64}$');
+
+/// A copied span's class: "copied", the copy's key, then "from-" and the
+/// id of the note copied from.
+final _copiedSpanClass = RegExp(
+  r'^copied ([a-z0-9]{6,16}) from-([A-Za-z0-9\-.]{1,64})$',
+);
 
 /// The longest label a copied run may carry.
 const _longestLabel = 300;
@@ -358,9 +369,9 @@ String _inline(List<_Run> runs) {
       html = '<a href="${_escape(_link(a['link']))}">$html</a>';
     }
     if (a[noteCopiedKey] != null) {
-      final (key, label) = _copied(a[noteCopiedKey]);
+      final (key, source, label) = _copied(a[noteCopiedKey]);
       html =
-          '<span class="$_copiedClass $key" '
+          '<span class="$_copiedClass $key from-$source" '
           'title="${_escape(label)}">$html</span>';
     }
     out.write(html);
@@ -432,19 +443,29 @@ String _cssSize(Object? value) {
   throw NoteXhtmlRefusal('size: $value');
 }
 
-/// A copied run's value as its key and label.
-(String, String) _copied(Object? value) {
+/// A copied run's value as its key, the id of the note copied from, and
+/// its label.
+(String, String, String) _copied(Object? value) {
   if (value is String) {
-    final space = value.indexOf(' ');
-    if (space > 0 && _copyKey.hasMatch(value.substring(0, space))) {
-      return (value.substring(0, space), _label(value.substring(space + 1)));
+    final first = value.indexOf(' ');
+    final second = first < 0 ? -1 : value.indexOf(' ', first + 1);
+    if (second > 0) {
+      final key = value.substring(0, first);
+      final source = value.substring(first + 1, second);
+      if (_copyKey.hasMatch(key) && _sourceId.hasMatch(source)) {
+        return (key, source, _label(value.substring(second + 1)));
+      }
     }
   }
   throw NoteXhtmlRefusal('copied: $value');
 }
 
 /// The label of a copied run's [value] (see [noteCopiedKey]).
-String noteCopiedLabel(String value) => _copied(value).$2;
+String noteCopiedLabel(String value) => _copied(value).$3;
+
+/// The id of the note a copied run's [value] was copied from (see
+/// [noteCopiedKey]).
+String noteCopiedSource(String value) => _copied(value).$2;
 
 /// A copied run's label: words on one line, not too long.
 String _label(Object? value) {
@@ -833,14 +854,16 @@ void _readInline(
       case 'a':
         next['link'] = _link(node.getAttribute('href'));
       case 'span' when node.getAttribute('class') != null:
-        // A copied run: exactly as written, class and key then its label.
+        // A copied run: exactly as written, class, key and source, then
+        // its label.
         final key = _copiedSpanClass.firstMatch(
           node.getAttribute('class')!,
         );
         if (key == null || node.attributes.length != 2) {
           throw const NoteXhtmlRefusal('a span that is not a copied run');
         }
-        next[noteCopiedKey] = '${key[1]} ${_label(node.getAttribute('title'))}';
+        next[noteCopiedKey] =
+            '${key[1]} ${key[2]} ${_label(node.getAttribute('title'))}';
       case 'span':
         for (final (property, value) in _declarations(
           node.getAttribute('style') ?? '',

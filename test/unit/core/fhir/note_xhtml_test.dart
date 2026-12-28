@@ -26,13 +26,14 @@ Map<String, dynamic> t(String text, [Map<String, dynamic>? a]) => {
 Map<String, dynamic> nl([Map<String, dynamic>? a]) => t('\n', a);
 
 /// Labels of where copied words came from.
-/// Copied runs' values: the copy's key, then where the words came from.
+/// Copied runs' values: the copy's key, the id of the note copied from,
+/// then where the words came from.
 const src =
-    'k3f9a2c1zz Copied from Progress note, Dr. B. Osei, Dec 7, 2026, '
-    '08:15';
+    'k3f9a2c1zz 7f3e-a1.b2 Copied from Progress note, Dr. B. Osei, Dec 7, '
+    '2026, 08:15';
 const src2 =
-    'p0q9r8s7t6 Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 & '
-    '"x"';
+    'p0q9r8s7t6 n2 Copied from Nursing note, R. Achieng, Dec 7, 2026, '
+    '23:10 & "x"';
 
 void main() {
   // Every format the note editor offers, alone and together, and every
@@ -274,7 +275,7 @@ void main() {
           nl(),
         ]),
         '<div xmlns="http://www.w3.org/1999/xhtml"><p><span class="copied '
-        'p0q9r8s7t6" '
+        'p0q9r8s7t6 from-n2" '
         'title="Copied from Nursing note, R. Achieng, Dec 7, 2026, 23:10 '
         '&amp; &quot;x&quot;"><b>q8h</b></span></p></div>',
       );
@@ -388,16 +389,28 @@ void main() {
         t('x', {'copied': 'k3f9a2c1zz '}),
         nl(),
       ],
+      'a copied mark with a key and a note but no source': [
+        t('x', {'copied': 'k3f9a2c1zz n2 '}),
+        nl(),
+      ],
+      'a copied mark whose note is not an id': [
+        t('x', {'copied': 'k3f9a2c1zz n/2 Copied from a note'}),
+        nl(),
+      ],
+      'a copied mark whose note id is too long': [
+        t('x', {'copied': 'k3f9a2c1zz ${'n' * 65} Copied from a note'}),
+        nl(),
+      ],
       'a copied mark that is not words': [
         t('x', {'copied': true}),
         nl(),
       ],
       'a copied source on two lines': [
-        t('x', {'copied': 'k3f9a2c1zz a\nb'}),
+        t('x', {'copied': 'k3f9a2c1zz n2 a\nb'}),
         nl(),
       ],
       'a copied source too long': [
-        t('x', {'copied': 'k3f9a2c1zz ${'a' * 301}'}),
+        t('x', {'copied': 'k3f9a2c1zz n2 ${'a' * 301}'}),
         nl(),
       ],
       'a copied mark on a line end': [
@@ -440,18 +453,25 @@ void main() {
           '<ol><li style="list-style-type: none"><ol><li>x</li></ol></li></ol>',
       'a span of another class': '<p><span class="red" title="t">x</span></p>',
       'a copied span with no source':
-          '<p><span class="copied k3f9a2c1zz">x</span></p>',
+          '<p><span class="copied k3f9a2c1zz from-n2">x</span></p>',
+      'a copied span with no note copied from':
+          '<p><span class="copied k3f9a2c1zz" title="t">x</span></p>',
+      'a copied span whose note is not an id':
+          '<p><span class="copied k3f9a2c1zz from-n;2" title="t">x</span></p>',
+      'a copied span with more after its note':
+          '<p><span class="copied k3f9a2c1zz from-n2 red" title="t">x</span>'
+          '</p>',
       'a copied span with no key':
           '<p><span class="copied" title="t">x</span></p>',
       'a copied span with a key that is not one':
           '<p><span class="copied k3;x" title="t">x</span></p>',
       'a copied span with a style too':
-          '<p><span class="copied k3f9a2c1zz" title="t" style="color: #d32f2f">x</span>'
+          '<p><span class="copied k3f9a2c1zz from-n2" title="t" style="color: #d32f2f">x</span>'
           '</p>',
-      'a copied span with a handler': '<p><span class="copied k3f9a2c1zz" title="t" onclick="alert(1)">x</span></p>',
+      'a copied span with a handler': '<p><span class="copied k3f9a2c1zz from-n2" title="t" onclick="alert(1)">x</span></p>',
       'a copied span inside a copied span':
-          '<p><span class="copied k3f9a2c1zz" title="a">'
-          '<span class="copied p0q9r8s7t6" title="b">'
+          '<p><span class="copied k3f9a2c1zz from-n2" title="a">'
+          '<span class="copied p0q9r8s7t6 from-n3" title="b">'
           'x</span></span></p>',
       'a title on a plain span': '<p><span title="t">x</span></p>',
     };

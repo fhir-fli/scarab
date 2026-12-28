@@ -86,7 +86,12 @@ class ChartNav extends InheritedWidget {
   /// Puts words copied from another note into the note being written,
   /// opening the note pane, marked with where they came from; false when
   /// the note cannot take them now (not yet back, or being signed).
-  final Future<bool> Function(List<Map<String, dynamic>> ops, String source)?
+  /// [from] is the id of the note they came from; [source] says it.
+  final Future<bool> Function(
+    List<Map<String, dynamic>> ops,
+    String source, {
+    required String from,
+  })?
   copyIntoNote;
 
   static ChartNav of(BuildContext context) =>
@@ -235,10 +240,11 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// (NoteDraft.restore) as it opens, and takes the words once back.
   Future<bool> _copyIntoNote(
     List<Map<String, dynamic>> ops,
-    String source,
-  ) async {
+    String source, {
+    required String from,
+  }) async {
     if (_writing != true) setState(() => _writing = true);
-    return _draft.copyInto(ops, source);
+    return _draft.copyInto(ops, source, from: from);
   }
 
   void _go(ChartSection s, {String? note}) {
