@@ -217,10 +217,11 @@ class ClipboardGateMessenger extends BinaryMessenger {
 }
 
 /// What the phone asks of Scarab on [ScarabClipboard.channel]: the
-/// keyboard's own Copy, Cut or Paste (ScarabFlutterView.kt), done as the
-/// field in use would do it from its own menu or a key press, so it goes
-/// through Scarab's clipboard, and a field that does not allow it (a
-/// password) does nothing.
+/// keyboard's own Copy, Cut or Paste (ScarabFlutterView.kt), done as a
+/// key press in the field in use would do it, so it goes through Scarab's
+/// clipboard, and a field that does not allow it (a password) does
+/// nothing. The recovery code copied this way stays in Scarab too: only
+/// its own menu's Copy sends it to the phone ([ScarabClipboard.copySensitive]).
 Future<void> keyboardAsked(MethodCall call) async {
   if (call.method != 'keyboard') return;
   final context = primaryFocus?.context;

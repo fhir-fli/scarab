@@ -1,5 +1,6 @@
 package dev.fhirfli.scarab
 
+import android.content.ComponentCallbacks2
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -27,22 +28,27 @@ import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
  * 3.50.4): attach in onCreateView and detach in onDestroyView; hold
  * Android's first draw until Flutter has drawn (delayFirstAndroidViewDraw),
  * so the launch screen stays until then; tell the host the first frame is
- * up; hide the view in onStop and put it back in onStart. Everything else
- * (the engine, plugins, back, lifecycle, memory) stays Flutter's.
+ * up; hide the view in onStop and put it back in onStart; and tell Dart
+ * when the phone is low on memory (onTrimMemory does that only once its
+ * own view has drawn, isFirstFrameRendered, which it never does).
+ * Everything else (the engine, plugins, back, lifecycle) stays Flutter's.
  *
- * Check after each Flutter upgrade: grep "flutterView" in that file for a
+ * Check after each Flutter upgrade: grep "flutterView",
+ * "flutterUiDisplayListener" and "isFirstFrameRendered" in that file for a
  * use not listed above. tool/device_tests/run_keyboard_clipboard.sh is the
  * test on a phone.
  */
 class ScarabFlutterFragment : FlutterFragment() {
     private var shown: ScarabFlutterView? = null
     private var drawn = false
+    private var everDrawn = false
     private var visibilityAtStop: Int? = null
     private var holdFirstDraw: ViewTreeObserver.OnPreDrawListener? = null
 
     private val firstFrame = object : FlutterUiDisplayListener {
         override fun onFlutterUiDisplayed() {
             drawn = true
+            everDrawn = true
             this@ScarabFlutterFragment.onFlutterUiDisplayed()
         }
 
@@ -97,6 +103,17 @@ class ScarabFlutterFragment : FlutterFragment() {
         shown?.let {
             visibilityAtStop = it.visibility
             it.visibility = View.GONE
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        // Flutter's part: the renderer and platform views.
+        super.onTrimMemory(level)
+        if (everDrawn && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            flutterEngine?.let {
+                it.dartExecutor.notifyLowMemoryWarning()
+                it.systemChannel.sendMemoryPressureWarning()
+            }
         }
     }
 

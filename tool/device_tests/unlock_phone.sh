@@ -12,6 +12,8 @@ unlock_phone() {
   for _ in $(seq 1 12); do
     focus=$($adb shell dumpsys window 2> /dev/null | grep -m1 mCurrentFocus)
     case "$focus" in
+      # Not read (adb failed, or the phone is still starting): try again.
+      "") ;;
       *"Not Responding"*)
         SERIAL=${adb##* } SCARAB_UI_DIR=$out/ui "$root/tool/emulator/ui.sh" tap Wait > /dev/null ;;
       *NotificationShade*|*"=null"*|*Keyguard*|*StatusBar*)

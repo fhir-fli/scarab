@@ -21,8 +21,9 @@ import io.flutter.embedding.android.FlutterView
  * (flutter/flutter#199530).
  *
  * Here those three go to Dart instead ([keyboard], "copy", "cut" or
- * "paste"), which does what its own menu would (scarab_clipboard.dart).
- * Everything else the keyboard asks goes on to Flutter unchanged.
+ * "paste"), which does it as a key press in the field would
+ * (scarab_clipboard.dart). Everything else the keyboard asks goes on to
+ * Flutter unchanged.
  */
 class ScarabFlutterView(
     context: Context,
@@ -36,7 +37,7 @@ class ScarabFlutterView(
                 val action = when (id) {
                     android.R.id.copy -> "copy"
                     android.R.id.cut -> "cut"
-                    android.R.id.paste, android.R.id.pasteAsPlainText -> "paste"
+                    android.R.id.paste -> "paste"
                     else -> return super.performContextMenuAction(id)
                 }
                 keyboard(action)

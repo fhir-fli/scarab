@@ -1,8 +1,14 @@
+// flutter_quill marks its clipboard service experimental (see
+// note_clipboard.dart).
+// ignore_for_file: experimental_member_use
+
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_quill/internal.dart' show ClipboardServiceProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/security/scarab_clipboard.dart';
+import 'package:scarab/features/chart/widgets/note_clipboard.dart';
 import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// The phone says the keyboard asked for [action], as
@@ -124,8 +130,13 @@ void main() {
     expect(phone, 'outside');
   });
 
-  testWidgets("the note editor: the keyboard's Copy and Cut go to Scarab's "
-      'clipboard', (tester) async {
+  testWidgets("the note editor: the keyboard's Copy, Cut and Paste use "
+      "Scarab's clipboard", (tester) async {
+    // As main() does: the note editor's rich paste asks Scarab's
+    // clipboard first.
+    final before = ClipboardServiceProvider.instance;
+    ClipboardServiceProvider.setInstance(QuillClipboardGate(before, own));
+    addTearDown(() => ClipboardServiceProvider.setInstance(before));
     final controller = QuillController.basic()
       ..document.insert(0, 'Achieng 150/95');
     final focus = FocusNode();
@@ -162,6 +173,9 @@ void main() {
     await tester.pump();
     expect(controller.document.toPlainText(), ' 150/95\n');
     expect(phone, 'outside');
+    await _keyboard(tester, 'paste');
+    await tester.pumpAndSettle();
+    expect(controller.document.toPlainText(), 'Achieng 150/95\n');
     // The editor's own timers end with it.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

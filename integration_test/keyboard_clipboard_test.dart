@@ -9,8 +9,8 @@
 // Flutter's start-up code, and that the rest of that code still works
 // around it: the app leaves the front and comes back (CLIP_TEST leave; the
 // view is hidden and shown again, and the keyboard steps after it run on
-// the returned view), and the phone's Back button closes a page (CLIP_TEST
-// back).
+// the returned view), Dart hears the phone is low on memory (CLIP_TEST
+// memory), and the phone's Back button closes a page (CLIP_TEST back).
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -183,18 +183,27 @@ void main() {
       expect(await phoneText(), 'newer outside');
       say('keyboard_cut', 'own=${own.text} phone=${await phoneText()}');
 
-      // A password is copied nowhere: Select all is seen (within a
-      // minute), then Copy has 10 seconds to do nothing.
+      // A password is copied nowhere. The script taps Select all, Copy,
+      // then the button that takes the selection away again, so seeing the
+      // selection go says Copy was tapped before it.
       final secret = fields['secret']!.text;
+      var selected = false;
+      void sawSelection() {
+        if (secret.selection.end - secret.selection.start == 8) selected = true;
+      }
+
+      secret.addListener(sawSelection);
       await step(
         'secret',
-        'Select all,Copy',
-        () => secret.selection.end - secret.selection.start == 8,
+        'Select all,Copy,Move cursor to the end',
+        () => selected && secret.selection.isCollapsed,
       );
-      // Gboard 12.4 (the Android 13 emulator's) gives a password field no
-      // "Text editing" panel: nothing to tap, and the line says so.
-      final tapped = secret.selection.end - secret.selection.start == 8;
-      await wait(const Duration(seconds: 10));
+      secret.removeListener(sawSelection);
+      // Gboard 12.4 and 9.4 (the Android 13 and 11 emulators') give a
+      // password field no "Text editing" panel: nothing to tap, and the
+      // line says so.
+      final tapped = selected && secret.selection.isCollapsed;
+      await wait(const Duration(seconds: 2));
       expect(own.text, 'Cut me');
       expect(await phoneText(), 'newer outside');
       say(
@@ -203,6 +212,19 @@ void main() {
             ? 'own=${own.text} phone=${await phoneText()}'
             : 'not offered by this keyboard',
       );
+
+      // Dart hears that the phone is low on memory
+      // (ScarabFlutterFragment.onTrimMemory).
+      var low = false;
+      final pressure = _Pressure(() => low = true);
+      WidgetsBinding.instance.addObserver(pressure);
+      addTearDown(() => WidgetsBinding.instance.removeObserver(pressure));
+      say('memory', '');
+      for (var i = 0; i < 60 && !low; i++) {
+        await wait(const Duration(milliseconds: 500));
+      }
+      expect(low, isTrue);
+      say('memory_heard', '');
 
       // The phone's Back button closes a page.
       FocusManager.instance.primaryFocus?.unfocus();
@@ -227,4 +249,13 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 8)),
   );
+}
+
+class _Pressure with WidgetsBindingObserver {
+  _Pressure(this.heard);
+
+  final void Function() heard;
+
+  @override
+  void didHaveMemoryPressure() => heard();
 }

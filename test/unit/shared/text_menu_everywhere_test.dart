@@ -79,6 +79,20 @@ void main() {
     );
   });
 
+  test("the app's binding listens for the keyboard's Copy, Cut and Paste", () {
+    // No test can make ScarabBinding (a test has its own binding), so
+    // only this shows it sets the handler ScarabFlutterView.kt calls.
+    expect(
+      RegExp(
+        r'ScarabBinding\(\) \{\s*'
+        r'ScarabClipboard\.channel\.setMethodCallHandler\(keyboardAsked\);',
+      ).hasMatch(
+        File('lib/core/security/scarab_clipboard.dart').readAsStringSync(),
+      ),
+      isTrue,
+    );
+  });
+
   test('no drop-down is made typeable', () {
     final typeable = [
       for (final file in _dartFiles)

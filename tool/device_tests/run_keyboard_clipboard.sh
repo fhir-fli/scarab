@@ -8,8 +8,9 @@
 # then the buttons in Gboard's "Text editing" panel, found by their labels
 # on screen. When the test says leave, sends the app from the front and
 # back, counting Scarab's drawing surface before, while away and after
-# (steps.tsv "surface"; none after is a failure); when it says back, presses
-# the phone's Back button. Emulators only: the install wipes Scarab.
+# (steps.tsv "surface"; none after is a failure); when it says memory,
+# tells Scarab the phone is low on memory; when it says back, presses the
+# phone's Back button. Emulators only: the install wipes Scarab.
 #
 # Writes OUTDIR/steps.tsv, OUTDIR/test_lines.tsv (CLIP_TEST lines),
 # OUTDIR/logcat.txt, OUTDIR/instrument.txt and OUTDIR/ui/ (each screen
@@ -102,7 +103,7 @@ surfaces() {
   $A shell dumpsys SurfaceFlinger --list 2> /dev/null | grep -c "SurfaceView.*$PKG/"
 }
 said() { grep -q "I/flutter.*CLIP_TEST	$1" "$OUT/logcat.txt"; }
-done_taps=0; left=0; backed=0; front=1; drawing=1
+done_taps=0; left=0; backed=0; low=0; front=1; drawing=1
 for _ in $(seq 1 960); do
   kill -0 $RUN 2>/dev/null || break
   line=$(sed -n 's/^.*I\/flutter *( *[0-9]*): CLIP_TEST\ttap\t//p' "$OUT/logcat.txt" | sed -n "$((done_taps + 1))p")
@@ -124,6 +125,11 @@ for _ in $(seq 1 960); do
       -c android.intent.category.LAUNCHER -n $PKG/.MainActivity > "$OUT/return.log" 2>&1
     sleep 4
     drawing=$(surfaces); step surface "returned: $drawing"
+  fi
+  if [ $low = 0 ] && said memory; then
+    low=1
+    $A shell am send-trim-memory $PKG RUNNING_LOW > "$OUT/trim.log" 2>&1
+    step memory "low sent rc=$?"
   fi
   if [ $backed -lt 3 ] && said back && ! said back_closed; then
     backed=$((backed + 1))
