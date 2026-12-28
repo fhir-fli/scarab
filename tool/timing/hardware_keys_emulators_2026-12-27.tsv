@@ -1,0 +1,6 @@
+# integration_test/hardware_keys_test.dart via TEST=... tool/device_tests/run_vault_test.sh, 2026-12-27.
+# Google APIs x86_64 emulators: software key store, not StrongBox; a phone's time is not this.
+# make_ms = Stopwatch around HardwareKeys.make, Dart side, 10 fresh names.
+android	api	make_ms	uptime_ms	boot_count	test
+16	36	35,14,16,15,16,16,16,16,16,16	149824	16	pass
+11	30	14,14,16,16,16,16,16,16,16,16	45536	6	pass
