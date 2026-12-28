@@ -1,0 +1,51 @@
+0.0	20 save	5ms	held max 2.8
+0.1	20 open parts	find 7ms held 4.3	xhtml read 1ms held 2.7
+0.7	20 open pane shown	62ms
+2.0	20 open	109ms	held max 37.2	frames 4	build max 31.6 p90 31.6	raster max 15.2 p90 15.2	total max 87.2 p90 87.2
+4.0	20 key at end	287ms	held max 18.8	frames 21	build max 1.7 p90 0.8	raster max 10.7 p90 6.1	total max 16.6 p90 12.4
+4.0	20 key at end slowest	19ms
+5.5	20 key in bold	340ms	held max 31.1	frames 20	build max 14.4 p90 10.7	raster max 12.1 p90 6.8	total max 30.1 p90 16.6
+5.5	20 key in bold slowest	47ms
+7.8	20 bold	43ms	held max 36.2	frames 2	build max 27.2 p90 27.2	raster max 7.5 p90 7.5	total max 36.1 p90 36.1
+12.9	20 read	31ms	held max 24.2	frames 5	build max 38.8 p90 38.8	raster max 15.1 p90 15.1	total max 68.5 p90 68.5
+14.3	20 copy into words shown	142ms
+15.6	20 copy into	146ms	held max 64.2	frames 4	build max 50.5 p90 50.5	raster max 6.9 p90 6.9	total max 53.8 p90 53.8
+18.7	20 copy into again words shown	13ms
+19.9	20 copy into again	15ms	held max 38.7	frames 2	build max 90.5 p90 90.5	raster max 5.7 p90 5.7	total max 102.2 p90 102.2
+23.2	20 sign with copies pane empty	136ms
+24.4	20 sign with copies	138ms	held max 44.9	frames 9	build max 55.4 p90 55.4	raster max 7.4 p90 7.4	total max 63.9 p90 63.9
+24.5	20 sign with copies records	1 with 1 source(s)
+26.7	350 save	46ms	held max 21.8
+26.8	350 open parts	find 11ms held 8.7	xhtml read 18ms held 18.3
+27.4	350 open pane shown	52ms
+28.9	350 open	274ms	held max 151.3	frames 4	build max 112.2 p90 112.2	raster max 7.2 p90 7.2	total max 170.9 p90 170.9
+31.0	350 key at end	425ms	held max 30.3	frames 21	build max 2.6 p90 0.7	raster max 10.5 p90 6.6	total max 16.5 p90 7.4
+31.0	350 key at end slowest	34ms
+33.0	350 key in bold	781ms	held max 87.3	frames 20	build max 60.7 p90 33.8	raster max 7.2 p90 7.2	total max 68.7 p90 39.8
+33.0	350 key in bold slowest	112ms
+35.5	350 bold	78ms	held max 41.3	frames 2	build max 102.4 p90 102.4	raster max 5.7 p90 5.7	total max 111.0 p90 111.0
+40.7	350 read	50ms	held max 44.3	frames 5	build max 46.2 p90 46.2	raster max 4.3 p90 4.3	total max 86.5 p90 86.5
+42.5	350 copy into words shown	452ms
+43.8	350 copy into	455ms	held max 269.1	frames 4	build max 216.5 p90 216.5	raster max 8.7 p90 8.7	total max 270.5 p90 270.5
+47.1	350 copy into again words shown	83ms
+48.4	350 copy into again	85ms	held max 173.2	frames 2	build max 192.9 p90 192.9	raster max 9.0 p90 9.0	total max 209.8 p90 209.8
+52.7	350 sign with copies pane empty	819ms
+54.0	350 sign with copies	820ms	held max 486.5	frames 7	build max 331.4 p90 331.4	raster max 11.1 p90 11.1	total max 491.7 p90 491.7
+54.0	350 sign with copies records	1 with 1 source(s)
+56.7	2000 save	131ms	held max 106.4
+56.9	2000 open parts	find 28ms held 22.1	xhtml read 67ms held 67.9
+57.6	2000 open pane shown	61ms
+60.0	2000 open	1233ms	held max 798.1	frames 4	build max 601.7 p90 601.7	raster max 11.2 p90 11.2	total max 967.9 p90 967.9
+62.5	2000 key at end	724ms	held max 85.0	frames 21	build max 6.5 p90 0.4	raster max 17.5 p90 7.0	total max 26.2 p90 7.9
+62.5	2000 key at end slowest	19ms
+67.4	2000 key in bold	3692ms	held max 242.0	frames 20	build max 154.9 p90 144.0	raster max 18.1 p90 16.6	total max 167.8 p90 162.2
+67.4	2000 key in bold slowest	225ms
+70.1	2000 bold	142ms	held max 90.3	frames 2	build max 213.8 p90 213.8	raster max 14.6 p90 14.6	total max 228.6 p90 228.6
+75.7	2000 read	99ms	held max 90.5	frames 4	build max 87.0 p90 87.0	raster max 3.0 p90 3.0	total max 121.3 p90 121.3
+80.1	2000 copy into words shown	2932ms
+81.4	2000 copy into	2934ms	held max 1736.0	frames 4	build max 1397.4 p90 1397.4	raster max 16.1 p90 16.1	total max 2415.3 p90 2415.3
+86.2	2000 copy into again words shown	1301ms
+88.8	2000 copy into again	1302ms	held max 1354.0	frames 2	build max 1001.4 p90 1001.4	raster max 26.3 p90 26.3	total max 2256.4 p90 2256.4
+99.1	2000 sign with copies pane empty	5655ms
+100.3	2000 sign with copies	5656ms	held max 2821.9	frames 8	build max 2016.2 p90 2016.2	raster max 19.6 p90 19.6	total max 2872.9 p90 2872.9
+100.4	2000 sign with copies records	1 with 1 source(s)
