@@ -349,8 +349,9 @@ String? _author(DocumentReference n) => [
 /// Beside the list its heading stays put while the words scroll; in the
 /// list's place, everything scrolls together.
 ///
-/// The heading has Copy (the whole note's words to the phone's clipboard,
-/// as WhatsApp and Google Messages copy a whole message) and, on a signed
+/// The heading has Copy (the whole note's words to Scarab's own clipboard,
+/// scarab_clipboard.dart, which never reaches the phone's; a whole note as
+/// WhatsApp and Google Messages copy a whole message) and, on a signed
 /// note, Copy into my note (the-tinkering visit-v55, accepted 2026-12-27):
 /// the words selected in the note, or the whole note, go into the note
 /// being written, marked with where they came from.

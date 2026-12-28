@@ -25,8 +25,10 @@ const noteProfile =
 
 /// A progress note written in the note pane (the-tinkering visit-v50,
 /// accepted 2026-12-12): saved as it is typed (docStatus preliminary),
-/// signed once (docStatus final, its signer as authenticator). A signed
-/// note's words are never changed here; anything later is a new note.
+/// signed once (docStatus final, its signer as authenticator). This pane
+/// never changes a signed note. Only its signer may, in place, as a new
+/// version marked amended with a reason (signed_note_rule.dart, Scarab
+/// #104); the screens for that are not built yet.
 ///
 /// The words are saved twice, the same note in two formats: as XHTML with
 /// the writer's formatting (application/xhtml+xml, each part a div under
