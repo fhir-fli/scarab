@@ -53,7 +53,8 @@ void main() {
                 },
               ],
             },
-            'who': {'reference': 'Practitioner/pr-osei'},
+            // The signer as the note names them (AuditPerson.reference).
+            'who': me.reference.toJson(),
           },
         ],
         'entity': [
@@ -124,7 +125,7 @@ void main() {
     expect(
       ids.every(
         RegExp(
-          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
+          '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
           r'[0-9a-f]{12}$',
         ).hasMatch,
       ),

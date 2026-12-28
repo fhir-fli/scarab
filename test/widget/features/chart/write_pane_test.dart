@@ -1088,6 +1088,83 @@ void main() {
     expect(await provenances(tester, store), isEmpty);
   });
 
+  testWidgets('a note copied from that is gone since is not named, and the '
+      'note still signs', (tester) async {
+    final store = await openSignedNote(tester);
+    final source = await sourceId(tester, store);
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    await tester.runAsync(
+      () => store.delete(resourceType: 'DocumentReference', id: source),
+    );
+    await signNow(tester);
+    final signed = (await mine(tester, store)).single;
+    expect(signed.docStatus?.valueString, 'final');
+    expect(signed.id!.valueString, isNot(source));
+    expect(await provenances(tester, store), isEmpty);
+  });
+
+  testWidgets('copies from two notes name both, in the order copied', (
+    tester,
+  ) async {
+    final store = await demoStore(tester);
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+    Future<String> signedAt(int hour, String words) async {
+      final n = ProgressNote(
+        patientId: id,
+        author: me,
+        names: names,
+        parts: [words, '', ''],
+        language: 'en',
+      ).record(DateTime(2026, 12, 8, hour), signed: true);
+      final stored = (await tester.runAsync(
+        () => store.create(
+          withXhtml(
+            n,
+            '$div<div><h2>${names[0]}</h2><p>$words</p></div></div>',
+          ),
+        ),
+      ))!;
+      return stored.id!.valueString!;
+    }
+
+    final first = await signedAt(7, 'Slept.');
+    final second = await signedAt(8, 'Walked.');
+    await open(tester, store, 1440, page: 'notes');
+    Future<void> copyFrom(int hour) async {
+      if (find.text(l.notesAll).evaluate().isNotEmpty) {
+        await tester.tap(find.text(l.notesAll));
+        await settle(tester);
+      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NotesScreen),
+          matching: find.text(
+            DateFormat.Hm().format(DateTime(2026, 12, 8, hour)),
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.text(l.notesCopyInto));
+      await settle(tester);
+    }
+
+    await copyFrom(7);
+    await copyFrom(8);
+    await signNow(tester);
+    final signed = (await mine(tester, store)).singleWhere(
+      (d) =>
+          d.docStatus?.valueString == 'final' &&
+          d.id!.valueString != first &&
+          d.id!.valueString != second,
+    );
+    expectCopiedFrom(
+      (await provenances(tester, store)).single,
+      signed: signed,
+      sources: [first, second],
+    );
+  });
+
   testWidgets('a note with no copied words is signed with no record', (
     tester,
   ) async {

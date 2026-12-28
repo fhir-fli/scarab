@@ -514,8 +514,17 @@ class NoteDraft extends ChangeNotifier {
         // is saved with the signature, both or neither (Grey 2026-12-27;
         // FhirStore.writeTogether). A note never saved yet is named here,
         // so the record can name it.
+        // A note copied from that is no longer on the phone (deleted
+        // since, here or by sync) cannot be named: the rule refuses a
+        // source it cannot read, and the signature would then never go
+        // through. Its words keep their mark and label in the note.
         final sources = [
-          ...{for (final ops in words.formatted) ...copiedSourceIds(ops)},
+          for (final s in {
+            for (final ops in words.formatted) ...copiedSourceIds(ops),
+          })
+            if (await store.read(resourceType: 'DocumentReference', id: s) !=
+                null)
+              s,
         ];
         if (sources.isEmpty) {
           final note = _note(words);
