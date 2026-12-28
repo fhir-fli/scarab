@@ -86,6 +86,23 @@ case "$TEST" in *lock_removed_key_test.dart)
   wait_for cleared || { step cleared "never"; exit 1; }
   $A shell locksettings set-pin $PIN > "$OUT/setpin.log" 2>&1
   step lock "set again rc=$?" ;;
+*clipboard_test.dart)
+  # What the screen shows as the recovery code is copied (Android 13 and
+  # later show a sensitive copy hidden in their copy preview; screenshots
+  # come out empty on these emulators), then home and back when the test
+  # leaves.
+  wait_for copied CLIP_TEST || { step copied "never"; exit 1; }
+  sleep 1
+  $A shell uiautomator dump /sdcard/clip_ui.xml > /dev/null 2>&1
+  $A pull /sdcard/clip_ui.xml "$OUT/copied_ui.xml" > /dev/null 2>&1
+  step copied "screen dump rc=$?"
+  wait_for leave CLIP_TEST || { step leave "never"; exit 1; }
+  $A shell input keyevent KEYCODE_HOME
+  step leave "home rc=$?"
+  sleep 4
+  $A shell am start -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER -n $PKG/.MainActivity > "$OUT/back.log" 2>&1
+  step back "rc=$?" ;;
 *hardware_keys_test.dart)
   # Locks the phone when the test asks, so it sees the keys refused while
   # locked (Android 15 and later).
@@ -96,7 +113,7 @@ case "$TEST" in *lock_removed_key_test.dart)
 esac
 wait $RUN
 sleep 1
-sed -n 's/^.*I\/flutter *( *[0-9]*): \(LOCK_TEST\|VAULT_OPS\|HW_KEYS\)\t/\1\t/p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
+sed -n 's/^.*I\/flutter *( *[0-9]*): \(LOCK_TEST\|VAULT_OPS\|HW_KEYS\|CLIP_TEST\)\t/\1\t/p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
 if grep -q "I/flutter.*All tests passed!" "$OUT/logcat.txt"; then
   step test pass; exit 0
 fi

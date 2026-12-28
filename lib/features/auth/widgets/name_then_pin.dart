@@ -5,6 +5,7 @@ import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/widgets/new_pin_form.dart';
 import 'package:scarab/features/auth/widgets/work_form.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// Asks for a person's name, then what they do here (WorkForm), then their
 /// new PIN or password (the-tinkering people-v1, accepted 2026-12-13: "Your
@@ -133,6 +134,7 @@ class _NameThenPinState extends State<NameThenPin> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
+            contextMenuBuilder: scarabTextMenu,
             key: const ValueKey('person-name'),
             controller: _name,
             autofocus: true,

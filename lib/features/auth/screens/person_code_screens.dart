@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:scarab/core/security/account_registry.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// A person's code, for adding them to another phone as the same person
 /// ([PersonId]; ACCESS-ROLES.md, "One person, one identity, on every
@@ -52,6 +53,7 @@ class PersonCodeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   SelectableText(
+                    contextMenuBuilder: scarabTextMenu,
                     code,
                     key: const ValueKey('person-code-text'),
                     textAlign: TextAlign.center,
@@ -164,6 +166,7 @@ class _ScanState extends ConsumerState<ScanPersonCodeScreen> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    contextMenuBuilder: scarabTextMenu,
                     key: const ValueKey('person-code-typed'),
                     controller: _typed,
                     decoration: InputDecoration(

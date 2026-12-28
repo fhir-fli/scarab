@@ -14,6 +14,7 @@ import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/patient_list_hub/widgets/patient_views.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// What the register form ended with.
 sealed class RegisterOutcome {
@@ -450,6 +451,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       FocusNode? focus,
     }) {
       final box = TextField(
+        contextMenuBuilder: scarabTextMenu,
         controller: c,
         focusNode: focus ?? (error == null ? null : _focus[error]),
         keyboardType: numeric ? TextInputType.number : keyboard,

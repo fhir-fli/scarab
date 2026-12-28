@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// A box for a password, with Show and OK.
 ///
@@ -59,6 +60,7 @@ class _PasswordFieldState extends State<PasswordField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          contextMenuBuilder: scarabTextMenu,
           key: const ValueKey('password'),
           controller: _text,
           autofocus: true,

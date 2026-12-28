@@ -15,6 +15,7 @@ import 'package:scarab/core/sync/records_sync.dart';
 import 'package:scarab/features/sync/sync_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// Why the records are not all on the main server, as the Sync page says
 /// it (UI-EVIDENCE §16a).
@@ -674,6 +675,7 @@ class _RefusedTileState extends ConsumerState<_RefusedTile> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: SelectableText(
+                  contextMenuBuilder: scarabTextMenu,
                   l.syncAnswer(refusal.status, answerDetails(refusal)),
                   style: theme.textTheme.bodySmall,
                 ),

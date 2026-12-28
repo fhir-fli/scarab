@@ -4,6 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate {
   private let vault = KeyVault()
+  private let clipboard = ScarabClipboard()
 
   /// A plain view laid over the app while it is not active. Intended as the
   /// iOS counterpart of Android's FLAG_SECURE (MainActivity.kt): the app
@@ -22,6 +23,11 @@ import UIKit
         name: KeyVault.channel, binaryMessenger: controller.binaryMessenger
       ).setMethodCallHandler { [vault] call, result in
         vault.handle(call, result: result)
+      }
+      FlutterMethodChannel(
+        name: ScarabClipboard.channel, binaryMessenger: controller.binaryMessenger
+      ).setMethodCallHandler { [clipboard] call, result in
+        clipboard.handle(call, result: result)
       }
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)

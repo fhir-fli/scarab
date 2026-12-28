@@ -8,6 +8,7 @@ import 'package:scarab/core/security/recovery_code.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// Shows a new recovery code once. It goes away only when the person types
 /// its last four characters back, which shows it was written down.
@@ -58,6 +59,7 @@ class _RecoveryCodeState extends ConsumerState<RecoveryCodeScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: SelectableText(
+            contextMenuBuilder: recoveryCodeMenu,
             RecoveryCode.format(widget.code),
             key: const ValueKey('recovery-code'),
             textAlign: TextAlign.center,
@@ -73,6 +75,7 @@ class _RecoveryCodeState extends ConsumerState<RecoveryCodeScreen> {
       ),
       const SizedBox(height: 16),
       TextField(
+        contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('recovery-code-check'),
         controller: _check,
         onChanged: (_) => setState(() {}),
@@ -210,6 +213,7 @@ class _RecoveryEntryState extends ConsumerState<RecoveryEntry> {
       Text(context.l10n.recoveryEntryBody, textAlign: TextAlign.center),
       const SizedBox(height: 12),
       TextField(
+        contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('recovery-code-entry'),
         controller: _code,
         enabled: !_busy,

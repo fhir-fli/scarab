@@ -6,6 +6,7 @@ import 'package:scarab/core/fhir/note_xhtml.dart'
     show NoteXhtmlRefusal, noteCopiedKey, noteCopiedLabel;
 import 'package:scarab/features/chart/widgets/write_pane.dart'
     show copiedStyle, keepNoteLink, openNoteLink;
+import 'package:scarab/shared/widgets/text_menu.dart' show scarabNoteMenu;
 
 /// A piece of one part of a note, as written: its lines with their
 /// formatting, read only, in the same editor that wrote them, so nothing
@@ -85,6 +86,7 @@ class _NotePieceState extends State<NotePiece> {
       focusNode: _focus,
       scrollController: _scroll,
       config: QuillEditorConfig(
+        contextMenuBuilder: scarabNoteMenu,
         scrollable: false,
         transformLink: keepNoteLink,
         onLaunchUrl: openNoteLink,
