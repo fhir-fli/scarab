@@ -1,0 +1,6 @@
+12-27 19:28:53.428 I/flutter ( 3760): LOCK_TEST	ready	
+12-27 19:28:54.525 I/flutter ( 3760): LOCK_TEST	cleared	
+12-27 19:28:56.342 I/flutter ( 3760): LOCK_TEST	sealed	ok
+12-27 19:28:56.376 I/flutter ( 3760): LOCK_TEST	old sign-in	ok
+12-27 19:28:56.408 I/flutter ( 3760): LOCK_TEST	new sign-in	ok
+12-27 19:28:56.545 I/flutter ( 3760): 00:03 +1 -1: Some tests failed.

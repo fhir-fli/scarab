@@ -1,0 +1,5 @@
+LOCK_TEST	ready	
+LOCK_TEST	cleared	
+LOCK_TEST	sealed	ok
+LOCK_TEST	old sign-in	invalidated: sign-in key missing
+LOCK_TEST	new sign-in	ok

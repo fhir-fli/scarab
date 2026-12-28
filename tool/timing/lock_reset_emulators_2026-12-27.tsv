@@ -1,0 +1,12 @@
+# integration_test/lock_removed_key_test.dart via tool/device_tests/run_vault_test.sh,
+# 2026-12-27, Google APIs x86_64 emulator images (screen lock set, removed, set again).
+# before = vault of origin/main a7b8b67 with this test; after = this branch (final code).
+# Per-run test lines, steps and key store log lines: tool/timing/lock_reset_2026-12-27/.
+run	android	api	sealed	old_sign_in	new_sign_in	test	note
+before	16	36	ok	ok	ok	fail	sign-in copy made before the lock was removed opened again
+before	11	30	-	-	-	fail	status(): UnrecoverableKeyException "User changed or deleted their auth credentials"
+after	11	30	ok	invalidated: sign-in key missing	ok	pass	
+after	12	31	ok	invalidated: sign-in key missing	ok	pass	
+after	13	33	ok	invalidated: sign-in key missing	ok	pass	
+after	14	34	ok	invalidated: sign-in key missing	ok	pass	
+after	16	36	ok	invalidated: sign-in key missing	ok	pass	
