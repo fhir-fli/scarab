@@ -239,8 +239,9 @@ List<String> scopesOf(ScarabRole role) => switch (role) {
   //   performer and location): read only, never searched or written.
   //   A person's own Practitioner and PractitionerRole are still written
   //   on this phone, but by the session through the device store, past
-  //   these checks: when the person is added, and when their occupation
-  //   or specialty changes (session.dart _practitionerFor, _saveRole).
+  //   these checks: both when the person is added (session.dart
+  //   _practitionerFor, _saveRole), and the PractitionerRole alone when
+  //   their occupation or specialty changes (_saveRole).
   ScarabRole.clinician => [
     for (final type in patientCompartmentTypes)
       if (type == 'Patient')
