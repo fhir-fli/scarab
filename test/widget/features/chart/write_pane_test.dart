@@ -1094,8 +1094,12 @@ void main() {
     final source = await sourceId(tester, store);
     await tester.tap(find.text(l.notesCopyInto));
     await settle(tester);
+    // Taken off the phone by a sync: no person may delete a signed note.
     await tester.runAsync(
-      () => store.delete(resourceType: 'DocumentReference', id: source),
+      () => store.deviceForTesting.delete(
+        resourceType: 'DocumentReference',
+        id: source,
+      ),
     );
     await signNow(tester);
     final signed = (await mine(tester, store)).single;
@@ -1292,7 +1296,9 @@ void main() {
       parts: const ['Unsigned words.', '', ''],
       language: 'en',
     ).record(DateTime(2026, 12, 8, 7));
-    await tester.runAsync(() => store.create(draft));
+    // Another clinician's draft, brought by a sync: no person writes a note
+    // authored by someone else.
+    await tester.runAsync(() => store.deviceForTesting.create(draft));
     await open(tester, store, 1440, page: 'notes');
     await tester.tap(
       find.descendant(

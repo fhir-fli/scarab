@@ -2,6 +2,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/fhir/signed_note_rule.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/roles.dart';
@@ -181,7 +182,7 @@ void main() {
         update: [signed],
         create: [
           _copiedFrom(),
-          _note('source', docStatus: 'final'),
+          await stored('source'),
         ],
       ),
       isFalse,
@@ -318,6 +319,13 @@ void main() {
       await store.update(
         (await stored('signed-before')).copyWith(
           status: DocumentReferenceStatus.enteredInError,
+          docStatus: CompositionStatus.enteredInError,
+          extension_: [
+            FhirExtension(
+              url: statusReasonUrl.toFhirUri,
+              valueX: CodeableConcept(text: 'Wrong patient'.toFhirString),
+            ),
+          ],
         ),
       );
       await expectLater(
@@ -333,7 +341,7 @@ void main() {
       'author or authenticator, agent and signer', () async {
     const theirs = 'Practitioner/made-on-the-main-server';
     await store.create(
-      _note('other-id', docStatus: 'final', author: _other).copyWith(
+      _note('other-id', docStatus: 'final', author: theirs).copyWith(
         authenticator: Reference(reference: theirs.toFhirString),
       ),
     );
