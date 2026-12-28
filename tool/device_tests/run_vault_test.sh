@@ -72,7 +72,7 @@ trap 'kill $CAT $RUN 2>/dev/null' EXIT
 
 wait_for() {
   for _ in $(seq 1 600); do
-    grep -q "LOCK_TEST	$1" "$OUT/logcat.txt" && return 0
+    grep -q "${2:-LOCK_TEST}	$1" "$OUT/logcat.txt" && return 0
     kill -0 $RUN 2>/dev/null || return 1
     sleep 0.5
   done
@@ -86,10 +86,17 @@ case "$TEST" in *lock_removed_key_test.dart)
   wait_for cleared || { step cleared "never"; exit 1; }
   $A shell locksettings set-pin $PIN > "$OUT/setpin.log" 2>&1
   step lock "set again rc=$?" ;;
+*hardware_keys_test.dart)
+  # Locks the phone when the test asks, so it sees the keys refused while
+  # locked (Android 15 and later).
+  wait_for lock_me HW_KEYS || { step lock_me "never"; exit 1; }
+  $A shell svc power stayon false
+  $A shell input keyevent 223
+  step lock "screen off rc=$?" ;;
 esac
 wait $RUN
 sleep 1
-sed -n 's/^.*I\/flutter *( *[0-9]*): \(LOCK_TEST\|VAULT_OPS\)\t/\1\t/p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
+sed -n 's/^.*I\/flutter *( *[0-9]*): \(LOCK_TEST\|VAULT_OPS\|HW_KEYS\)\t/\1\t/p' "$OUT/logcat.txt" > "$OUT/test_lines.tsv"
 if grep -q "I/flutter.*All tests passed!" "$OUT/logcat.txt"; then
   step test pass; exit 0
 fi

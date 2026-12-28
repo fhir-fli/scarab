@@ -25,5 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KeyVault.CHANNEL)
         channel.setMethodCallHandler(KeyVault(this, channel))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, HardwareKeys.CHANNEL)
+            .setMethodCallHandler(HardwareKeys(this))
     }
 }
