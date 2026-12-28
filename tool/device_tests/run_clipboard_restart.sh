@@ -35,12 +35,9 @@ build() {  # $1 half name
 build copy || exit 1
 build back || exit 1
 
-# No screen lock in the way: a PIN left by run_vault_test.sh (1357) is
-# cleared, and the screen woken and kept on.
-$A shell locksettings clear --old 1357 > /dev/null 2>&1
-$A shell svc power stayon true
-$A shell input keyevent 224
-$A shell wm dismiss-keyguard
+# Past the lock screen (the lock stays set).
+. "$HERE/unlock_phone.sh"
+unlock_phone "$A" "$OUT" || { step unlock "lock screen still up"; exit 1; }
 run() {  # $1 half name
   $A logcat -c
   $A logcat -v time > "$OUT/logcat_$1.txt" 2>&1 &
