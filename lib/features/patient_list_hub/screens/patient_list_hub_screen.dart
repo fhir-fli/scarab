@@ -22,6 +22,7 @@ import 'package:scarab/features/sync/sync_words.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// Patients and lists (the-tinkering patients-v15, accepted 2026-12-13).
 ///
@@ -1004,6 +1005,7 @@ class _SearchBox extends StatelessWidget {
       builder: (context, _) => Semantics(
         label: label,
         child: SearchBar(
+          contextMenuBuilder: scarabTextMenu,
           controller: controller,
           hintText: hint,
           elevation: const WidgetStatePropertyAll(0),

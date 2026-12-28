@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/specialties.dart';
 import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// The optional specialty: a text box that lists the specialties matching
 /// what is typed, under it or over it, wherever there is more room. An
@@ -134,6 +135,7 @@ class _SpecialtyFieldState extends State<SpecialtyField> {
       onSelected: _pick,
       fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
           TextField(
+            contextMenuBuilder: scarabTextMenu,
             controller: controller,
             focusNode: focusNode,
             enabled: widget.enabled,

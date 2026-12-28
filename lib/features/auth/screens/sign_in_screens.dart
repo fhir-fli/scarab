@@ -19,6 +19,7 @@ import 'package:scarab/features/auth/widgets/specialty_field.dart';
 import 'package:scarab/features/auth/widgets/work_form.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// Scrollable, centred, at most phone width: every sign-in screen.
 class SignInFrame extends StatelessWidget {
@@ -985,6 +986,7 @@ class _OccupationWordsState extends State<_OccupationWords> {
     return AlertDialog(
       title: Text(l10n.occupationOther),
       content: TextField(
+        contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('occupation-words'),
         controller: _words,
         autofocus: true,

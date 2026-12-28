@@ -15,10 +15,16 @@ import 'package:scarab/core/security/file_store_opener.dart';
 import 'package:scarab/core/security/key_vault.dart';
 import 'package:scarab/core/security/pin_rules.dart';
 import 'package:scarab/core/security/platform_key_vault.dart';
+import 'package:scarab/core/security/scarab_clipboard.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/chart/widgets/note_clipboard.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
-Future<void> main() => runScarab();
+Future<void> main() {
+  ScarabBinding();
+  QuillClipboardGate.install();
+  return runScarab();
+}
 
 /// Starts Scarab as [main] does. A device test (integration_test/) adds
 /// [extra] overrides after the app's own, to stand in for what the phone

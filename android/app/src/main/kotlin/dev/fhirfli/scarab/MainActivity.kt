@@ -11,6 +11,8 @@ import io.flutter.plugin.common.MethodChannel
  * needs one.
  */
 class MainActivity : FlutterFragmentActivity() {
+    private var clipboard: ScarabClipboard? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // No screenshots or screen recording of records, and a blank card in
         // the recent-apps view (WindowManager.LayoutParams.FLAG_SECURE).
@@ -27,5 +29,24 @@ class MainActivity : FlutterFragmentActivity() {
         channel.setMethodCallHandler(KeyVault(this, channel))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, HardwareKeys.CHANNEL)
             .setMethodCallHandler(HardwareKeys(this))
+        val clip = ScarabClipboard(this)
+        clipboard = clip
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ScarabClipboard.CHANNEL)
+            .setMethodCallHandler(clip)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        clipboard?.back()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        clipboard?.stopped()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) clipboard?.back()
     }
 }

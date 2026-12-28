@@ -1,10 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart'
+    show JSONMethodCodec, MethodCall, SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/app.dart';
 import 'package:scarab/core/security/key_vault.dart';
+import 'package:scarab/core/security/scarab_clipboard.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/auth/widgets/password_field.dart';
 import 'package:scarab/features/auth/widgets/pin_pad.dart';
@@ -313,6 +316,33 @@ void main() {
     ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await _until(tester, find.text('Achieng'));
     expect(_hub, findsNothing);
+  });
+
+  testWidgets('words copied while signed in are gone once the app locks', (
+    tester,
+  ) async {
+    await _setUp(tester);
+    // Without ScarabBinding (a test binding), so put the copy in as the
+    // binding's clipboard would take it.
+    await ScarabClipboard.instance.intercept(
+      SystemChannels.platform.name,
+      const JSONMethodCodec().encodeMethodCall(
+        const MethodCall('Clipboard.setData', {'text': 'BP 150/95'}),
+      ),
+      (_) => null,
+    );
+    await tester.pump();
+    expect(ScarabClipboard.instance.text, 'BP 150/95');
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await _until(tester, find.text('Achieng'));
+    expect(ScarabClipboard.instance.text, isNull);
   });
 
   testWidgets('a right PIN whose records will not open says so, and the '

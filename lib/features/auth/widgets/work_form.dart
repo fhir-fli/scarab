@@ -3,6 +3,7 @@ import 'package:scarab/core/fhir/specialty.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/features/auth/widgets/specialty_field.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// "Your work" or "Their work": roles as check boxes, occupation as a
 /// drop-down and the optional specialty under it, between the name and
@@ -174,6 +175,7 @@ class _WorkFormState extends State<WorkForm> {
         if (_choice == _other) ...[
           const SizedBox(height: 16),
           TextField(
+            contextMenuBuilder: scarabTextMenu,
             key: const ValueKey('work-occupation-words'),
             controller: _words,
             enabled: !widget.busy,

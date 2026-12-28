@@ -14,6 +14,7 @@ import 'package:scarab/features/chart/screens/chart_screen.dart' show ChartNav;
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// The Notes page (the-tinkering visit-v41): the notes as a list beside a
 /// reader. Wide (the card at least 720 px), the list sits on the left and
@@ -584,6 +585,7 @@ class _ReaderState extends State<_Reader> {
     } else {
       rows.add((
         build: () => SelectableText(
+          contextMenuBuilder: scarabTextMenu,
           words.text,
           textDirection: _direction(words),
           style: const TextStyle(fontSize: 15, height: 1.55),

@@ -34,6 +34,7 @@ import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart' show scarabNoteMenu;
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 enum _NoteType { progress, procedure, criticalCare }
@@ -1056,6 +1057,7 @@ class _BoxState extends State<_Box> {
         focusNode: widget.focusNode,
         scrollController: _scroll,
         config: QuillEditorConfig(
+          contextMenuBuilder: scarabNoteMenu,
           expands: true,
           padding: const EdgeInsets.all(12),
           transformLink: keepNoteLink,

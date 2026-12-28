@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/app.dart';
+import 'package:scarab/core/security/scarab_clipboard.dart';
 import 'package:scarab/features/patient_list_hub/screens/patient_list_hub_screen.dart';
 
 import '../../../helpers/helpers.dart';
@@ -32,6 +33,21 @@ void main() {
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       final rig = (await tester.runAsync(SessionRig.create))!;
+      // What the app asks of the phone's clipboard (ScarabClipboard.kt).
+      final clipCalls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        ScarabClipboard.channel,
+        (call) async {
+          clipCalls.add(call.method);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          ScarabClipboard.channel,
+          null,
+        ),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: rig.overrides().cast(),
@@ -100,9 +116,13 @@ void main() {
         find.byKey(const ValueKey('recovery-code-submit')),
       );
 
-      // A new code first, different from the paper one.
+      // A new code first, different from the paper one. Done keeps it on
+      // the phone's clipboard, where it may wait for a password manager.
+      clipCalls.clear();
       final next = await recordRecoveryCode(tester);
       expect(next, isNot(paper));
+      await tester.pump();
+      expect(clipCalls, isNot(contains('clearIfOurs')));
 
       // Then a new PIN for Achieng, and finish.
       await pumpUntil(tester, find.text('Recovery'));
@@ -117,6 +137,8 @@ void main() {
         tester,
         find.text('Recovery finished. Sign in as usual.'),
       );
+      // Recovery over: the code is cleared if still there.
+      expect(clipCalls, contains('clearIfOurs'));
 
       // Signing in shows what happened before any record.
       await _typePin(tester, otherPin);

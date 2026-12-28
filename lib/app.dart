@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/language/language_choice.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/platform_key_vault.dart';
+import 'package:scarab/core/security/scarab_clipboard.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/theme/scarab_theme.dart';
 import 'package:scarab/core/time/clinical_clock.dart';
@@ -62,6 +63,18 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
 
   @override
   Widget build(BuildContext context) {
+    // Words copied in Scarab are the signed-in person's: gone at lock and
+    // sign-out, and never pasted by the next person.
+    ref.listen(
+      sessionProvider,
+      (_, next) => ScarabClipboard.instance.sessionChanged(switch (next) {
+        SessionUnlocked(:final account) => account.id,
+        // One recovery, start to end: its new code, copied for a password
+        // manager, stays through Done.
+        SessionRecovering() => 'recovery',
+        _ => null,
+      }),
+    );
     final session = ref.watch(sessionProvider);
     final chosen = ref.watch(languageChoiceProvider);
     // No language is first (bumblebee ADR-015): with no choice made and

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// New list (patients-v15): a name, with an example; no name, or the name
 /// of a list there already is, says so under the box.
@@ -35,6 +36,7 @@ class _CreateListDialogState extends State<CreateListDialog> {
           Text(l.ptListExample),
           const SizedBox(height: 16),
           TextField(
+            contextMenuBuilder: scarabTextMenu,
             controller: _controller,
             autofocus: true,
             decoration: InputDecoration(
