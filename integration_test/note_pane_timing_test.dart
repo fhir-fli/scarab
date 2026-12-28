@@ -24,7 +24,10 @@
 // - copy into: in Notes, a signed note of the same length by someone else,
 //   Copy into my note tapped with the note pane closed, to the frame that
 //   shows its words in the draft (the pane opens, the draft comes back,
-//   the words go in); copy into again: the same with the pane open.
+//   the words go in); copy into again: the same with the pane open;
+// - sign with copies: Sign note, then Sign, to the frame that shows the
+//   pane empty: the signed note and the record of the note copied from
+//   saved together (FhirStore.writeTogether).
 // Each step is written as it ends (device_steps.dart): wall time, the
 // longest the main thread was held, frames, worst and 90th-centile build,
 // raster and total times; per key, the slowest key's wall time.
@@ -35,7 +38,15 @@ import 'dart:typed_data';
 import 'dart:ui' show FrameTiming;
 
 import 'package:auto_route/auto_route.dart';
-import 'package:fhir_r4/fhir_r4.dart' show DocumentReference;
+import 'package:fhir_r4/fhir_r4.dart'
+    show
+        DocumentReference,
+        FhirId,
+        FhirString,
+        FhirUri,
+        Identifier,
+        Practitioner,
+        Provenance;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_quill/flutter_quill.dart';
@@ -50,6 +61,7 @@ import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/note_xhtml.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
@@ -182,6 +194,19 @@ void main() {
       await tester.runAsync(() async {
         final device = await DeviceStore.openFile(file, key);
         await loadDemoPatient(device, demo);
+        // The signer's Practitioner, carrying their person id, as the
+        // phone keeps it: the copied-from rule reads it.
+        await device.create(
+          Practitioner(
+            id: FhirId(_me.practitionerId),
+            identifier: [
+              Identifier(
+                system: FhirUri(PersonId.system),
+                value: FhirString(_me.personId),
+              ),
+            ],
+          ),
+        );
         store = FhirStore(
           device: device,
           personId: _me.personId,
@@ -450,7 +475,36 @@ void main() {
         );
         await tester.pump(const Duration(seconds: 3));
       }
-      // Let the pending save run before the next note.
+      // Sign it: the note and the record of what was copied, together.
+      await tester.tap(find.text(l.noteSign));
+      await _until(
+        tester,
+        () => find.text(l.noteSignConfirm).evaluate().isNotEmpty,
+      );
+      step(
+        '$lines sign with copies',
+        await _frames(() async {
+          final wall = Stopwatch()..start();
+          await tester.tap(find.text(l.noteSignConfirm));
+          await _until(
+            tester,
+            () => part().document.toPlainText().trim().isEmpty,
+          );
+          step(
+            '$lines sign with copies pane empty',
+            '${wall.elapsedMilliseconds}ms',
+          );
+        }),
+      );
+      final records = (await tester.runAsync(
+        () => store.search(resourceType: 'Provenance', parameters: {}),
+      ))!.whereType<Provenance>().toList();
+      step(
+        '$lines sign with copies records',
+        '${records.length} with '
+            '${records.isEmpty ? 0 : records.single.entity?.length ?? 0} '
+            'source(s)',
+      );
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(seconds: 1)),
       );
