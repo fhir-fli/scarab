@@ -172,14 +172,38 @@ the 62, so the search is incomplete. Abstracts read:
 | 7 speed | not measured |
 | Allergies page | "not built" (`ChartSection.allergies`) |
 
-## 5. Open decision
+## 5. Where the status is stored (Grey decided 2026-12-28)
 
-Where "none known", "unable to ascertain" and "checked this visit" are
-stored. Recommendation: allergies and "none known" as AllergyIntolerance
-(IPS 2.0.1 example; Scarab already reads it; any system that takes IPS
-understands it). Each time someone asks, a `bumblebee-allergy-asked`
-Observation (who, when, which visit, and the answer: allergies recorded,
-none known, or unable to ascertain with the reason). Adding an allergy
-marks any "none known" record no longer active. Bumblebee's asked profile
-then needs its codes bound; changing bumblebee's data model is an
-"ask first" item (bumblebee CLAUDE.md).
+One FHIR `List` per patient holds the allergy status. It replaces
+bumblebee's `bumblebee-allergy-asked` Observation.
+
+Built like FHIR's published allergy list (`list-example-allergies.json`,
+R4 examples): `status` current, `mode` working, `code` LOINC 52472-8
+"Allergies and Adverse Drug Reactions", `subject` the patient.
+
+| Element | Holds |
+|---|---|
+| `entry.item` | each AllergyIntolerance that is in force |
+| `emptyReason` | only when there are no entries (rule lst-1): `nilknown` = none known, `unavailable` = unable to ascertain, `notasked` = nobody has asked |
+| `emptyReason.text` | the reason for "unable to ascertain" (unconscious, no shared language, no time) |
+| `date` | last confirmed |
+| `source` | who confirmed it |
+| `encounter` | the visit where it was confirmed |
+
+Confirming with nothing new writes a new version: new `date`, `source`
+and `encounter`, same contents. Old versions are kept, and every
+confirmation stays on record. This covers what the per-visit Observation
+was for (VISIT-WALKTHROUGH step 5 item 6). NICE 1.2.6 asks for a check
+before every prescription. The screen shows "Last confirmed 28 Dec, by
+Dr X".
+
+`nilknown` is defined as "a positive statement by a clinical user, and not
+a default position asserted by a computer system" (list-empty-reason,
+hl7.terminology.r4 7.5.0). Scarab never sets it on its own. When the last
+allergy is retired, the list goes back to `notasked` until a person
+confirms, as OpenMRS returns to Unknown.
+
+Records from elsewhere: an AllergyIntolerance coded 716186003 (or
+409137002) still reads as "none known". Food-only, environment-only or
+latex-only "no known" codes no longer read as "no known allergies" (the
+fault in main, section 4).
