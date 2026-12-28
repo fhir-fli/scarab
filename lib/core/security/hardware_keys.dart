@@ -104,6 +104,13 @@ class PlatformHardwareKeys implements HardwareKeys {
   @override
   Future<List<String>> names(String prefix) async =>
       (await _call<List<Object?>>('names', {'prefix': prefix}))!.cast<String>();
+
+  /// Where the key [name] lives: `strongbox`, `tee`, `software`, or
+  /// `unknown` (below Android 12). For measuring.
+  Future<String> level(String name) async {
+    _checkName(name);
+    return (await _call<String>('level', {'name': name}))!;
+  }
 }
 
 /// Keys held in memory, for tests and desktop development: the same
