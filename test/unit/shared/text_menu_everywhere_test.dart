@@ -70,6 +70,15 @@ void main() {
     expect(found, greaterThanOrEqualTo(17));
   });
 
+  test('the app starts with the clipboard in front of the phone', () {
+    // Tests run under a test binding, so only this shows main() makes
+    // ScarabBinding and installs the note editor's gate.
+    expect(
+      _mainStartsTheGate.hasMatch(File('lib/main.dart').readAsStringSync()),
+      isTrue,
+    );
+  });
+
   test('no drop-down is made typeable', () {
     final typeable = [
       for (final file in _dartFiles)
@@ -87,5 +96,10 @@ void main() {
     expect(_call(source, pattern.firstMatch(source)!.end - 1), contains('key'));
   });
 }
+
+final _mainStartsTheGate = RegExp(
+  r'Future<void> main\(\) \{\s*ScarabBinding\(\);\s*'
+  r'QuillClipboardGate\.install\(\);\s*return runScarab\(\);',
+);
 
 final _dropdownTypeable = RegExp(r'requestFocusOnTap:\s*true');

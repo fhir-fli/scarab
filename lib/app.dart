@@ -69,6 +69,9 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
       sessionProvider,
       (_, next) => ScarabClipboard.instance.sessionChanged(switch (next) {
         SessionUnlocked(:final account) => account.id,
+        // One recovery, start to end: its new code, copied for a password
+        // manager, stays through Done.
+        SessionRecovering() => 'recovery',
         _ => null,
       }),
     );

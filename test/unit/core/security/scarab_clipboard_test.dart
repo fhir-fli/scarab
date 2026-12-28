@@ -153,4 +153,82 @@ void main() {
     clip.sessionChanged('b');
     expect(clip.text, isNull);
   });
+
+  test("a phone clipboard cleared after Scarab's copy leaves Scarab's own "
+      'words to paste', () async {
+    phone.copiedElsewhere('the recovery code');
+    await Clipboard.setData(const ClipboardData(text: 'mine'));
+    phone
+      ..text = null
+      ..mark = null;
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, 'mine');
+  });
+
+  test('Look Up and Search Web never reach the phone', () async {
+    await SystemChannels.platform.invokeMethod<void>('LookUp.invoke', 'w');
+    await SystemChannels.platform.invokeMethod<void>('SearchWeb.invoke', 'w');
+    expect(phone.sent, isEmpty);
+  });
+
+  test('the messenger answers the clipboard and passes the rest on', () async {
+    final passed = <String>[];
+    final messenger = ClipboardGateMessenger(_Delegate(passed), clip);
+    const codec = JSONMethodCodec();
+    await messenger.send(
+      SystemChannels.platform.name,
+      codec.encodeMethodCall(
+        const MethodCall('Clipboard.setData', {'text': 'x'}),
+      ),
+    );
+    await messenger.send(
+      SystemChannels.platform.name,
+      codec.encodeMethodCall(const MethodCall('HapticFeedback.vibrate')),
+    );
+    await messenger.send('scarab/keyvault', null);
+    expect(clip.text, 'x');
+    expect(passed, ['flutter/platform', 'scarab/keyvault']);
+  });
+
+  test('one recovery keeps the phone clipboard; its end clears it', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(ScarabClipboard.channel, (call) async {
+          calls.add(call.method);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(ScarabClipboard.channel, null),
+    );
+    clip
+      ..sessionChanged('recovery')
+      ..sessionChanged('recovery');
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, isEmpty);
+    clip.sessionChanged(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['clearIfOurs']);
+  });
+}
+
+class _Delegate extends BinaryMessenger {
+  _Delegate(this.passed);
+
+  final List<String> passed;
+
+  @override
+  Future<ByteData?>? send(String channel, ByteData? message) {
+    passed.add(channel);
+    return Future.value();
+  }
+
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? data,
+    PlatformMessageResponseCallback? callback,
+  ) async {}
+
+  @override
+  void setMessageHandler(String channel, MessageHandler? handler) {}
 }

@@ -73,7 +73,10 @@ class ScarabClipboard {
     final atCopy = _markAtCopy;
     if (_text == null || atCopy == null) return true;
     final before = await atCopy;
-    return await _systemMark() != before;
+    // A clip cleared since (by Scarab's 60-second clear, or Android's own
+    // after an hour) is no newer copy: Scarab's own words still paste.
+    final now = await _systemMark();
+    return now != null && now != before;
   }
 
   /// Puts the recovery code on the phone's clipboard, marked sensitive
@@ -149,7 +152,12 @@ class ScarabClipboard {
             );
           }
           return null;
+        // Each hands the words to another app (editable_text.dart,
+        // selectable_region.dart); a menu Scarab does not build, such as
+        // flutter_quill's link dialog, may still offer them.
         case 'Share.invoke':
+        case 'LookUp.invoke':
+        case 'SearchWeb.invoke':
           return SynchronousFuture(_json.encodeSuccessEnvelope(null));
       }
       return null;

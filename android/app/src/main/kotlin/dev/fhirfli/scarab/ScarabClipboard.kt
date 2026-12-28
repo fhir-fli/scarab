@@ -35,7 +35,8 @@ import io.flutter.plugin.common.MethodChannel
  *   and on, or the person back from another app ([back]).
  * - when the session ends with Scarab in front (lock, sign-out).
  *
- * Gap, by design: while Scarab is away, nothing here runs. Android 13 and
+ * Gap, by design: while Scarab is away, nothing here runs (a Scarab that
+ * Android stopped meanwhile clears it once started again and in front). Android 13 and
  * later clear any clip an hour of awake time after it was copied
  * (DEFAULT_CLIPBOARD_TIMEOUT_MILLIS, ClipboardService.java); Android 11
  * and 12 never do, so there the code stays until Scarab is back or
@@ -55,6 +56,9 @@ class ScarabClipboard(private val activity: Activity) : MethodChannel.MethodCall
         const val RETRY_FOR_MS = 10_000L
         const val RETRY_EVERY_MS = 500L
 
+        private const val PREFS = "scarab_clipboard"
+        private const val OURS = "recovery_code_copied_at"
+
         // ClipDescription.EXTRA_IS_SENSITIVE is API 33; the same string,
         // which Android's guide gives for earlier versions.
         private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
@@ -64,11 +68,22 @@ class ScarabClipboard(private val activity: Activity) : MethodChannel.MethodCall
         activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private val handler = Handler(Looper.getMainLooper())
 
-    /** The copy time of the recovery code Scarab put there, or null. */
-    private var ours: Long? = null
+    // The copy time of the recovery code Scarab put there, kept on disk
+    // (the time only, never the code) so a Scarab that Android stopped
+    // while the person was in the password manager still clears it when
+    // started again.
+    private val saved = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Scarab left the front since the copy (onStop). */
-    private var leftSinceCopy = false
+    private var ours: Long? = saved.getLong(OURS, 0L).takeIf { it != 0L }
+        set(value) {
+            field = value
+            saved.edit().apply {
+                if (value == null) remove(OURS) else putLong(OURS, value)
+            }.apply()
+        }
+
+    /** Scarab left the front since the copy (onStop), or was started again. */
+    private var leftSinceCopy = ours != null
 
     private val clearLater = Runnable {
         if (activity.hasWindowFocus()) clearIfOurs() else leftSinceCopy = true
