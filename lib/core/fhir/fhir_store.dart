@@ -306,11 +306,16 @@ class DeviceStore {
   /// (fhirant sync_job.dart `_keysUp`, page by page), so a
   /// `DocumentReference/` goes before a `Provenance/`. Versions go up in
   /// runs of one saver each, so a signed note would follow its Provenance
-  /// behind an earlier version another person saved; but only a note's
-  /// writer changes it here (signed_note_rule.dart), and another person
-  /// sending it back unchanged makes a version that is never sent up
-  /// (test/unit/core/sync/copied_from_sync_test.dart). Were the main
-  /// server to refuse the Provenance, the sync keeps it and sends it again.
+  /// behind an earlier version another person saved. Another person can
+  /// save one: a draft is changed by any of its authors
+  /// (signed_note_rule.dart), and anyone may send a note back unchanged,
+  /// which makes a version that is never sent up
+  /// (test/unit/core/sync/copied_from_sync_test.dart). A co-author's
+  /// change, waiting behind their approval at the main server, puts the
+  /// Provenance first: the main server refuses it, the sync keeps it, and
+  /// it goes up after the note (hipaa-program REQUEST-scarab item 16,
+  /// measured by the HIPAA session 2026-12-28 on a draft written straight
+  /// into the store; the note pane drops co-authors, item 17).
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
