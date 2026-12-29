@@ -24,22 +24,51 @@ const _boxes = [
   'EditableText',
 ];
 
-/// Boxes with no such setting, which stay on in Dart: Android is covered
-/// by ScarabFlutterView (third test); an iPhone is not (item 18, open).
-/// Each is counted, so one more is a decision and not an accident.
+/// Widgets that build a text box with no such setting, which stays on in
+/// Dart: Android is covered by ScarabFlutterView (last test, and
+/// run_autofill_probe.sh in its view mode); an iPhone is not (item 18,
+/// open). Each is counted, so one more is a decision and not an accident.
+/// The list is every file of material_ui 1.11.1 and cupertino_ui 1.1.7
+/// that builds a text box without passing `autofillHints` on, and the
+/// note editor's toolbar.
 ///
-/// - SearchBar (search_anchor.dart builds its TextField with no
-///   `autofillHints`), and CupertinoSearchTextField likewise.
+/// - SearchBar and SearchAnchor (search_anchor.dart), showSearch
+///   (search.dart), CupertinoSearchTextField (search_field.dart).
+/// - DropdownMenu (dropdown_menu.dart). The two here are not typeable on
+///   a phone (text_menu_everywhere_test.dart keeps them so), so they
+///   open no keyboard and reach no autofill there.
+/// - Autocomplete (autocomplete.dart) when it builds its own box. The one
+///   here passes `fieldViewBuilder`, a TextField the first test sees; the
+///   third test keeps it so.
+/// - The date and time pickers' typed entry (date_picker.dart,
+///   input_date_picker_form_field.dart, time_picker.dart).
 /// - The note editor's toolbar, flutter_quill 11.6.0: the link dialog's
 ///   two boxes (link_dialog.dart, hints name and url) and the colour
 ///   dialog's hex box, behind the text and background colour buttons
-///   (color_dialog.dart). The editor itself sends no autofill setting.
+///   (color_dialog.dart); its search dialog's box (search_dialog.dart),
+///   which the toolbar here leaves out (`showSearchButton: false`). The
+///   editor itself sends no autofill setting.
 const _noSetting = {
   'SearchBar': 1,
   'SearchAnchor': 0,
   'SearchAnchor.bar': 0,
+  'showSearch': 0,
   'CupertinoSearchTextField': 0,
+  'DropdownMenu': 2,
+  'Autocomplete': 1,
+  'RawAutocomplete': 0,
+  'showDatePicker': 0,
+  'showDateRangePicker': 0,
+  'DatePickerDialog': 0,
+  'DateRangePickerDialog': 0,
+  'InputDatePickerFormField': 0,
+  'showTimePicker': 0,
+  'TimePickerDialog': 0,
   'QuillSimpleToolbar': 1,
+  'QuillToolbarSearchButton': 0,
+  'QuillToolbarLinkStyleButton': 0,
+  'QuillToolbarLinkStyleButton2': 0,
+  'QuillToolbarColorButton': 0,
 };
 
 /// Every place [name] is built in [source].
@@ -100,6 +129,29 @@ void main() {
       }
     }
     expect(found, _noSetting);
+  });
+
+  test('the one Autocomplete builds its box here, and the note toolbar '
+      'has no search box', () {
+    for (final file in _dartFiles) {
+      final source = file.readAsStringSync();
+      for (final m in _built('Autocomplete', source)) {
+        expect(
+          _call(source, m.end - 1),
+          contains('fieldViewBuilder:'),
+          reason: file.path,
+        );
+      }
+      for (final m in _built('QuillSimpleToolbar', source)) {
+        expect(
+          RegExp(
+            r'showSearchButton:\s*false\s*,',
+          ).hasMatch(_call(source, m.end - 1)),
+          isTrue,
+          reason: file.path,
+        );
+      }
+    }
   });
 
   test('nothing in the app names an autofill hint or groups boxes for '
