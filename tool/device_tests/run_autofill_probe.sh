@@ -4,24 +4,32 @@
 # What Scarab hands the phone's autofill service (hipaa-program
 # REQUEST-scarab item 18). Builds and installs the autofill probe
 # (autofill_probe/: a test service that fills nothing, asks to save every
-# text view, and logs what it is handed), makes it the phone's autofill
-# service, opens a fresh Scarab, types a name in the first screen's box,
+# text view, and logs what it is handed) and makes it the phone's autofill
+# service. First the known positive: it opens autofill_probe/positive (one
+# ordinary Android text box) and stops unless the probe logs that box.
+# Then it opens a fresh Scarab, types a name in the first screen's box,
 # goes on, leaves Scarab with Back, and taps Save if Android offers it.
 # Puts the phone's own autofill service back and removes the probe.
 #
 # Writes OUTDIR/steps.tsv and OUTDIR/probe.tsv (the probe's lines).
-# Exit 0: the probe was handed no text box and no value, and Android made
-# no Save offer. Exit 1 otherwise (steps.tsv says which). The number of
-# fill requests is reported too: none when every box on the screen turns
-# autofill off itself, one with no box in it when only the view does.
-# Emulators only: Scarab's data is cleared.
+# Exit 0: the probe was handed no text box and no value of Scarab's, and
+# Android made no Save offer. Exit 1: it was (steps.tsv says which).
+# Exit 2: the run could not tell (a build or install failed, the probe did
+# not log the known positive, the name never reached Scarab's box, Scarab
+# was not left). The number of fill requests is reported too: none when
+# every box on the screen turns autofill off itself, one with no box in it
+# when only the view does.
+# Emulators only: Scarab's data is cleared, and Scarab is left installed.
 set -u
-OUT=$1; S=${SERIAL:-emulator-5588}
+S=${SERIAL:-emulator-5588}
 case "$S" in emulator-*) ;; *) echo "emulators only, not $S"; exit 2 ;; esac
-mkdir -p "$OUT/ui"
+mkdir -p "$1/ui" || exit 2
+OUT=$(cd "$1" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 PKG=dev.fhirfli.scarab
+PROBE=dev.fhirfli.autofillprobe
+POSITIVE=dev.fhirfli.autofillpositive
 A="adb -s $S"
 WORDS=Achieng
 STEPS=$OUT/steps.tsv; : > "$STEPS"
@@ -33,22 +41,41 @@ step() { printf '%s\t%s\t%s\n' "$(date +%T)" "$1" "$2" >> "$STEPS"; echo "$1 $2"
     --dart-define=SCARAB_EMULATOR_KEYSTORE=true ) > "$OUT/build.log" 2>&1
 rc=$?; step build "rc=$rc"; [ $rc -ne 0 ] && exit 2
 WAS=$($A shell settings get secure autofill_service | tr -d '\r')
+[ -z "$WAS" ] && { step service "could not read the phone's setting"; exit 2; }
 step service "was $WAS"
 restore() {
-  $A shell settings put secure autofill_service "$WAS"
-  $A uninstall dev.fhirfli.autofillprobe > /dev/null 2>&1
+  if [ "$WAS" = null ]; then
+    $A shell settings delete secure autofill_service > /dev/null 2>&1
+  else
+    $A shell settings put secure autofill_service "$WAS"
+  fi
+  $A uninstall $PROBE > /dev/null 2>&1
+  $A uninstall $POSITIVE > /dev/null 2>&1
+  $A shell rm -f /sdcard/af_ui.xml > /dev/null 2>&1
 }
 trap restore EXIT
-$A install -r "$OUT/probe/autofill_probe.apk" > "$OUT/install.log" 2>&1
-$A shell settings put secure autofill_service dev.fhirfli.autofillprobe/.ProbeService
+: > "$OUT/install.log"
+for apk in "$OUT/probe/autofill_probe.apk" "$OUT/probe/autofill_positive.apk"; do
+  $A install -r "$apk" >> "$OUT/install.log" 2>&1 \
+    || { step install "failed: $apk"; exit 2; }
+done
+$A shell settings put secure autofill_service $PROBE/.ProbeService
+NOW=$($A shell settings get secure autofill_service | tr -d '\r')
+[ "$NOW" = "$PROBE/.ProbeService" ] \
+  || { step service "the probe is not the autofill service: $NOW"; exit 2; }
 $A uninstall $PKG > /dev/null 2>&1
 $A install -r "$ROOT/build/app/outputs/flutter-apk/app-debug.apk" >> "$OUT/install.log" 2>&1
 rc=$?; step install "rc=$rc"; [ $rc -ne 0 ] && exit 2
 . "$HERE/unlock_phone.sh"
 unlock_phone "$A" "$OUT" || { step unlock "lock screen still up"; exit 2; }
 
+# The probe's lines so far, into $1.
+probe_lines() {
+  $A logcat -d -s AUTOFILL_PROBE > "$OUT/logcat.txt" 2>&1 || return 1
+  sed -n 's/^.*AUTOFILL_PROBE: \t//p' "$OUT/logcat.txt" > "$1"
+}
 # The centre of the first node whose text or label (or, for a text box,
-# hint) is $1, in every window on screen.
+# hint) is $1, in every window on screen; the dump is kept as $2.
 at() {
   $A shell uiautomator dump --windows /sdcard/af_ui.xml > /dev/null 2>&1
   $A pull /sdcard/af_ui.xml "$OUT/ui/$2.xml" > /dev/null 2>&1
@@ -67,14 +94,42 @@ for node in re.findall(r'<node [^>]*>', xml):
 PY
 }
 $A logcat -c
+
+# The known positive: the probe must log an ordinary text box.
+$A shell am start -n $POSITIVE/.PositiveActivity > "$OUT/start_positive.log" 2>&1
+seen=0
+for _ in $(seq 1 15); do
+  sleep 2
+  probe_lines "$OUT/positive.tsv" || { step positive "could not read the phone's log"; exit 2; }
+  seen=$(grep -c "^fill	$POSITIVE	.* type=1 " "$OUT/positive.tsv")
+  [ "$seen" -gt 0 ] && break
+done
+$A shell am force-stop $POSITIVE
+if [ "$seen" = 0 ]; then
+  step positive "the probe did not log the known text box: this run says nothing"
+  exit 2
+fi
+step positive "the probe logged the known text box"
+
 $A shell am start -n $PKG/.MainActivity > "$OUT/start.log" 2>&1
 box=
 for _ in $(seq 1 30); do box=$(at "Your name" first); [ -n "$box" ] && break; sleep 2; done
 [ -z "$box" ] && { step open "no name box"; exit 2; }
 $A shell input tap $box; sleep 1
 $A shell input text "$WORDS"; sleep 2
-next=$(at "Next" typed); [ -n "$next" ] && $A shell input tap $next; sleep 4
-$A shell input keyevent KEYCODE_BACK; sleep 3
+next=$(at "Next" typed)
+grep -q "$WORDS" "$OUT/ui/typed.xml" \
+  || { step typed "the name did not reach Scarab's box"; exit 2; }
+[ -z "$next" ] && { step typed "no Next button"; exit 2; }
+$A shell input tap $next; sleep 4
+left=no
+for _ in 1 2 3; do
+  $A shell input keyevent KEYCODE_BACK; sleep 3
+  $A shell dumpsys activity activities > "$OUT/activities.txt" 2>&1
+  grep -E "(mResumedActivity|topResumedActivity|ResumedActivity)[:=]" "$OUT/activities.txt" \
+    | grep -q "$PKG/" || { left=yes; break; }
+done
+[ "$left" = yes ] || { step left "Scarab is still in front after Back three times"; exit 2; }
 save=$(at "Save" left)
 if [ -n "$save" ]; then
   step offer "Android offered to save"
@@ -82,12 +137,12 @@ if [ -n "$save" ]; then
 else
   step offer "no Save offer"
 fi
-$A logcat -d -s AUTOFILL_PROBE > "$OUT/logcat.txt" 2>&1
-sed -n 's/^.*AUTOFILL_PROBE: \t//p' "$OUT/logcat.txt" > "$OUT/probe.tsv"
-fills=$(grep -c "^fill	request" "$OUT/probe.tsv")
-saves=$(grep -c "^save	request" "$OUT/probe.tsv")
-given=$(grep -c "^save	.*value=\[$WORDS\]" "$OUT/probe.tsv")
+probe_lines "$OUT/all.tsv" || { step probe "could not read the phone's log"; exit 2; }
+grep "	$PKG	" "$OUT/all.tsv" > "$OUT/probe.tsv"
+fills=$(grep -c "^fill	.*depth=0 " "$OUT/probe.tsv")
+saves=$(grep -c "^save	.*depth=0 " "$OUT/probe.tsv")
 boxes=$(grep -c " type=1 " "$OUT/probe.tsv")
+given=$(grep -c "^save	.*value=\[$WORDS\]" "$OUT/probe.tsv")
 step probe "fill requests=$fills save requests=$saves text boxes handed=$boxes views handed with the typed words=$given"
 if [ "$boxes" = 0 ] && [ "$saves" = 0 ] && [ "$given" = 0 ] && [ -z "$save" ]; then
   step result "no box and no value handed to the autofill service"; exit 0

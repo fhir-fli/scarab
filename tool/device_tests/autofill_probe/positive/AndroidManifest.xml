@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The probe's known positive: one screen with one ordinary Android text
+     box, focused when it opens. A phone whose autofill service is the
+     probe sends the probe a fill request for it; a run in which that does
+     not arrive proves nothing about Scarab. For emulators. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.fhirfli.autofillpositive"
+    android:versionCode="1"
+    android:versionName="1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+    <application android:label="Autofill positive" android:hasCode="true">
+        <activity
+            android:name=".PositiveActivity"
+            android:exported="true"
+            android:windowSoftInputMode="stateAlwaysHidden" />
+    </application>
+</manifest>

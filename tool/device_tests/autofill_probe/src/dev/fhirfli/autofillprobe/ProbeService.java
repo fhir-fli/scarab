@@ -20,8 +20,10 @@ import java.util.List;
 
 /**
  * Writes to the log every view an app hands the phone's autofill service,
- * with the value it holds, and fills nothing. One line per view:
- * AUTOFILL_PROBE, tab, fill or save, tab, the app, tab, what the view is.
+ * with the value it holds, and fills nothing. One line per request
+ * (fill or save, "request", how many screens it holds), then one line per
+ * view: AUTOFILL_PROBE, tab, fill or save, tab, the app, tab, what the
+ * view is.
  *
  * It asks to save every text view it is shown, as a service that wants an
  * app's values would: Android then offers "Save" when the views go, and

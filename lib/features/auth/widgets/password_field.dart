@@ -7,9 +7,17 @@ import 'package:scarab/shared/widgets/text_menu.dart';
 ///
 /// NIST SP 800-63B-4 §3.1.1.2 (read 2026-11-29 at
 /// pages.nist.gov/800-63-4/sp800-63b/authenticators/): verifiers "SHOULD
-/// offer an option to display the password" while it is typed, and "SHALL
-/// allow the use of password managers and autofill functionality", so the
-/// box is marked as a password field for autofill and allows paste.
+/// offer an option to display the password" while it is typed, so the box
+/// has Show. It allows paste.
+///
+/// It is not offered to the phone's autofill service (Grey 2026-12-28).
+/// The same section's "SHALL allow the use of password managers and
+/// autofill functionality" is for "centrally verified passwords"; this
+/// one is checked on the phone and never by a server, so its rule is
+/// §3.2.10, activation secrets: "the activation secret SHALL remain
+/// within the authenticator and its associated user endpoint" (same page,
+/// read 2026-12-28). A password manager that copies what it saves to its
+/// maker's servers takes it off the phone.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     required this.onSubmit,
