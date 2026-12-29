@@ -1633,7 +1633,11 @@ void main() {
       final after = (await mine(tester, store)).single;
       expect(words(after), contains('Afebrile overnight. Eating.'));
       expect(after.description?.valueString, 'Ward round');
-      expect(after.securityLabel?.toString(), before.securityLabel.toString());
+      expect(
+        [for (final c in after.securityLabel!) c.toJson()],
+        [for (final c in before.securityLabel!) c.toJson()],
+      );
+      expect(after.securityLabel!.single.coding!.single.code?.valueString, 'R');
       expect(
         [for (final a in after.author!) a.reference?.valueString],
         ['Practitioner/pr-osei', 'Practitioner/pr-achieng'],
@@ -1670,7 +1674,67 @@ void main() {
       await settle(tester);
       final still = (await mine(tester, store)).single;
       expect(words(still), contains('Afebrile overnight'));
-      expect(find.text(l.noteNotSaved), findsOneWidget);
+      expect(find.text(l.noteNotDeleted), findsOneWidget);
+      expect(find.text(l.noteNotSaved), findsNothing);
+      // Words typed again are saved over it, both writers still named.
+      await type(tester, box(0), 'Afebrile. Eating.');
+      await settle(tester);
+      final again = (await mine(tester, store)).single;
+      expect(words(again), contains('Afebrile. Eating.'));
+      expect(again.author, hasLength(2));
+      expect(find.text(l.noteNotDeleted), findsNothing);
+    });
+
+    testWidgets('emptied by its one writer, a draft that also names a '
+        'device goes', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await shared(tester, store, twoWriters: false);
+      await tester.runAsync(
+        () => store.update(
+          draft.copyWith(
+            author: [
+              ...draft.author!,
+              Reference(reference: FhirString('Device/dictation')),
+            ],
+          ),
+        ),
+      );
+      await open(tester, store, 1440);
+      await type(tester, box(0), '');
+      await settle(tester);
+      expect(await mine(tester, store), isEmpty);
+    });
+
+    testWidgets('signed with copied words, a draft changed while the pane '
+        'was open keeps the change', (tester) async {
+      final store = await openSignedNote(tester);
+      final source = await sourceId(tester, store);
+      await tester.tap(find.text(l.notesCopyInto));
+      await settle(tester);
+      final draft = (await mine(tester, store)).singleWhere(
+        (d) => d.docStatus?.valueString == 'preliminary',
+      );
+      await tester.runAsync(
+        () => store.update(
+          draft.copyWith(
+            description: FhirString('Ward round'),
+            author: [...draft.author!, other.reference],
+          ),
+        ),
+      );
+      await signNow(tester);
+      final signed = (await mine(tester, store)).singleWhere(
+        (d) =>
+            d.docStatus?.valueString == 'final' && d.id!.valueString != source,
+      );
+      expect(signed.id?.valueString, draft.id?.valueString);
+      expect(signed.description?.valueString, 'Ward round');
+      expect(signed.author, hasLength(2));
+      expectCopiedFrom(
+        (await provenances(tester, store)).single,
+        signed: signed,
+        sources: [source],
+      );
     });
 
     testWidgets('emptied by its only writer, it goes', (tester) async {

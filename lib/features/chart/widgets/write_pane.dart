@@ -46,7 +46,19 @@ typedef _Words = ({
 });
 
 /// What the note's foot says.
-enum NoteState { empty, saving, saved, asking, signing, signed, failed }
+enum NoteState {
+  empty,
+  saving,
+  saved,
+  asking,
+  signing,
+  signed,
+  failed,
+
+  /// The pane was emptied, and the draft is kept because someone else
+  /// writes it too.
+  notDeleted,
+}
 
 /// The note being written. Held by the chart, not the pane, so hiding the
 /// pane ("Hide note", the close button) keeps what was typed (visit-v48),
@@ -479,9 +491,11 @@ class NoteDraft extends ChangeNotifier {
         if (_id != null) {
           // A draft that names someone else too is theirs as well: one
           // of its writers emptying the pane does not delete it, and the
-          // pane says the change was not saved (HIPAA item 17).
-          if (held != null && namesAnotherWriter(held, author!)) {
-            _set(NoteState.failed);
+          // pane says so (HIPAA item 17). It stays as stored; words
+          // typed again are saved over it.
+          if (held != null &&
+              namesAnotherWriter(held, await store.ownPractitioners())) {
+            _set(NoteState.notDeleted);
             return;
           }
           await store.delete(resourceType: 'DocumentReference', id: _id!);
@@ -741,6 +755,7 @@ class _WritePaneState extends State<WritePane>
       NoteState.signing => l.noteSigning,
       NoteState.signed => l.noteSigned(time),
       NoteState.failed => l.noteNotSaved,
+      NoteState.notDeleted => l.noteNotDeleted,
     };
   }
 
@@ -819,7 +834,9 @@ class _WritePaneState extends State<WritePane>
       child: Text(
         status,
         style: TextStyle(
-          color: draft.state == NoteState.failed
+          color:
+              draft.state == NoteState.failed ||
+                  draft.state == NoteState.notDeleted
               ? scheme.error
               : scheme.onSurfaceVariant,
         ),

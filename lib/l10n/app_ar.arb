@@ -352,6 +352,7 @@
   "noteSignConfirm": "توقيع",
   "noteSigned": "وُقّعت {time}. إنها الأولى في الملاحظات.",
   "noteNotSaved": "لم تُحفظ: تعذّر على الهاتف تخزين الملاحظة. ما كتبته ما زال هنا.",
+  "noteNotDeleted": "لم تُحذف: شخص آخر يكتب هذه الملاحظة أيضًا.",
   "noteSigning": "جارٍ التوقيع…",
   "workTitleSelf": "عملك",
   "workTitleOther": "عمله",

@@ -1150,6 +1150,9 @@ class FhirStore {
     throw refusal;
   }
 
+  /// The person's own Practitioners on the phone, as `Practitioner/<id>`.
+  Future<Set<String>> ownPractitioners() => _ownPractitioners(const []);
+
   /// The person's own Practitioners, as `Practitioner/<id>`: every one on
   /// the phone, or in [batch], that carries their person id. An account
   /// may take a Practitioner held under another id (made on the main

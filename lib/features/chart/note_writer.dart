@@ -194,18 +194,30 @@ class ProgressNote {
   /// is that draft with only what the pane writes changed, so what it
   /// does not write is kept (HIPAA item 17, 164.312(c)(1); measured
   /// 2026-12-28: a description put on a draft elsewhere was gone after
-  /// the next save). Kept as held: its other authors (the person saving
-  /// is added if not yet one), its type and categories (the note's own
-  /// added if missing), every stay it names, attachments in forms the
-  /// pane does not write, an authenticator on a draft, and every element
-  /// the pane never sets (description, relatesTo, identifiers, custodian,
-  /// securityLabel, extensions). Not kept: the narrative, which described
-  /// the old words and cannot be rewritten here ("If narrative is present
-  /// with a status other than 'empty', it SHALL reflect all content
-  /// needed for a human to understand the essential clinical and business
-  /// information for the resource", FHIR R4B narrative.html, read
-  /// 2026-12-28; for a change that cannot rewrite it, "The server could
-  /// delete the narrative", http.html 3.1.0.6 patch, read 2026-12-28).
+  /// the next save).
+  ///
+  /// The pane writes: the status and docStatus, the time, and the two
+  /// copies of the words (XHTML and plain text), whole, in place of the
+  /// held copies. Kept as held: its other authors (the person saving is
+  /// added if not yet one), its type and categories (the note's own
+  /// added if missing), its subject as written, every stay it names,
+  /// attachments in other forms, an authenticator on a draft, and every
+  /// element the pane never sets (description, relatesTo, identifiers,
+  /// custodian, securityLabel, extensions on the record).
+  ///
+  /// The narrative is kept only if a person wrote it (status additional
+  /// or empty). One made from the record's data (generated, extensions)
+  /// told the old words and cannot be rewritten here: "If narrative is
+  /// present with a status other than 'empty', it SHALL reflect all
+  /// content needed for a human to understand the essential clinical and
+  /// business information for the resource" (FHIR R4B narrative.html,
+  /// read 2026-12-28). For a change that cannot rewrite one the
+  /// specification's options are a server's, for PATCH: "The server could
+  /// delete the narrative, on the basis that some later process will be
+  /// able to populate it correctly", and "If the existing narrative has a
+  /// status != `generated`, the server could reject" the change
+  /// (http.html 3.1.0.6, read 2026-12-28). It says nothing for a client's
+  /// update: keeping a person's narrative is this app's choice.
   DocumentReference record(
     DateTime now, {
     bool signed = false,
@@ -229,10 +241,27 @@ class ProgressNote {
         : (held.context ?? const DocumentReferenceContext()).copyWith(
             encounter: made.context!.encounter,
           );
+    // The copies of the words, told as the readers tell them (noteXhtml
+    // and noteText, chart_data.dart): the pane's new copies take their
+    // place, however the held ones spell their type.
     bool ours(DocumentReferenceContent c) {
-      final type = c.attachment.contentType?.valueString ?? '';
-      return type == noteXhtmlType || type.startsWith('text/plain');
+      final a = c.attachment;
+      final type = (a.contentType?.valueString ?? '').toLowerCase().trim();
+      if (type.startsWith(noteXhtmlType) || type.startsWith('text/plain')) {
+        return true;
+      }
+      return type.isEmpty && a.data != null;
     }
+
+    // A narrative made from the record's data told the old words. One a
+    // person wrote beside the data (status additional) is theirs.
+    final narrative = held.text?.status.valueString;
+    final text = narrative == 'generated' || narrative == 'extensions'
+        ? null
+        : held.text;
+    final same =
+        held.subject?.reference?.valueString ==
+        made.subject?.reference?.valueString;
 
     return DocumentReference(
       id: made.id,
@@ -252,6 +281,7 @@ class ProgressNote {
         ],
       ),
       implicitRules: held.implicitRules,
+      text: text,
       language: held.language,
       contained: held.contained,
       extension_: held.extension_,
@@ -272,7 +302,7 @@ class ProgressNote {
         ))
           note,
       ],
-      subject: made.subject,
+      subject: same ? held.subject : made.subject,
       date: made.date,
       author: [
         ...?held.author,
@@ -455,12 +485,21 @@ Future<DocumentReference?> findDraft(
   return drafts.firstOrNull;
 }
 
-/// Whether [note] names a writer other than [person]: such a draft is
-/// theirs too, and is not deleted by one of them alone.
-bool namesAnotherWriter(DocumentReference note, AuditPerson person) {
-  final mine = 'Practitioner/${person.practitionerId}';
-  return (note.author ?? const []).any((a) => a.reference?.valueString != mine);
-}
+/// Whether [note] names a writer who is not the person, whose own
+/// Practitioners are [own] (FhirStore.ownPractitioners): such a draft is
+/// theirs too, and is not deleted by one of them alone. An author named
+/// without a reference (an identifier or a name only) may be someone
+/// else, and counts. A device or an organisation named as author (R4B
+/// DocumentReference.author takes both) is not another writer.
+bool namesAnotherWriter(DocumentReference note, Set<String> own) =>
+    (note.author ?? const <Reference>[]).any((a) {
+      final who = a.reference?.valueString;
+      if (who == null) return true;
+      if (who.startsWith('Device/') || who.startsWith('Organization/')) {
+        return false;
+      }
+      return !own.contains(who);
+    });
 
 /// Whether a record is test data (v3-ActReason HTEST).
 bool isTestRecord(Resource r) =>

@@ -1388,6 +1388,7 @@
     }
   },
   "noteNotSaved": "Not saved: the phone could not store the note. What you typed is still here.",
+  "noteNotDeleted": "Not deleted: someone else is writing this note too.",
   "noteSigning": "Signing…",
   "workTitleSelf": "Your work",
   "workTitleOther": "Their work",

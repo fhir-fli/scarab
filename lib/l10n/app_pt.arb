@@ -352,6 +352,7 @@
   "noteSignConfirm": "Assinar",
   "noteSigned": "Assinada {time}. É a primeira em Notas.",
   "noteNotSaved": "Não salva: o telefone não conseguiu guardar a nota. O que você digitou continua aqui.",
+  "noteNotDeleted": "Não excluída: outra pessoa também escreve esta nota.",
   "noteSigning": "Assinando…",
   "workTitleSelf": "O seu trabalho",
   "workTitleOther": "O trabalho da pessoa",
