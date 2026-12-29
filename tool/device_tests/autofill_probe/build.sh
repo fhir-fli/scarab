@@ -23,8 +23,10 @@ one() {
   find "$2/src" -name '*.java' > "$w/sources.txt"
   javac -source 8 -target 8 -nowarn -cp "$JAR" -d "$w/classes" \
     @"$w/sources.txt" 2> "$w/javac.log"
-  find "$w/classes" -name '*.class' > "$w/classes.txt"
-  "$BT/d8" --lib "$JAR" --output "$w/dex" $(cat "$w/classes.txt")
+  local classes=()
+  while IFS= read -r c; do classes+=("$c"); done \
+    < <(find "$w/classes" -name '*.class')
+  "$BT/d8" --lib "$JAR" --output "$w/dex" "${classes[@]}"
   cp "$w/base.apk" "$w/unsigned.apk"
   ( cd "$w/dex" && zip -q -j "$w/unsigned.apk" classes.dex )
   "$BT/zipalign" -f 4 "$w/unsigned.apk" "$w/aligned.apk"
@@ -33,8 +35,4 @@ one() {
   echo "$OUT/$1.apk"
 }
 one autofill_positive "$HERE/positive"
-# The probe's own tree, without the positive's folder inside it.
-rm -rf "$OUT/probe.src"; mkdir -p "$OUT/probe.src"
-cp "$HERE/AndroidManifest.xml" "$OUT/probe.src/"
-cp -r "$HERE/src" "$OUT/probe.src/src"
-one autofill_probe "$OUT/probe.src"
+one autofill_probe "$HERE"
