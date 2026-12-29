@@ -113,7 +113,14 @@ for _ in $(seq 1 960); do
     $A shell input tap $field; sleep 2
     IFS=, read -ra each <<< "$buttons"
     for b in "${each[@]}"; do
-      panel "$b"; step "tap" "$field: $b rc=$?"
+      panel "$b"; rc=$?; step "tap" "$field: $b rc=$rc"
+      # A button not found after three tries is not offered on this field
+      # (Gboard 12.4 and 9.4 show no panel on a password field), and the
+      # field's other buttons are in the same panel. Looking for each of
+      # them took about 100 s on Android 13, past the test's wait, so the
+      # low-memory step came after the test had ended (HIPAA session,
+      # 2026-12-28: 4 runs of 4 failed).
+      [ $rc -ne 0 ] && { step "tap" "$field: no more buttons looked for"; break; }
     done
   fi
   if [ $left = 0 ] && said leave; then
