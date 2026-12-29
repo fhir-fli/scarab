@@ -66,6 +66,10 @@ restore() {
   $A uninstall $PROBE > /dev/null 2>&1
   $A uninstall $POSITIVE > /dev/null 2>&1
   $A shell rm -f /sdcard/af_ui.xml > /dev/null 2>&1
+  # Written to the phone's disk now: an emulator stopped with "emu kill"
+  # straight after came back with the probe still set as its service
+  # (measured 2026-12-29).
+  $A shell sync
 }
 trap restore EXIT
 : > "$OUT/install.log"
@@ -89,14 +93,18 @@ probe_lines() {
   sed -n 's/^.*AUTOFILL_PROBE: \t//p' "$OUT/logcat.txt" > "$1"
 }
 # The centre of the first node whose text or label (or, for a text box,
-# hint) is $1, in every window on screen; the dump is kept as $2.
+# hint) is $1, in every window on screen; the dump is kept as $2. With $3,
+# only a node of that app: the keyboard has a "Next" key of its own, and
+# shows what was typed in its suggestions.
 at() {
   $A shell uiautomator dump --windows /sdcard/af_ui.xml > /dev/null 2>&1
   $A pull /sdcard/af_ui.xml "$OUT/ui/$2.xml" > /dev/null 2>&1
-  python3 -I - "$OUT/ui/$2.xml" "$1" <<'PY'
+  python3 -I - "$OUT/ui/$2.xml" "$1" "${3:-}" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding='utf-8').read()
 for node in re.findall(r'<node [^>]*>', xml):
+    if sys.argv[3] and f'package="{sys.argv[3]}"' not in node:
+        continue
     got = [m.group(1) for k in ('content-desc', ' text', 'hint')
            for m in [re.search(k + r'="([^"]*)"', node)] if m]
     if sys.argv[2] not in got:
@@ -130,12 +138,15 @@ step positive "the probe logged the known text box"
 
 $A shell am start -n $PKG/.MainActivity > "$OUT/start.log" 2>&1
 box=
-for _ in $(seq 1 30); do box=$(at "Your name" first); [ -n "$box" ] && break; sleep 2; done
+for _ in $(seq 1 30); do box=$(at "Your name" first $PKG); [ -n "$box" ] && break; sleep 2; done
 [ -z "$box" ] && { step open "no name box"; exit 2; }
 $A shell input tap $box; sleep 1
 $A shell input text "$WORDS"; sleep 2
-next=$(at "Next" typed)
-grep -q "$WORDS" "$OUT/ui/typed.xml" \
+next=$(at "Next" typed $PKG)
+# The name as the text of a box of Scarab's, not anywhere on screen.
+grep -o '<node [^>]*>' "$OUT/ui/typed.xml" > "$OUT/ui/typed_nodes.txt"
+grep "package=\"$PKG\"" "$OUT/ui/typed_nodes.txt" \
+  | grep 'class="android.widget.EditText"' | grep -q " text=\"$WORDS\"" \
   || { step typed "the name did not reach Scarab's box"; exit 2; }
 [ -z "$next" ] && { step typed "no Next button"; exit 2; }
 $A shell input tap $next; sleep 4
