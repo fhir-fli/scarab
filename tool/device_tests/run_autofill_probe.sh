@@ -104,7 +104,10 @@ for _ in $(seq 1 15); do
   seen=$(grep -c "^fill	$POSITIVE	.* type=1 " "$OUT/positive.tsv")
   [ "$seen" -gt 0 ] && break
 done
-$A shell am force-stop $POSITIVE
+# Left with Back. Force-stopping it and starting Scarab at once brought
+# the emulator's system process down even with its window marked secure
+# (1 run, 2026-12-28; see PositiveActivity for the crash).
+$A shell input keyevent KEYCODE_BACK; sleep 2
 if [ "$seen" = 0 ]; then
   step positive "the probe did not log the known text box: this run says nothing"
   exit 2
