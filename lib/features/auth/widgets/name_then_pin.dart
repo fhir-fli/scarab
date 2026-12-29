@@ -134,6 +134,7 @@ class _NameThenPinState extends State<NameThenPin> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
+            autofillHints: null,
             contextMenuBuilder: scarabTextMenu,
             key: const ValueKey('person-name'),
             controller: _name,

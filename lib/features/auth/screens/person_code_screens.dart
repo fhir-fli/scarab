@@ -166,6 +166,7 @@ class _ScanState extends ConsumerState<ScanPersonCodeScreen> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    autofillHints: null,
                     contextMenuBuilder: scarabTextMenu,
                     key: const ValueKey('person-code-typed'),
                     controller: _typed,

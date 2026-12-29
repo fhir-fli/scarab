@@ -451,6 +451,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
       FocusNode? focus,
     }) {
       final box = TextField(
+        autofillHints: null,
         contextMenuBuilder: scarabTextMenu,
         controller: c,
         focusNode: focus ?? (error == null ? null : _focus[error]),

@@ -986,6 +986,7 @@ class _OccupationWordsState extends State<_OccupationWords> {
     return AlertDialog(
       title: Text(l10n.occupationOther),
       content: TextField(
+        autofillHints: null,
         contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('occupation-words'),
         controller: _words,

@@ -1,6 +1,10 @@
 package dev.fhirfli.scarab
 
 import android.content.Context
+import android.util.SparseArray
+import android.view.View
+import android.view.ViewStructure
+import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -24,12 +28,51 @@ import io.flutter.embedding.android.FlutterView
  * "paste"), which does it as a key press in the field would
  * (scarab_clipboard.dart). Everything else the keyboard asks goes on to
  * Flutter unchanged.
+ *
+ * It also hands the phone's autofill service no box and no value
+ * (hipaa-program REQUEST-scarab item 18; Grey 2026-12-28: no box in
+ * Scarab autofills). Flutter offers every text box to the service unless
+ * the box turns it off (`autofillHints: null`), and some boxes cannot:
+ * SearchBar has no such setting, nor have the note editor's link and
+ * colour boxes (flutter_quill). Measured 2026-12-28, Android 16 emulator,
+ * a test service that asks to save
+ * (tool/device_tests/run_autofill_probe.sh): a name typed in Scarab was
+ * handed to it when the person left Scarab and tapped Android's "Save".
+ *
+ * Here the view is marked not for autofill, with its boxes, and hands
+ * over no boxes and takes no filled values. The mark alone is not enough:
+ * Android still asks a view that is not for autofill for its boxes on a
+ * manual request and under some phone settings
+ * (ViewGroup.populateChildrenForAutofill, Android 16 source), so the two
+ * overrides answer with none. What is left: for a box that does not turn
+ * autofill off itself, Flutter's engine still tells Android the box was
+ * entered (TextInputPlugin.notifyViewEntered), and the service gets one
+ * request naming Scarab's screen with no box in it (measured, same run).
+ * It learns that Scarab was in use, and when; not what was typed.
+ *
+ * Scarab's PIN is checked on the phone, never by a server, so NIST's
+ * rule that verifiers allow password managers and autofill (SP 800-63B-4
+ * section 3.1.1.2, "centrally verified passwords") is not about it. Its
+ * rule is 3.2.10, activation secrets: "the activation secret SHALL remain
+ * within the authenticator and its associated user endpoint" (both read
+ * 2026-12-28 at pages.nist.gov/800-63-4/sp800-63b/authenticators/). The
+ * section does not name password managers; a manager that copies what it
+ * saves to its maker's servers takes the PIN off the phone.
  */
 class ScarabFlutterView(
     context: Context,
     surface: FlutterSurfaceView,
     private val keyboard: (String) -> Unit,
 ) : FlutterView(context, surface) {
+    init {
+        // After Flutter's own constructor, which marks the view for autofill.
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    }
+
+    override fun onProvideAutofillVirtualStructure(structure: ViewStructure, flags: Int) {}
+
+    override fun autofill(values: SparseArray<AutofillValue>) {}
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val flutters = super.onCreateInputConnection(outAttrs) ?: return null
         return object : InputConnectionWrapper(flutters, false) {

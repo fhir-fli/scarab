@@ -75,6 +75,7 @@ class _RecoveryCodeState extends ConsumerState<RecoveryCodeScreen> {
       ),
       const SizedBox(height: 16),
       TextField(
+        autofillHints: null,
         contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('recovery-code-check'),
         controller: _check,
@@ -213,6 +214,7 @@ class _RecoveryEntryState extends ConsumerState<RecoveryEntry> {
       Text(context.l10n.recoveryEntryBody, textAlign: TextAlign.center),
       const SizedBox(height: 12),
       TextField(
+        autofillHints: null,
         contextMenuBuilder: scarabTextMenu,
         key: const ValueKey('recovery-code-entry'),
         controller: _code,

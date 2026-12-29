@@ -135,6 +135,7 @@ class _SpecialtyFieldState extends State<SpecialtyField> {
       onSelected: _pick,
       fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
           TextField(
+            autofillHints: null,
             contextMenuBuilder: scarabTextMenu,
             controller: controller,
             focusNode: focusNode,
