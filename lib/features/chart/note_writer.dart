@@ -189,7 +189,113 @@ class ProgressNote {
   }
 
   /// The record: a draft, or [signed] at [now].
-  DocumentReference record(DateTime now, {bool signed = false}) =>
+  ///
+  /// With [held], the stored draft these words are saved over, the record
+  /// is that draft with only what the pane writes changed, so what it
+  /// does not write is kept (HIPAA item 17, 164.312(c)(1); measured
+  /// 2026-12-28: a description put on a draft elsewhere was gone after
+  /// the next save). Kept as held: its other authors (the person saving
+  /// is added if not yet one), its type and categories (the note's own
+  /// added if missing), every stay it names, attachments in forms the
+  /// pane does not write, an authenticator on a draft, and every element
+  /// the pane never sets (description, relatesTo, identifiers, custodian,
+  /// securityLabel, extensions). Not kept: the narrative, which described
+  /// the old words and cannot be rewritten here ("If narrative is present
+  /// with a status other than 'empty', it SHALL reflect all content
+  /// needed for a human to understand the essential clinical and business
+  /// information for the resource", FHIR R4B narrative.html, read
+  /// 2026-12-28; for a change that cannot rewrite it, "The server could
+  /// delete the narrative", http.html 3.1.0.6 patch, read 2026-12-28).
+  DocumentReference record(
+    DateTime now, {
+    bool signed = false,
+    DocumentReference? held,
+  }) {
+    final made = _made(now, signed: signed);
+    if (held == null) return made;
+    bool has(List<Coding>? codes, Coding c) => (codes ?? const []).any(
+      (x) =>
+          x.system?.valueString == c.system?.valueString &&
+          x.code?.valueString == c.code?.valueString,
+    );
+    final loinc = made.type!.coding!.single;
+    final note = made.category!.single;
+    final mine = author.reference.reference?.valueString;
+    final stays = held.context?.encounter ?? const <Reference>[];
+    final context = stays.isNotEmpty
+        ? held.context
+        : made.context == null
+        ? held.context
+        : (held.context ?? const DocumentReferenceContext()).copyWith(
+            encounter: made.context!.encounter,
+          );
+    bool ours(DocumentReferenceContent c) {
+      final type = c.attachment.contentType?.valueString ?? '';
+      return type == noteXhtmlType || type.startsWith('text/plain');
+    }
+
+    return DocumentReference(
+      id: made.id,
+      meta: (held.meta ?? const FhirMeta()).copyWith(
+        profile: [
+          ...?held.meta?.profile,
+          for (final p in made.meta!.profile!)
+            if (!(held.meta?.profile ?? const []).any(
+              (h) => h.valueString == p.valueString,
+            ))
+              p,
+        ],
+        security: [
+          ...?held.meta?.security,
+          for (final c in made.meta?.security ?? const <Coding>[])
+            if (!has(held.meta?.security, c)) c,
+        ],
+      ),
+      implicitRules: held.implicitRules,
+      language: held.language,
+      contained: held.contained,
+      extension_: held.extension_,
+      modifierExtension: held.modifierExtension,
+      masterIdentifier: held.masterIdentifier,
+      identifier: held.identifier,
+      status: made.status,
+      docStatus: made.docStatus,
+      type: held.type == null
+          ? made.type
+          : has(held.type!.coding, loinc)
+          ? held.type
+          : held.type!.copyWith(coding: [loinc, ...?held.type!.coding]),
+      category: [
+        ...?held.category,
+        if (!(held.category ?? const []).any(
+          (c) => has(c.coding, note.coding!.single),
+        ))
+          note,
+      ],
+      subject: made.subject,
+      date: made.date,
+      author: [
+        ...?held.author,
+        if (!(held.author ?? const []).any(
+          (a) => a.reference?.valueString == mine,
+        ))
+          author.reference,
+      ],
+      authenticator: signed ? made.authenticator : held.authenticator,
+      custodian: held.custodian,
+      relatesTo: held.relatesTo,
+      description: held.description,
+      securityLabel: held.securityLabel,
+      content: [
+        ...made.content,
+        for (final c in held.content)
+          if (!ours(c)) c,
+      ],
+      context: context,
+    );
+  }
+
+  DocumentReference _made(DateTime now, {required bool signed}) =>
       DocumentReference(
         id: id == null ? null : FhirId(id),
         meta: FhirMeta(
@@ -347,6 +453,13 @@ Future<DocumentReference?> findDraft(
   DateTime at(DocumentReference d) => d.date?.valueDateTime ?? DateTime.utc(0);
   drafts.sort((a, b) => at(b).compareTo(at(a)));
   return drafts.firstOrNull;
+}
+
+/// Whether [note] names a writer other than [person]: such a draft is
+/// theirs too, and is not deleted by one of them alone.
+bool namesAnotherWriter(DocumentReference note, AuditPerson person) {
+  final mine = 'Practitioner/${person.practitionerId}';
+  return (note.author ?? const []).any((a) => a.reference?.valueString != mine);
 }
 
 /// Whether a record is test data (v3-ActReason HTEST).

@@ -457,15 +457,33 @@ class NoteDraft extends ChangeNotifier {
     return _last = _last.then((_) => _write(words));
   }
 
+  /// The draft as stored now (it may have changed since the pane opened:
+  /// a sync), so a save keeps what it carries that the pane does not
+  /// write (ProgressNote.record).
+  Future<DocumentReference?> _held() async {
+    final id = _id;
+    if (id == null) return null;
+    final r = await store.read(resourceType: 'DocumentReference', id: id);
+    return r is DocumentReference ? r : null;
+  }
+
   Future<void> _write(_Words words) async {
     if (author == null) return;
     try {
       _test ??= isTestRecord(
         await store.read(resourceType: 'Patient', id: patientId) ?? Patient(),
       );
+      final held = await _held();
       if (_note(words).isEmpty) {
         // Nothing written: no draft (typed, then deleted: the draft goes).
         if (_id != null) {
+          // A draft that names someone else too is theirs as well: one
+          // of its writers emptying the pane does not delete it, and the
+          // pane says the change was not saved (HIPAA item 17).
+          if (held != null && namesAnotherWriter(held, author!)) {
+            _set(NoteState.failed);
+            return;
+          }
           await store.delete(resourceType: 'DocumentReference', id: _id!);
           _id = null;
           onSaved();
@@ -478,7 +496,7 @@ class NoteDraft extends ChangeNotifier {
       final note = _note(words);
       final saved = _id == null
           ? await store.create(note.record(now))
-          : await store.update(note.record(now));
+          : await store.update(note.record(now, held: held));
       _id = saved.id?.valueString;
       if (state != NoteState.asking) _set(NoteState.saved, now);
       onSaved();
@@ -527,14 +545,15 @@ class NoteDraft extends ChangeNotifier {
                 null)
               s,
         ];
+        final held = await _held();
         if (sources.isEmpty) {
           final note = _note(words);
           await (_id == null
               ? store.create(note.record(now, signed: true))
-              : store.update(note.record(now, signed: true)));
+              : store.update(note.record(now, signed: true, held: held)));
         } else {
           final note = _note(words, id: _id ?? newRecordId());
-          final signed = note.record(now, signed: true);
+          final signed = note.record(now, signed: true, held: held);
           final record = note.copiedFrom(
             now,
             provenanceId: newRecordId(),

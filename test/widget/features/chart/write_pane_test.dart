@@ -1579,6 +1579,110 @@ void main() {
     expect(find.text(l.noteNothingWritten), findsOneWidget);
   });
 
+  // HIPAA item 17 (164.312(c)(1)), measured 2026-12-28: a description
+  // put on a draft elsewhere was gone after the next save in the pane.
+  group('a draft changed elsewhere, then typed in again', () {
+    const other = AuditPerson(
+      practitionerId: 'pr-achieng',
+      personId: 'urn:uuid:00000000-0000-4000-8000-0000000000a2',
+      name: 'Achieng',
+    );
+
+    /// A draft saved in the pane, then given what the pane never writes.
+    Future<DocumentReference> shared(
+      WidgetTester tester,
+      FhirStore store, {
+      bool twoWriters = true,
+    }) async {
+      await open(tester, store, 1440);
+      await type(tester, box(0), 'Afebrile overnight');
+      await settle(tester);
+      await close(tester);
+      final draft = (await mine(tester, store)).single;
+      return (await tester.runAsync(
+            () => store.update(
+              draft.copyWith(
+                description: FhirString('Ward round'),
+                author: [...draft.author!, if (twoWriters) other.reference],
+                securityLabel: [
+                  CodeableConcept(
+                    coding: [
+                      Coding(
+                        system: FhirUri(
+                          'http://terminology.hl7.org/CodeSystem/'
+                          'v3-Confidentiality',
+                        ),
+                        code: FhirCode('R'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ))!
+          as DocumentReference;
+    }
+
+    testWidgets('a save keeps its description, its label and its other '
+        'writer, who still finds it', (tester) async {
+      final store = await demoStore(tester);
+      final before = await shared(tester, store);
+      await open(tester, store, 1440);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await settle(tester);
+      final after = (await mine(tester, store)).single;
+      expect(words(after), contains('Afebrile overnight. Eating.'));
+      expect(after.description?.valueString, 'Ward round');
+      expect(after.securityLabel?.toString(), before.securityLabel.toString());
+      expect(
+        [for (final a in after.author!) a.reference?.valueString],
+        ['Practitioner/pr-osei', 'Practitioner/pr-achieng'],
+      );
+      final theirs = await tester.runAsync(() => findDraft(store, id, other));
+      expect(theirs?.id?.valueString, after.id?.valueString);
+    });
+
+    testWidgets('signed, it keeps them too', (tester) async {
+      final store = await demoStore(tester);
+      await shared(tester, store);
+      await open(tester, store, 1440);
+      await tester.tap(find.text(l.noteSign));
+      await settle(tester);
+      await tester.tap(find.text(l.noteSignConfirm));
+      await settle(tester);
+      final signed = (await mine(tester, store)).single;
+      expect(signed.docStatus?.valueString, 'final');
+      expect(
+        signed.authenticator?.reference?.valueString,
+        'Practitioner/pr-osei',
+      );
+      expect(signed.description?.valueString, 'Ward round');
+      expect(signed.author, hasLength(2));
+      expect(signed.securityLabel, hasLength(1));
+    });
+
+    testWidgets('emptied by one of its two writers, it is not deleted and '
+        'the pane says the change is not saved', (tester) async {
+      final store = await demoStore(tester);
+      await shared(tester, store);
+      await open(tester, store, 1440);
+      await type(tester, box(0), '');
+      await settle(tester);
+      final still = (await mine(tester, store)).single;
+      expect(words(still), contains('Afebrile overnight'));
+      expect(find.text(l.noteNotSaved), findsOneWidget);
+    });
+
+    testWidgets('emptied by its only writer, it goes', (tester) async {
+      final store = await demoStore(tester);
+      await shared(tester, store, twoWriters: false);
+      await open(tester, store, 1440);
+      await type(tester, box(0), '');
+      await settle(tester);
+      expect(await mine(tester, store), isEmpty);
+    });
+  });
+
   testWidgets('closing the pane before the pause still saves', (
     tester,
   ) async {

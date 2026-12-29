@@ -24,7 +24,11 @@ class MainServerRig {
   );
 
   /// Starts one. Stop it with [stop].
-  static Future<MainServerRig> start() async {
+  ///
+  /// [authMaxRequests] is fhirant's limit on sign-ins a minute (its own
+  /// default, 10), raised by a test in which people on one phone take
+  /// turns more often.
+  static Future<MainServerRig> start({int authMaxRequests = 10}) async {
     // As a real main server keeps them (fhirant bin/server.dart): who saved
     // each version is in the version itself, not a version_savers row.
     final db = FhirAntDb(NativeDatabase.memory())..savesSaverInVersion = true;
@@ -33,6 +37,7 @@ class MainServerRig {
       db,
       jwtSecret: _secret,
       breachedPasswords: null,
+      authMaxRequests: authMaxRequests,
     );
     final tls = generateTlsIdentity();
     final hash = await Sha256().hash(certificateDer(tls.certificatePem));
