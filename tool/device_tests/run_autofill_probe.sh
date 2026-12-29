@@ -10,8 +10,10 @@
 # Puts the phone's own autofill service back and removes the probe.
 #
 # Writes OUTDIR/steps.tsv and OUTDIR/probe.tsv (the probe's lines).
-# Exit 0: the probe was handed nothing (no fill request). Exit 1: it was
-# (steps.tsv says what: a fill request, a Save offer, the typed value).
+# Exit 0: the probe was handed no text box and no value, and Android made
+# no Save offer. Exit 1 otherwise (steps.tsv says which). The number of
+# fill requests is reported too: none when every box on the screen turns
+# autofill off itself, one with no box in it when only the view does.
 # Emulators only: Scarab's data is cleared.
 set -u
 OUT=$1; S=${SERIAL:-emulator-5588}
@@ -85,6 +87,9 @@ sed -n 's/^.*AUTOFILL_PROBE: \t//p' "$OUT/logcat.txt" > "$OUT/probe.tsv"
 fills=$(grep -c "^fill	request" "$OUT/probe.tsv")
 saves=$(grep -c "^save	request" "$OUT/probe.tsv")
 given=$(grep -c "^save	.*value=\[$WORDS\]" "$OUT/probe.tsv")
-step probe "fill requests=$fills save requests=$saves views handed with the typed words=$given"
-[ "$fills" = 0 ] && [ "$saves" = 0 ] && { step result "nothing handed to the autofill service"; exit 0; }
+boxes=$(grep -c " type=1 " "$OUT/probe.tsv")
+step probe "fill requests=$fills save requests=$saves text boxes handed=$boxes views handed with the typed words=$given"
+if [ "$boxes" = 0 ] && [ "$saves" = 0 ] && [ "$given" = 0 ] && [ -z "$save" ]; then
+  step result "no box and no value handed to the autofill service"; exit 0
+fi
 step result "handed to the autofill service"; exit 1

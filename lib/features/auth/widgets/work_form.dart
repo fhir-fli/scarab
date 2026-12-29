@@ -175,6 +175,7 @@ class _WorkFormState extends State<WorkForm> {
         if (_choice == _other) ...[
           const SizedBox(height: 16),
           TextField(
+            autofillHints: null,
             contextMenuBuilder: scarabTextMenu,
             key: const ValueKey('work-occupation-words'),
             controller: _words,

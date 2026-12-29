@@ -60,6 +60,7 @@ class _PasswordFieldState extends State<PasswordField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          autofillHints: null,
           contextMenuBuilder: scarabTextMenu,
           key: const ValueKey('password'),
           controller: _text,
@@ -69,7 +70,6 @@ class _PasswordFieldState extends State<PasswordField> {
           autocorrect: false,
           enableSuggestions: false,
           keyboardType: TextInputType.visiblePassword,
-          autofillHints: const [AutofillHints.password],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(

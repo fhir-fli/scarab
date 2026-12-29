@@ -36,6 +36,7 @@ class _CreateListDialogState extends State<CreateListDialog> {
           Text(l.ptListExample),
           const SizedBox(height: 16),
           TextField(
+            autofillHints: null,
             contextMenuBuilder: scarabTextMenu,
             controller: _controller,
             autofocus: true,
