@@ -200,24 +200,24 @@ class ProgressNote {
   /// copies of the words (XHTML and plain text), whole, in place of the
   /// held copies. Kept as held: its other authors (the person saving is
   /// added if not yet one), its type and categories (the note's own
-  /// added if missing), its subject as written, every stay it names,
-  /// attachments in other forms, an authenticator on a draft, and every
-  /// element the pane never sets (description, relatesTo, identifiers,
-  /// custodian, securityLabel, extensions on the record).
+  /// added if missing), its subject when it is written as this patient's
+  /// `Patient/<id>` (with its display and identifier), every stay it
+  /// names, attachments in other forms or held elsewhere, an
+  /// authenticator on a draft, and every element the pane never sets
+  /// (description, relatesTo, identifiers, custodian, securityLabel,
+  /// extensions on the record).
   ///
-  /// The narrative is kept only if a person wrote it (status additional
-  /// or empty). One made from the record's data (generated, extensions)
-  /// told the old words and cannot be rewritten here: "If narrative is
-  /// present with a status other than 'empty', it SHALL reflect all
-  /// content needed for a human to understand the essential clinical and
-  /// business information for the resource" (FHIR R4B narrative.html,
-  /// read 2026-12-28). For a change that cannot rewrite one the
-  /// specification's options are a server's, for PATCH: "The server could
-  /// delete the narrative, on the basis that some later process will be
-  /// able to populate it correctly", and "If the existing narrative has a
-  /// status != `generated`, the server could reject" the change
-  /// (http.html 3.1.0.6, read 2026-12-28). It says nothing for a client's
-  /// update: keeping a person's narrative is this app's choice.
+  /// The narrative is not kept, unless its status is empty: it told the
+  /// old words and cannot be rewritten here. "If narrative is present
+  /// with a status other than 'empty', it SHALL reflect all content
+  /// needed for a human to understand the essential clinical and business
+  /// information for the resource" (FHIR R4B narrative.html, read
+  /// 2026-12-28): that holds for a narrative a person added to (status
+  /// additional) as for a generated one. For a change that cannot
+  /// rewrite one, the specification gives a server this, for PATCH: "The
+  /// server could delete the narrative, on the basis that some later
+  /// process will be able to populate it correctly" (http.html 3.1.0.6,
+  /// read 2026-12-28).
   DocumentReference record(
     DateTime now, {
     bool signed = false,
@@ -242,23 +242,22 @@ class ProgressNote {
             encounter: made.context!.encounter,
           );
     // The copies of the words, told as the readers tell them (noteXhtml
-    // and noteText, chart_data.dart): the pane's new copies take their
-    // place, however the held ones spell their type.
+    // and noteText, chart_data.dart): words held in the record itself,
+    // as XHTML or plain text however the type is spelled, or with no
+    // type. The pane's new copies take their place. A link to words kept
+    // elsewhere (no data) is not a copy the pane read, and stays.
     bool ours(DocumentReferenceContent c) {
       final a = c.attachment;
+      if (a.data == null) return false;
       final type = (a.contentType?.valueString ?? '').toLowerCase().trim();
-      if (type.startsWith(noteXhtmlType) || type.startsWith('text/plain')) {
-        return true;
-      }
-      return type.isEmpty && a.data != null;
+      return type.isEmpty ||
+          type.startsWith(noteXhtmlType) ||
+          type.startsWith('text/plain');
     }
 
-    // A narrative made from the record's data told the old words. One a
-    // person wrote beside the data (status additional) is theirs.
-    final narrative = held.text?.status.valueString;
-    final text = narrative == 'generated' || narrative == 'extensions'
-        ? null
-        : held.text;
+    // A narrative told the old words, whoever wrote it; one that says it
+    // is empty told nothing.
+    final text = held.text?.status.valueString == 'empty' ? held.text : null;
     final same =
         held.subject?.reference?.valueString ==
         made.subject?.reference?.valueString;

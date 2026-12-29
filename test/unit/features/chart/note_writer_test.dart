@@ -378,12 +378,12 @@ void main() {
       );
     });
 
-    test('a narrative a person wrote is kept; one made from the data is '
-        'not', () {
+    test('a narrative is not kept, whoever wrote it, unless it says it is '
+        'empty', () {
       for (final (status, kept) in [
         (NarrativeStatus.generated, false),
         (NarrativeStatus.extensions, false),
-        (NarrativeStatus.additional, true),
+        (NarrativeStatus.additional, false),
         (NarrativeStatus.empty_, true),
       ]) {
         final before = held(narrative: status);
@@ -422,8 +422,14 @@ void main() {
         );
         expect(after.content, hasLength(fresh), reason: '$type');
       }
-      // Not a copy of the words: a PDF, and a link with no type.
-      for (final other in [of('application/pdf'), of(null, data: false)]) {
+      // Not a copy of the words: a PDF, and words kept elsewhere (a link,
+      // which the readers do not read), typed or not.
+      for (final other in [
+        of('application/pdf'),
+        of(null, data: false),
+        of('text/plain', data: false),
+        of('application/xhtml+xml', data: false),
+      ]) {
         final after = note().record(
           at,
           held: held().copyWith(content: [other]),
@@ -431,6 +437,27 @@ void main() {
         expect(after.content, hasLength(fresh + 1));
         expect(after.content.last.toJson(), other.toJson());
       }
+    });
+
+    test('a test record already marked test data is not marked twice; a '
+        'held context with no stay stays as it is when the pane has none', () {
+      const n = ProgressNote(
+        id: 'note-1',
+        patientId: 'p1',
+        author: me,
+        names: ['Interval history', 'Physical exam', 'Assessment'],
+        parts: ['Slept.', '', ''],
+        language: 'en',
+        test: true,
+      );
+      final once = n.record(at, held: n.record(at));
+      expect(once.meta!.security, hasLength(1));
+      expect(once.meta!.profile, hasLength(1));
+      final context = DocumentReferenceContext(
+        facilityType: CodeableConcept(text: FhirString('Ward')),
+      );
+      final after = n.record(at, held: held().copyWith(context: context));
+      expect(after.context!.toJson(), context.toJson());
     });
 
     test('a held type with other codes only gets the note code first; a '

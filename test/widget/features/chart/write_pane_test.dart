@@ -1591,9 +1591,8 @@ void main() {
     /// A draft saved in the pane, then given what the pane never writes.
     Future<DocumentReference> shared(
       WidgetTester tester,
-      FhirStore store, {
-      bool twoWriters = true,
-    }) async {
+      FhirStore store,
+    ) async {
       await open(tester, store, 1440);
       await type(tester, box(0), 'Afebrile overnight');
       await settle(tester);
@@ -1603,7 +1602,7 @@ void main() {
             () => store.update(
               draft.copyWith(
                 description: FhirString('Ward round'),
-                author: [...draft.author!, if (twoWriters) other.reference],
+                author: [...draft.author!, other.reference],
                 securityLabel: [
                   CodeableConcept(
                     coding: [
@@ -1644,6 +1643,26 @@ void main() {
       );
       final theirs = await tester.runAsync(() => findDraft(store, id, other));
       expect(theirs?.id?.valueString, after.id?.valueString);
+    });
+
+    testWidgets('changed while the pane is open, the next save keeps the '
+        'change', (tester) async {
+      final store = await demoStore(tester);
+      await open(tester, store, 1440);
+      await type(tester, box(0), 'Afebrile overnight');
+      await settle(tester);
+      final draft = (await mine(tester, store)).single;
+      // As a sync would, with the pane still open.
+      await tester.runAsync(
+        () => store.update(
+          draft.copyWith(description: FhirString('Ward round')),
+        ),
+      );
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await settle(tester);
+      final after = (await mine(tester, store)).single;
+      expect(words(after), contains('Afebrile overnight. Eating.'));
+      expect(after.description?.valueString, 'Ward round');
     });
 
     testWidgets('signed, it keeps them too', (tester) async {
