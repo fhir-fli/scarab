@@ -481,54 +481,6 @@ void main() {
       });
       expect(after.subject!.toJson(), {'reference': 'Patient/p1'});
     });
-
-    test('namesAnotherWriter: another person, or an author with no '
-        'reference; not the person under any of their own records, a '
-        'device or an organisation', () {
-      const own = {'Practitioner/pr-osei', 'Practitioner/pr-osei-main'};
-      bool named(List<Reference> authors) => namesAnotherWriter(
-        note().record(at).copyWith(author: authors),
-        own,
-      );
-      Reference ref(String r) => Reference(reference: FhirString(r));
-      expect(named([ref('Practitioner/pr-osei')]), isFalse);
-      expect(
-        named([
-          ref('Practitioner/pr-osei'),
-          ref('Practitioner/pr-osei-main'),
-        ]),
-        isFalse,
-      );
-      expect(named([ref('Practitioner/pr-osei'), ref('Device/d1')]), isFalse);
-      expect(
-        named([ref('Practitioner/pr-osei'), ref('Organization/o1')]),
-        isFalse,
-      );
-      expect(named([]), isFalse);
-      expect(named([ref('Practitioner/pr-osei'), ref(other)]), isTrue);
-      expect(
-        named([ref('Practitioner/pr-osei'), ref('PractitionerRole/r1')]),
-        isTrue,
-      );
-      expect(
-        named([ref('Practitioner/pr-osei'), ref('RelatedPerson/rp1')]),
-        isTrue,
-      );
-      expect(
-        named([
-          ref('Practitioner/pr-osei'),
-          Reference(display: FhirString('Someone')),
-        ]),
-        isTrue,
-      );
-      expect(
-        named([
-          ref('Practitioner/pr-osei'),
-          Reference(identifier: Identifier(value: FhirString('x'))),
-        ]),
-        isTrue,
-      );
-    });
   });
 
   test('newRecordId makes a new version 4 UUID each time', () {

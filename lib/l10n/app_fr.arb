@@ -352,7 +352,6 @@
   "noteSignConfirm": "Signer",
   "noteSigned": "Signée {time}. Elle est la première dans Notes.",
   "noteNotSaved": "Non enregistrée : le téléphone n’a pas pu stocker la note. Ce que vous avez écrit est toujours là.",
-  "noteNotDeleted": "Non supprimée : une autre personne écrit aussi cette note.",
   "noteSigning": "Signature…",
   "workTitleSelf": "Votre travail",
   "workTitleOther": "Son travail",

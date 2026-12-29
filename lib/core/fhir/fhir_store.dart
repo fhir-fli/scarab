@@ -314,8 +314,8 @@ class DeviceStore {
   /// change, waiting behind their approval at the main server, puts the
   /// Provenance first: the main server refuses it, the sync keeps it, and
   /// it goes up after the note (hipaa-program REQUEST-scarab item 16,
-  /// first measured by the HIPAA session 2026-12-28;
-  /// test/unit/core/sync/two_writer_note_sync_test.dart).
+  /// measured by the HIPAA session 2026-12-28 on a draft written straight
+  /// into the store: no screen here adds a second author).
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
@@ -1149,9 +1149,6 @@ class FhirStore {
     onRefused(refusal);
     throw refusal;
   }
-
-  /// The person's own Practitioners on the phone, as `Practitioner/<id>`.
-  Future<Set<String>> ownPractitioners() => _ownPractitioners(const []);
 
   /// The person's own Practitioners, as `Practitioner/<id>`: every one on
   /// the phone, or in [batch], that carries their person id. An account

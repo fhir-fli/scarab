@@ -1665,46 +1665,6 @@ void main() {
       expect(signed.securityLabel, hasLength(1));
     });
 
-    testWidgets('emptied by one of its two writers, it is not deleted and '
-        'the pane says the change is not saved', (tester) async {
-      final store = await demoStore(tester);
-      await shared(tester, store);
-      await open(tester, store, 1440);
-      await type(tester, box(0), '');
-      await settle(tester);
-      final still = (await mine(tester, store)).single;
-      expect(words(still), contains('Afebrile overnight'));
-      expect(find.text(l.noteNotDeleted), findsOneWidget);
-      expect(find.text(l.noteNotSaved), findsNothing);
-      // Words typed again are saved over it, both writers still named.
-      await type(tester, box(0), 'Afebrile. Eating.');
-      await settle(tester);
-      final again = (await mine(tester, store)).single;
-      expect(words(again), contains('Afebrile. Eating.'));
-      expect(again.author, hasLength(2));
-      expect(find.text(l.noteNotDeleted), findsNothing);
-    });
-
-    testWidgets('emptied by its one writer, a draft that also names a '
-        'device goes', (tester) async {
-      final store = await demoStore(tester);
-      final draft = await shared(tester, store, twoWriters: false);
-      await tester.runAsync(
-        () => store.update(
-          draft.copyWith(
-            author: [
-              ...draft.author!,
-              Reference(reference: FhirString('Device/dictation')),
-            ],
-          ),
-        ),
-      );
-      await open(tester, store, 1440);
-      await type(tester, box(0), '');
-      await settle(tester);
-      expect(await mine(tester, store), isEmpty);
-    });
-
     testWidgets('signed with copied words, a draft changed while the pane '
         'was open keeps the change', (tester) async {
       final store = await openSignedNote(tester);
@@ -1735,15 +1695,6 @@ void main() {
         signed: signed,
         sources: [source],
       );
-    });
-
-    testWidgets('emptied by its only writer, it goes', (tester) async {
-      final store = await demoStore(tester);
-      await shared(tester, store, twoWriters: false);
-      await open(tester, store, 1440);
-      await type(tester, box(0), '');
-      await settle(tester);
-      expect(await mine(tester, store), isEmpty);
     });
   });
 

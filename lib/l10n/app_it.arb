@@ -352,7 +352,6 @@
   "noteSignConfirm": "Firma",
   "noteSigned": "Firmata {time}. È la prima nelle Note.",
   "noteNotSaved": "Non salvata: il telefono non ha potuto memorizzare la nota. Quello che hai scritto è ancora qui.",
-  "noteNotDeleted": "Non eliminata: anche un’altra persona scrive questa nota.",
   "noteSigning": "Firma in corso…",
   "workTitleSelf": "Il suo lavoro",
   "workTitleOther": "Il suo lavoro",

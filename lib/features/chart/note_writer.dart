@@ -485,22 +485,6 @@ Future<DocumentReference?> findDraft(
   return drafts.firstOrNull;
 }
 
-/// Whether [note] names a writer who is not the person, whose own
-/// Practitioners are [own] (FhirStore.ownPractitioners): such a draft is
-/// theirs too, and is not deleted by one of them alone. An author named
-/// without a reference (an identifier or a name only) may be someone
-/// else, and counts. A device or an organisation named as author (R4B
-/// DocumentReference.author takes both) is not another writer.
-bool namesAnotherWriter(DocumentReference note, Set<String> own) =>
-    (note.author ?? const <Reference>[]).any((a) {
-      final who = a.reference?.valueString;
-      if (who == null) return true;
-      if (who.startsWith('Device/') || who.startsWith('Organization/')) {
-        return false;
-      }
-      return !own.contains(who);
-    });
-
 /// Whether a record is test data (v3-ActReason HTEST).
 bool isTestRecord(Resource r) =>
     (r.meta?.security ?? []).any((c) => c.code?.valueString == 'HTEST');
