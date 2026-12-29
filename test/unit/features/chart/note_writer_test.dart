@@ -119,6 +119,397 @@ void main() {
     });
   });
 
+  group('a save over a stored draft keeps what the pane does not write '
+      '(HIPAA item 17)', () {
+    const other = 'Practitioner/pr-achieng';
+    final label = Coding(
+      system: FhirUri(
+        'http://terminology.hl7.org/CodeSystem/v3-Confidentiality',
+      ),
+      code: FhirCode('R'),
+    );
+    // A draft as another system might hold it: everything the pane never
+    // writes, set.
+    DocumentReference held({
+      List<Reference>? author,
+      NarrativeStatus narrative = NarrativeStatus.generated,
+    }) => note()
+        .record(DateTime.utc(2026, 12, 27, 9))
+        .copyWith(
+          meta: FhirMeta(
+            versionId: FhirId('4'),
+            lastUpdated: FhirInstant.fromString('2026-12-27T09:00:00Z'),
+            source: FhirUri('http://example.org/source'),
+            profile: [FhirCanonical(noteProfile)],
+            security: [label],
+            tag: [Coding(code: FhirCode('ward-round'))],
+          ),
+          implicitRules: FhirUri('http://example.org/rules'),
+          language: CommonLanguages('en'),
+          text: Narrative(
+            status: narrative,
+            div: FhirXhtml(
+              '<div xmlns="http://www.w3.org/1999/xhtml">old words</div>',
+            ),
+          ),
+          contained: [Organization(id: FhirId('o'))],
+          modifierExtension: [
+            FhirExtension(
+              url: FhirUri('http://example.org/m'),
+              valueBoolean: FhirBoolean(true),
+            ),
+          ],
+          masterIdentifier: Identifier(value: FhirString('master-1')),
+          subject: Reference(
+            reference: FhirString('Patient/p1'),
+            display: FhirString('A, B'),
+            identifier: Identifier(value: FhirString('mrn-1')),
+          ),
+          extension_: [
+            FhirExtension(
+              url: FhirUri('http://example.org/x'),
+              valueString: FhirString('kept'),
+            ),
+          ],
+          identifier: [Identifier(value: FhirString('id-1'))],
+          author:
+              author ?? [Reference(reference: FhirString(other)), me.reference],
+          authenticator: Reference(reference: FhirString(other)),
+          custodian: Reference(reference: FhirString('Organization/o1')),
+          relatesTo: [
+            DocumentReferenceRelatesTo(
+              code: DocumentRelationshipType.appends,
+              target: Reference(
+                reference: FhirString('DocumentReference/older'),
+              ),
+            ),
+          ],
+          description: FhirString('Ward round'),
+          securityLabel: [
+            CodeableConcept(coding: [label]),
+          ],
+          type: CodeableConcept(
+            coding: [
+              Coding(
+                system: FhirUri('http://loinc.org'),
+                code: FhirCode('11506-3'),
+              ),
+              Coding(
+                system: FhirUri('http://example.org/types'),
+                code: FhirCode('ward'),
+              ),
+            ],
+          ),
+          category: [
+            CodeableConcept(text: FhirString('Local category')),
+          ],
+          content: [
+            DocumentReferenceContent(
+              attachment: Attachment(
+                contentType: FhirCode('text/plain; charset=utf-8'),
+                data: FhirBase64Binary('b2xk'),
+              ),
+            ),
+            DocumentReferenceContent(
+              attachment: Attachment(
+                contentType: FhirCode('application/pdf'),
+                url: FhirUrl('Binary/scan'),
+              ),
+            ),
+          ],
+          context: DocumentReferenceContext(
+            encounter: [
+              Reference(reference: FhirString('Encounter/e1')),
+              Reference(reference: FhirString('Encounter/e2')),
+            ],
+            event: [CodeableConcept(text: FhirString('Round'))],
+            period: Period(start: FhirDateTime.fromString('2026-12-27')),
+            facilityType: CodeableConcept(text: FhirString('Ward')),
+            practiceSetting: CodeableConcept(text: FhirString('Medicine')),
+            sourcePatientInfo: Reference(
+              reference: FhirString('Patient/p1/_history/1'),
+            ),
+            related: [Reference(reference: FhirString('Observation/o1'))],
+          ),
+        );
+
+    test('everything but the words, the time and the narrative is as '
+        'held', () {
+      final before = held();
+      final fresh = note().record(at);
+      final after = note().record(at, held: before);
+      final b = before.toJson();
+      final a = after.toJson();
+      // What the pane writes: the words (after them, the form it does
+      // not write), the save time, and its category added to theirs.
+      expect(a['content'], [
+        ...(fresh.toJson()['content'] as List),
+        (b['content'] as List)[1],
+      ]);
+      expect(a['date'], offsetTime(at));
+      expect(a['category'], [
+        ...(b['category'] as List),
+        ...(fresh.toJson()['category'] as List),
+      ]);
+      // The narrative told the old words.
+      expect(a.containsKey('text'), isFalse);
+      // Nothing else differs, and nothing is added.
+      for (final k in ['content', 'date', 'category', 'text']) {
+        a.remove(k);
+        b.remove(k);
+      }
+      expect(a, b);
+      // By name, the ones measured or read as lost before.
+      expect(after.description?.valueString, 'Ward round');
+      expect(after.author!.map((r) => r.reference?.valueString), [
+        other,
+        'Practitioner/pr-osei',
+      ]);
+      expect(after.authenticator?.reference?.valueString, other);
+      expect(after.context!.encounter, hasLength(2));
+      expect(after.securityLabel, hasLength(1));
+      expect(after.relatesTo, hasLength(1));
+    });
+
+    test('the person saving is added to the writers, once', () {
+      final theirs = held(
+        author: [Reference(reference: FhirString(other))],
+      );
+      final once = note().record(at, held: theirs);
+      expect(once.author!.map((r) => r.reference?.valueString), [
+        other,
+        'Practitioner/pr-osei',
+      ]);
+      final twice = note().record(at, held: once);
+      expect(twice.author, hasLength(2));
+    });
+
+    test('signed: final, the signer its authenticator, the rest as held', () {
+      final signed = note().record(at, signed: true, held: held());
+      expect(signed.docStatus?.valueString, 'final');
+      expect(
+        signed.authenticator?.reference?.valueString,
+        'Practitioner/pr-osei',
+      );
+      expect(signed.description?.valueString, 'Ward round');
+      expect(signed.author, hasLength(2));
+    });
+
+    test("a held draft with no stay takes the pane's; one with none of "
+        "the note's codes or marks gets them", () {
+      final bare = DocumentReference(
+        id: FhirId('note-1'),
+        status: DocumentReferenceStatus.current,
+        description: FhirString('Bare'),
+        content: [
+          DocumentReferenceContent(
+            attachment: Attachment(contentType: FhirCode('application/pdf')),
+          ),
+        ],
+      );
+      const n = ProgressNote(
+        id: 'note-1',
+        patientId: 'p1',
+        author: me,
+        names: ['Interval history', 'Physical exam', 'Assessment'],
+        parts: ['Slept.', '', ''],
+        language: 'en',
+        encounter: 'Encounter/e9',
+        test: true,
+      );
+      final fresh = n.record(at).toJson();
+      final after = n.record(at, held: bare).toJson();
+      expect(after['description'], 'Bare');
+      expect(
+        (after['content'] as List).last,
+        (bare.toJson()['content'] as List)[0],
+      );
+      after
+        ..remove('description')
+        ..['content'] = (after['content'] as List).sublist(
+          0,
+          (after['content'] as List).length - 1,
+        );
+      expect(after, fresh);
+    });
+
+    test('every field a DocumentReference can carry is set in the held '
+        'draft of these tests', () {
+      // fhir_r4 0.19.0 DocumentReference: 24 elements. So "nothing else
+      // differs" above compares none of them absent with absent.
+      expect(held().toJson().keys.toSet(), {
+        'resourceType',
+        'id',
+        'meta',
+        'implicitRules',
+        'language',
+        'text',
+        'contained',
+        'extension',
+        'modifierExtension',
+        'masterIdentifier',
+        'identifier',
+        'status',
+        'docStatus',
+        'type',
+        'category',
+        'subject',
+        'date',
+        'author',
+        'authenticator',
+        'custodian',
+        'relatesTo',
+        'description',
+        'securityLabel',
+        'content',
+        'context',
+      });
+      expect(
+        (held().toJson()['context'] as Map).keys.toSet(),
+        {
+          'encounter',
+          'event',
+          'period',
+          'facilityType',
+          'practiceSetting',
+          'sourcePatientInfo',
+          'related',
+        },
+      );
+    });
+
+    test('a narrative is not kept, whoever wrote it, unless it says it is '
+        'empty', () {
+      for (final (status, kept) in [
+        (NarrativeStatus.generated, false),
+        (NarrativeStatus.extensions, false),
+        (NarrativeStatus.additional, false),
+        (NarrativeStatus.empty_, true),
+      ]) {
+        final before = held(narrative: status);
+        final after = note().record(at, held: before);
+        expect(
+          after.text?.toJson(),
+          kept ? before.text!.toJson() : null,
+          reason: '$status',
+        );
+      }
+    });
+
+    test('the held copies of the words are replaced however their type is '
+        'spelled; other forms are kept', () {
+      DocumentReferenceContent of(String? type, {bool data = true}) =>
+          DocumentReferenceContent(
+            attachment: Attachment(
+              contentType: type == null ? null : FhirCode(type),
+              data: data ? FhirBase64Binary('b2xk') : null,
+              url: data ? null : FhirUrl('Binary/b'),
+            ),
+          );
+      final fresh = note().record(at).content.length;
+      for (final type in [
+        'text/plain',
+        'Text/Plain',
+        'TEXT/PLAIN; charset=utf-8',
+        'application/xhtml+xml',
+        'application/xhtml+xml; charset=utf-8',
+        'Application/XHTML+XML',
+        null,
+      ]) {
+        final after = note().record(
+          at,
+          held: held().copyWith(content: [of(type)]),
+        );
+        expect(after.content, hasLength(fresh), reason: '$type');
+      }
+      // Not a copy of the words: a PDF, and words kept elsewhere (a link,
+      // which the readers do not read), typed or not.
+      for (final other in [
+        of('application/pdf'),
+        of(null, data: false),
+        of('text/plain', data: false),
+        of('application/xhtml+xml', data: false),
+      ]) {
+        final after = note().record(
+          at,
+          held: held().copyWith(content: [other]),
+        );
+        expect(after.content, hasLength(fresh + 1));
+        expect(after.content.last.toJson(), other.toJson());
+      }
+    });
+
+    test('a test record already marked test data is not marked twice; a '
+        'held context with no stay stays as it is when the pane has none', () {
+      const n = ProgressNote(
+        id: 'note-1',
+        patientId: 'p1',
+        author: me,
+        names: ['Interval history', 'Physical exam', 'Assessment'],
+        parts: ['Slept.', '', ''],
+        language: 'en',
+        test: true,
+      );
+      final once = n.record(at, held: n.record(at));
+      expect(once.meta!.security, hasLength(1));
+      expect(once.meta!.profile, hasLength(1));
+      final context = DocumentReferenceContext(
+        facilityType: CodeableConcept(text: FhirString('Ward')),
+      );
+      final after = n.record(at, held: held().copyWith(context: context));
+      expect(after.context!.toJson(), context.toJson());
+    });
+
+    test('a held type with other codes only gets the note code first; a '
+        'held clinical-note category is not written twice; a held context '
+        "with no stay gets the pane's and keeps the rest; another patient "
+        'as subject is not kept', () {
+      const n = ProgressNote(
+        id: 'note-1',
+        patientId: 'p1',
+        author: me,
+        names: ['Interval history', 'Physical exam', 'Assessment'],
+        parts: ['Slept.', '', ''],
+        language: 'en',
+        encounter: 'Encounter/e9',
+      );
+      final fresh = n.record(at);
+      final before = held().copyWith(
+        type: CodeableConcept(
+          coding: [
+            Coding(
+              system: FhirUri('http://example.org/types'),
+              code: FhirCode('ward'),
+            ),
+          ],
+          text: FhirString('Ward note'),
+        ),
+        category: fresh.category,
+        context: DocumentReferenceContext(
+          facilityType: CodeableConcept(text: FhirString('Ward')),
+        ),
+        subject: Reference(
+          reference: FhirString('Patient/other'),
+          display: FhirString('Someone else'),
+        ),
+      );
+      final after = n.record(at, held: before);
+      expect(
+        [for (final c in after.type!.coding!) c.code?.valueString],
+        ['11506-3', 'ward'],
+      );
+      expect(after.type!.text?.valueString, 'Ward note');
+      expect(after.category, hasLength(1));
+      expect(after.context!.toJson(), {
+        'encounter': [
+          {'reference': 'Encounter/e9'},
+        ],
+        'facilityType': {'text': 'Ward'},
+      });
+      expect(after.subject!.toJson(), {'reference': 'Patient/p1'});
+    });
+  });
+
   test('newRecordId makes a new version 4 UUID each time', () {
     final ids = {for (var i = 0; i < 1000; i++) newRecordId()};
     expect(ids, hasLength(1000));

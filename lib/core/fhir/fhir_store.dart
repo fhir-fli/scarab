@@ -315,7 +315,7 @@ class DeviceStore {
   /// Provenance first: the main server refuses it, the sync keeps it, and
   /// it goes up after the note (hipaa-program REQUEST-scarab item 16,
   /// measured by the HIPAA session 2026-12-28 on a draft written straight
-  /// into the store; the note pane drops co-authors, item 17).
+  /// into the store: no screen here adds a second author).
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,

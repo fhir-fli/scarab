@@ -457,6 +457,16 @@ class NoteDraft extends ChangeNotifier {
     return _last = _last.then((_) => _write(words));
   }
 
+  /// The draft as stored now (it may have changed since the pane opened:
+  /// a sync), so a save keeps what it carries that the pane does not
+  /// write (ProgressNote.record).
+  Future<DocumentReference?> _held() async {
+    final id = _id;
+    if (id == null) return null;
+    final r = await store.read(resourceType: 'DocumentReference', id: id);
+    return r is DocumentReference ? r : null;
+  }
+
   Future<void> _write(_Words words) async {
     if (author == null) return;
     try {
@@ -478,7 +488,7 @@ class NoteDraft extends ChangeNotifier {
       final note = _note(words);
       final saved = _id == null
           ? await store.create(note.record(now))
-          : await store.update(note.record(now));
+          : await store.update(note.record(now, held: await _held()));
       _id = saved.id?.valueString;
       if (state != NoteState.asking) _set(NoteState.saved, now);
       onSaved();
@@ -527,14 +537,15 @@ class NoteDraft extends ChangeNotifier {
                 null)
               s,
         ];
+        final held = await _held();
         if (sources.isEmpty) {
           final note = _note(words);
           await (_id == null
               ? store.create(note.record(now, signed: true))
-              : store.update(note.record(now, signed: true)));
+              : store.update(note.record(now, signed: true, held: held)));
         } else {
           final note = _note(words, id: _id ?? newRecordId());
-          final signed = note.record(now, signed: true);
+          final signed = note.record(now, signed: true, held: held);
           final record = note.copiedFrom(
             now,
             provenanceId: newRecordId(),
