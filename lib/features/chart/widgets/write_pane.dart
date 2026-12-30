@@ -789,9 +789,9 @@ class NoteDraft extends ChangeNotifier {
   }
 
   /// Whether the question was last taken back by the stored draft
-  /// changing ([_catchUp]), not by the writer: the pane then puts the
-  /// writer back in the words, not on Sign note, where a second Enter
-  /// would sign words that had only just arrived (third review of #119).
+  /// changing ([_catchUp]), not by the writer: the pane then keeps
+  /// focus off Sign note, where a second Enter would sign words that had
+  /// only just arrived (third review of #119).
   bool takenBack = false;
 
   /// [_gone] and [_merges] when the question was put.
@@ -978,6 +978,10 @@ class _WritePaneState extends State<WritePane>
   /// Whether the formatting row is open (the-tinkering visit-v53).
   bool _formatting = false;
   final _signNote = FocusNode();
+
+  /// The foot's line saying whether the note is saved: holds focus when
+  /// the stored draft changing took the question back.
+  final _foot = FocusNode(skipTraversal: true);
   final _yes = FocusNode();
 
   @override
@@ -1040,9 +1044,15 @@ class _WritePaneState extends State<WritePane>
             _first.requestFocus();
           case NoteState.saved || NoteState.empty
               when before == NoteState.asking && !typing:
-            // Taken back because the words changed: back in the words.
+            // Taken back because the words changed: focus on the foot's
+            // line, which no key acts on. On Sign note, an Enter already
+            // on its way would ask again about words only just arrived;
+            // in the words, it would change them, and would count as the
+            // writer placing the cursor (fourth review of #119). Left to
+            // itself, focus goes back to where it was before the
+            // question, which is the words.
             if (taken) {
-              [_first, ..._others][_tabs.index].requestFocus();
+              _foot.requestFocus();
             } else {
               _signNote.requestFocus();
             }
@@ -1068,6 +1078,7 @@ class _WritePaneState extends State<WritePane>
       f.dispose();
     }
     _signNote.dispose();
+    _foot.dispose();
     _yes.dispose();
     super.dispose();
   }
@@ -1163,14 +1174,17 @@ class _WritePaneState extends State<WritePane>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
-    final statusText = Semantics(
-      liveRegion: true,
-      child: Text(
-        status,
-        style: TextStyle(
-          color: draft.state == NoteState.failed
-              ? scheme.error
-              : scheme.onSurfaceVariant,
+    final statusText = Focus(
+      focusNode: _foot,
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          status,
+          style: TextStyle(
+            color: draft.state == NoteState.failed
+                ? scheme.error
+                : scheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

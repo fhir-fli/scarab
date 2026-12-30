@@ -6,7 +6,8 @@ import 'dart:typed_data';
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart' show FontLoader, SystemChannels;
+import 'package:flutter/services.dart'
+    show FontLoader, LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter_quill_test/flutter_quill_test.dart';
@@ -2334,8 +2335,8 @@ void main() {
         expect(refusals, hasLength(2));
       });
 
-      testWidgets('a merge that takes the question back puts the writer '
-          'back in the words, not on Sign note', (tester) async {
+      testWidgets('a merge that takes the question back leaves focus off '
+          'Sign note and out of the words', (tester) async {
         final store = await demoStore(tester);
         final draft = await saved(tester, store);
         await tester.tap(find.text(l.noteSign));
@@ -2345,12 +2346,63 @@ void main() {
         );
         await settle(tester);
         expect(find.text(l.noteSignConfirm), findsNothing);
+        final focus = FocusManager.instance.primaryFocus;
         expect(
-          FocusManager.instance.primaryFocus?.context
-              ?.findAncestorWidgetOfExactType<QuillEditor>()
-              ?.controller,
-          same(tester.widget<QuillEditor>(box(0)).controller),
+          focus,
+          isNot(
+            tester
+                .widget<ButtonStyleButton>(
+                  find.ancestor(
+                    of: find.text(l.noteSign),
+                    matching: find.byWidgetPredicate(
+                      (w) => w is ButtonStyleButton,
+                    ),
+                  ),
+                )
+                .focusNode,
+          ),
         );
+        expect(
+          focus?.context?.findAncestorWidgetOfExactType<QuillEditor>(),
+          isNull,
+        );
+        // An Enter on its way to Sign neither asks again nor changes the
+        // words.
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await settle(tester);
+        expect(find.text(l.noteSignConfirm), findsNothing);
+        expect(textOf(tester, box(0)), 'Febrile at 4 am');
+      });
+
+      testWidgets('a refusal that is not a signature elsewhere, met while '
+          'signing, is not tried again', (tester) async {
+        final device = await demoDevice(tester);
+        final refusals = <AccessRefused>[];
+        final store = _RacingStore(device: device, onRefused: refusals.add);
+        final draft = await saved(tester, store);
+        await tester.tap(find.text(l.noteSign));
+        await settle(tester);
+        store.elsewhere = () => device.update(
+          draft.copyWith(
+            author: [
+              Reference(reference: FhirString('Practitioner/pr-achieng')),
+            ],
+          ),
+        );
+        await tester.tap(find.text(l.noteSignConfirm));
+        await settle(tester);
+        expect(refusals, hasLength(1));
+        expect(find.text(l.noteNotSaved), findsOneWidget);
+        final after =
+            (await tester.runAsync(
+                  () => device.read(
+                    resourceType: 'DocumentReference',
+                    id: draft.id!.valueString!,
+                  ),
+                ))!
+                as DocumentReference;
+        expect(after.docStatus?.valueString, 'preliminary');
+        await close(tester);
       });
 
       testWidgets('a save asked for with nothing unsaved makes no new '
