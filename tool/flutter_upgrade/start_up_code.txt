@@ -1,0 +1,60 @@
+flutter 3.50.4
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener;
+@VisibleForTesting @Nullable FlutterView flutterView;
+private boolean isFirstFrameRendered;
+private final FlutterUiDisplayListener flutterUiDisplayListener =
+new FlutterUiDisplayListener() {
+isFirstFrameRendered = true;
+this.isFirstFrameRendered = false;
+this.flutterView = null;
+// FlutterView.
+*   <li>creates a new {@link FlutterView} in a {@code View} hierarchy
+*   <li>adds a {@link FlutterUiDisplayListener} to it
+*       FlutterView}
+int flutterViewId,
+Log.v(TAG, "Creating FlutterView.");
+// Create the FlutterView that owns the FlutterSurfaceView.
+flutterView = new FlutterView(host.getContext(), flutterSurfaceView);
+// Create the FlutterView that owns the FlutterTextureView.
+flutterView = new FlutterView(host.getContext(), flutterTextureView);
+flutterView.addOnFirstFrameRenderedListener(flutterUiDisplayListener);
+Log.v(TAG, "Attaching FlutterEngine to FlutterView.");
+flutterView.attachToFlutterEngine(flutterEngine);
+flutterView.setId(flutterViewId);
+delayFirstAndroidViewDraw(flutterView);
+return flutterView;
+doInitialFlutterViewRun();
+// screen when unlocked. We can work around this by changing the visibility of FlutterView in
+flutterView.setVisibility(previousVisibility);
+* Starts running Dart within the FlutterView for the first time.
+* <p>Reloading/restarting Dart within a given FlutterView is not supported. If this method is
+private void doInitialFlutterViewRun() {
+* Delays the first drawing of the {@code flutterView} until the Flutter first has been displayed.
+private void delayFirstAndroidViewDraw(FlutterView flutterView) {
+flutterView.getViewTreeObserver().removeOnPreDrawListener(activePreDrawListener);
+flutterView.getViewTreeObserver().removeOnPreDrawListener(this);
+flutterView.getViewTreeObserver().addOnPreDrawListener(activePreDrawListener);
+*       delegate's {@link FlutterView}.
+// screen when unlocked. We can work around this by changing the visibility of FlutterView in
+previousVisibility = flutterView.getVisibility();
+flutterView.setVisibility(View.GONE);
+* <p>This method removes this delegate's {@link FlutterView}'s {@link FlutterUiDisplayListener}.
+flutterView.getViewTreeObserver().removeOnPreDrawListener(activePreDrawListener);
+// flutterView can be null in instances where a delegate.onDestroyView is called without
+if (flutterView != null) {
+flutterView.detachFromFlutterEngine();
+flutterView.removeOnFirstFrameRenderedListener(flutterUiDisplayListener);
+boolean trim = isFirstFrameRendered && level >= TRIM_MEMORY_RUNNING_LOW;
+* Returns the {@link RenderMode} used by the {@link FlutterView} that displays the {@link
+* Returns the {@link TransparencyMode} used by the {@link FlutterView} that displays the {@link
+* {@link FlutterView}.
+* experience should set content sensitivity for the {@link FlutterView} that {@code activity}
+* io.flutter.embedding.android.FlutterView.RenderMode} is set to {@link
+* io.flutter.embedding.android.FlutterView.RenderMode#surface}. Otherwise, {@link
+* io.flutter.embedding.android.FlutterView.RenderMode} is set to {@link
+* io.flutter.embedding.android.FlutterView.RenderMode#texture}. Otherwise, {@link
+/** Invoked by this delegate when its {@link FlutterView} starts painting pixels. */
+/** Invoked by this delegate when its {@link FlutterView} stops painting pixels. */
+* Whether to automatically attach the {@link FlutterView} to the engine.
+* <p>In the add-to-app scenario where multiple {@link FlutterView} share the same {@link
+* FlutterView} to the engine, for example, during the {@code onResume} instead of the {@code

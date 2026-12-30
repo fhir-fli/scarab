@@ -358,18 +358,18 @@ packages:
     dependency: transitive
     description:
       name: fhir_db
-      sha256: "7d51ec649eba090b02385b47e2fc458101c0e777840b765b8b186b96948691d2"
+      sha256: aecf983618894e16d4ece53e6a7459a9453c4c38051fed7a514af09b9e477c25
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.7"
+    version: "0.17.1"
   fhir_mapping:
     dependency: transitive
     description:
       name: fhir_mapping
-      sha256: b17eec6b9cc2a87b9b564ec3339f6c312156fcaa9e5f92abe209deda89527d76
+      sha256: e7602a8faf3a897ae4231988c8dd576d7e5b896e5b8551058e9e5b74872138d0
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.1"
+    version: "0.13.4"
   fhir_node:
     dependency: transitive
     description:
@@ -382,10 +382,10 @@ packages:
     dependency: transitive
     description:
       name: fhir_path
-      sha256: "96ae594be57dda82058dcb7fca28e3854a3ae4d5d538fb82289855c6ed3c42eb"
+      sha256: "8d4c08f0e1f20dc9994f555e55b9d2a5af23919020f4e51ba4b3987953c6ffdf"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.40"
+    version: "0.16.6"
   fhir_r4:
     dependency: "direct main"
     description:
@@ -414,10 +414,10 @@ packages:
     dependency: transitive
     description:
       name: fhir_r4_db
-      sha256: b68b2a99b94a0253c62cff49e884bb4ac44b880baa601d6146b81d3e2d5343ec
+      sha256: cffff9cae5b6eeacfbba9ddb092606d8ec6a29ce1c174c10890a43a7ebd54d77
       url: "https://pub.dev"
     source: hosted
-    version: "0.19.0"
+    version: "0.20.0"
   fhir_r4_mapping:
     dependency: transitive
     description:
@@ -446,16 +446,16 @@ packages:
     dependency: transitive
     description:
       name: fhir_validation
-      sha256: "9de67630c4ba46d00e4e9b52b1a7dac7d9cbef17abecfdb48098c7e6b6da199b"
+      sha256: "5edaac92d6b50fb14e002af561c4bb28b761a915aa96b6225cd7bdd6e0bb4244"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.29"
+    version: "0.13.31"
   fhirant_crypto:
     dependency: "direct dev"
     description:
       path: "packages/fhirant_crypto"
-      ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
-      resolved-ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
+      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      resolved-ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -463,8 +463,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_db"
-      ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
-      resolved-ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
+      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      resolved-ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -472,8 +472,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/fhirant_logging"
-      ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
-      resolved-ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
+      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      resolved-ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"
@@ -481,8 +481,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/fhirant_server"
-      ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
-      resolved-ref: "644d549a0f962ac29c26f779a3da1be95d180b18"
+      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      resolved-ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
       url: "https://github.com/fhir-fli/fhirant.git"
     source: git
     version: "1.0.0+1"

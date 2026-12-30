@@ -1,4 +1,7 @@
+import 'package:fhirant_server/fhirant_server.dart' show clinicianWriteTypes;
 import 'package:scarab/core/security/roles.dart';
+
+export 'package:fhirant_server/fhirant_server.dart' show clinicianWriteTypes;
 
 /// What a signed-in person may do with the records on this phone, written
 /// as SMART App Launch v2 scopes (ACCESS-ROLES.md, "How a role is written
@@ -149,73 +152,25 @@ const patientCompartmentTypes = [
   'VisionPrescription',
 ];
 
-/// The record types a clinician may create, change and delete, as the
-/// main server has them (fhirant `role_scopes.dart` clinicianWriteTypes,
-/// #214, 5a58168; Grey 2026-12-26 "yes" to the same on phones): the 65
-/// [patientCompartmentTypes] less 20, plus Task (an order's progress; R4B
-/// gives Task no Patient compartment parameter). Left out, read and
-/// searched only:
-/// - Patient: registered and corrected, never deleted; its links (a
-///   merge) never changed on a phone ([FhirStore] refuses them);
-/// - billing: Account, ChargeItem, Claim, ClaimResponse, Coverage,
-///   CoverageEligibilityRequest, CoverageEligibilityResponse,
-///   EnrollmentRequest, ExplanationOfBenefit, Invoice;
-/// - Provenance (who saved what): created only, and only the record of the
-///   notes copied from when a clinician signs their own note ([scopesOf],
-///   copied_from_rule.dart); Person (links one person's records);
-/// - booking: Appointment, AppointmentResponse, Schedule;
-/// - Group, MeasureReport, ResearchSubject, Basic: administration,
-///   reporting, research, and a type for anything else.
-/// Copied, not imported: fhirant_server does not export it.
-/// access_test checks it against the compartment and the 20 by name.
-const clinicianWriteTypes = [
-  'AdverseEvent',
-  'AllergyIntolerance',
-  'BodyStructure',
-  'CarePlan',
-  'CareTeam',
-  'ClinicalImpression',
-  'Communication',
-  'CommunicationRequest',
-  'Composition',
-  'Condition',
-  'Consent',
-  'DetectedIssue',
-  'DeviceRequest',
-  'DeviceUseStatement',
-  'DiagnosticReport',
-  'DocumentManifest',
-  'DocumentReference',
-  'Encounter',
-  'EpisodeOfCare',
-  'FamilyMemberHistory',
-  'Flag',
-  'Goal',
-  'ImagingStudy',
-  'Immunization',
-  'ImmunizationEvaluation',
-  'ImmunizationRecommendation',
-  'List',
-  'Media',
-  'MedicationAdministration',
-  'MedicationDispense',
-  'MedicationRequest',
-  'MedicationStatement',
-  'MolecularSequence',
-  'NutritionOrder',
-  'Observation',
-  'Procedure',
-  'QuestionnaireResponse',
-  'RelatedPerson',
-  'RequestGroup',
-  'RiskAssessment',
-  'ServiceRequest',
-  'Specimen',
-  'SupplyDelivery',
-  'SupplyRequest',
-  'Task',
-  'VisionPrescription',
-];
+// The record types a clinician may create, change and delete are the main
+// server's own list, imported: fhirant_server `clinicianWriteTypes`
+// (role_scopes.dart, #214; exported since #228, ce77e17; Grey 2026-12-26
+// "yes" to the same on phones), so the phone's list and the main server's
+// cannot drift apart. It is the 65 [patientCompartmentTypes] less 20, plus
+// Task (an order's progress; R4B gives Task no Patient compartment
+// parameter). Left out, read and searched only:
+// - Patient: registered and corrected, never deleted; its links (a
+//   merge) never changed on a phone ([FhirStore] refuses them);
+// - billing: Account, ChargeItem, Claim, ClaimResponse, Coverage,
+//   CoverageEligibilityRequest, CoverageEligibilityResponse,
+//   EnrollmentRequest, ExplanationOfBenefit, Invoice;
+// - Provenance (who saved what): created only, and only the record of the
+//   notes copied from when a clinician signs their own note ([scopesOf],
+//   copied_from_rule.dart); Person (links one person's records);
+// - booking: Appointment, AppointmentResponse, Schedule;
+// - Group, MeasureReport, ResearchSubject, Basic: administration,
+//   reporting, research, and a type for anything else.
+// access_test checks it against the compartment and the 20 by name.
 
 /// The types a chart names who did something and where by: the targets
 /// of Procedure.performer.actor and Procedure.location that are not in the

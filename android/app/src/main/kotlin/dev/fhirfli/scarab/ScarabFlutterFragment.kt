@@ -33,10 +33,14 @@ import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
  * own view has drawn, isFirstFrameRendered, which it never does).
  * Everything else (the engine, plugins, back, lifecycle) stays Flutter's.
  *
- * Check after each Flutter upgrade: grep "flutterView",
- * "flutterUiDisplayListener" and "isFirstFrameRendered" in that file for a
- * use not listed above. tool/device_tests/run_keyboard_clipboard.sh is the
- * test on a phone.
+ * After each Flutter upgrade: every line of that file naming
+ * "flutterView", "flutterUiDisplayListener" or "isFirstFrameRendered" is
+ * kept, with the Flutter version, in tool/flutter_upgrade/start_up_code.txt,
+ * and test/unit/core/security/flutter_start_up_code_test.dart fails when
+ * the Flutter in use differs. Check its new lines for a use not listed
+ * above, then run tool/flutter_upgrade/record_start_up_code.sh: it runs
+ * the test on a phone (tool/device_tests/run_keyboard_clipboard.sh) and
+ * writes the file again only when that passes.
  */
 class ScarabFlutterFragment : FlutterFragment() {
     private var shown: ScarabFlutterView? = null
