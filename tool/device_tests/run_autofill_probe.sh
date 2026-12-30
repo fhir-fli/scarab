@@ -113,6 +113,19 @@ for node in re.findall(r'<node [^>]*>', xml):
         r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
     print((x1 + x2) // 2, (y1 + y2) // 2, flush=True)
     break
+else:
+    # The screen dump on Android 13 and 11 carries no hint attribute at
+    # all (0 in the dump; 56 on Android 16; HIPAA session 2026-12-29, 8 of
+    # 8 runs ended "no name box"), so the name box cannot be found by its
+    # hint there. Then, for the name box only, take the app's one empty
+    # text box; with two or none, nothing is taken and the run stops.
+    boxes = [n for n in re.findall(r'<node [^>]*>', xml)
+             if sys.argv[3] and f'package="{sys.argv[3]}"' in n
+             and 'class="android.widget.EditText"' in n and ' text=""' in n]
+    if sys.argv[2] == 'Your name' and ' hint=' not in xml and len(boxes) == 1:
+        x1, y1, x2, y2 = map(int, re.search(
+            r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', boxes[0]).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2, flush=True)
 PY
 }
 $A logcat -c
