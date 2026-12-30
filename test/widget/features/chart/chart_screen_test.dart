@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_quill/flutter_quill.dart'
     show QuillEditor, QuillSimpleToolbar;
 import 'package:flutter_quill_test/flutter_quill_test.dart';
@@ -17,6 +18,7 @@ import 'package:scarab/core/fhir/demo_patient.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
 import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
@@ -2119,10 +2121,806 @@ void main() {
         ),
       ],
     );
-    expect(find.text(l.noAllergies), findsOneWidget);
+    expect(find.text(l.allergiesNotAsked), findsOneWidget);
     expect(find.text(l.allergiesNone), findsNothing);
     expect(find.text(l.allergiesKnown(1)), findsNothing);
+    // The record has a code and no words: it is named, not shown as a number.
+    await tester.tap(find.text(l.allergiesNotAsked));
+    await tester.pumpAndSettle();
+    expect(find.text('No known food allergy'), findsOneWidget);
+    expect(find.textContaining('429625007'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  group('the allergy button', () {
+    const pid = 'p1';
+    String at(String t) {
+      final d = DateTime.parse(t).toLocal();
+      return [
+        DateFormat.yMMMd('en').format(d),
+        DateFormat.Hm('en').format(d),
+      ].join(' ');
+    }
+
+    AllergyIntolerance noneKnown() =>
+        buildAllergy(id: 'nka', patientId: pid).copyWith(
+          clinicalStatus: _code(_allergyClinical, 'active'),
+          code: CodeableConcept(
+            coding: [
+              Coding(
+                system: FhirUri('http://snomed.info/sct'),
+                code: FhirCode('716186003'),
+                display: FhirString('No known allergy'),
+              ),
+            ],
+          ),
+        );
+    AllergyIntoleranceReaction reaction(List<String> words, [String? sev]) =>
+        AllergyIntoleranceReaction(
+          manifestation: [
+            for (final w in words) CodeableConcept(text: FhirString(w)),
+          ],
+          severity: sev == null ? null : AllergyIntoleranceSeverity(sev),
+        );
+    Future<void> tapButton(WidgetTester tester, String words) async {
+      await tester.tap(find.text(words));
+      await tester.pumpAndSettle();
+    }
+
+    // The banner alone, given what the read of the allergies came to.
+    Future<void> banner(
+      WidgetTester tester,
+      AsyncValue<AllergyRecord> allergies,
+    ) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ChartBanner(
+            patient: buildPatient(id: pid),
+            allergies: allergies,
+            phone: false,
+            onDemographics: () {},
+            onAllAllergies: () {},
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('allergies that cannot be read: the banner says so, and '
+        'names no state', (tester) async {
+      await banner(tester, AsyncError(StateError('x'), StackTrace.empty));
+      expect(find.text(l.allergiesUnread), findsOneWidget);
+      for (final s in [l.allergiesNotAsked, l.allergiesNone]) {
+        expect(find.text(s), findsNothing);
+      }
+    });
+
+    testWidgets('allergies still being read: the banner names no state', (
+      tester,
+    ) async {
+      await banner(tester, const AsyncLoading());
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      for (final s in [l.allergiesNotAsked, l.allergiesNone]) {
+        expect(find.text(s), findsNothing);
+      }
+    });
+
+    testWidgets('nobody has asked', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [buildPatient(id: pid)],
+      );
+      await tapButton(tester, l.allergiesNotAsked);
+      expect(find.text(l.allergiesNotAskedYet), findsOneWidget);
+      expect(find.text(l.allergiesNotConfirmed), findsNothing);
+      await tester.tap(find.text(l.allergiesOpen));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotBuiltScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('none known, with who confirmed it and when', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          noneKnown(),
+          _allergyList(
+            pid,
+            entries: ['nka'],
+            date: '2026-12-20T09:15:00Z',
+            by: 'Dr. B. Osei',
+          ),
+        ],
+      );
+      expect(find.text(l.allergiesKnown(1)), findsNothing);
+      await tapButton(tester, l.allergiesNone);
+      // The button and the popup's line.
+      expect(find.text(l.allergiesNone), findsNWidgets(2));
+      expect(
+        find.text(
+          l.allergiesConfirmedBy(at('2026-12-20T09:15:00Z'), 'Dr. B. Osei'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('none known on record that no list confirms', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          noneKnown(),
+        ],
+      );
+      await tapButton(tester, l.allergiesNone);
+      expect(find.text(l.allergiesNotConfirmed), findsOneWidget);
+    });
+
+    testWidgets('could not ask, with the reason and who tried', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          _allergyList(
+            pid,
+            reason: 'unavailable',
+            why: 'Unconscious, no family here',
+            date: '2026-12-21T22:40:00Z',
+            by: 'Dr. B. Osei',
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesCouldNotAsk);
+      expect(
+        find.text(l.allergiesCouldNotAskWhy('Unconscious, no family here')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          l.allergiesTriedBy(at('2026-12-21T22:40:00Z'), 'Dr. B. Osei'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.allergiesNone), findsNothing);
+    });
+
+    testWidgets('confirmed, and could not ask, with nobody named', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          noneKnown(),
+          _allergyList(pid, entries: ['nka'], date: '2026-12-20T09:15:00Z'),
+        ],
+      );
+      await tapButton(tester, l.allergiesNone);
+      expect(
+        find.text(l.allergiesConfirmedAt(at('2026-12-20T09:15:00Z'))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('could not ask, with no reason in words and nobody named', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          _allergyList(
+            pid,
+            reason: 'unavailable',
+            date: '2026-12-21T22:40:00Z',
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesCouldNotAsk);
+      expect(find.text(l.allergiesCouldNotAsk), findsNWidgets(2));
+      expect(
+        find.text(l.allergiesTriedAt(at('2026-12-21T22:40:00Z'))),
+        findsOneWidget,
+      );
+    });
+
+    for (final (written, shown) in [
+      ('2026-12-05', 'Dec 5, 2026'),
+      ('2026', '2026'),
+    ]) {
+      testWidgets('a confirmation dated $written shows no time or day that '
+          'was not written', (tester) async {
+        await open(
+          tester,
+          1440,
+          patientId: pid,
+          seed: [
+            buildPatient(id: pid),
+            noneKnown(),
+            _allergyList(pid, entries: ['nka'], date: written, by: 'Dr. X'),
+          ],
+        );
+        await tapButton(tester, l.allergiesNone);
+        expect(
+          find.text(l.allergiesConfirmedBy(shown, 'Dr. X')),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('a list from elsewhere that says nil known: none known, with '
+        'who said so', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          _allergyList(
+            pid,
+            reason: 'nilknown',
+            date: '2026-12-20T09:15:00Z',
+            by: 'Dr. B. Osei',
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesNone);
+      expect(
+        find.text(
+          l.allergiesConfirmedBy(at('2026-12-20T09:15:00Z'), 'Dr. B. Osei'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.allergiesNotAsked), findsNothing);
+    });
+
+    testWidgets('an allergy beside an old none known reads as the allergy', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          noneKnown(),
+          buildAllergy(id: 'a', patientId: pid, text: 'Latex'),
+        ],
+      );
+      expect(find.text(l.allergiesKnown(1)), findsOneWidget);
+      expect(find.text(l.allergiesNone), findsNothing);
+    });
+
+    testWidgets('every reaction with its severity, and when it happened', (
+      tester,
+    ) async {
+      AllergyIntolerance a(String id, String text) =>
+          buildAllergy(id: id, patientId: pid, text: text);
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          a('a1', 'Penicillin').copyWith(
+            reaction: [
+              reaction(['Hives', 'Wheeze'], 'severe'),
+              reaction(['Rash'], 'mild'),
+              reaction(['Vomiting']),
+            ],
+            onsetX: FhirDateTime.fromString('2019-03'),
+          ),
+          a('a2', 'Peanut').copyWith(onsetX: FhirString('As a small child')),
+          a('a3', 'Latex').copyWith(onsetX: _age(7, 'a')),
+          a('a4', 'Codeine').copyWith(
+            onsetX: Period(
+              start: FhirDateTime.fromString('2015'),
+              end: FhirDateTime.fromString('2016'),
+            ),
+          ),
+          a('a5', 'Iodine'),
+          a('a6', 'Aspirin').copyWith(
+            onsetX: Range(low: _qty(4, 'yr'), high: _qty(6, 'yr')),
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesKnown(6));
+      expect(find.text(l.allergyWhen('4 yr–6 yr')), findsOneWidget);
+      expect(find.text('Hives, Wheeze · severe'), findsOneWidget);
+      expect(find.text('Rash · mild'), findsOneWidget);
+      expect(find.text('Vomiting'), findsOneWidget);
+      expect(find.text(l.allergyWhen('Mar 2019')), findsOneWidget);
+      expect(find.text(l.allergyWhen('As a small child')), findsOneWidget);
+      expect(find.text(l.allergyWhen('at age 7')), findsOneWidget);
+      expect(find.text(l.allergyWhen('2015 – 2016')), findsOneWidget);
+      // Iodine: no onset; five of the six have no reaction.
+      expect(find.text(l.allergyWhenNone), findsOneWidget);
+      expect(find.text(l.allergyReactionNone), findsNWidgets(5));
+      // Each is named once, and nothing says when it was recorded.
+      expect(find.text('Penicillin'), findsOneWidget);
+      expect(find.textContaining('Recorded'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('when it began, in words, for every form an onset can take', () {
+      String? when(FhirBase? onset) => allergyWhenWords(
+        l,
+        AllergyIntolerance(
+          patient: Reference(reference: FhirString('Patient/$pid')),
+          onsetX: onset as OnsetXAllergyIntolerance?,
+        ),
+      );
+      FhirDateTime d(String s) => FhirDateTime.fromString(s);
+      Quantity q(num v, {String? unit, String? code}) => Quantity(
+        value: FhirDecimal(v),
+        unit: unit == null ? null : FhirString(unit),
+        code: code == null ? null : FhirCode(code),
+      );
+      expect(when(null), isNull);
+      expect(when(d('2019')), '2019');
+      expect(when(d('2019-03')), 'Mar 2019');
+      expect(when(d('2019-03-04')), 'Mar 4, 2019');
+      expect(when(FhirString('As a small child')), 'As a small child');
+      expect(when(FhirString('  ')), isNull);
+      expect(when(_age(7, 'a')), 'at age 7');
+      expect(when(_age(6, 'mo')), '6 mo');
+      // "<1" is not "1": the comparator changes what the number means.
+      expect(
+        when(_age(1, 'a').copyWith(comparator: QuantityComparator('<'))),
+        'at age \u2066<1\u2069',
+      );
+      expect(
+        when(_age(6, 'mo').copyWith(comparator: QuantityComparator('>'))),
+        '\u2066>6\u2069 mo',
+      );
+      expect(when(const Age()), isNull);
+      expect(when(Period(start: d('2015'), end: d('2016'))), '2015 – 2016');
+      // One end only is said to be one end, never read as the day itself.
+      expect(when(Period(start: d('2015-06'))), 'from Jun 2015');
+      expect(when(Period(end: d('2016-03-04'))), 'until Mar 4, 2016');
+      expect(when(const Period()), isNull);
+      expect(
+        when(
+          Range(
+            low: q(4, unit: 'yr'),
+            high: q(6, unit: 'yr'),
+          ),
+        ),
+        'at age 4–6',
+      );
+      expect(
+        when(
+          Range(
+            low: q(3, code: 'mo'),
+            high: q(5, code: 'mo'),
+          ),
+        ),
+        '3 mo–5 mo',
+      );
+      expect(when(Range(high: q(5, code: 'a'))), 'at age 5 or younger');
+      expect(when(Range(low: q(30, code: 'a'))), 'at age 30 or older');
+      // Months are never put into words that say years.
+      expect(when(Range(high: q(18, code: 'mo'))), '18 mo or younger');
+      expect(when(Range(low: q(18, code: 'mo'))), '18 mo or older');
+      final es = lookupAppLocalizations(const Locale('es'));
+      expect(ageRangeText(es, Range(high: q(18, code: 'mo'))), '18 mo o menos');
+      expect(ageRangeText(es, Range(high: q(5, code: 'a'))), es.procAgeTo('5'));
+      // Ends in different units each keep their unit.
+      expect(
+        when(
+          Range(
+            low: q(6, code: 'mo'),
+            high: q(2, unit: 'yr', code: 'a'),
+          ),
+        ),
+        '6 mo–2 yr',
+      );
+      expect(
+        when(
+          Range(
+            low: q(6, code: 'mo'),
+            high: q(2, code: 'a'),
+          ),
+        ),
+        '6 mo–2 a',
+      );
+      expect(when(Range(low: Quantity(unit: FhirString('mo')))), isNull);
+      expect(when(const Range()), isNull);
+    });
+
+    test(
+      'a reaction in words: signs, severity, when, and what was written',
+      () {
+        CodeableConcept words(String w) => CodeableConcept(text: FhirString(w));
+        List<String> lines(AllergyIntoleranceReaction r) =>
+            allergyReactionLines(l, r);
+        expect(
+          lines(
+            AllergyIntoleranceReaction(
+              manifestation: [words('Hives'), words('Wheeze')],
+              severity: AllergyIntoleranceSeverity('severe'),
+              onset: FhirDateTime.fromString('2012-06-12'),
+              description: FhirString('Throat closed, needed adrenaline'),
+            ),
+          ),
+          [
+            'Hives, Wheeze · severe · Jun 12, 2012',
+            'Throat closed, needed adrenaline',
+          ],
+        );
+        // A severity outside the three codes is shown as written.
+        expect(
+          lines(
+            AllergyIntoleranceReaction(
+              manifestation: [words('Collapse')],
+              severity: AllergyIntoleranceSeverity('fatal'),
+            ),
+          ),
+          ['Collapse · fatal'],
+        );
+        // Blank words give way to the code's name, then its code; what was
+        // written stands when no sign has words.
+        expect(
+          lines(
+            AllergyIntoleranceReaction(
+              manifestation: [
+                CodeableConcept(
+                  text: FhirString(' '),
+                  coding: [
+                    Coding(code: FhirCode('39579001')),
+                    Coding(display: FhirString('Anaphylaxis')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          ['Anaphylaxis'],
+        );
+        expect(
+          lines(
+            AllergyIntoleranceReaction(
+              manifestation: [const CodeableConcept()],
+              description: FhirString('Swelled up'),
+            ),
+          ),
+          ['Swelled up'],
+        );
+        expect(
+          lines(
+            const AllergyIntoleranceReaction(
+              manifestation: [CodeableConcept()],
+            ),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    testWidgets('an allergy that names no substance says so, and is counted', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          AllergyIntolerance(
+            id: FhirId('b'),
+            patient: Reference(reference: FhirString('Patient/$pid')),
+            code: CodeableConcept(
+              coding: [
+                Coding(
+                  system: FhirUri(
+                    'http://www.nlm.nih.gov/research/umls/rxnorm',
+                  ),
+                  code: FhirCode('7980'),
+                ),
+              ],
+            ),
+          ),
+          AllergyIntolerance(
+            id: FhirId('a'),
+            patient: Reference(reference: FhirString('Patient/$pid')),
+            reaction: [
+              reaction(['Collapse'], 'severe').copyWith(
+                onset: FhirDateTime.fromString('2012-06-12'),
+                description: FhirString('Needed adrenaline'),
+              ),
+            ],
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesKnown(2));
+      expect(find.text(l.allergySubstanceNone), findsOneWidget);
+      // A substance recorded as a code alone is shown as that code.
+      expect(find.text('7980'), findsOneWidget);
+      expect(find.text('Collapse · severe · Jun 12, 2012'), findsOneWidget);
+      expect(find.text('Needed adrenaline'), findsOneWidget);
+    });
+
+    for (final width in [390.0, 1440.0]) {
+      testWidgets('long lines at $width and twice the text size wrap inside '
+          'the popup: nothing is cut off', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const signs = 'Hives, throat swelling, wheeze, low blood pressure';
+        await open(
+          tester,
+          width,
+          patientId: pid,
+          seed: [
+            buildPatient(id: pid),
+            buildAllergy(
+              id: 'a',
+              patientId: pid,
+              text: 'Amoxicillin with clavulanic acid, any strength',
+            ).copyWith(
+              reaction: [reaction(signs.split(', '), 'severe')],
+              onsetX: FhirString('As a small child, in hospital'),
+              recordedDate: FhirDateTime.fromString('2024-07-02'),
+            ),
+          ],
+        );
+        await tapButton(tester, l.allergiesKnown(1));
+        final menu = tester.getRect(
+          find
+              .ancestor(
+                of: find.text(l.allergiesViewAll),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        expect(menu.left, greaterThanOrEqualTo(0));
+        expect(menu.right, lessThanOrEqualTo(width));
+        for (final line in [
+          'Amoxicillin with clavulanic acid, any strength',
+          '$signs · severe',
+          l.allergyWhen('As a small child, in hospital'),
+          l.allergyRecorded('Jul 2, 2024'),
+          l.allergiesViewAll,
+        ]) {
+          final box = tester.getRect(find.text(line));
+          expect(box.left, greaterThanOrEqualTo(menu.left), reason: line);
+          expect(box.right, lessThanOrEqualTo(menu.right), reason: line);
+        }
+        // The line with the severity took more than one line.
+        expect(
+          tester.getSize(find.text('$signs · severe')).height,
+          greaterThan(tester.getSize(find.text(l.allergiesViewAll)).height),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('could not ask at 390 and twice the text size: the reason '
+        'and who tried are whole', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(
+        tester,
+        390,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          _allergyList(
+            pid,
+            reason: 'unavailable',
+            why: 'Unconscious, no family here',
+            date: '2026-12-21T22:40:00Z',
+            by: 'Dr. B. Osei',
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesCouldNotAsk);
+      for (final line in [
+        l.allergiesCouldNotAskWhy('Unconscious, no family here'),
+        l.allergiesTriedBy(at('2026-12-21T22:40:00Z'), 'Dr. B. Osei'),
+      ]) {
+        final box = tester.getRect(find.text(line));
+        expect(box.left, greaterThanOrEqualTo(0), reason: line);
+        expect(box.right, lessThanOrEqualTo(390), reason: line);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('thirty allergies with the on-screen keyboard up: the link '
+        'stays above the keyboard', (tester) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336 * 2);
+      addTearDown(tester.view.resetViewInsets);
+      await open(
+        tester,
+        390,
+        height: 844,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          for (var i = 1; i <= 30; i++)
+            buildAllergy(id: 'a$i', patientId: pid, text: 'Substance $i'),
+        ],
+      );
+      await tapButton(tester, l.allergiesKnown(30));
+      expect(
+        tester.getBottomLeft(find.text(l.allergiesViewAll)).dy,
+        lessThanOrEqualTo(844 - 336),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('thirty allergies with a keyboard alone: the arrow keys '
+        'reach the last, and the list shows its scroll bar', (tester) async {
+      await open(
+        tester,
+        1440,
+        height: 700,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          for (var i = 1; i <= 30; i++)
+            buildAllergy(id: 'a$i', patientId: pid, text: 'Substance $i'),
+        ],
+      );
+      await tapButton(tester, l.allergiesKnown(30));
+      // The list's own bar, the nearest above its rows, is always shown.
+      final bar = tester.widget<Scrollbar>(
+        find
+            .ancestor(
+              of: find.text('Substance 1'),
+              matching: find.byType(Scrollbar),
+            )
+            .first,
+      );
+      expect(bar.thumbVisibility, isTrue);
+      final last = find.text('Substance 30');
+      // The row in focus is outlined.
+      bool outlined(String row) => tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(
+              of: find.text(row),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .any(
+            (b) =>
+                b.position == DecorationPosition.foreground &&
+                (b.decoration as BoxDecoration).border != null,
+          );
+      expect(outlined('Substance 1'), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(outlined('Substance 1'), isTrue);
+      expect(outlined('Substance 2'), isFalse);
+      for (var i = 0; i < 29; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(700 * 0.7 + 200));
+      expect(
+        tester.getTopLeft(last).dy,
+        lessThan(tester.getTopLeft(find.text(l.allergiesViewAll)).dy),
+      );
+      // One more key reaches the link, and Enter opens the page.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(NotBuiltScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no known food allergy is shown as recorded, under what the '
+        'record says', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          buildAllergy(id: 'food', patientId: pid).copyWith(
+            clinicalStatus: _code(_allergyClinical, 'active'),
+            code: CodeableConcept(
+              coding: [
+                Coding(
+                  system: FhirUri('http://snomed.info/sct'),
+                  code: FhirCode('429625007'),
+                  display: FhirString('No known food allergy'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesNotAsked);
+      expect(find.text(l.allergiesNotAskedYet), findsOneWidget);
+      expect(find.text('No known food allergy'), findsOneWidget);
+    });
+
+    testWidgets('no known food allergy beside an allergy: one allergy '
+        'counted, both shown', (tester) async {
+      await open(
+        tester,
+        1440,
+        patientId: pid,
+        seed: [
+          buildPatient(id: pid),
+          buildAllergy(id: 'a', patientId: pid, text: 'Latex'),
+          buildAllergy(id: 'food', patientId: pid).copyWith(
+            code: CodeableConcept(
+              coding: [
+                Coding(
+                  system: FhirUri('http://snomed.info/sct'),
+                  code: FhirCode('429625007'),
+                  display: FhirString('No known food allergy'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      await tapButton(tester, l.allergiesKnown(1));
+      expect(find.text('Latex'), findsOneWidget);
+      expect(find.text('No known food allergy'), findsOneWidget);
+    });
+
+    for (final width in [390.0, 1440.0]) {
+      testWidgets('thirty allergies at $width: the list scrolls and the link '
+          'to the page stays on screen', (tester) async {
+        await open(
+          tester,
+          width,
+          height: 700,
+          patientId: pid,
+          seed: [
+            buildPatient(id: pid),
+            for (var i = 1; i <= 30; i++)
+              buildAllergy(id: 'a$i', patientId: pid, text: 'Substance $i'),
+          ],
+        );
+        await tapButton(tester, l.allergiesKnown(30));
+        expect(tester.takeException(), isNull);
+        final link = find.text(l.allergiesViewAll);
+        expect(tester.getBottomLeft(link).dy, lessThanOrEqualTo(700));
+        expect(tester.getTopLeft(link).dy, greaterThanOrEqualTo(0));
+        // A finger moves the list.
+        final first = find.text('Substance 1');
+        final before = tester.getTopLeft(first).dy;
+        await tester.drag(first, const Offset(0, -120));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(first).dy, lessThan(before - 60));
+        // Every allergy can be reached.
+        final last = find.text('Substance 30');
+        await tester.scrollUntilVisible(
+          last,
+          200,
+          scrollable: find
+              .ancestor(
+                of: find.text('Substance 1'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(700));
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.byType(NotBuiltScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   for (final width in [390.0, 820.0, 1440.0]) {
@@ -3467,6 +4265,48 @@ const _conditionVerification =
     'http://terminology.hl7.org/CodeSystem/condition-ver-status';
 const _allergyClinical =
     'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical';
+
+/// The patient's allergy list as the app stores it (bumblebee
+/// BumblebeeAllergyList): [entries] are allergy ids; [reason] an
+/// empty-reason code with [why] in words.
+FhirList _allergyList(
+  String patientId, {
+  required String date,
+  String? by,
+  List<String> entries = const [],
+  String? reason,
+  String? why,
+}) => FhirList(
+  id: FhirId('allergies-$patientId'),
+  status: ListStatus('current'),
+  mode: ListMode('working'),
+  code: _code(_loinc, '52472-8'),
+  subject: Reference(reference: FhirString('Patient/$patientId')),
+  date: FhirDateTime.fromString(date),
+  source: Reference(
+    reference: FhirString('Practitioner/dr'),
+    display: by == null ? null : FhirString(by),
+  ),
+  entry: [
+    for (final e in entries)
+      ListEntry(
+        item: Reference(reference: FhirString('AllergyIntolerance/$e')),
+      ),
+  ],
+  emptyReason: reason == null
+      ? null
+      : CodeableConcept(
+          coding: [
+            Coding(
+              system: FhirUri(
+                'http://terminology.hl7.org/CodeSystem/list-empty-reason',
+              ),
+              code: FhirCode(reason),
+            ),
+          ],
+          text: why == null ? null : FhirString(why),
+        ),
+);
 
 const _roleCode = 'http://terminology.hl7.org/CodeSystem/v3-RoleCode';
 

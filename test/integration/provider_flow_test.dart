@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/services/recent_patients_service.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -83,8 +84,10 @@ void main() {
         ['c1'],
       );
 
-      final allergies = await container.read(allergiesProvider('p1').future);
-      expect(allergies.map((a) => a.id?.valueString), ['a1']);
+      final allergies = await container.read(
+        allergyRecordProvider('p1').future,
+      );
+      expect(allergies.active.map((a) => a.id?.valueString), ['a1']);
 
       final vitals = await container.read(vitalsProvider('p1').future);
       expect(vitals.cells.values.map((o) => o.id?.valueString), ['o1']);

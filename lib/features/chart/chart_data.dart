@@ -28,22 +28,6 @@ const Set<String> noKnownAllergy = {'716186003', '409137002'};
 /// would show as none known.
 const Set<String> noKnownOfOneKind = {'429625007', '428607008', '716184000'};
 
-/// The allergies for the banner: every one in force ([allergyInForce]).
-final StoreWatchFamily<List<AllergyIntolerance>, String> allergiesProvider =
-    watchStoreFamily<List<AllergyIntolerance>, String>((reading, id) async {
-      final store = reading.store;
-      return [
-        for (final a in await _search<AllergyIntolerance>(
-          store,
-          'AllergyIntolerance',
-          {
-            'patient': ['Patient/$id'],
-          },
-        ))
-          if (allergyInForce(a)) a,
-      ];
-    });
-
 /// Whether [a] is in force: not inactive or resolved
 /// (allergyintolerance-clinical), and not refuted or entered in error
 /// (allergyintolerance-verification). One with no status is in force: a

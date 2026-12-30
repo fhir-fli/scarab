@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/routing/router.gr.dart';
 import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
@@ -292,7 +293,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
       data: (p) {
         final banner = ChartBanner(
           patient: p,
-          allergies: ref.watch(allergiesProvider(widget.patientId)),
+          allergies: ref.watch(allergyRecordProvider(widget.patientId)),
           phone: phone,
           // On a phone the banner takes at most 40% of the room between
           // the status bar and the keyboard: at 200% text it would

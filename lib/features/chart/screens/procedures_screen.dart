@@ -204,31 +204,9 @@ String procedureWhen(AppLocalizations l, Procedure p) {
       null => '',
     },
     final Age a => age(a),
-    final Range r => _ageRange(l, r),
+    final Range r => ageRangeText(l, r),
     final FhirString s => s.valueString ?? '',
     _ => '',
   };
   return text.isEmpty ? l.procDateUnknown : text;
-}
-
-/// An age range: "at age 30–40" in years, else each end with its unit.
-String _ageRange(AppLocalizations l, Range r) {
-  Age? age(Quantity? q) => q == null
-      ? null
-      : Age(value: q.value, unit: q.unit, system: q.system, code: q.code);
-  final low = age(r.low);
-  final high = age(r.high);
-  final years = [
-    if (low != null) ageYears(low),
-    if (high != null) ageYears(high),
-  ];
-  // One end only: "at age 30 or older", "at age 40 or younger".
-  if (low == null || high == null) {
-    final end = low ?? high;
-    if (end == null) return '';
-    final text = ageYears(end) ?? ageText(l, end);
-    return low != null ? l.procAgeFrom(text) : l.procAgeTo(text);
-  }
-  if (years.every((y) => y != null)) return l.atAge(years.join('–'));
-  return '${ageText(l, low)}–${ageText(l, high)}';
 }

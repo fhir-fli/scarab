@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -103,12 +104,9 @@ void main() {
     final c = createContainer(
       overrides: [fhirStoreProvider.overrideWithValue(store)],
     );
-    final allergies = _values<List<AllergyIntolerance>>(
-      c,
-      allergiesProvider('p1'),
-    );
+    final allergies = _values<AllergyRecord>(c, allergyRecordProvider('p1'));
     final patients = _values<List<PatientFacts>>(c, allPatientsProvider);
-    expect(await c.read(allergiesProvider('p1').future), isEmpty);
+    expect((await c.read(allergyRecordProvider('p1').future)).active, isEmpty);
     expect(await c.read(allPatientsProvider.future), hasLength(2));
 
     // Another patient's allergy: read again, the same, so no new value.
@@ -125,7 +123,10 @@ void main() {
     await eventually(() => allergies.isNotEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(allergies, hasLength(1));
-    expect([for (final a in allergies.single) a.id?.valueString], ['a1']);
+    expect(
+      [for (final a in allergies.single.active) a.id?.valueString],
+      ['a1'],
+    );
     expect(patients, isEmpty);
   });
 

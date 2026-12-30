@@ -400,7 +400,6 @@
   },
   "noVitals": "No vitals recorded.",
   "noProblems": "No problems recorded.",
-  "noAllergies": "No allergies recorded.",
   "loadFailed": "Failed to load: {detail}",
   "@loadFailed": {
     "placeholders": {
@@ -685,6 +684,138 @@
     }
   },
   "allergiesViewAll": "View all allergies",
+  "allergiesNotAsked": "Allergies not asked",
+  "@allergiesNotAsked": {
+    "description": "Banner button: nobody has recorded whether the patient has allergies."
+  },
+  "allergiesCouldNotAsk": "Allergies: could not ask",
+  "@allergiesCouldNotAsk": {
+    "description": "Banner button: somebody tried and could not ask (unconscious, no shared language, no time)."
+  },
+  "allergiesNotAskedYet": "Not asked yet",
+  "@allergiesNotAskedYet": {
+    "description": "Allergy status in words: nobody has asked."
+  },
+  "allergiesCouldNotAskWhy": "Could not ask: {why}",
+  "@allergiesCouldNotAskWhy": {
+    "description": "Allergy status in words, with the reason recorded.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesConfirmedBy": "Last confirmed {when} by {who}",
+  "@allergiesConfirmedBy": {
+    "description": "When the allergy list was last confirmed with the patient, and by whom.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesConfirmedAt": "Last confirmed {when}",
+  "@allergiesConfirmedAt": {
+    "description": "When the allergy list was last confirmed; who is not recorded.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesTriedBy": "Recorded {when} by {who}",
+  "@allergiesTriedBy": {
+    "description": "When somebody recorded that they could not ask about allergies, and who.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesNotConfirmed": "Not confirmed yet",
+  "@allergiesNotConfirmed": {
+    "description": "The allergies shown have not been confirmed with the patient on this record."
+  },
+  "allergiesOpen": "Open allergies",
+  "@allergiesOpen": {
+    "description": "Link from the banner to the Allergies page when no allergy is in force."
+  },
+  "allergyReactionNone": "Reaction not recorded",
+  "@allergyReactionNone": {
+    "description": "An allergy with no reaction recorded."
+  },
+  "allergyWhen": "When: {when}",
+  "@allergyWhen": {
+    "description": "When the allergy began or was identified (AllergyIntolerance.onset[x]): a date, an age or the words given.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyWhenNone": "When not recorded",
+  "@allergyWhenNone": {
+    "description": "When the allergy began is not recorded."
+  },
+  "allergyWhenFrom": "from {when}",
+  "@allergyWhenFrom": {
+    "description": "A period with a start and no end.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyWhenUntil": "until {when}",
+  "@allergyWhenUntil": {
+    "description": "A period with an end and no start.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesTriedAt": "Recorded {when}",
+  "@allergiesTriedAt": {
+    "description": "When somebody recorded that they could not ask about allergies; who is not recorded.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyNoKnownKind": "{code, select, 429625007{No known food allergy} 428607008{No known environmental allergy} 716184000{No known latex allergy} other{}}",
+  "@allergyNoKnownKind": {
+    "description": "A record that no allergy of one kind is known, named from its SNOMED CT code when it carries no words: food, environmental, latex."
+  },
+  "ageOrOlder": "{age} or older",
+  "@ageOrOlder": {
+    "description": "An age range with only its lower end, in a unit other than years: the age comes with its unit (\"18 mo or older\").",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "ageOrYounger": "{age} or younger",
+  "@ageOrYounger": {
+    "description": "An age range with only its upper end, in a unit other than years (\"18 mo or younger\").",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "allergySubstanceNone": "Substance not recorded",
+  "@allergySubstanceNone": {
+    "description": "An allergy record that names no substance."
+  },
   "allergySeverity": "{code, select, mild{mild} moderate{moderate} severe{severe} other{}}",
   "@allergySeverity": {
     "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity)."
