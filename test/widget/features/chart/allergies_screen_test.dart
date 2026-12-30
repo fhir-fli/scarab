@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/screens/allergies_screen.dart';
+import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
@@ -153,6 +156,26 @@ final AllergyIntolerance _peanut = _allergy(
   recorder: 'Dr. C. Nabirye',
 );
 
+String _dec5(AppLocalizations l) =>
+    clinicalDay(l).format(DateTime.parse('2026-12-05'));
+
+/// A store whose saves wait until [go] is completed.
+class _SlowSaves extends FhirStore {
+  _SlowSaves({required super.device})
+    : super(personId: testPersonId, access: clinicianAccess, onRefused: (_) {});
+
+  final go = Completer<void>();
+
+  @override
+  Future<bool> writeTogether({
+    List<Resource> update = const [],
+    List<Resource> create = const [],
+  }) async {
+    await go.future;
+    return super.writeTogether(update: update, create: create);
+  }
+}
+
 /// A store whose saves fail or are refused, as [fail] says.
 class _BadSaves extends FhirStore {
   _BadSaves({required super.device, required this.fail})
@@ -193,6 +216,7 @@ void main() {
     Access? access,
     AuditPerson? person = _me,
     FhirStore Function(DeviceStore device)? make,
+    Locale? locale,
   }) async {
     tester.view.physicalSize = Size(width, height) * 2;
     tester.view.devicePixelRatio = 2;
@@ -219,6 +243,7 @@ void main() {
           noteAuthorProvider.overrideWithValue(person),
         ],
         child: MaterialApp.router(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: AppRouter().config(
@@ -1077,7 +1102,16 @@ void main() {
       final words = recorded(tester).data!;
       expect(words, contains('; changed '));
       expect(words, endsWith(' by Dr. B. Osei'));
-      expect(words, contains('${DateTime.now().year}'));
+      // The change's own day, with its year (the recorded date has one
+      // too, before the semicolon).
+      expect(
+        words.split('; changed ').last,
+        startsWith(dayAndTime(l, DateTime.now()).split(',').first),
+      );
+      expect(
+        words.split('; changed ').last,
+        contains('${DateTime.now().year}'),
+      );
     });
 
     testWidgets('a person with no staff record on this phone is not named, '
@@ -1224,6 +1258,441 @@ void main() {
       expect(find.text(l.allergyWhyInactive('Penicillin')), findsOneWidget);
       expect(enabled(tester, l.allergyMarkInactive), isTrue);
     });
+  });
+
+  group('found by the review of 2026-12-30', () {
+    Practitioner staff(String id, String given, String family) => Practitioner(
+      id: FhirId(id),
+      name: [
+        HumanName(given: [FhirString(given)], family: FhirString(family)),
+      ],
+    );
+
+    testWidgets('a recorder or note author that points nowhere readable is '
+        'left unnamed: the allergies still show, and nothing is refused', (
+      tester,
+    ) async {
+      final refusals = <AccessRefused>[];
+      await open(
+        tester,
+        seed: [
+          _allergy('a1', 'Latex', recorded: '2026-12-01').copyWith(
+            recorder: Reference(
+              reference: FhirString('https://example.org/staff/42'),
+            ),
+            note: [
+              Annotation(
+                text: FhirMarkdown('seen in clinic'),
+                authorReference: Reference(
+                  reference: FhirString('Practitioner/12/'),
+                ),
+              ),
+            ],
+          ),
+          _allergy('a2', 'Eggs').copyWith(
+            recorder: Reference(reference: FhirString('RelatedPerson/rp1')),
+          ),
+          _allergy('a3', 'Wool').copyWith(
+            recorder: Reference(reference: FhirString('Practitioner/a b')),
+          ),
+        ],
+        make: (d) => FhirStore(
+          device: d,
+          personId: testPersonId,
+          access: Access(const [
+            'user/Patient.rs',
+            'user/AllergyIntolerance.rs',
+            'user/List.rs',
+            'user/Encounter.rs',
+            'user/Practitioner.r',
+          ]),
+          onRefused: refusals.add,
+        ),
+      );
+      expect(state(tester), '3 allergies');
+      for (final name in ['Latex', 'Eggs', 'Wool']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.textContaining('seen in clinic'), findsOneWidget);
+      // Nothing was asked for that this person may not read (the chart
+      // around the page asks for records of its own).
+      expect(refusals.where((r) => r.interaction == Interaction.read), isEmpty);
+    });
+
+    testWidgets('a reason typed for an entry a sync then retired does not '
+        'block the other rows', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _penicillin,
+          _peanut,
+          _list(entries: ['a1', 'a2']),
+        ],
+      );
+      await press(tester, rowButton(l.allergyInactiveFor('Peanuts')));
+      await tester.enterText(find.byType(TextField), 'grew out of');
+      await tester.runAsync(
+        () => device.update(
+          _peanut.copyWith(clinicalStatus: _code(_clinical, 'inactive')),
+        ),
+      );
+      await load(tester);
+      expect(find.byType(TextField), findsNothing);
+      await press(tester, rowButton(l.allergyInactiveFor('Penicillin')));
+      expect(msg(tester), isNot(l.allergyMsgFinishFirst));
+      expect(find.text(l.allergyWhyInactive('Penicillin')), findsOneWidget);
+      // What was typed for the entry that is gone is not carried over.
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    });
+
+    testWidgets('one reaction: when it began, what caused it, how, and its '
+        'note; the kind of substance, and allergy or intolerance', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillins',
+            reactions: [
+              AllergyIntoleranceReaction(
+                manifestation: [CodeableConcept(text: FhirString('Hives'))],
+                substance: CodeableConcept(text: FhirString('Amoxicillin')),
+                exposureRoute: CodeableConcept(text: FhirString('Oral')),
+                onset: FhirDateTime.fromString('2024-03-05'),
+                description: FhirString('after the second dose'),
+                note: [Annotation(text: FhirMarkdown('needed adrenaline'))],
+              ),
+            ],
+          ).copyWith(
+            category: [
+              AllergyIntoleranceCategory('medication'),
+              AllergyIntoleranceCategory('food'),
+            ],
+            type: AllergyIntoleranceType('intolerance'),
+          ),
+        ],
+      );
+      final reaction = tester.widget<Text>(find.textContaining('Hives')).data!;
+      for (final part in [
+        'after the second dose',
+        clinicalDay(l).format(DateTime.parse('2024-03-05')),
+        l.allergyReactionTo('Amoxicillin'),
+        l.allergyReactionRoute('Oral'),
+        'needed adrenaline',
+      ]) {
+        expect(reaction, contains(part), reason: part);
+      }
+      expect(find.text(l.allergyFactKind), findsOneWidget);
+      expect(find.text('Medication, Food'), findsOneWidget);
+      expect(find.text(l.allergyFactType), findsOneWidget);
+      expect(find.text('Intolerance'), findsOneWidget);
+    });
+
+    testWidgets('several reactions: each with what caused it, how, and its '
+        'note', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillins',
+            reactions: [
+              _reaction(['Hives'], 'mild').copyWith(
+                substance: CodeableConcept(text: FhirString('Amoxicillin')),
+                note: [Annotation(text: FhirMarkdown('first time'))],
+              ),
+              _reaction(['Wheeze'], 'severe').copyWith(
+                exposureRoute: CodeableConcept(text: FhirString('Injection')),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(find.text(l.allergyReactionTo('Amoxicillin')), findsOneWidget);
+      expect(find.text('first time'), findsOneWidget);
+      expect(find.text(l.allergyReactionRoute('Injection')), findsOneWidget);
+    });
+
+    testWidgets('who said: the words on the record are shown beside the '
+        'kind of person, and a health worker is read by name', (tester) async {
+      await open(
+        tester,
+        seed: [
+          staff('pr9', 'Grace', 'Atim'),
+          _allergy(
+            'a1',
+            'Latex',
+            asserter: Reference(
+              type: FhirUri('RelatedPerson'),
+              display: FhirString('Mother, Akello'),
+            ),
+          ),
+          _allergy(
+            'a2',
+            'Eggs',
+            asserter: Reference(reference: FhirString('Practitioner/pr9')),
+          ),
+          _allergy(
+            'a3',
+            'Wool',
+            asserter: Reference(reference: FhirString('Practitioner/gone')),
+          ),
+        ],
+      );
+      expect(find.text('Family or carer · Mother, Akello'), findsOneWidget);
+      expect(find.text('Health worker · Grace Atim'), findsOneWidget);
+      expect(find.text('Health worker'), findsOneWidget);
+    });
+
+    testWidgets('the record that says none is known is shown as recorded, '
+        'with who recorded it, and no button of its own', (tester) async {
+      final none = _allergy(
+        'nka',
+        'No known allergy',
+        verification: 'confirmed',
+        snomed: noKnownAllergyCode,
+        recorded: '2026-12-20T09:15:00Z',
+        recorder: 'Nurse A. Akello',
+        notes: [Annotation(text: FhirMarkdown('asked the mother'))],
+      );
+      await open(
+        tester,
+        seed: [
+          none,
+          _list(entries: ['nka']),
+        ],
+      );
+      expect(state(tester), l.allergiesNoneKnown);
+      expect(
+        find.text(
+          l.allergyByWho(
+            dayAndTime(l, DateTime.parse('2026-12-20T09:15:00Z')),
+            'Nurse A. Akello',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('asked the mother'), findsOneWidget);
+      expect(
+        rowButton(l.allergyInactiveFor(allergyName(l, none))),
+        findsNothing,
+      );
+      expect(rowButton(l.allergyErrorFor(allergyName(l, none))), findsNothing);
+    });
+
+    testWidgets('none known in force beside an allergy (a sync) is shown, '
+        'not hidden', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _penicillin,
+          _allergy(
+            'nka',
+            'No known allergy',
+            snomed: noKnownAllergyCode,
+            recorder: 'Nurse A. Akello',
+          ),
+        ],
+      );
+      expect(state(tester), '1 allergy');
+      expect(find.text('No known allergy'), findsOneWidget);
+      expect(find.text('Nurse A. Akello'), findsOneWidget);
+    });
+
+    testWidgets('two records that say none known: Entered in error marks '
+        'both', (tester) async {
+      await open(
+        tester,
+        seed: [
+          for (final id in ['n1', 'n2'])
+            _allergy(id, 'No known allergy', snomed: noKnownAllergyCode),
+          _list(entries: ['n1', 'n2']),
+        ],
+      );
+      await press(tester, button(l.allergyEnteredInError));
+      // Two saves, and the page reads the record again after each.
+      await load(tester, 30);
+      expect(msg(tester), l.allergyMsgNoneError);
+      final after = await record(tester);
+      expect(after.noneKnown, isEmpty);
+      expect(after.notActive, hasLength(2));
+      expect(state(tester), l.allergiesNotAskedYet);
+    });
+
+    testWidgets('a list from elsewhere that says nil known: None known '
+        'records it; Could not ask is not offered over it', (tester) async {
+      await open(tester, seed: [_list(reason: 'nilknown')]);
+      expect(state(tester), l.allergiesNoneKnown);
+      expect(button(l.allergiesCouldNot), findsNothing);
+      await press(tester, button(l.allergiesNoneKnown));
+      expect(msg(tester), l.allergyMsgNone);
+      expect((await record(tester)).noneKnown, hasLength(1));
+    });
+
+    testWidgets('leaving the page while a save is under way throws nothing, '
+        'and the save lands', (tester) async {
+      late _SlowSaves slow;
+      await open(tester, make: (d) => slow = _SlowSaves(device: d));
+      await tester.tap(button(l.allergiesNoneKnown));
+      await load(tester);
+      await tester.pumpWidget(const SizedBox());
+      slow.go.complete();
+      await load(tester);
+      expect(tester.takeException(), isNull);
+      expect((await record(tester)).noneKnown, hasLength(1));
+    });
+
+    testWidgets('a recorder who is a role, a note by a named author and one '
+        'by reference, and an onset as an age, a period and a range', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          staff('pr9', 'Grace', 'Atim'),
+          PractitionerRole(
+            id: FhirId('role1'),
+            practitioner: Reference(reference: FhirString('Practitioner/pr9')),
+          ),
+          _allergy(
+            'a1',
+            'Latex',
+            recorded: '2026-12-01',
+            onset: Age(
+              value: FhirDecimal(7),
+              unit: FhirString('years'),
+              system: FhirUri('http://unitsofmeasure.org'),
+              code: FhirCode('a'),
+            ),
+            notes: [
+              Annotation(
+                text: FhirMarkdown('told by the school'),
+                authorString: FhirString('Sister Apio'),
+              ),
+              Annotation(
+                text: FhirMarkdown('checked again'),
+                authorReference: Reference(
+                  reference: FhirString('Practitioner/pr9'),
+                ),
+                time: FhirDateTime.fromString('2026-12-05'),
+              ),
+            ],
+          ).copyWith(
+            recorder: Reference(
+              reference: FhirString('PractitionerRole/role1'),
+            ),
+          ),
+          _allergy(
+            'a2',
+            'Eggs',
+            onset: Period(
+              start: FhirDateTime.fromString('2019'),
+              end: FhirDateTime.fromString('2021'),
+            ),
+          ),
+          _allergy(
+            'a3',
+            'Wool',
+            onset: Range(
+              low: Quantity(
+                value: FhirDecimal(2),
+                unit: FhirString('years'),
+                system: FhirUri('http://unitsofmeasure.org'),
+                code: FhirCode('a'),
+              ),
+              high: Quantity(
+                value: FhirDecimal(4),
+                unit: FhirString('years'),
+                system: FhirUri('http://unitsofmeasure.org'),
+                code: FhirCode('a'),
+              ),
+            ),
+          ),
+        ],
+      );
+      expect(
+        find.text(
+          l.allergyByWho(
+            clinicalDay(l).format(DateTime.parse('2026-12-01')),
+            'Grace Atim',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('told by the school · Sister Apio'), findsOneWidget);
+      expect(
+        find.text(
+          'checked again · ${l.allergyByWho(_dec5(l), 'Grace Atim')}',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.atAge('7')), findsOneWidget);
+      expect(find.text('2019 – 2021'), findsOneWidget);
+      expect(find.text(l.atAge('2–4')), findsOneWidget);
+      expect(find.text(l.allergyNotRecorded), findsWidgets);
+    });
+
+    testWidgets('who changed it is the person who saved that change, not '
+        'who later changed its status', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _penicillin,
+          staff('00000000-0000-4000-8000-0000000000a2', 'Zawadi', 'Okello'),
+        ],
+      );
+      await tester.runAsync(() async {
+        final mine = await memoryStore(device: device);
+        final theirs = await memoryStore(device: device, personId: _other);
+        final next = _penicillin.copyWith(
+          code: CodeableConcept(text: FhirString('Penicillin V')),
+        );
+        await mine.update(next);
+        await theirs.update(
+          next.copyWith(clinicalStatus: _code(_clinical, 'resolved')),
+        );
+      });
+      await load(tester);
+      await press(tester, find.text(l.allergiesNotActive(1)));
+      final words = tester
+          .widget<Text>(find.textContaining('Dr. C. Nabirye'))
+          .data!;
+      expect(words, endsWith(' by Dr. B. Osei'));
+      expect(find.textContaining('Zawadi'), findsNothing);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('in Arabic at 360 wide and $scale times the text size, '
+          'with the could-not-ask question open, nothing runs out of its '
+          'box', (tester) async {
+        final ar = lookupAppLocalizations(const Locale('ar'));
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(
+          tester,
+          seed: [_allergy('o1', 'Aspirin', clinical: 'inactive')],
+          width: 360,
+          height: 640,
+          locale: const Locale('ar'),
+        );
+        expect(state(tester), ar.allergiesNotAskedYet);
+        await press(tester, button(ar.allergiesCouldNot));
+        expect(find.text(ar.allergyWhyCant), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        for (final e in find.byType(Text).evaluate()) {
+          final box = e.renderObject! as RenderBox;
+          if (!box.hasSize || !box.attached) continue;
+          final left = box.localToGlobal(Offset.zero).dx;
+          expect(left, greaterThanOrEqualTo(0));
+          expect(left + box.size.width, lessThanOrEqualTo(360.01));
+        }
+      });
+    }
   });
 
   group('layout', () {

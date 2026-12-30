@@ -64,7 +64,21 @@ Future<AllergyPage> readAllergyPage(FhirStore store, String patientId) async {
   Future<String?> person(String key) async {
     if (names.containsKey(key) || !asked.add(key)) return names[key];
     final [type, id] = key.split('/');
-    final found = await store.read(resourceType: type, id: id);
+    // Only a record that can hold a person's name, that this person may
+    // read, under an id a record can have: a reference to anything else
+    // is left unnamed, and never asked for.
+    if (!_people.contains(type) ||
+        !_recordId.hasMatch(id) ||
+        !store.allows(Interaction.read, type)) {
+      return null;
+    }
+    final Resource? found;
+    try {
+      found = await store.read(resourceType: type, id: id);
+    } on Object {
+      // A name that cannot be read does not take the allergies with it.
+      return null;
+    }
     final name = switch (found) {
       final Practitioner x => personNameOf(x.name),
       final Patient x => personNameOf(x.name),
@@ -90,6 +104,7 @@ Future<AllergyPage> readAllergyPage(FhirStore store, String patientId) async {
   final changed = <String, AllergyChange>{};
   for (final a in all) {
     await named(a.recorder);
+    if (whoSaidOf(a.asserter) == WhoSaid.healthWorker) await named(a.asserter);
     for (final n in a.note ?? <Annotation>[]) {
       await named(n.authorReference);
     }
@@ -106,7 +121,9 @@ Future<AllergyPage> readAllergyPage(FhirStore store, String patientId) async {
       id: id,
     );
     // The name is read from the person's own staff record: the id is not
-    // a name, and is never shown.
+    // a name, and is never shown. A person whose account took a staff
+    // record held under another id (session.dart, _practitionerFor) is
+    // not found this way, and is not named.
     final saver = savers[at.meta?.versionId?.valueString];
     final who = saver == null || !saver.startsWith('urn:uuid:')
         ? null
@@ -115,6 +132,18 @@ Future<AllergyPage> readAllergyPage(FhirStore store, String patientId) async {
   }
   return AllergyPage(record: record, names: names, changed: changed);
 }
+
+/// The records that can hold a person's name.
+const _people = {
+  'Practitioner',
+  'PractitionerRole',
+  'Patient',
+  'RelatedPerson',
+};
+
+/// An id a record can have (hl7.fhir.r4b.core 4.3.0, datatypes, id:
+/// `[A-Za-z0-9\-\.]{1,64}`).
+final _recordId = RegExp(r'^[A-Za-z0-9\-.]{1,64}$');
 
 /// Of an allergy's [versions], oldest first: the last one that changed
 /// what the allergy says. A version that only changed its status (no
@@ -295,7 +324,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
   Future<void> _confirm() async {
     final l = context.l10n;
     final now = DateTime.now();
-    if (await _guard(() => _save(l, (w, _) => w.confirm(now)))) {
+    if (await _guard(() => _save(l, (w, _) => w.confirm(now))) && mounted) {
       _say(l.allergyMsgConfirmed(dayAndTime(l, now)));
     }
   }
@@ -303,7 +332,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
   Future<void> _noneKnown() async {
     final l = context.l10n;
     final now = DateTime.now();
-    if (await _guard(() => _save(l, (w, _) => w.noneKnown(now)))) {
+    if (await _guard(() => _save(l, (w, _) => w.noneKnown(now))) && mounted) {
       setState(() => _asking = false);
       _say(l.allergyMsgNone);
       _focus(_statusFocus);
@@ -332,7 +361,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
         );
       }
     });
-    if (went) {
+    if (went && mounted) {
       _say(l.allergyMsgNoneError);
       _focus(_statusFocus);
     }
@@ -343,7 +372,8 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
     final words = why.trim();
     if (words.isEmpty) return;
     final now = DateTime.now();
-    if (await _guard(() => _save(l, (w, _) => w.couldNotAsk(now, words)))) {
+    if (await _guard(() => _save(l, (w, _) => w.couldNotAsk(now, words))) &&
+        mounted) {
       _cantOther.clear();
       setState(() => _asking = false);
       _say(l.allergyMsgCant);
@@ -353,8 +383,17 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
 
   void _ask(String id, {required bool error}) {
     final l = context.l10n;
-    // A reason half typed for another entry is not thrown away.
-    if (_q != null && _q!.id != id && _qOther.text.trim().isNotEmpty) {
+    // A reason half typed for another entry is not thrown away; one typed
+    // for an entry that is gone (a sync, or another save) has no question
+    // left to finish.
+    final record = ref.read(allergyPageProvider(_pid)).value?.record;
+    final open =
+        _q != null &&
+        [
+          ...?record?.active,
+          ...?record?.oneKind,
+        ].any((a) => a.id?.valueString == _q!.id);
+    if (open && _q!.id != id && _qOther.text.trim().isNotEmpty) {
       _say(l.allergyMsgFinishFirst);
       return;
     }
@@ -397,7 +436,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
             : w.noLongerActive(now, held, l.allergyNoteInactive(why));
       });
     });
-    if (!went) return;
+    if (!went || !mounted) return;
     // The last allergy retired: the record no longer says anybody asked.
     final last =
         before != null &&
@@ -431,7 +470,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
       },
       already: l.allergyMsgAlready(name),
     );
-    if (!went) return;
+    if (!went || !mounted) return;
     _say(
       [
         l.allergyMsgActiveAgain(name),
@@ -497,6 +536,10 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
     // question.
     final q = _q;
     final rows = [...record.active, ...record.oneKind];
+    // The record that says none is known, as recorded: who recorded it,
+    // when, and what was written on it. What can be done to it is on the
+    // status card.
+    final none = record.noneKnown;
     final asked = q != null && rows.any((a) => a.id?.valueString == q.id)
         ? q
         : null;
@@ -508,7 +551,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
         allergy: a,
         name: name,
         page: page,
-        writes: writes,
+        writes: writes && !isNoKnownAllergy(a),
         busy: _busy,
         focus: _rowFocus.putIfAbsent(id, FocusNode.new),
         onInactive: () => _ask(id, error: false),
@@ -627,7 +670,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
               ),
             // "No known food allergy" and its like follow the allergies:
             // shown as recorded, never counted as an allergy.
-            for (final a in rows) row(a),
+            for (final a in [...rows, ...none]) row(a),
             if (off.isNotEmpty) ...[
               Semantics(
                 button: true,
@@ -754,10 +797,13 @@ class _Status extends StatelessWidget {
                       onPressed: busy ? null : onNone,
                       child: Text(l.allergiesNoneKnown),
                     ),
-                    OutlinedButton(
-                      onPressed: busy ? null : onCant,
-                      child: Text(l.allergiesCouldNot),
-                    ),
+                    // A list from elsewhere that says none are known
+                    // is not written over with "could not ask".
+                    if (record.state != AllergyState.noneKnown)
+                      OutlinedButton(
+                        onPressed: busy ? null : onCant,
+                        child: Text(l.allergiesCouldNot),
+                      ),
                   ],
           );
     return Padding(
@@ -1072,6 +1118,20 @@ String? _name(AllergyPage page, Reference? r) =>
     r?.display?.valueString?.trim().nonEmpty ??
     page.names[refKey(r?.reference?.valueString)];
 
+/// What a reaction holds beyond its signs, severity, onset and
+/// description (a record from elsewhere): the substance that caused it,
+/// how the patient met it, and each note, as written.
+List<String> _reactionMore(
+  AppLocalizations l,
+  AllergyIntoleranceReaction r,
+) => [
+  if (r.substance case final s? when reactionWords(s).isNotEmpty)
+    l.allergyReactionTo(reactionWords(s)),
+  if (r.exposureRoute case final s? when reactionWords(s).isNotEmpty)
+    l.allergyReactionRoute(reactionWords(s)),
+  for (final n in r.note ?? <Annotation>[]) n.text.valueString?.trim() ?? '',
+].where((s) => s.isNotEmpty).toList();
+
 /// The facts of one entry, name beside value; five across where the card
 /// is wide, with who recorded it on a line of its own.
 class _Facts extends StatelessWidget {
@@ -1136,7 +1196,12 @@ class _Facts extends StatelessWidget {
         ?c.code?.valueString,
     ].firstOrNull;
     final who = whoSaidOf(a.asserter);
-    final said = a.asserter?.display?.valueString?.trim() ?? '';
+    final said = _name(page, a.asserter) ?? '';
+    final kind = [
+      for (final c in a.category ?? <AllergyIntoleranceCategory>[])
+        ?c.valueString,
+    ];
+    final type = a.type?.valueString?.trim() ?? '';
     final risk = a.criticality?.valueString?.trim() ?? '';
     final last = writtenTime(l, a.lastOccurrence);
 
@@ -1150,7 +1215,10 @@ class _Facts extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final r in reactions)
-                          for (final line in allergyReactionLines(l, r))
+                          for (final line in [
+                            ...allergyReactionLines(l, r),
+                            ..._reactionMore(l, r),
+                          ])
                             value(line),
                       ],
                     )
@@ -1163,6 +1231,8 @@ class _Facts extends StatelessWidget {
                                   .where((w) => w.isNotEmpty)
                                   .join(', '),
                               one.description?.valueString?.trim() ?? '',
+                              writtenTime(l, one.onset),
+                              ..._reactionMore(l, one),
                             ].where((s) => s.isNotEmpty).join(' · '),
                     ),
             ),
@@ -1182,10 +1252,12 @@ class _Facts extends StatelessWidget {
               value(
                 who == null
                     ? said
-                    // A person named on the record is shown by name.
-                    : a.asserter?.reference != null &&
-                          who != WhoSaid.patient &&
-                          said.isNotEmpty
+                    // The words on the record, or the name read for
+                    // the person it points to, beside which kind of
+                    // person: never the kind alone when more is held.
+                    : who != WhoSaid.patient &&
+                          said.isNotEmpty &&
+                          said != l.allergyWhoName(who.name)
                     ? '${l.allergyWhoName(who.name)} · $said'
                     : l.allergyWhoName(who.name),
               ),
@@ -1213,6 +1285,13 @@ class _Facts extends StatelessWidget {
           ),
         ),
       if (last.isNotEmpty) (l.allergyFactLast, value(last)),
+      if (kind.isNotEmpty)
+        (
+          l.allergyFactKind,
+          value(kind.map((k) => l.allergyKindName(k).nonEmpty ?? k).join(', ')),
+        ),
+      if (type.isNotEmpty)
+        (l.allergyFactType, value(l.allergyTypeName(type).nonEmpty ?? type)),
       (l.allergyFactRecorded, value(recorded)),
     ];
 

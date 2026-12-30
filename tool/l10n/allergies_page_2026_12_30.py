@@ -456,6 +456,49 @@ NEW = {
         'Estado das alergias', 'Stato delle allergie', 'Eta alèji yo',
         'حالة الحساسية'),
         'Screen reader name of the card that says whether anybody asked about allergies.', None),
+    'allergyFactKind': (t(
+        'Kind of substance', 'Tipo de sustancia', 'Type de substance',
+        'Tipo de substância', 'Tipo di sostanza', 'Kalite sibstans',
+        'نوع المادة'),
+        'Label of an allergy fact: AllergyIntolerance.category. Shown only when recorded.', None),
+    'allergyKindName': (t(
+        '{code, select, food{Food} medication{Medication} environment{Environment} biologic{Biologic} other{}}',
+        '{code, select, food{Alimento} medication{Medicamento} environment{Ambiente} biologic{Biológico} other{}}',
+        '{code, select, food{Aliment} medication{Médicament} environment{Environnement} biologic{Produit biologique} other{}}',
+        '{code, select, food{Alimento} medication{Medicamento} environment{Ambiente} biologic{Biológico} other{}}',
+        '{code, select, food{Alimento} medication{Farmaco} environment{Ambiente} biologic{Biologico} other{}}',
+        '{code, select, food{Manje} medication{Medikaman} environment{Anviwònman} biologic{Pwodui byolojik} other{}}',
+        '{code, select, food{غذاء} medication{دواء} environment{بيئة} biologic{مستحضر حيوي} other{}}'),
+        'AllergyIntolerance.category (allergy-intolerance-category: food, medication, environment, biologic).',
+        {'code': S}),
+    'allergyFactType': (t(
+        'Allergy or intolerance', 'Alergia o intolerancia',
+        'Allergie ou intolérance', 'Alergia ou intolerância',
+        'Allergia o intolleranza', 'Alèji oswa entolerans',
+        'حساسية أم عدم تحمّل'),
+        'Label of an allergy fact: AllergyIntolerance.type. Shown only when recorded.', None),
+    'allergyTypeName': (t(
+        '{code, select, allergy{Allergy} intolerance{Intolerance} other{}}',
+        '{code, select, allergy{Alergia} intolerance{Intolerancia} other{}}',
+        '{code, select, allergy{Allergie} intolerance{Intolérance} other{}}',
+        '{code, select, allergy{Alergia} intolerance{Intolerância} other{}}',
+        '{code, select, allergy{Allergia} intolerance{Intolleranza} other{}}',
+        '{code, select, allergy{Alèji} intolerance{Entolerans} other{}}',
+        '{code, select, allergy{حساسية} intolerance{عدم تحمّل} other{}}'),
+        'AllergyIntolerance.type (allergy-intolerance-type: allergy, intolerance).',
+        {'code': S}),
+    'allergyReactionTo': (t(
+        'to {substance}', 'a {substance}', 'à {substance}',
+        'a {substance}', 'a {substance}', 'ak {substance}',
+        'تجاه {substance}'),
+        'Beside a reaction: the specific substance that caused it (AllergyIntolerance.reaction.substance), for example "to amoxicillin".',
+        {'substance': S}),
+    'allergyReactionRoute': (t(
+        'route: {route}', 'vía: {route}', 'voie : {route}',
+        'via: {route}', 'via: {route}', 'wout: {route}',
+        'الطريق: {route}'),
+        'Beside a reaction: how the patient met the substance (AllergyIntolerance.reaction.exposureRoute), for example "route: oral".',
+        {'route': S}),
 }
 AFTER = 'allergySubstanceNone'
 

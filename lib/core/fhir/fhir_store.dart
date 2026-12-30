@@ -910,8 +910,9 @@ class FhirStore {
 
   /// Who saved each version of the record of [resourceType] with [id]:
   /// version id to person id (`DeviceAccount.personId`), for a page that
-  /// says who changed an entry. Empty when there is no such record; a
-  /// version nobody is recorded as saving is left out.
+  /// says who changed an entry. Empty when there is no such record, and
+  /// for a record that was deleted (whose versions [history] still
+  /// gives); a version nobody is recorded as saving is left out.
   ///
   /// Checked as [read] is, by the same two checks: the person may read
   /// [resourceType], and may read the record held under that id. Who
