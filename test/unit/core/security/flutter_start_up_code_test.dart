@@ -38,9 +38,8 @@ String _now() {
   if (root == null) fail('FLUTTER_ROOT is not set: run with flutter test');
   final version =
       (jsonDecode(
-                File('$root/bin/cache/flutter.version.json').readAsStringSync(),
-              )
-              as Map<String, dynamic>)['frameworkVersion']
+            File('$root/bin/cache/flutter.version.json').readAsStringSync(),
+          ) as Map<String, dynamic>)['frameworkVersion']
           as String;
   final lines = [
     for (final line in File('$root/$_delegate').readAsLinesSync())
@@ -80,7 +79,7 @@ void main() {
       now,
       kept,
       reason:
-          'Flutter or its start-up code changed since Scarab\'s view was '
+          "Flutter or its start-up code changed since Scarab's view was "
           'last checked on a phone.\n'
           'New: ${added.isEmpty ? 'none' : '\n  ${added.join('\n  ')}'}\n'
           'Gone: ${gone.isEmpty ? 'none' : '\n  ${gone.join('\n  ')}'}\n'
