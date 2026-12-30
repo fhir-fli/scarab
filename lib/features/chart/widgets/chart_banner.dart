@@ -242,10 +242,13 @@ class _AllergyButton extends StatelessWidget {
     }
     final list = [
       for (final a in all)
-        if (!isNoKnownAllergy(a)) a,
+        if (!isNoKnownAllergy(a) && !isNoKnownOfOneKind(a)) a,
     ];
     if (list.isEmpty) {
-      return Text(all.isEmpty ? l.noAllergies : l.allergiesNone);
+      // "No known food allergy" alone does not say none are known.
+      return Text(
+        all.any(isNoKnownAllergy) ? l.allergiesNone : l.noAllergies,
+      );
     }
 
     return MenuAnchor(
