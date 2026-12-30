@@ -383,7 +383,7 @@ class _AllergyPopupState extends State<_AllergyPopup> {
                       _FocusRow(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: Text(_substance(l, a)),
+                          child: Text(allergyName(l, a)),
                         ),
                       ),
                   ],
@@ -437,7 +437,7 @@ class _FocusRowState extends State<_FocusRow> {
 }
 
 /// The substance of [a], or that none is recorded: never a blank line.
-String _substance(AppLocalizations l, AllergyIntolerance a) {
+String allergyName(AppLocalizations l, AllergyIntolerance a) {
   final words = allergySubstance(a);
   if (words.isEmpty) return l.allergySubstanceNone;
   // "No known food allergy" recorded as a code with no words: its name,
@@ -580,7 +580,7 @@ class _AllergyRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _substance(l, a),
+            allergyName(l, a),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           if (reactions.isEmpty)

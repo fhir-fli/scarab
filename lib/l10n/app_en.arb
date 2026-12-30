@@ -816,6 +816,390 @@
   "@allergySubstanceNone": {
     "description": "An allergy record that names no substance."
   },
+  "allergyCount": "{count, plural, =1{1 allergy} other{{count} allergies}}",
+  "@allergyCount": {
+    "description": "Allergies page, status: how many allergies are active.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allergiesNoneKnown": "None known",
+  "@allergiesNoneKnown": {
+    "description": "Allergies page: the status, and the button that records, that the patient was asked and no allergy is known."
+  },
+  "allergiesCouldNot": "Could not ask",
+  "@allergiesCouldNot": {
+    "description": "Allergies page: the status, and the button that records, that nobody could ask the patient (unconscious, no shared language, no time)."
+  },
+  "allergiesConfirmNothingNew": "Confirm nothing new",
+  "@allergiesConfirmNothingNew": {
+    "description": "Button: the patient was asked again and the allergy list is unchanged."
+  },
+  "allergyEnteredInError": "Entered in error",
+  "@allergyEnteredInError": {
+    "description": "Button and tag: this allergy entry was a mistake."
+  },
+  "allergyNoLongerActive": "No longer active",
+  "@allergyNoLongerActive": {
+    "description": "Button and tag: this allergy no longer applies to the patient."
+  },
+  "allergyMakeActiveAgain": "Make active again",
+  "@allergyMakeActiveAgain": {
+    "description": "Button on an allergy that is no longer active."
+  },
+  "allergyInactiveFor": "{name}: no longer active",
+  "@allergyInactiveFor": {
+    "description": "Screen reader name of the No longer active button of one allergy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyErrorFor": "{name}: entered in error",
+  "@allergyErrorFor": {
+    "description": "Screen reader name of the Entered in error button of one allergy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyActiveAgainFor": "Make {name} active again",
+  "@allergyActiveAgainFor": {
+    "description": "Screen reader name of the Make active again button of one allergy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergiesActive": "Active allergies",
+  "@allergiesActive": {
+    "description": "Heading of the list of active allergies when there are none."
+  },
+  "allergiesActiveCount": "Active allergies ({count})",
+  "@allergiesActiveCount": {
+    "description": "Heading of the list of active allergies, with how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allergiesNotActive": "Not active ({count})",
+  "@allergiesNotActive": {
+    "description": "Button that opens and closes the list of allergy entries no longer active or entered in error.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allergiesEmptyNone": "No known allergies.",
+  "@allergiesEmptyNone": {
+    "description": "The list of active allergies when the patient was asked and none is known."
+  },
+  "allergiesEmptyCant": "Nobody could ask about allergies. Ask as soon as it is possible.",
+  "@allergiesEmptyCant": {
+    "description": "The list of active allergies when somebody recorded that they could not ask."
+  },
+  "allergiesEmptyNotAsked": "Nobody has recorded whether this patient has allergies.",
+  "@allergiesEmptyNotAsked": {
+    "description": "The list of active allergies when nobody has asked."
+  },
+  "allergyWhyCant": "Why could you not ask?",
+  "@allergyWhyCant": {
+    "description": "Question asked before Could not ask is saved."
+  },
+  "allergyCantUnconscious": "Unconscious",
+  "@allergyCantUnconscious": {
+    "description": "A reason nobody could ask about allergies. Saved on the record as written."
+  },
+  "allergyCantLanguage": "No shared language",
+  "@allergyCantLanguage": {
+    "description": "A reason nobody could ask about allergies. Saved on the record as written."
+  },
+  "allergyCantTime": "No time",
+  "@allergyCantTime": {
+    "description": "A reason nobody could ask about allergies. Saved on the record as written."
+  },
+  "allergyOtherReason": "Other reason",
+  "@allergyOtherReason": {
+    "description": "Label of the box where a reason is typed."
+  },
+  "allergyWhyInactive": "Why is {name} no longer active?",
+  "@allergyWhyInactive": {
+    "description": "Question asked before an allergy is marked no longer active; name is the substance.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyWhyError": "Why was {name} entered in error?",
+  "@allergyWhyError": {
+    "description": "Question asked before an allergy is marked entered in error; name is the substance.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyWhyTolerated": "Tolerated since",
+  "@allergyWhyTolerated": {
+    "description": "A reason an allergy is no longer active: the patient has since taken the substance without a reaction. Saved on the record as written."
+  },
+  "allergyWhyTested": "Tested, not allergic",
+  "@allergyWhyTested": {
+    "description": "A reason an allergy is no longer active: an allergy test was negative. Saved on the record as written."
+  },
+  "allergyWhyWrongPatient": "Wrong patient",
+  "@allergyWhyWrongPatient": {
+    "description": "A reason an allergy was entered in error. Saved on the record as written."
+  },
+  "allergyWhyWrongSubstance": "Wrong substance",
+  "@allergyWhyWrongSubstance": {
+    "description": "A reason an allergy was entered in error. Saved on the record as written."
+  },
+  "allergyMarkInactive": "Mark no longer active",
+  "@allergyMarkInactive": {
+    "description": "Button that saves an allergy as no longer active, once a reason is given."
+  },
+  "allergyMarkError": "Mark entered in error",
+  "@allergyMarkError": {
+    "description": "Button that saves an allergy as entered in error, once a reason is given."
+  },
+  "allergySave": "Save",
+  "@allergySave": {
+    "description": "Button that saves the reason typed for Could not ask."
+  },
+  "allergyFactReaction": "Reaction",
+  "@allergyFactReaction": {
+    "description": "Label of an allergy fact: what happened."
+  },
+  "allergyFactSeverity": "Severity",
+  "@allergyFactSeverity": {
+    "description": "Label of an allergy fact: how bad the reaction was."
+  },
+  "allergyFactWhen": "When it happened",
+  "@allergyFactWhen": {
+    "description": "Label of an allergy fact: when the allergy began or was identified."
+  },
+  "allergyFactWho": "Who said",
+  "@allergyFactWho": {
+    "description": "Label of an allergy fact: who reported the allergy (the patient, family, a health worker)."
+  },
+  "allergyFactSure": "How sure",
+  "@allergyFactSure": {
+    "description": "Label of an allergy fact: reported only, or confirmed."
+  },
+  "allergyFactRecorded": "Recorded",
+  "@allergyFactRecorded": {
+    "description": "Label of an allergy fact: when it was recorded and by whom."
+  },
+  "allergyFactCriticality": "Risk of a serious reaction",
+  "@allergyFactCriticality": {
+    "description": "Label of an allergy fact: AllergyIntolerance.criticality, the estimate of potential clinical harm of a future reaction."
+  },
+  "allergyFactLast": "Last reaction",
+  "@allergyFactLast": {
+    "description": "Label of an allergy fact: AllergyIntolerance.lastOccurrence."
+  },
+  "allergyNotRecorded": "Not recorded",
+  "@allergyNotRecorded": {
+    "description": "An allergy fact nobody recorded."
+  },
+  "allergySeverityName": "{code, select, mild{Mild} moderate{Moderate} severe{Severe} other{}}",
+  "@allergySeverityName": {
+    "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity), as a value standing alone.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "allergySureName": "{code, select, unconfirmed{Reported, not confirmed} presumed{Presumed} confirmed{Confirmed} refuted{Refuted} entered_in_error{Entered in error} other{}}",
+  "@allergySureName": {
+    "description": "AllergyIntolerance.verificationStatus (allergyintolerance-verification), the code with - written as _.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyCriticalityName": "{code, select, low{Low} high{High} unable_to_assess{Unable to assess} other{}}",
+  "@allergyCriticalityName": {
+    "description": "AllergyIntolerance.criticality (allergy-intolerance-criticality), the code with - written as _.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyWhoName": "{who, select, patient{Patient} family{Family or carer} healthWorker{Health worker} other{}}",
+  "@allergyWhoName": {
+    "description": "Who said the patient has the allergy (AllergyIntolerance.asserter).",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyByWho": "{when} by {who}",
+  "@allergyByWho": {
+    "description": "A time and the person who did something then.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyChangedAt": "changed {when}",
+  "@allergyChangedAt": {
+    "description": "After who recorded an allergy: when its entry was last changed; who is not known.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyChangedBy": "changed {when} by {who}",
+  "@allergyChangedBy": {
+    "description": "After who recorded an allergy: when its entry was last changed, and by whom.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyTagResolved": "Resolved",
+  "@allergyTagResolved": {
+    "description": "Tag on an allergy whose clinical status is resolved."
+  },
+  "allergyTagRefuted": "Refuted",
+  "@allergyTagRefuted": {
+    "description": "Tag on an allergy whose verification status is refuted."
+  },
+  "allergyNoteInactive": "No longer active: {reason}",
+  "@allergyNoteInactive": {
+    "description": "The note written on an allergy record when it is marked no longer active.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyNoteError": "Entered in error: {reason}",
+  "@allergyNoteError": {
+    "description": "The note written on an allergy record when it is marked entered in error.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyNoteNoneError": "“None known” entered in error.",
+  "@allergyNoteNoneError": {
+    "description": "The note written on the no-known-allergy record when it is marked entered in error."
+  },
+  "allergyNoteActiveAgain": "Made active again.",
+  "@allergyNoteActiveAgain": {
+    "description": "The note written on an allergy record when it is made active again."
+  },
+  "allergyNoteNoneEnded": "No longer active: an allergy was recorded.",
+  "@allergyNoteNoneEnded": {
+    "description": "The note written on the no-known-allergy record when an allergy is active beside it."
+  },
+  "allergyMsgConfirmed": "Confirmed {when}: nothing new.",
+  "@allergyMsgConfirmed": {
+    "description": "Said after Confirm nothing new is saved.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgNone": "Recorded: none known.",
+  "@allergyMsgNone": {
+    "description": "Said after None known is saved."
+  },
+  "allergyMsgCant": "Recorded: could not ask.",
+  "@allergyMsgCant": {
+    "description": "Said after Could not ask is saved."
+  },
+  "allergyMsgNoneError": "“None known” marked entered in error. The record reads “Not asked yet”.",
+  "@allergyMsgNoneError": {
+    "description": "Said after None known is marked entered in error."
+  },
+  "allergyMsgInactive": "{name} marked no longer active.",
+  "@allergyMsgInactive": {
+    "description": "Said after an allergy is marked no longer active.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgError": "{name} marked entered in error.",
+  "@allergyMsgError": {
+    "description": "Said after an allergy is marked entered in error.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgNowNotAsked": "No allergy is active now, so the record reads “Not asked yet”. Ask again.",
+  "@allergyMsgNowNotAsked": {
+    "description": "Added after the last active allergy is retired."
+  },
+  "allergyMsgActiveAgain": "{name} is active again.",
+  "@allergyMsgActiveAgain": {
+    "description": "Said after an allergy is made active again.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgNoneGone": "“None known” is no longer on the record.",
+  "@allergyMsgNoneGone": {
+    "description": "Added after an allergy is made active again on a record that said none known."
+  },
+  "allergyMsgAlready": "{name} is already on the active list.",
+  "@allergyMsgAlready": {
+    "description": "Said when an allergy cannot be made active again because the same substance is already active.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgFinishFirst": "Finish or cancel the open question first.",
+  "@allergyMsgFinishFirst": {
+    "description": "Said when another row is retired while a reason is half typed."
+  },
+  "allergyMsgChanged": "The allergy record has changed. Nothing was saved. Read it again, then repeat.",
+  "@allergyMsgChanged": {
+    "description": "Said when a change is refused because the record is no longer as the screen showed it."
+  },
+  "allergyMsgNotSaved": "Not saved. Nothing was changed.",
+  "@allergyMsgNotSaved": {
+    "description": "Said when a change to the allergy record could not be saved."
+  },
+  "allergyStatusLabel": "Allergy status",
+  "@allergyStatusLabel": {
+    "description": "Screen reader name of the card that says whether anybody asked about allergies."
+  },
   "allergySeverity": "{code, select, mild{mild} moderate{moderate} severe{severe} other{}}",
   "@allergySeverity": {
     "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity)."

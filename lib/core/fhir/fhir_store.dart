@@ -280,11 +280,18 @@ class DeviceStore {
       runZoned(write, zoneValues: {savedByZoneKey: personId});
 
   /// The person recorded as saving each version of each of [resourceKeys]
-  /// (`Type/id`): key to version id to person id.
+  /// (`Type/id`): key to version id to person id. A version nobody is
+  /// recorded as saving (one a sync brought in) is left out. Unchecked,
+  /// as everything here is: a screen asks [FhirStore.savers].
+  Future<Map<String, Map<String, String>>> versionSavers(
+    List<String> resourceKeys,
+  ) => _db.versionSavers(resourceKeys);
+
+  /// [versionSavers], under the name tests have called it by.
   @visibleForTesting
   Future<Map<String, Map<String, String>>> saversForTest(
     List<String> resourceKeys,
-  ) => _db.versionSavers(resourceKeys);
+  ) => versionSavers(resourceKeys);
 
   static void _refuseAudit(String resourceType) {
     if (resourceType == 'AuditEvent' ||
@@ -899,6 +906,29 @@ class FhirStore {
     final found = await _device.history(resourceType: resourceType, id: id);
     noteFound(found);
     return found;
+  }
+
+  /// Who saved each version of the record of [resourceType] with [id]:
+  /// version id to person id (`DeviceAccount.personId`), for a page that
+  /// says who changed an entry. Empty when there is no such record; a
+  /// version nobody is recorded as saving is left out.
+  ///
+  /// Checked as [read] is, by the same two checks: the person may read
+  /// [resourceType], and may read the record held under that id. Who
+  /// saved a record is not told to a person who may not read the record.
+  /// A person id is not a name: the name shown is read from that person's
+  /// Practitioner record, never made from the id.
+  Future<Map<String, String>> savers({
+    required String resourceType,
+    required String id,
+  }) async {
+    _check(Interaction.read, resourceType, id);
+    noteRead(resourceType, '$resourceType/$id (who saved each version)');
+    final found = await _device.read(resourceType: resourceType, id: id);
+    if (found == null) return const {};
+    _check(Interaction.read, _typeOf(found), id);
+    final key = '$resourceType/$id';
+    return (await _device.versionSavers([key]))[key] ?? const {};
   }
 
   /// The resources of [resourceType] matching [parameters], less any the

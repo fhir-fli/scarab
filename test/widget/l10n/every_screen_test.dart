@@ -16,6 +16,7 @@ import 'package:scarab/features/auth/screens/person_code_screens.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
 import 'package:scarab/features/auth/screens/verify_screen.dart';
+import 'package:scarab/features/chart/screens/allergies_screen.dart';
 import 'package:scarab/features/chart/screens/chart_screen.dart';
 import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
@@ -562,7 +563,8 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
   await _tap(tester, find.text(l.allergiesKnown(3)));
   await t.at(ChartScreen);
   await _tap(tester, find.text(l.allergiesViewAll));
-  await t.at(NotBuiltScreen);
+  await _until(tester, find.byType(AllergiesScreen));
+  await t.at(AllergiesScreen);
   final phone = find.text(l.chartMenu).evaluate().isNotEmpty;
   for (final s in ChartSection.values) {
     if (s == ChartSection.allergies || s == ChartSection.editMenu) continue;

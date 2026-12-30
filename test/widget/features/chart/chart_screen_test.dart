@@ -20,6 +20,7 @@ import 'package:scarab/core/routing/router.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/screens/allergies_screen.dart';
 import 'package:scarab/features/chart/screens/demographics_screen.dart';
 import 'package:scarab/features/chart/screens/history_screen.dart';
 import 'package:scarab/features/chart/screens/medicines_screen.dart';
@@ -102,6 +103,7 @@ void main() {
               'procedures': ProceduresScreen,
               'orders': OrdersScreen,
               'demographics': DemographicsScreen,
+              'allergies': AllergiesScreen,
             }[page.split('?').first] ??
             (page.startsWith('studies/') ? StudiesScreen : null) ??
             NotBuiltScreen,
@@ -210,8 +212,8 @@ void main() {
     expect(find.text(l.allergyRecorded('Jul 2, 2024')), findsOneWidget);
 
     await tester.tap(find.text(l.allergiesViewAll));
-    await tester.pumpAndSettle();
-    expect(find.byType(NotBuiltScreen), findsOneWidget);
+    await load(tester);
+    expect(find.byType(AllergiesScreen), findsOneWidget);
   });
 
   testWidgets('a page change and what was typed survive a resize', (
@@ -1553,7 +1555,8 @@ void main() {
     ];
 
     test('the route table has the chart pages built so far', () {
-      expect(pages, hasLength(8));
+      expect(pages, hasLength(9));
+      expect(pages, contains('allergies'));
       expect(pages, contains('demographics'));
       expect(pages, contains('studies/studies'));
     });
@@ -2217,8 +2220,8 @@ void main() {
       expect(find.text(l.allergiesNotAskedYet), findsOneWidget);
       expect(find.text(l.allergiesNotConfirmed), findsNothing);
       await tester.tap(find.text(l.allergiesOpen));
-      await tester.pumpAndSettle();
-      expect(find.byType(NotBuiltScreen), findsOneWidget);
+      await load(tester);
+      expect(find.byType(AllergiesScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -2818,8 +2821,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.byType(NotBuiltScreen), findsOneWidget);
+      await load(tester);
+      expect(find.byType(AllergiesScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -2916,8 +2919,8 @@ void main() {
         );
         expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(700));
         await tester.tap(link);
-        await tester.pumpAndSettle();
-        expect(find.byType(NotBuiltScreen), findsOneWidget);
+        await load(tester);
+        expect(find.byType(AllergiesScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

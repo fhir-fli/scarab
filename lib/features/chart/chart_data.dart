@@ -695,9 +695,9 @@ proceduresProvider =
         return names[key] = switch (res) {
           final Location x => x.name?.valueString,
           final Organization x => x.name?.valueString,
-          final Practitioner x => _personName(x.name),
-          final Patient x => _personName(x.name),
-          final RelatedPerson x => _personName(x.name),
+          final Practitioner x => personNameOf(x.name),
+          final Patient x => personNameOf(x.name),
+          final RelatedPerson x => personNameOf(x.name),
           // A role: its person, else the role's own words.
           final PractitionerRole x =>
             await name(x.practitioner) ??
@@ -771,7 +771,7 @@ proceduresProvider =
     });
 
 /// A person's name as written: its text, else given and family names.
-String? _personName(List<HumanName>? names) {
+String? personNameOf(List<HumanName>? names) {
   final n = names?.firstOrNull;
   if (n == null) return null;
   final text = n.text?.valueString;

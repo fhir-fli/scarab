@@ -25,6 +25,8 @@ class AppRouter extends RootStackRouter {
         AutoRoute(page: ProceduresRoute.page, path: 'procedures'),
         AutoRoute(page: OrdersRoute.page, path: 'orders'),
         AutoRoute(page: DemographicsRoute.page, path: 'demographics'),
+        // Reached from the banner's allergy button, not from the menu.
+        AutoRoute(page: AllergiesRoute.page, path: 'allergies'),
         // Studies, or one of its groups: studies, labs, micro, path,
         // imaging, tracings.
         AutoRoute(page: StudiesRoute.page, path: 'studies/:section'),
