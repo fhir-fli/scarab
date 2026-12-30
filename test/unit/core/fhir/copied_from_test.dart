@@ -370,6 +370,87 @@ void main() {
     expect(refused, isEmpty);
   });
 
+  // The main server's rule, on the versions this phone holds (fhirant
+  // wholeHistoryIsOwnBy, byTime false): hipaa-program REQUEST-scarab item
+  // 16 b and c. The main server refuses such a person's record at every
+  // sync, so the phone refuses it first.
+  group("a Practitioner that is not the person's own by the main "
+      "server's rule", () {
+    Future<void> refusedAsAgentAndAuthor(String id) async {
+      await expectLater(
+        store.create(
+          _copiedFrom(
+            targets: const ['DocumentReference/signed-before'],
+            agentWho: 'Practitioner/$id',
+          ),
+        ),
+        throwsA(
+          isA<AccessRefused>().having(
+            (r) => r.reason,
+            'reason',
+            contains('agent'),
+          ),
+        ),
+      );
+      await expectLater(
+        store.create(_note('by-$id', author: 'Practitioner/$id')),
+        throwsA(isA<AccessRefused>()),
+      );
+      expect(
+        await store.read(resourceType: 'DocumentReference', id: 'by-$id'),
+        isNull,
+      );
+    }
+
+    test('an older version held here lacks their person id', () async {
+      final device = store.deviceForTesting;
+      await device.create(Practitioner(id: FhirId('older-lacked')));
+      await device.update(
+        Practitioner(
+          id: FhirId('older-lacked'),
+          identifier: [PersonId.identifier(testPersonId)],
+        ),
+      );
+      await refusedAsAgentAndAuthor('older-lacked');
+    });
+
+    test("it carries another person's id beside theirs", () async {
+      await store.deviceForTesting.create(
+        Practitioner(
+          id: FhirId('two-people'),
+          identifier: [
+            PersonId.identifier(testPersonId),
+            PersonId.identifier(_otherPersonId),
+          ],
+        ),
+      );
+      await refusedAsAgentAndAuthor('two-people');
+    });
+
+    test('a value under the same system that is no person id leaves it '
+        'theirs', () async {
+      await store.deviceForTesting.create(
+        Practitioner(
+          id: FhirId('with-a-uri'),
+          identifier: [
+            PersonId.identifier(testPersonId),
+            Identifier(
+              system: FhirUri(PersonId.system),
+              value: 'https://example.org/staff/7'.toFhirString,
+            ),
+          ],
+        ),
+      );
+      await store.create(
+        _copiedFrom(
+          targets: const ['DocumentReference/signed-before'],
+          agentWho: 'Practitioner/with-a-uri',
+        ),
+      );
+      expect(refused, isEmpty);
+    });
+  });
+
   test('a Practitioner id that is not theirs on this phone is refused, '
       'even one shaped like their person id', () async {
     await expectLater(

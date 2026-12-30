@@ -16,7 +16,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         NudgeEvent,
         PhonePerson,
         SyncJob,
-        SyncJobs;
+        SyncJobs,
+        wholeHistoryIsOwnBy;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/fhir/copied_from_rule.dart';
@@ -268,6 +269,24 @@ class DeviceStore {
     _refuseAudit(resourceType);
     return _db.deleteResource(_type(resourceType), id);
   }
+
+  /// Whether Practitioner/[id] is [personId]'s own staff record by the
+  /// main server's rule, on the versions this phone holds (fhirant
+  /// `wholeHistoryIsOwnBy`, as its sync's `_isOwnStaffOf` asks it, with
+  /// `byTime: false`: a phone's save times are not the main server's to
+  /// compare): every version held carries their person id and no other
+  /// person's. The main server refuses a person's record at every sync
+  /// when their Practitioner fails this there (hipaa-program
+  /// REQUEST-scarab item 16 b, c), so the phone refuses it first.
+  Future<bool> isOwnPractitioner(String personId, String id) async =>
+      await wholeHistoryIsOwnBy(
+        personId,
+        'Practitioner',
+        id,
+        _db,
+        byTime: false,
+      ) ??
+      false;
 
   /// Runs [write] as saved by the person [personId]: each version it saves
   /// or deletes is recorded as theirs, in the same transaction
@@ -965,7 +984,7 @@ class FhirStore {
     _check(Interaction.create, _typeOf(resource), resource.id?.valueString);
     await _checkLinks(Interaction.create, resource);
     await _checkContent(resource, const []);
-    await _checkSigned(Interaction.create, resource, const []);
+    await _checkSigned(Interaction.create, resource);
     return _write(() => _device.create(resource));
   }
 
@@ -980,7 +999,7 @@ class FhirStore {
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
       await _checkLinks(Interaction.create, r);
       await _checkContent(r, records);
-      await _checkSigned(Interaction.create, r, records);
+      await _checkSigned(Interaction.create, r);
     }
     return _write(() => _device.addAllUnlessHeld(records));
   }
@@ -999,7 +1018,7 @@ class FhirStore {
     for (final r in update) {
       _check(Interaction.update, _typeOf(r), r.id?.valueString);
       await _checkLinks(Interaction.update, r);
-      await _checkSigned(Interaction.update, r, batch);
+      await _checkSigned(Interaction.update, r);
     }
     for (final r in create) {
       if (r.id?.valueString == null) {
@@ -1008,7 +1027,7 @@ class FhirStore {
       _check(Interaction.create, _typeOf(r), r.id?.valueString);
       await _checkLinks(Interaction.create, r);
       await _checkContent(r, batch);
-      await _checkSigned(Interaction.create, r, batch);
+      await _checkSigned(Interaction.create, r);
     }
     return _write(
       () => _device.writeTogether(update: update, create: create),
@@ -1020,7 +1039,7 @@ class FhirStore {
   Future<Resource> update(Resource resource) async {
     _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
     await _checkLinks(Interaction.update, resource);
-    await _checkSigned(Interaction.update, resource, const []);
+    await _checkSigned(Interaction.update, resource);
     return _write(() => _device.update(resource));
   }
 
@@ -1032,7 +1051,7 @@ class FhirStore {
   }) async {
     _check(Interaction.delete, resourceType, id);
     if (resourceType == 'DocumentReference') {
-      await _checkSigned(Interaction.delete, null, const [], id: id);
+      await _checkSigned(Interaction.delete, null, id: id);
     }
     return _write(() => _device.delete(resourceType: resourceType, id: id));
   }
@@ -1098,7 +1117,7 @@ class FhirStore {
         ? 'A Provenance is made once and never changed or made again.'
         : await copiedFromRefusal(
             r,
-            ownPractitioners: await _ownPractitioners(batch),
+            ownPractitioners: await _ownPractitioners(),
             find: (reference) async {
               for (final b in batch.reversed) {
                 if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
@@ -1124,8 +1143,7 @@ class FhirStore {
   /// version. Only a DocumentReference is checked.
   Future<void> _checkSigned(
     Interaction interaction,
-    Resource? next,
-    List<Resource> batch, {
+    Resource? next, {
     String? id,
   }) async {
     if (next != null && next is! DocumentReference) return;
@@ -1137,7 +1155,7 @@ class FhirStore {
     final reason = signedNoteRefusal(
       held is DocumentReference ? held : null,
       next,
-      ownPractitioners: await _ownPractitioners(batch),
+      ownPractitioners: await _ownPractitioners(),
     );
     if (reason == null) return;
     final refusal = AccessRefused(
@@ -1151,27 +1169,21 @@ class FhirStore {
   }
 
   /// The person's own Practitioners, as `Practitioner/<id>`: every one on
-  /// the phone, or in [batch], that carries their person id. An account
-  /// may take a Practitioner held under another id (made on the main
-  /// server), so the id is never derived from the person id.
-  Future<Set<String>> _ownPractitioners(List<Resource> batch) async => {
-    for (final p in [
-      ...await _device.search(
-        resourceType: 'Practitioner',
-        parameters: {
-          'identifier': [PersonId.token(personId)],
-        },
-      ),
-      for (final b in batch)
-        if (b is Practitioner &&
-            (b.identifier ?? const <Identifier>[]).any(
-              (i) =>
-                  i.system?.valueString == PersonId.system &&
-                  i.value?.valueString == personId,
-            ))
-          b,
-    ])
-      'Practitioner/${p.id?.valueString}',
+  /// the phone that carries their person id and is theirs by the main
+  /// server's rule ([DeviceStore.isOwnPractitioner]). An account may take
+  /// a Practitioner held under another id (made on the main server), so
+  /// the id is never derived from the person id. One in the write itself
+  /// is not counted: no role may write a Practitioner through this store
+  /// (access.dart), so a write holding one is refused whole.
+  Future<Set<String>> _ownPractitioners() async => {
+    for (final p in await _device.search(
+      resourceType: 'Practitioner',
+      parameters: {
+        'identifier': [PersonId.token(personId)],
+      },
+    ))
+      if (await _device.isOwnPractitioner(personId, p.id!.valueString!))
+        'Practitioner/${p.id!.valueString}',
   };
 
   static String _linksOf(List<PatientLink>? links) =>
