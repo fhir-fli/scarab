@@ -8,6 +8,8 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
+import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/screens/allergies_screen.dart';
 
 import '../../../helpers/helpers.dart';
@@ -164,6 +166,44 @@ void main() {
         ]),
         same(third),
       );
+    });
+  });
+
+  group('canReviveAllergy', () {
+    AllergyIntolerance noneKnown(String clinical) =>
+        _allergy('No known allergy', clinical: clinical).copyWith(
+          code: CodeableConcept(
+            coding: [
+              Coding(
+                system: FhirUri('http://snomed.info/sct'),
+                code: FhirCode(noKnownAllergyCode),
+              ),
+            ],
+          ),
+        );
+
+    test('an allergy made inactive or resolved can be made active again', () {
+      expect(canReviveAllergy(_allergy('Latex', clinical: 'inactive')), isTrue);
+      expect(canReviveAllergy(_allergy('Latex', clinical: 'resolved')), isTrue);
+    });
+
+    test('not one in force, refuted or entered in error', () {
+      expect(canReviveAllergy(_allergy('Latex', clinical: 'active')), isFalse);
+      expect(
+        canReviveAllergy(
+          _allergy('Latex', clinical: 'inactive', sure: 'refuted'),
+        ),
+        isFalse,
+      );
+      expect(
+        canReviveAllergy(_allergy('Latex', sure: 'entered-in-error')),
+        isFalse,
+      );
+    });
+
+    test('not a record that said none is known', () {
+      expect(isNoKnownAllergy(noneKnown('inactive')), isTrue);
+      expect(canReviveAllergy(noneKnown('inactive')), isFalse);
     });
   });
 }

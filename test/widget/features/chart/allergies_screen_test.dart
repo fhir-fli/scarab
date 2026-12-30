@@ -159,6 +159,20 @@ final AllergyIntolerance _peanut = _allergy(
 String _dec5(AppLocalizations l) =>
     clinicalDay(l).format(DateTime.parse('2026-12-05'));
 
+/// A store that keeps the record of each read asked of it.
+class _ReadLog extends FhirStore {
+  _ReadLog({required super.device})
+    : super(personId: testPersonId, access: clinicianAccess, onRefused: (_) {});
+
+  final reads = <String>[];
+
+  @override
+  Future<Resource?> read({required String resourceType, required String id}) {
+    reads.add('$resourceType/$id');
+    return super.read(resourceType: resourceType, id: id);
+  }
+}
+
 /// A store whose saves wait until [go] is completed.
 class _SlowSaves extends FhirStore {
   _SlowSaves({required super.device})
@@ -1317,6 +1331,62 @@ void main() {
       // Nothing was asked for that this person may not read (the chart
       // around the page asks for records of its own).
       expect(refusals.where((r) => r.interaction == Interaction.read), isEmpty);
+    });
+
+    testWidgets('only a record that can hold a name, under an id a record '
+        'can have, is read for a name', (tester) async {
+      late _ReadLog log;
+      await open(
+        tester,
+        seed: [
+          Organization(id: FhirId('o1'), name: FhirString('Lacor')),
+          _allergy('a1', 'Latex').copyWith(
+            recorder: Reference(reference: FhirString('Organization/o1')),
+          ),
+          _allergy('a3', 'Wool').copyWith(
+            recorder: Reference(reference: FhirString('Practitioner/a b')),
+          ),
+        ],
+        make: (d) => log = _ReadLog(device: d),
+      );
+      expect(state(tester), '2 allergies');
+      expect(log.reads, isNot(contains('Organization/o1')));
+      expect(log.reads, isNot(contains('Practitioner/a b')));
+    });
+
+    testWidgets('an entry retired and made active again has no question '
+        'open, and one a sync retired has none when unfolded', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _penicillin,
+          _peanut,
+          _list(entries: ['a1', 'a2']),
+        ],
+      );
+      expect(find.text(l.allergiesActiveCount(2)), findsOneWidget);
+      await press(tester, rowButton(l.allergyInactiveFor('Peanuts')));
+      await press(tester, find.text(l.allergyWhyTested));
+      await press(tester, button(l.allergyMarkInactive));
+      // The heading counts the entries in force only.
+      expect(find.text(l.allergiesActiveCount(1)), findsOneWidget);
+      await press(tester, find.text(l.allergiesNotActive(1)));
+      await press(tester, rowButton(l.allergyActiveAgainFor('Peanuts')));
+      expect(find.text(l.allergyWhyInactive('Peanuts')), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      await press(tester, rowButton(l.allergyErrorFor('Penicillin')));
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.runAsync(
+        () => device.update(
+          _penicillin.copyWith(clinicalStatus: _code(_clinical, 'inactive')),
+        ),
+      );
+      await load(tester);
+      // The fold is still open from before.
+      expect(find.text('Penicillin'), findsOneWidget);
+      expect(find.text(l.allergyWhyError('Penicillin')), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('a reason typed for an entry a sync then retired does not '

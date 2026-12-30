@@ -301,7 +301,7 @@ MUTATIONS = [
      "    !_verified(a, const {'entered-in-error'}) &&", SCREEN),
     ('none known retired can be made active again', PAGE,
      '    !isNoKnownAllergy(a) &&\n    !isNoKnownOfOneKind(a);',
-     '    !isNoKnownOfOneKind(a);', SCREEN),
+     '    !isNoKnownOfOneKind(a);', UNIT),
     ('an entry entered in error is tagged no longer active', PAGE,
      "        : _verified(a, const {'entered-in-error'})\n        ? l.allergyEnteredInError\n",
      '', SCREEN),
