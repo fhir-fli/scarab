@@ -2329,6 +2329,9 @@ void main() {
         expect(refusals, hasLength(1));
         expect(find.text(l.noteNotSaved), findsOneWidget);
         expect(textOf(tester, box(0)), 'Afebrile overnight. Eating.');
+        // Closing the chart tries once more, and is refused once more.
+        await close(tester);
+        expect(refusals, hasLength(2));
       });
 
       testWidgets('a merge that takes the question back puts the writer '
@@ -2662,6 +2665,9 @@ void main() {
           .first,
     );
     expect(live.properties.liveRegion, isTrue);
+    // Closing the chart tries the save again (it fails again): let it
+    // end inside the test.
+    await close(tester);
   });
 
   testWidgets("on a 390-wide phone the three parts' names are in sight and "
