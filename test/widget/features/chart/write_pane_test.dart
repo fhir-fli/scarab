@@ -1581,6 +1581,305 @@ void main() {
 
   // HIPAA item 17 (164.312(c)(1)), measured 2026-12-28: a description
   // put on a draft elsewhere was gone after the next save in the pane.
+  // HIPAA item 17 (164.312(c)(1)); Grey 2026-12-30. Measured 2026-12-29
+  // before this: words a sync brought into the draft while the pane was
+  // open were gone after the pane's next save.
+  group('the draft changed on another device with the pane open', () {
+    final names = [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
+
+    /// The draft with [parts] as its words, as another device's pane
+    /// would save it.
+    DocumentReference with_(DocumentReference draft, List<String> parts) =>
+        ProgressNote(
+          id: draft.id!.valueString,
+          patientId: id,
+          author: me,
+          names: names,
+          parts: parts,
+          language: 'en',
+        ).record(DateTime(2026, 12, 8, 8), held: draft);
+
+    /// A draft saved in the pane, which stays open.
+    Future<DocumentReference> saved(
+      WidgetTester tester,
+      FhirStore store,
+    ) async {
+      await open(tester, store, 1440);
+      await type(tester, box(0), 'Afebrile overnight');
+      await settle(tester);
+      return (await mine(tester, store)).single;
+    }
+
+    List<String> parts(DocumentReference d) =>
+        ProgressNote.partsOf(words(d), names);
+
+    testWidgets('nothing unsaved here: the pane shows the new words, and '
+        'saves nothing', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await tester.runAsync(
+        () => store.update(
+          with_(draft, ['Afebrile overnight. K 3.1, replaced.', 'Clear', '']),
+        ),
+      );
+      final theirs = (await mine(tester, store)).single;
+      await settle(tester);
+      expect(textOf(tester, box(0)), 'Afebrile overnight. K 3.1, replaced.');
+      final after = (await mine(tester, store)).single;
+      expect(after.meta?.versionId, theirs.meta?.versionId);
+      // The next words typed are saved over the version just shown.
+      await type(tester, box(0), 'Afebrile overnight. K 3.1, replaced. Up.');
+      await settle(tester);
+      expect(parts((await mine(tester, store)).single), [
+        'Afebrile overnight. K 3.1, replaced. Up.',
+        'Clear',
+        '',
+      ]);
+      expect(find.text(l.noteNotSaved), findsNothing);
+    });
+
+    testWidgets('a part changed only there and a part changed only here: '
+        'each kept', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.update(
+          with_(draft, ['Afebrile overnight', 'Chest clear', '']),
+        ),
+      );
+      await settle(tester);
+      expect(parts((await mine(tester, store)).single), [
+        'Afebrile overnight. Eating.',
+        'Chest clear',
+        '',
+      ]);
+      expect(textOf(tester, box(0)), 'Afebrile overnight. Eating.');
+    });
+
+    testWidgets('the same part changed on both: both kept, this '
+        "phone's first, and what the pane never writes kept", (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.update(
+          with_(
+            draft,
+            ['Afebrile overnight. K 3.1, replaced.', '', ''],
+          ).copyWith(description: FhirString('Ward round')),
+        ),
+      );
+      await settle(tester);
+      const both =
+          'Afebrile overnight. Eating.\n'
+          'Afebrile overnight. K 3.1, replaced.';
+      final after = (await mine(tester, store)).single;
+      expect(parts(after), [both, '', '']);
+      expect(after.description?.valueString, 'Ward round');
+      expect(textOf(tester, box(0)), both);
+      // Saved once more, the words are not doubled again.
+      await type(tester, box(0), '$both Up.');
+      await settle(tester);
+      expect(parts((await mine(tester, store)).single), ['$both Up.', '', '']);
+    });
+
+    testWidgets('the same words typed on both are kept once', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.update(
+          with_(draft, ['Afebrile overnight. Eating.', '', '']),
+        ),
+      );
+      await settle(tester);
+      expect(parts((await mine(tester, store)).single), [
+        'Afebrile overnight. Eating.',
+        '',
+        '',
+      ]);
+    });
+
+    testWidgets('changed there between the read and the write of a save: '
+        'the save is refused, then made with both', (tester) async {
+      final device = await demoDevice(tester);
+      final store = _RacingStore(device: device);
+      final draft = await saved(tester, store);
+      store.elsewhere = () => device.update(
+        with_(draft, ['Afebrile overnight. K 3.1, replaced.', '', '']),
+      );
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await settle(tester);
+      expect(store.refused, 1);
+      expect(parts((await mine(tester, store)).single), [
+        'Afebrile overnight. Eating.\nAfebrile overnight. K 3.1, replaced.',
+        '',
+        '',
+      ]);
+      expect(find.text(l.noteNotSaved), findsNothing);
+    });
+
+    testWidgets('changed there as it is signed: not signed, both kept as '
+        'a draft, the question taken back', (tester) async {
+      final device = await demoDevice(tester);
+      final store = _RacingStore(device: device);
+      final draft = await saved(tester, store);
+      await tester.tap(find.text(l.noteSign));
+      await settle(tester);
+      store.elsewhere = () => device.update(
+        with_(draft, ['Afebrile overnight', '', 'Home tomorrow']),
+      );
+      await tester.tap(find.text(l.noteSignConfirm));
+      await settle(tester);
+      expect(store.refused, 1);
+      final after = (await mine(tester, store)).single;
+      expect(after.docStatus?.valueString, 'preliminary');
+      expect(after.authenticator, isNull);
+      expect(parts(after), ['Afebrile overnight', '', 'Home tomorrow']);
+      expect(find.text(l.noteSign), findsOneWidget);
+      expect(find.text(l.noteSignConfirm), findsNothing);
+      // Asked again, it signs what is shown.
+      await tester.tap(find.text(l.noteSign));
+      await settle(tester);
+      await tester.tap(find.text(l.noteSignConfirm));
+      await settle(tester);
+      final signed = (await mine(tester, store)).single;
+      expect(signed.docStatus?.valueString, 'final');
+      expect(parts(signed), ['Afebrile overnight', '', 'Home tomorrow']);
+    });
+
+    testWidgets('changed there while the question shows: the question is '
+        'taken back and the new words shown', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await tester.tap(find.text(l.noteSign));
+      await settle(tester);
+      expect(find.text(l.noteSignConfirm), findsOneWidget);
+      await tester.runAsync(
+        () => store.update(with_(draft, ['Febrile at 4 am', '', ''])),
+      );
+      await settle(tester);
+      expect(find.text(l.noteSignConfirm), findsNothing);
+      expect(textOf(tester, box(0)), 'Febrile at 4 am');
+      expect(
+        (await mine(tester, store)).single.docStatus?.valueString,
+        'preliminary',
+      );
+    });
+
+    testWidgets('deleted there, nothing unsaved here: the pane empties', (
+      tester,
+    ) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await tester.runAsync(
+        () => store.delete(
+          resourceType: 'DocumentReference',
+          id: draft.id!.valueString!,
+        ),
+      );
+      await settle(tester);
+      expect(textOf(tester, box(0)), '');
+      expect(await mine(tester, store), isEmpty);
+    });
+
+    testWidgets('deleted there, words unsaved here: they become a new '
+        'draft', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.delete(
+          resourceType: 'DocumentReference',
+          id: draft.id!.valueString!,
+        ),
+      );
+      await settle(tester);
+      final after = (await mine(tester, store)).single;
+      expect(parts(after), ['Afebrile overnight. Eating.', '', '']);
+      expect(after.docStatus?.valueString, 'preliminary');
+      expect(find.text(l.noteNotSaved), findsNothing);
+    });
+
+    testWidgets('signed there, words unsaved here: the signed note is '
+        'untouched and the words typed become a new draft', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.update(
+          ProgressNote(
+            id: draft.id!.valueString,
+            patientId: id,
+            author: me,
+            names: names,
+            parts: const ['Afebrile overnight', '', ''],
+            language: 'en',
+          ).record(DateTime(2026, 12, 8, 8), signed: true, held: draft),
+        ),
+      );
+      await settle(tester);
+      final notes = await mine(tester, store);
+      final signed = notes.singleWhere(
+        (n) => n.docStatus?.valueString == 'final',
+      );
+      final mineNow = notes.singleWhere(
+        (n) => n.docStatus?.valueString == 'preliminary',
+      );
+      expect(signed.id, draft.id);
+      expect(parts(signed), ['Afebrile overnight', '', '']);
+      expect(mineNow.id, isNot(draft.id));
+      expect(parts(mineNow), ['Afebrile overnight. Eating.', '', '']);
+      expect(find.text(l.noteNotSaved), findsNothing);
+    });
+
+    testWidgets('signed there, nothing unsaved here: the pane empties', (
+      tester,
+    ) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      await tester.runAsync(
+        () => store.update(
+          with_(draft, ['Afebrile overnight', '', '']).copyWith(
+            docStatus: CompositionStatus.final_,
+            authenticator: me.reference,
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(textOf(tester, box(0)), '');
+      final only = (await mine(tester, store)).single;
+      expect(only.docStatus?.valueString, 'final');
+    });
+
+    testWidgets('a draft that arrives while the pane is empty is shown', (
+      tester,
+    ) async {
+      final store = await demoStore(tester);
+      await open(tester, store, 1440);
+      await tester.runAsync(
+        () => store.create(
+          ProgressNote(
+            patientId: id,
+            author: me,
+            names: names,
+            parts: const ['Written on the ward tablet', '', ''],
+            language: 'en',
+          ).record(DateTime(2026, 12, 8, 8)),
+        ),
+      );
+      await settle(tester);
+      expect(textOf(tester, box(0)), 'Written on the ward tablet');
+      await type(tester, box(0), 'Written on the ward tablet. More.');
+      await settle(tester);
+      expect(
+        parts((await mine(tester, store)).single),
+        ['Written on the ward tablet. More.', '', ''],
+      );
+    });
+  });
+
   group('a draft changed elsewhere, then typed in again', () {
     const other = AuditPerson(
       practitionerId: 'pr-achieng',
@@ -2027,9 +2326,9 @@ class _SlowStore extends FhirStore {
   }
 
   @override
-  Future<Resource> update(Resource resource) async {
+  Future<Resource> update(Resource resource, {String? ifVersion}) async {
     if (slow) await Future<void>.delayed(delay);
-    return super.update(resource);
+    return super.update(resource, ifVersion: ifVersion);
   }
 }
 
@@ -2047,8 +2346,59 @@ class _FailingStore extends FhirStore {
       Future.error(StateError('disk full'));
 
   @override
-  Future<Resource> update(Resource resource) =>
+  Future<Resource> update(Resource resource, {String? ifVersion}) =>
       Future.error(StateError('disk full'));
+}
+
+/// A store in which the draft is changed by [elsewhere], once, between
+/// the pane reading it and the pane writing it: the moment a sync's write
+/// lands inside a save.
+class _RacingStore extends FhirStore {
+  _RacingStore({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  Future<void> Function()? elsewhere;
+  int refused = 0;
+
+  Future<void> _race() async {
+    final change = elsewhere;
+    elsewhere = null;
+    await change?.call();
+  }
+
+  @override
+  Future<Resource> update(Resource resource, {String? ifVersion}) async {
+    await _race();
+    try {
+      return await super.update(resource, ifVersion: ifVersion);
+    } on VersionConflict {
+      refused++;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> writeTogether({
+    List<Resource> update = const [],
+    List<Resource> create = const [],
+    Map<String, String> ifVersions = const {},
+  }) async {
+    await _race();
+    try {
+      return await super.writeTogether(
+        update: update,
+        create: create,
+        ifVersions: ifVersions,
+      );
+    } on VersionConflict {
+      refused++;
+      rethrow;
+    }
+  }
 }
 
 Future<DeviceStore> _loadDemo() async {

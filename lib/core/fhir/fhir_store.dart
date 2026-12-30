@@ -5,7 +5,8 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:fhirant_db/fhirant_db.dart'
-    show FhirAntDb, openStoreFileRawKey, savedByZoneKey;
+    show FhirAntDb, VersionConflict, openStoreFileRawKey, savedByZoneKey;
+
 import 'package:fhirant_server/fhirant_server.dart'
     show
         AuditForwarder,
@@ -27,6 +28,10 @@ import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/sync/records_sync.dart'
     show RefusedChange, WaitingChange;
+
+// What a save or delete against an old version throws ([DeviceStore.update]):
+// a screen that saves this way catches it.
+export 'package:fhirant_db/fhirant_db.dart' show VersionConflict;
 
 export 'package:scarab/core/security/access.dart' show AccessRefused;
 
@@ -251,22 +256,42 @@ class DeviceStore {
   /// An AuditEvent is never changed or deleted: HL7 EHR-S FM TI.2.2.1-01,
   /// "manage each Audit Log entry as a persistent, indelible (unalterable)
   /// data object including all metadata" (package read 2026-11-25).
-  Future<Resource> update(Resource resource) {
+  ///
+  /// With [ifVersion], the version the caller read and changed
+  /// (`meta.versionId`), the save is made only if that is still the
+  /// stored version: otherwise nothing is stored and a [VersionConflict]
+  /// is thrown, naming the version held (none when the record is gone).
+  /// FHIR's own rule for a change made to an old copy: "If the version id
+  /// given in the If-Match header does not match, the server returns a
+  /// 412 Precondition Failed status code instead of updating the
+  /// resource" (FHIR R4B http.html 3.1.0.5 Managing Resource Contention,
+  /// read 2026-12-30). The check and the save are one transaction
+  /// (fhir_db `saveResource` `ifMatchVersion`).
+  Future<Resource> update(Resource resource, {String? ifVersion}) {
     _refuseAudit(resource.resourceType.toString());
     if (resource.id?.valueString == null) {
       throw ArgumentError.value(resource, 'resource', 'has no id to update');
     }
-    return _db.saveResource(resource);
+    return _db.saveResource(resource, ifMatchVersion: ifVersion);
   }
 
   /// Deletes the record; its versions stay in history. False when there was
   /// nothing to delete.
+  ///
+  /// With [ifVersion], only if that is still the stored version, as for
+  /// [update]: otherwise nothing is deleted and a [VersionConflict] is
+  /// thrown.
   Future<bool> delete({
     required String resourceType,
     required String id,
+    String? ifVersion,
   }) {
     _refuseAudit(resourceType);
-    return _db.deleteResource(_type(resourceType), id);
+    return _db.deleteResource(
+      _type(resourceType),
+      id,
+      ifMatchVersion: ifVersion,
+    );
   }
 
   /// Runs [write] as saved by the person [personId]: each version it saves
@@ -323,9 +348,15 @@ class DeviceStore {
   /// it goes up after the note (hipaa-program REQUEST-scarab item 16,
   /// measured by the HIPAA session 2026-12-28 on a draft written straight
   /// into the store: no screen here adds a second author).
+  ///
+  /// [ifVersions] names, by `Type/id`, the version a record in [update]
+  /// must still be at, as [DeviceStore.update]'s `ifVersion`: if one is
+  /// not, nothing is stored and a [VersionConflict] is thrown. The check
+  /// is in the same transaction as the writes.
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
+    Map<String, String> ifVersions = const {},
   }) async {
     for (final r in update) {
       _refuseAudit(r.resourceType.toString());
@@ -333,9 +364,28 @@ class DeviceStore {
         throw ArgumentError.value(r, 'update', 'has no id to update');
       }
     }
-    if ((await _db.heldKeys(create)).isNotEmpty) return false;
-    await _db.saveResourceList([...update, ...create]);
-    return true;
+    Future<bool> write() async {
+      if ((await _db.heldKeys(create)).isNotEmpty) return false;
+      await _db.saveResourceList([...update, ...create]);
+      return true;
+    }
+
+    if (ifVersions.isEmpty) return write();
+    return _db.transaction(() async {
+      for (final r in update) {
+        final id = r.id!.valueString!;
+        final expected = ifVersions['${r.resourceType}/$id'];
+        if (expected == null) continue;
+        final held = (await _db.getResource(
+          r.resourceType,
+          id,
+        ))?.meta?.versionId?.valueString;
+        if (held != expected) {
+          throw VersionConflict(expected: expected, actual: held);
+        }
+      }
+      return write();
+    });
   }
 
   /// Stores [records] under their own ids, all in one transaction, unless
@@ -1025,6 +1075,7 @@ class FhirStore {
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
+    Map<String, String> ifVersions = const {},
   }) async {
     final batch = [...update, ...create];
     for (final r in update) {
@@ -1042,30 +1093,41 @@ class FhirStore {
       await _checkSigned(Interaction.create, r, batch);
     }
     return _write(
-      () => _device.writeTogether(update: update, create: create),
+      () => _device.writeTogether(
+        update: update,
+        create: create,
+        ifVersions: ifVersions,
+      ),
     );
   }
 
   /// Stores [resource] as the next version of the record with its id. See
-  /// [DeviceStore.update].
-  Future<Resource> update(Resource resource) async {
+  /// [DeviceStore.update], and for [ifVersion].
+  Future<Resource> update(Resource resource, {String? ifVersion}) async {
     _check(Interaction.update, _typeOf(resource), resource.id?.valueString);
     await _checkLinks(Interaction.update, resource);
     await _checkSigned(Interaction.update, resource, const []);
-    return _write(() => _device.update(resource));
+    return _write(() => _device.update(resource, ifVersion: ifVersion));
   }
 
   /// Deletes the record; its versions stay in history. False when there was
-  /// nothing to delete.
+  /// nothing to delete. See [DeviceStore.delete] for [ifVersion].
   Future<bool> delete({
     required String resourceType,
     required String id,
+    String? ifVersion,
   }) async {
     _check(Interaction.delete, resourceType, id);
     if (resourceType == 'DocumentReference') {
       await _checkSigned(Interaction.delete, null, const [], id: id);
     }
-    return _write(() => _device.delete(resourceType: resourceType, id: id));
+    return _write(
+      () => _device.delete(
+        resourceType: resourceType,
+        id: id,
+        ifVersion: ifVersion,
+      ),
+    );
   }
 
   /// Whether the person may [interaction] on [resourceType]: for a
