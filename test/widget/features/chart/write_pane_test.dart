@@ -2046,6 +2046,137 @@ void main() {
           '',
         ]);
       });
+
+      // Second review of #119.
+      testWidgets('signed there, found by a save while the question shows: '
+          'the question is taken back, and no second note is signed', (
+        tester,
+      ) async {
+        final store = await demoStore(tester);
+        final draft = await saved(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.runAsync(
+          () => store.update(
+            with_(draft, ['Afebrile overnight', '', '']).copyWith(
+              docStatus: CompositionStatus.final_,
+              authenticator: me.reference,
+            ),
+          ),
+        );
+        await tester.tap(find.text(l.noteSign));
+        await tester.pump();
+        expect(find.text(l.noteSignConfirm), findsOneWidget);
+        // The pause ends with the question up: the save finds the draft
+        // signed.
+        await settle(tester);
+        expect(find.text(l.noteSignConfirm), findsNothing);
+        expect(find.text(l.noteSign), findsOneWidget);
+        final notes = await mine(tester, store);
+        expect(
+          [for (final n in notes) n.docStatus?.valueString]..sort(),
+          ['final', 'preliminary'],
+        );
+      });
+
+      testWidgets('a save that ends while a signature waits behind it '
+          'leaves the pane closed to typing', (tester) async {
+        final store = _SlowStore(device: await demoDevice(tester));
+        await saved(tester, store);
+        store.slow = true;
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.tap(find.text(l.noteSign));
+        // The pause ends: the save starts, and is slow.
+        await tester.pump(const Duration(milliseconds: 900));
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        await tester.tap(find.text(l.noteSignConfirm));
+        await tester.pump();
+        expect(find.text(l.noteSigning), findsOneWidget);
+        // The save ends; the signature, as slow, is now being written.
+        await tester.pump(_SlowStore.delay);
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(find.text(l.noteSigning), findsOneWidget);
+        expect(
+          tester.widget<WritePane>(find.byType(WritePane)).draft.editable,
+          isFalse,
+        );
+        await settle(tester);
+        await settle(tester);
+        final notes = await mine(tester, store);
+        expect(notes.map((n) => n.docStatus?.valueString), ['final']);
+        expect(parts(notes.single), ['Afebrile overnight. Eating.', '', '']);
+      });
+
+      testWidgets('Sign with no question showing signs nothing', (
+        tester,
+      ) async {
+        final store = await demoStore(tester);
+        await saved(tester, store);
+        final draft = tester.widget<WritePane>(find.byType(WritePane)).draft;
+        unawaited(draft.sign());
+        await settle(tester);
+        expect(
+          (await mine(tester, store)).single.docStatus?.valueString,
+          'preliminary',
+        );
+      });
+
+      testWidgets('a save that failed is made again when the chart closes', (
+        tester,
+      ) async {
+        final store = _FlakyStore(device: await demoDevice(tester));
+        await saved(tester, store);
+        store.failing = true;
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await settle(tester);
+        expect(find.text(l.noteNotSaved), findsOneWidget);
+        store.failing = false;
+        await close(tester);
+        expect(parts((await mine(tester, store)).single), [
+          'Afebrile overnight. Eating.',
+          '',
+          '',
+        ]);
+      });
+
+      testWidgets('a draft in a language the app has no words for is saved '
+          'with the pane hidden, and not called unsaved', (tester) async {
+        final store = await demoStore(tester);
+        await tester.runAsync(
+          () => store.create(
+            ProgressNote(
+              patientId: id,
+              author: me,
+              names: names,
+              parts: const ['Kein Fieber', '', ''],
+              language: 'de',
+            ).record(DateTime(2026, 12, 8, 8)),
+          ),
+        );
+        await open(tester, store, 1440);
+        expect(textOf(tester, box(0)), 'Kein Fieber');
+        await type(tester, box(0), 'Kein Fieber. Isst.');
+        await tester.tap(find.byTooltip(l.closeNote));
+        await settle(tester);
+        expect(parts((await mine(tester, store)).single), [
+          'Kein Fieber. Isst.',
+          '',
+          '',
+        ]);
+        await tester.tap(find.text(l.writeNote).last);
+        await settle(tester);
+        expect(find.text(l.noteNotSaved), findsNothing);
+        expect(textOf(tester, box(0)), 'Kein Fieber. Isst.');
+      });
     });
 
     testWidgets('saved there with the app in French: its parts go into '
@@ -2546,6 +2677,23 @@ class _SlowStore extends FhirStore {
     if (slow) await Future<void>.delayed(delay);
     return super.update(resource, ifVersion: ifVersion);
   }
+}
+
+/// A store whose changes to a record fail while [failing] is set.
+class _FlakyStore extends FhirStore {
+  _FlakyStore({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  bool failing = false;
+
+  @override
+  Future<Resource> update(Resource resource, {String? ifVersion}) => failing
+      ? Future.error(StateError('disk full'))
+      : super.update(resource, ifVersion: ifVersion);
 }
 
 /// A store whose writes all fail, as a full disk would.

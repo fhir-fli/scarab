@@ -562,13 +562,13 @@ class NoteDraft extends ChangeNotifier {
     } else {
       _version = version;
     }
-    if (changed) {
-      _merges++;
-      // What is signed is what was asked about: words the question never
-      // covered take it back.
-      if (state == NoteState.asking) {
-        _set(_id == null ? NoteState.empty : NoteState.saved);
-      }
+    if (changed) _merges++;
+    // What is signed is what was asked about: words the question never
+    // covered take it back, and so does a draft found signed or deleted
+    // elsewhere, whose words here would be signed as a second note
+    // (second review of #119).
+    if ((changed || held == null) && state == NoteState.asking) {
+      _set(_id == null ? NoteState.empty : NoteState.saved);
     }
     return (held: held, changed: changed);
   }
@@ -722,7 +722,9 @@ class NoteDraft extends ChangeNotifier {
               onSaved();
             }
             _forgot(words);
-            if (state != NoteState.signed) _set(NoteState.empty);
+            if (state != NoteState.signed && state != NoteState.signing) {
+              _set(NoteState.empty);
+            }
             return;
           }
           _encounter ??= await stayEncounter(store, patientId);
@@ -735,33 +737,51 @@ class NoteDraft extends ChangeNotifier {
                   ifVersion: _version,
                 );
           _kept(saved, words);
-          if (state != NoteState.asking) _set(NoteState.saved, now);
+          // A signature waiting behind this save keeps the pane closed
+          // to typing: words typed then would be signed unasked, or
+          // wiped with the signed ones.
+          if (state != NoteState.asking && state != NoteState.signing) {
+            _set(NoteState.saved, now);
+          }
           onSaved();
           return;
         } on VersionConflict {
           // Changed again between the read and the write: read again.
           if (tries >= _tries) rethrow;
+        } on AccessRefused catch (refused) {
+          // Signed elsewhere between the read and the write
+          // (signed_note_rule.dart refuses the change): read again, once,
+          // and it is found signed.
+          if (refused.reason == null || tries > 1) rethrow;
         }
       }
     } on Object {
-      _set(NoteState.failed);
+      // The signature waiting behind a save that failed says how it went.
+      if (state != NoteState.signing) _set(NoteState.failed);
     }
   }
 
   void ask() {
     if (!hasWords) return;
+    _asked = (gone: _gone, merges: _merges);
     _set(NoteState.asking);
   }
+
+  /// [_gone] and [_merges] when the question was put.
+  ({int gone, int merges}) _asked = (gone: 0, merges: 0);
 
   void cancel() => _set(_id == null ? NoteState.empty : NoteState.saved);
 
   /// Signs the words shown: saved final, signer and time; the pane
   /// empties. Signed words are not changed again here.
   Future<void> sign() async {
-    if (author == null || !hasWords) return;
+    // Only the question's own button signs: taking the question back
+    // shows on the next frame, and a tap that lands before it signs
+    // nothing.
+    if (author == null || !hasWords || state != NoteState.asking) return;
     // What the writer was asked about: a save or reload still ahead of
     // the signature may change it.
-    final asked = (gone: _gone, merges: _merges);
+    final asked = _asked;
     // The pending save is the signature now: nothing saves these words
     // again as a draft once they are signed.
     _timer?.cancel();
@@ -836,6 +856,8 @@ class NoteDraft extends ChangeNotifier {
             break;
           } on VersionConflict {
             if (tries >= _tries) rethrow;
+          } on AccessRefused catch (refused) {
+            if (refused.reason == null || tries > 1) rethrow;
           }
         }
         _id = null;
@@ -864,7 +886,8 @@ class NoteDraft extends ChangeNotifier {
   @override
   void dispose() {
     // A save still due is made now: closing the chart loses nothing typed.
-    final due = _timer != null;
+    // One that failed is tried again: nothing else would try.
+    final due = _timer != null || state == NoteState.failed;
     _timer?.cancel();
     _timer = null;
     if (due) unawaited(save());
@@ -934,7 +957,7 @@ class _WritePaneState extends State<WritePane>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final l = context.l10n;
+    final l = _app = context.l10n;
     final app = l.localeName.replaceAll('_', '-');
     widget.draft
       ..appLanguage = app
@@ -942,13 +965,18 @@ class _WritePaneState extends State<WritePane>
     unawaited(widget.draft.restore(_namesIn));
   }
 
+  /// The app's words, kept for [_namesIn]: the draft asks it for names
+  /// after the pane is hidden too (a save made then), when there is no
+  /// context to ask.
+  AppLocalizations? _app;
+
   /// The parts' names in [code]'s language, else in the app's.
   List<String> _namesIn(String code) {
     final base = code.split('-').first;
     final l =
         AppLocalizations.supportedLocales.any((x) => x.languageCode == base)
         ? lookupAppLocalizations(Locale(base))
-        : context.l10n;
+        : _app ?? context.l10n;
     return [l.tabIntervalHistory, l.tabExam, l.tabAssessmentPlan];
   }
 
