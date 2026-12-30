@@ -496,12 +496,13 @@ class NoteDraft extends ChangeNotifier {
 
   /// Whether the pane holds nothing the store does not: no part changed
   /// since [_version], no save due, no signature being written.
-  bool get _clean =>
-      _timer == null &&
-      state != NoteState.signing &&
-      [for (var i = 0; i < _parts.length; i++) i].every(
-        (i) => _key(_ops(i)) == _shown[i],
-      );
+  bool get _clean => _timer == null && state != NoteState.signing && !_unsaved;
+
+  /// Whether a part is not as it was at [_version]: words the store does
+  /// not hold, whatever the foot says.
+  bool get _unsaved => [for (var i = 0; i < _parts.length; i++) i].any(
+    (i) => _key(_ops(i)) != _shown[i],
+  );
 
   static bool _isDraft(DocumentReference d) =>
       d.status.valueString == 'current' &&
@@ -568,6 +569,7 @@ class NoteDraft extends ChangeNotifier {
     // elsewhere, whose words here would be signed as a second note
     // (second review of #119).
     if ((changed || held == null) && state == NoteState.asking) {
+      takenBack = true;
       _set(_id == null ? NoteState.empty : NoteState.saved);
     }
     return (held: held, changed: changed);
@@ -691,6 +693,18 @@ class NoteDraft extends ChangeNotifier {
     }
   }
 
+  /// Whether the write [refused] was refused because the draft was signed
+  /// or deleted elsewhere between the read and the write
+  /// (signed_note_rule.dart refuses a change to a signed note before the
+  /// version is looked at): the stored draft is read again, and if it is
+  /// gone the pane has caught up and the write is made again. Any other
+  /// refusal stands, and is logged once.
+  Future<bool> _signedSince(AccessRefused refused) async {
+    if (refused.reason == null || _id == null) return false;
+    await _catchUp();
+    return _id == null;
+  }
+
   /// How many times a save is made again after the draft changed between
   /// reading it and writing it.
   static const int _tries = 4;
@@ -727,6 +741,15 @@ class NoteDraft extends ChangeNotifier {
             }
             return;
           }
+          if (_id != null && !_unsaved) {
+            // The store holds these words at this version (a save asked
+            // for twice, or one asked for as the chart closes with none
+            // owed): no new version.
+            if (state != NoteState.asking && state != NoteState.signing) {
+              _set(NoteState.saved);
+            }
+            return;
+          }
           _encounter ??= await stayEncounter(store, patientId);
           final now = clock();
           final note = _note(words);
@@ -749,10 +772,7 @@ class NoteDraft extends ChangeNotifier {
           // Changed again between the read and the write: read again.
           if (tries >= _tries) rethrow;
         } on AccessRefused catch (refused) {
-          // Signed elsewhere between the read and the write
-          // (signed_note_rule.dart refuses the change): read again, once,
-          // and it is found signed.
-          if (refused.reason == null || tries > 1) rethrow;
+          if (!await _signedSince(refused)) rethrow;
         }
       }
     } on Object {
@@ -764,13 +784,26 @@ class NoteDraft extends ChangeNotifier {
   void ask() {
     if (!hasWords) return;
     _asked = (gone: _gone, merges: _merges);
+    takenBack = false;
     _set(NoteState.asking);
   }
+
+  /// Whether the question was last taken back by the stored draft
+  /// changing ([_catchUp]), not by the writer: the pane then puts the
+  /// writer back in the words, not on Sign note, where a second Enter
+  /// would sign words that had only just arrived (third review of #119).
+  bool takenBack = false;
 
   /// [_gone] and [_merges] when the question was put.
   ({int gone, int merges}) _asked = (gone: 0, merges: 0);
 
-  void cancel() => _set(_id == null ? NoteState.empty : NoteState.saved);
+  void cancel() {
+    takenBack = false;
+    _set(_id == null ? NoteState.empty : NoteState.saved);
+    // Words a failed save left unsaved are tried again, so the foot does
+    // not go on saying saved over words the store does not hold.
+    if (_unsaved && _timer == null) _timer = Timer(pause, save);
+  }
 
   /// Signs the words shown: saved final, signer and time; the pane
   /// empties. Signed words are not changed again here.
@@ -857,7 +890,7 @@ class NoteDraft extends ChangeNotifier {
           } on VersionConflict {
             if (tries >= _tries) rethrow;
           } on AccessRefused catch (refused) {
-            if (refused.reason == null || tries > 1) rethrow;
+            if (!await _signedSince(refused)) rethrow;
           }
         }
         _id = null;
@@ -874,6 +907,9 @@ class NoteDraft extends ChangeNotifier {
         onSaved();
       } on Object {
         _set(NoteState.failed);
+        // The chart closed while this was written: nobody is left to
+        // save the words again, so they are saved now, as a draft.
+        if (_disposed) await _write();
       }
     });
     _last = done;
@@ -886,8 +922,10 @@ class NoteDraft extends ChangeNotifier {
   @override
   void dispose() {
     // A save still due is made now: closing the chart loses nothing typed.
-    // One that failed is tried again: nothing else would try.
-    final due = _timer != null || state == NoteState.failed;
+    // So is one for words the store does not hold with no save due (a
+    // save that failed): nothing else would try. Words being signed are
+    // the signature's to save.
+    final due = _timer != null || (_unsaved && state != NoteState.signing);
     _timer?.cancel();
     _timer = null;
     if (due) unawaited(save());
@@ -987,6 +1025,7 @@ class _WritePaneState extends State<WritePane>
     final before = _was;
     // Typing, not Cancel, took the question back.
     final typing = _typing;
+    final taken = widget.draft.takenBack;
     setState(() {});
     // Focus follows the question: on Sign when it is asked, back on Sign
     // note after Cancel, on the first part once signed.
@@ -1001,7 +1040,12 @@ class _WritePaneState extends State<WritePane>
             _first.requestFocus();
           case NoteState.saved || NoteState.empty
               when before == NoteState.asking && !typing:
-            _signNote.requestFocus();
+            // Taken back because the words changed: back in the words.
+            if (taken) {
+              [_first, ..._others][_tabs.index].requestFocus();
+            } else {
+              _signNote.requestFocus();
+            }
           case _:
         }
       });
