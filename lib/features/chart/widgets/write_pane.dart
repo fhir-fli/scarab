@@ -440,9 +440,17 @@ class NoteDraft extends ChangeNotifier {
 
   /// Each part of a stored draft, as the editor keeps it: the formatted
   /// copy if this app can read it, else the plain words.
+  ///
+  /// Read under the part names of the language the draft was written in,
+  /// which may not be the pane's (the other device's app in another
+  /// language): the parts are the same three, in the same order.
   List<List<Map<String, dynamic>>> _partsIn(DocumentReference draft) {
     final formatted = noteXhtml(draft);
     final words = noteText(draft);
+    final written = formatted?.language ?? words?.language;
+    final names = written != null && written.isNotEmpty && _namesIn != null
+        ? _namesIn!(written)
+        : this.names;
     // Formatted only if every part is one of this note's: a part named
     // otherwise (another writer's) would be dropped, so the plain words,
     // which keep it, are used instead.
@@ -525,6 +533,7 @@ class NoteDraft extends ChangeNotifier {
     final theirs = held == null
         ? List.filled(3, const <Map<String, dynamic>>[])
         : _partsIn(held);
+    if (held == null) _gone++;
     var changed = false;
     for (var i = 0; i < _parts.length; i++) {
       final mine = _ops(i);
@@ -545,13 +554,31 @@ class NoteDraft extends ChangeNotifier {
       }
     }
     if (held == null) {
+      // What is left in the pane starts a new draft, in the stay under
+      // way now.
       _id = null;
       _version = null;
+      _encounter = null;
     } else {
       _version = version;
     }
+    if (changed) {
+      _merges++;
+      // What is signed is what was asked about: words the question never
+      // covered take it back.
+      if (state == NoteState.asking) {
+        _set(_id == null ? NoteState.empty : NoteState.saved);
+      }
+    }
     return (held: held, changed: changed);
   }
+
+  /// How many times the stored draft was found gone (signed or deleted
+  /// elsewhere), and how many times the pane's words were changed to take
+  /// in the stored ones: a signature asked for before either does not go
+  /// through ([sign]).
+  int _gone = 0;
+  int _merges = 0;
 
   /// Puts [ops] in part [i] with the writer's cursor left where it was.
   void _put(int i, List<Map<String, dynamic>> ops) {
@@ -569,7 +596,7 @@ class NoteDraft extends ChangeNotifier {
 
   /// Reloads the pane when the stored draft changes and the pane holds
   /// nothing unsaved (a pane with unsaved words catches up at its next
-  /// save). The store tells of types, not records (DeviceStore.changes),
+  /// save). The store tells of types, not records (FhirStore.changes),
   /// so each change to a note is looked at, after any save under way.
   void _watchStore() {
     if (_disposed || _storeChanges != null) return;
@@ -630,11 +657,15 @@ class NoteDraft extends ChangeNotifier {
     return _words;
   }
 
+  ///
+  /// The words saved are the pane's when its turn comes, not when it was
+  /// asked for: a save or reload ahead of it may have taken in another
+  /// device's words ([_catchUp]), and words read before that would be
+  /// written over them (review of #119).
   Future<void> save() {
     _timer?.cancel();
     _timer = null;
-    final words = _writable();
-    return _last = _last.then((_) => _write(words));
+    return _last = _last.then((_) => _write());
   }
 
   /// The pane's words are the stored draft [saved]'s, as [words].
@@ -664,9 +695,8 @@ class NoteDraft extends ChangeNotifier {
   /// reading it and writing it.
   static const int _tries = 4;
 
-  Future<void> _write(_Words typed) async {
+  Future<void> _write() async {
     if (author == null) return;
-    var words = typed;
     try {
       _test ??= isTestRecord(
         await store.read(resourceType: 'Patient', id: patientId) ?? Patient(),
@@ -676,7 +706,9 @@ class NoteDraft extends ChangeNotifier {
         // pane does not write (ProgressNote.record), and its words if
         // they changed since the pane read them.
         final stored = await _catchUp();
-        if (stored.changed) words = _writable();
+        // Read here, after the last await before the write: typing and
+        // merging up to now are in them.
+        final words = _writable();
         try {
           if (_note(words).isEmpty) {
             // Nothing written: no draft (typed, then deleted: the draft
@@ -687,9 +719,9 @@ class NoteDraft extends ChangeNotifier {
                 id: _id!,
                 ifVersion: _version,
               );
-              _forgot(words);
               onSaved();
             }
+            _forgot(words);
             if (state != NoteState.signed) _set(NoteState.empty);
             return;
           }
@@ -727,7 +759,9 @@ class NoteDraft extends ChangeNotifier {
   /// empties. Signed words are not changed again here.
   Future<void> sign() async {
     if (author == null || !hasWords) return;
-    final words = _writable();
+    // What the writer was asked about: a save or reload still ahead of
+    // the signature may change it.
+    final asked = (gone: _gone, merges: _merges);
     // The pending save is the signature now: nothing saves these words
     // again as a draft once they are signed.
     _timer?.cancel();
@@ -738,36 +772,40 @@ class NoteDraft extends ChangeNotifier {
         _test ??= isTestRecord(
           await store.read(resourceType: 'Patient', id: patientId) ?? Patient(),
         );
-        _encounter ??= await stayEncounter(store, patientId);
         final now = clock();
-        // Words still marked copied: the record of where they came from
-        // is saved with the signature, both or neither (Grey 2026-12-27;
-        // FhirStore.writeTogether). A note never saved yet is named here,
-        // so the record can name it.
-        // A note copied from that is no longer on the phone (deleted
-        // since, here or by sync) cannot be named: the rule refuses a
-        // source it cannot read, and the signature would then never go
-        // through. Its words keep their mark and label in the note.
-        final sources = [
-          for (final s in {
-            for (final ops in words.formatted) ...copiedSourceIds(ops),
-          })
-            if (await store.read(resourceType: 'DocumentReference', id: s) !=
-                null)
-              s,
-        ];
         for (var tries = 1; ; tries++) {
           // What is signed is what was asked about: if the stored draft
           // changed since the pane read it, its words come into the pane
           // (_catchUp) and are saved as a draft, unsigned, for the writer
           // to read and sign.
+          // A draft signed or deleted elsewhere is not signed again here
+          // either: what the pane still holds is saved as a new draft.
           final stored = await _catchUp();
-          if (stored.changed) {
+          if (_gone != asked.gone || _merges != asked.merges) {
             state = _id == null ? NoteState.empty : NoteState.saved;
-            await _write(_writable());
+            await _write();
             return;
           }
           final held = stored.held;
+          // The pane cannot be typed in while this is written (editable).
+          final words = _writable();
+          _encounter ??= await stayEncounter(store, patientId);
+          // Words still marked copied: the record of where they came from
+          // is saved with the signature, both or neither (Grey 2026-12-27;
+          // FhirStore.writeTogether). A note never saved yet is named here,
+          // so the record can name it.
+          // A note copied from that is no longer on the phone (deleted
+          // since, here or by sync) cannot be named: the rule refuses a
+          // source it cannot read, and the signature would then never go
+          // through. Its words keep their mark and label in the note.
+          final sources = [
+            for (final s in {
+              for (final ops in words.formatted) ...copiedSourceIds(ops),
+            })
+              if (await store.read(resourceType: 'DocumentReference', id: s) !=
+                  null)
+                s,
+          ];
           try {
             if (sources.isEmpty) {
               final note = _note(words);

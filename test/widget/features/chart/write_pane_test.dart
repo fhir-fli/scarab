@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1878,6 +1879,221 @@ void main() {
         ['Written on the ward tablet. More.', '', ''],
       );
     });
+
+    // Review of #119: each of these was a way for words to be written
+    // over, or signed unseen, in the first build of this.
+    group('while a save, a reload or a signature is under way', () {
+      /// Lets the store's change reach the pane, whose read then waits.
+      Future<void> reach(WidgetTester tester, _HeldStore store) async {
+        for (var i = 0; i < 20 && store.waiting == 0; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(store.waiting, greaterThan(0));
+      }
+
+      testWidgets('Sign note tapped before typed words are saved, with a '
+          'change waiting: the change comes in and the question is taken '
+          'back', (tester) async {
+        final store = await demoStore(tester);
+        final draft = await saved(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.runAsync(
+          () => store.update(
+            with_(draft, ['Afebrile overnight', '', 'Home tomorrow']),
+          ),
+        );
+        await tester.tap(find.text(l.noteSign));
+        await tester.pump();
+        expect(find.text(l.noteSignConfirm), findsOneWidget);
+        await settle(tester);
+        expect(find.text(l.noteSignConfirm), findsNothing);
+        expect(find.text(l.noteSign), findsOneWidget);
+        final after = (await mine(tester, store)).single;
+        expect(after.docStatus?.valueString, 'preliminary');
+        expect(parts(after), [
+          'Afebrile overnight. Eating.',
+          '',
+          'Home tomorrow',
+        ]);
+      });
+
+      testWidgets('typed in and the chart closed while a reload reads the '
+          'new draft: both kept', (tester) async {
+        final device = await demoDevice(tester);
+        final store = _HeldStore(device: device);
+        final draft = await saved(tester, store);
+        store.hold = Completer<void>();
+        await tester.runAsync(
+          () => device.update(
+            with_(draft, ['Afebrile overnight', 'Chest clear', '']),
+          ),
+        );
+        await reach(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.pumpWidget(const SizedBox());
+        store.hold!.complete();
+        store.hold = null;
+        await settle(tester);
+        expect(parts((await mine(tester, store)).single), [
+          'Afebrile overnight. Eating.',
+          'Chest clear',
+          '',
+        ]);
+      });
+
+      testWidgets('a second save asked for while the first takes a change '
+          'in does not write over it', (tester) async {
+        final device = await demoDevice(tester);
+        final store = _HeldStore(device: device);
+        final draft = await saved(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.runAsync(
+          () => device.update(
+            with_(draft, ['Afebrile overnight', 'Chest clear', '']),
+          ),
+        );
+        store.hold = Completer<void>();
+        // The pause ends: the first save asks for the stored draft.
+        await tester.pump(const Duration(milliseconds: 900));
+        await reach(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating. Up.');
+        await tester.pump(const Duration(milliseconds: 900));
+        store.hold!.complete();
+        store.hold = null;
+        await settle(tester);
+        expect(parts((await mine(tester, store)).single), [
+          'Afebrile overnight. Eating. Up.',
+          'Chest clear',
+          '',
+        ]);
+      });
+
+      testWidgets('Sign confirmed while a reload reads the new draft: not '
+          'signed, the new words shown', (tester) async {
+        final device = await demoDevice(tester);
+        final store = _HeldStore(device: device);
+        final draft = await saved(tester, store);
+        await tester.tap(find.text(l.noteSign));
+        await settle(tester);
+        store.hold = Completer<void>();
+        await tester.runAsync(
+          () => device.update(with_(draft, ['Febrile at 4 am', '', ''])),
+        );
+        await reach(tester, store);
+        await tester.tap(find.text(l.noteSignConfirm));
+        await tester.pump();
+        store.hold!.complete();
+        store.hold = null;
+        await settle(tester);
+        final after = (await mine(tester, store)).single;
+        expect(after.docStatus?.valueString, 'preliminary');
+        expect(after.authenticator, isNull);
+        expect(parts(after), ['Febrile at 4 am', '', '']);
+        expect(textOf(tester, box(0)), 'Febrile at 4 am');
+        expect(find.text(l.noteSign), findsOneWidget);
+      });
+
+      testWidgets('signed there, then Sign confirmed here with every part '
+          'changed: no second signed note, the words here a new draft', (
+        tester,
+      ) async {
+        final store = await demoStore(tester);
+        final draft = await saved(tester, store);
+        await type(tester, box(0), 'Afebrile overnight. Eating.');
+        await tester.runAsync(
+          () => store.update(
+            with_(draft, ['Afebrile overnight', '', '']).copyWith(
+              docStatus: CompositionStatus.final_,
+              authenticator: me.reference,
+            ),
+          ),
+        );
+        await tester.tap(find.text(l.noteSign));
+        await tester.pump();
+        await tester.tap(find.text(l.noteSignConfirm));
+        await settle(tester);
+        final notes = await mine(tester, store);
+        expect(notes, hasLength(2));
+        final signed = notes.singleWhere(
+          (n) => n.docStatus?.valueString == 'final',
+        );
+        expect(signed.id, draft.id);
+        expect(parts(signed), ['Afebrile overnight', '', '']);
+        final mineNow = notes.singleWhere(
+          (n) => n.docStatus?.valueString == 'preliminary',
+        );
+        expect(parts(mineNow), ['Afebrile overnight. Eating.', '', '']);
+        expect(find.text(l.noteSign), findsOneWidget);
+      });
+
+      testWidgets('emptied here as words are added there: the delete is '
+          'refused and their words stay', (tester) async {
+        final device = await demoDevice(tester);
+        final store = _RacingStore(device: device);
+        final draft = await saved(tester, store);
+        store.elsewhere = () => device.update(
+          with_(draft, ['Afebrile overnight', 'Chest clear', '']),
+        );
+        await type(tester, box(0), '');
+        await settle(tester);
+        expect(store.refused, 1);
+        expect(parts((await mine(tester, store)).single), [
+          '',
+          'Chest clear',
+          '',
+        ]);
+      });
+    });
+
+    testWidgets('saved there with the app in French: its parts go into '
+        'the same parts here', (tester) async {
+      final store = await demoStore(tester);
+      final draft = await saved(tester, store);
+      final fr = lookupAppLocalizations(const Locale('fr'));
+      await type(tester, box(0), 'Afebrile overnight. Eating.');
+      await tester.runAsync(
+        () => store.update(
+          ProgressNote(
+            id: draft.id!.valueString,
+            patientId: id,
+            author: me,
+            names: [fr.tabIntervalHistory, fr.tabExam, fr.tabAssessmentPlan],
+            parts: const ['Afebrile overnight', 'Thorax clair', ''],
+            language: 'fr',
+          ).record(DateTime(2026, 12, 8, 8), held: draft),
+        ),
+      );
+      await settle(tester);
+      expect(parts((await mine(tester, store)).single), [
+        'Afebrile overnight. Eating.',
+        'Thorax clair',
+        '',
+      ]);
+    });
+
+    testWidgets('only spaces typed here: a draft that arrives is still '
+        'shown', (tester) async {
+      final store = await demoStore(tester);
+      await open(tester, store, 1440);
+      await type(tester, box(0), '   ');
+      await settle(tester);
+      await tester.runAsync(
+        () => store.create(
+          ProgressNote(
+            patientId: id,
+            author: me,
+            names: names,
+            parts: const ['Written on the ward tablet', '', ''],
+            language: 'en',
+          ).record(DateTime(2026, 12, 8, 8)),
+        ),
+      );
+      await settle(tester);
+      expect(textOf(tester, box(0)), 'Written on the ward tablet');
+    });
   });
 
   group('a draft changed elsewhere, then typed in again', () {
@@ -2382,6 +2598,25 @@ class _RacingStore extends FhirStore {
   }
 
   @override
+  Future<bool> delete({
+    required String resourceType,
+    required String id,
+    String? ifVersion,
+  }) async {
+    await _race();
+    try {
+      return await super.delete(
+        resourceType: resourceType,
+        id: id,
+        ifVersion: ifVersion,
+      );
+    } on VersionConflict {
+      refused++;
+      rethrow;
+    }
+  }
+
+  @override
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
@@ -2398,6 +2633,33 @@ class _RacingStore extends FhirStore {
       refused++;
       rethrow;
     }
+  }
+}
+
+/// A store whose reads of a note wait while [hold] is set: the moment
+/// between the pane asking for the stored draft and getting it.
+class _HeldStore extends FhirStore {
+  _HeldStore({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  Completer<void>? hold;
+  int waiting = 0;
+
+  @override
+  Future<Resource?> read({
+    required String resourceType,
+    required String id,
+  }) async {
+    final held = hold;
+    if (held != null && resourceType == 'DocumentReference') {
+      waiting++;
+      await held.future;
+    }
+    return super.read(resourceType: resourceType, id: id);
   }
 }
 

@@ -352,7 +352,9 @@ class DeviceStore {
   /// [ifVersions] names, by `Type/id`, the version a record in [update]
   /// must still be at, as [DeviceStore.update]'s `ifVersion`: if one is
   /// not, nothing is stored and a [VersionConflict] is thrown. The check
-  /// is in the same transaction as the writes.
+  /// is in the same transaction as the writes. A key that names no
+  /// record in [update] is an error, so a mistyped one never leaves a
+  /// write unchecked.
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
@@ -371,6 +373,14 @@ class DeviceStore {
     }
 
     if (ifVersions.isEmpty) return write();
+    final named = {
+      for (final r in update) '${r.resourceType}/${r.id!.valueString}',
+    };
+    for (final key in ifVersions.keys) {
+      if (!named.contains(key)) {
+        throw ArgumentError.value(key, 'ifVersions', 'is not in update');
+      }
+    }
     return _db.transaction(() async {
       for (final r in update) {
         final id = r.id!.valueString!;

@@ -129,16 +129,18 @@ void main() {
       expect(await store.read(resourceType: 'Condition', id: 'c2'), isNotNull);
     });
 
-    test('a record with no version named is not checked', () async {
-      expect(
-        await store.writeTogether(
+    test('a version named for a record that is not being updated is an '
+        'error, and nothing is stored', () async {
+      await expectLater(
+        store.writeTogether(
           update: [_problem('three')],
           create: [other()],
           ifVersions: {'Condition/other': 'x'},
         ),
-        isTrue,
+        throwsArgumentError,
       );
-      expect(await text(), 'three');
+      expect(await text(), 'two');
+      expect(await store.read(resourceType: 'Condition', id: 'c2'), isNull);
     });
   });
 }
