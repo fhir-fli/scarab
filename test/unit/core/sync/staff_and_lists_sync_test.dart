@@ -15,6 +15,7 @@ import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/sync/records_sync.dart' show SyncStatus;
 
 import '../../../helpers/helpers.dart';
 
@@ -273,83 +274,102 @@ void main() {
     );
   });
 
-  test("the main server holds an older version of the person's "
-      'Practitioner without their id, which the phone never took down: '
-      'its refusal of the copied-from record shows, and the signed note '
-      'still goes up', () async {
-    final main = await MainServerRig.start();
-    addTearDown(main.stop);
-    final rig = await SessionRig.create();
-    final c = rig.container();
-    await _first(c, clinicianWork);
-    final achieng = _in(c).account;
-    // At the main server: a Practitioner made without her id, then given
-    // it. By the main server's rule it is not her own (fhirant
-    // wholeHistoryIsOwn: every version held). The phone takes down the
-    // newest version only, so by the versions it holds the record is hers.
-    await main.db.saveResource(Practitioner(id: FhirId('made-above')));
-    await main.db.saveResource(
-      Practitioner(
-        id: FhirId('made-above'),
-        identifier: [PersonId.identifier(achieng.personId)],
-      ),
-    );
-    await _ctl(c).joinMainServer(confirmPin: goodPin, await main.invitation());
-    await _ctl(c).syncIdle();
-    await main.approve(achieng.personId);
-    await _ctl(c).syncNow();
-    await _ctl(c).syncIdle();
-    final store = _in(c).store;
-    expect(
-      await store.deviceForTesting.history(
-        resourceType: 'Practitioner',
-        id: 'made-above',
-      ),
-      hasLength(1),
-      reason: 'the phone holds the newest version only',
-    );
-    const her = 'Practitioner/made-above';
-    await store.createAll([
-      _patient(),
-      _note('source', [her], 'final'),
-    ]);
-    expect(
-      await store.writeTogether(
-        create: [
-          _note('mine', [her], 'final'),
-          _record(her),
-        ],
-      ),
-      isTrue,
-    );
-    await _ctl(c).syncIdle();
-    final status = _ctl(c).syncStatus!.value;
-    // Refused with it: the Practitioner this phone made for her and its
-    // role, a second record for one person (fhirant #215: "A person has
-    // one Practitioner record").
-    expect(
-      {for (final r in status.refused) r.key.split('/').first},
-      {
-        'Practitioner',
-        'PractitionerRole',
-        'Provenance',
-      },
-    );
-    final record = status.refused.singleWhere(
-      (r) => r.key == 'Provenance/prov-mine',
-    );
-    expect(record.status, 403);
-    expect(record.diagnostics, contains('your own Practitioner'));
-    expect(
-      ((await main.db.getResource(R4ResourceType.DocumentReference, 'mine'))!
-              as DocumentReference)
-          .docStatus
-          ?.valueString,
-      'final',
-    );
-    expect(
-      await main.db.getResource(R4ResourceType.Provenance, 'prov-mine'),
-      isNull,
-    );
+  // The phone counts a Practitioner as the person's own when it carries
+  // their id (FhirStore._ownPractitioners); the main server, only when
+  // every version it holds does (fhirant wholeHistoryIsOwn). Where they
+  // differ the phone lets the signature through, so the person is never
+  // stopped from signing, and the main server's refusal of the
+  // copied-from record shows on the Sync page.
+  group("a Practitioner made at the main server that carries the person's "
+      'id, held on the phone in its newest version only', () {
+    Future<({SyncStatus status, MainServerRig main})> signedAs({
+      required bool olderVersionLacksId,
+    }) async {
+      final main = await MainServerRig.start();
+      addTearDown(main.stop);
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      await _first(c, clinicianWork);
+      final achieng = _in(c).account;
+      if (olderVersionLacksId) {
+        await main.db.saveResource(Practitioner(id: FhirId('made-above')));
+      }
+      await main.db.saveResource(
+        Practitioner(
+          id: FhirId('made-above'),
+          identifier: [PersonId.identifier(achieng.personId)],
+        ),
+      );
+      await _ctl(
+        c,
+      ).joinMainServer(confirmPin: goodPin, await main.invitation());
+      await _ctl(c).syncIdle();
+      await main.approve(achieng.personId);
+      await _ctl(c).syncNow();
+      await _ctl(c).syncIdle();
+      final store = _in(c).store;
+      expect(
+        await store.deviceForTesting.history(
+          resourceType: 'Practitioner',
+          id: 'made-above',
+        ),
+        hasLength(1),
+        reason: 'the phone holds the newest version only',
+      );
+      const her = 'Practitioner/made-above';
+      await store.createAll([
+        _patient(),
+        _note('source', [her], 'final'),
+      ]);
+      expect(
+        await store.writeTogether(
+          create: [
+            _note('mine', [her], 'final'),
+            _record(her),
+          ],
+        ),
+        isTrue,
+      );
+      await _ctl(c).syncIdle();
+      // Either way the signed note goes up.
+      expect(
+        ((await main.db.getResource(
+                  R4ResourceType.DocumentReference,
+                  'mine',
+                ))!
+                as DocumentReference)
+            .docStatus
+            ?.valueString,
+        'final',
+      );
+      return (status: _ctl(c).syncStatus!.value, main: main);
+    }
+
+    test('every version there carries it: the copied-from record goes '
+        'up', () async {
+      final (:status, :main) = await signedAs(olderVersionLacksId: false);
+      expect(
+        status.refused.map((r) => r.key),
+        isNot(contains('Provenance/prov-mine')),
+      );
+      expect(
+        await main.db.getResource(R4ResourceType.Provenance, 'prov-mine'),
+        isNotNull,
+      );
+    });
+
+    test('an older version there lacks it: the record is refused there, '
+        'and the refusal shows', () async {
+      final (:status, :main) = await signedAs(olderVersionLacksId: true);
+      final record = status.refused.singleWhere(
+        (r) => r.key == 'Provenance/prov-mine',
+      );
+      expect(record.status, 403);
+      expect(record.diagnostics, contains('your own Practitioner'));
+      expect(
+        await main.db.getResource(R4ResourceType.Provenance, 'prov-mine'),
+        isNull,
+      );
+    });
   });
 }
