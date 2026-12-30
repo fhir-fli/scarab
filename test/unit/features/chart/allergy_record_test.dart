@@ -5,6 +5,7 @@ import 'package:scarab/core/security/access.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
+import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
 
@@ -138,6 +139,7 @@ void main() {
   }) => AllergyWriter(
     record: record,
     person: me,
+    noneKnownNote: _noneNote,
     encounter: encounter,
     test: test,
     newId: () => 'new-${++made}',
@@ -488,17 +490,11 @@ void main() {
       },
     );
 
-    test('is refused while an allergy is in force', () async {
-      final store = await memoryStore(
-        seed: [
-          buildPatient(id: 'p1'),
-          allergy('a'),
-        ],
-      );
+    test('is refused while an allergy is in force', () {
       expect(
-        () =>
-            writer(AllergyRecord.of('p1', [allergy('a')], const []))
-                .noneKnown(at),
+        () => writer(
+          AllergyRecord.of('p1', [allergy('a')], const []),
+        ).noneKnown(at),
         throwsA(
           isA<AllergyRefused>().having(
             (e) => e.why,
@@ -507,7 +503,6 @@ void main() {
           ),
         ),
       );
-      expect((await read(store)).list, isNull);
     });
 
     test('takes the place of could not ask: the reason goes', () async {
@@ -702,7 +697,7 @@ void main() {
         writer(
           await read(store),
           encounter: 'Encounter/e1',
-        ).add(at, full, noneKnownNote: _noneNote),
+        ).add(at, full),
       );
       expect(await held(store, 'AllergyIntolerance', 'new-1'), {
         'resourceType': 'AllergyIntolerance',
@@ -752,11 +747,8 @@ void main() {
       final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
       await saveAllergies(
         store,
-        writer(await read(store)).add(
-          at,
-          const AllergyEntry(substance: 'a rash from an injection'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(await read(store))
+            .add(at, const AllergyEntry(substance: 'a rash from an injection')),
       );
       final record = await held(store, 'AllergyIntolerance', 'new-1');
       expect(record.keys.toSet(), {
@@ -801,11 +793,8 @@ void main() {
         n++;
         await saveAllergies(
           store,
-          writer(await read(store)).add(
-            at,
-            AllergyEntry(substance: 'Substance $n', when: words),
-            noneKnownNote: _noneNote,
-          ),
+          writer(await read(store))
+              .add(at, AllergyEntry(substance: 'Substance $n', when: words)),
         );
         final record = await held(store, 'AllergyIntolerance', 'new-$n');
         expect(record[want.key], want.value, reason: words);
@@ -829,7 +818,6 @@ void main() {
             who: WhoSaid.family,
             whoWords: 'Family or carer',
           ),
-          noneKnownNote: _noneNote,
         ),
       );
       await saveAllergies(
@@ -841,7 +829,6 @@ void main() {
             who: WhoSaid.healthWorker,
             whoWords: 'Health worker',
           ),
-          noneKnownNote: _noneNote,
         ),
       );
       expect((await held(store, 'AllergyIntolerance', 'new-1'))['asserter'], {
@@ -853,11 +840,8 @@ void main() {
         'display': 'Health worker',
       });
       expect(
-        () => writer(AllergyRecord.of('p1', const [], const [])).add(
-          at,
-          const AllergyEntry(substance: 'Egg', who: WhoSaid.family),
-          noneKnownNote: _noneNote,
-        ),
+        () => writer(AllergyRecord.of('p1', const [], const []))
+            .add(at, const AllergyEntry(substance: 'Egg', who: WhoSaid.family)),
         throwsArgumentError,
       );
     });
@@ -868,11 +852,8 @@ void main() {
       await saveAllergies(store, writer(await read(store)).noneKnown(at));
       await saveAllergies(
         store,
-        writer(await read(store)).add(
-          later,
-          const AllergyEntry(substance: 'Penicillin'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(await read(store))
+            .add(later, const AllergyEntry(substance: 'Penicillin')),
       );
       final none = await held(store, 'AllergyIntolerance', 'new-1');
       expect(none['clinicalStatus'], _status(_clinical, 'inactive'));
@@ -905,11 +886,8 @@ void main() {
       );
       await saveAllergies(
         store,
-        writer(await read(store)).add(
-          later,
-          const AllergyEntry(substance: 'Latex'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(await read(store))
+            .add(later, const AllergyEntry(substance: 'Latex')),
       );
       var l = await held(store, 'List', 'allergies-p1');
       expect(l['date'], '2026-12-06T08:20:00+00:00');
@@ -927,11 +905,8 @@ void main() {
       );
       await saveAllergies(
         empty,
-        writer(await read(empty)).add(
-          later,
-          const AllergyEntry(substance: 'Latex'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(await read(empty))
+            .add(later, const AllergyEntry(substance: 'Latex')),
       );
       l = await held(empty, 'List', 'allergies-p1');
       expect(l['date'], offsetTime(later));
@@ -944,7 +919,7 @@ void main() {
       final r = AllergyRecord.of('p1', [allergy('a')], const []);
       AllergyRefusal? refusal(AllergyEntry e) {
         try {
-          writer(r).add(at, e, noneKnownNote: _noneNote);
+          writer(r).add(at, e);
         } on AllergyRefused catch (x) {
           return x.why;
         }
@@ -981,11 +956,10 @@ void main() {
       final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
       await saveAllergies(
         store,
-        writer(await read(store), test: true).add(
-          at,
-          const AllergyEntry(substance: 'Egg'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(
+          await read(store),
+          test: true,
+        ).add(at, const AllergyEntry(substance: 'Egg')),
       );
       for (final (type, id) in [
         ('AllergyIntolerance', 'new-1'),
@@ -1001,13 +975,7 @@ void main() {
         allergy('i', clinical: 'inactive'),
       ], const []);
       expect(
-        writer(r)
-            .add(
-              at,
-              const AllergyEntry(substance: 'Penicillin'),
-              noneKnownNote: _noneNote,
-            )
-            .create,
+        writer(r).add(at, const AllergyEntry(substance: 'Penicillin')).create,
         hasLength(2),
       );
     });
@@ -1193,7 +1161,7 @@ void main() {
       expect(canChangeAllergy(fromElsewhere), isTrue);
       expect(
         refusal([several], several, 'Cashew nuts'),
-        AllergyRefusal.severalReactions,
+        AllergyRefusal.cannotShow,
       );
       final gone = allergy('i', clinical: 'inactive');
       expect(refusal([gone], gone, 'Penicillin'), AllergyRefusal.notNow);
@@ -1377,12 +1345,8 @@ void main() {
       r = await read(store);
       await saveAllergies(
         store,
-        writer(r).activeAgain(
-          later,
-          r.notActive.single,
-          note: 'Made active again',
-          noneKnownNote: _noneNote,
-        ),
+        writer(r)
+            .activeAgain(later, r.notActive.single, note: 'Made active again'),
       );
       final a = await held(store, 'AllergyIntolerance', 'a');
       expect(a['clinicalStatus'], _status(_clinical, 'active'));
@@ -1415,12 +1379,9 @@ void main() {
         final r = await read(store);
         await saveAllergies(
           store,
-          writer(r).activeAgain(
-            later,
-            r.notActive.single,
-            note: 'Made active again',
-            noneKnownNote: _noneNote,
-          ),
+          writer(
+            r,
+          ).activeAgain(later, r.notActive.single, note: 'Made active again'),
         );
         final after = await read(store);
         expect(after.state, AllergyState.listed);
@@ -1444,7 +1405,7 @@ void main() {
         try {
           writer(
             AllergyRecord.of('p1', all, const []),
-          ).activeAgain(at, a, note: note, noneKnownNote: _noneNote);
+          ).activeAgain(at, a, note: note);
         } on AllergyRefused catch (e) {
           return e.why;
         }
@@ -1482,11 +1443,8 @@ void main() {
           access: Access.of({ScarabRole.registration}),
           refusals: refusals,
         );
-        final save = writer(AllergyRecord.of('p1', const [], const [])).add(
-          at,
-          const AllergyEntry(substance: 'Egg'),
-          noneKnownNote: _noneNote,
-        );
+        final save = writer(AllergyRecord.of('p1', const [], const []))
+            .add(at, const AllergyEntry(substance: 'Egg'));
         await expectLater(
           saveAllergies(store, save),
           throwsA(isA<AccessRefused>()),
@@ -1508,11 +1466,7 @@ void main() {
       await expectLater(
         saveAllergies(
           store,
-          writer(stale).add(
-            later,
-            const AllergyEntry(substance: 'Egg'),
-            noneKnownNote: _noneNote,
-          ),
+          writer(stale).add(later, const AllergyEntry(substance: 'Egg')),
         ),
         throwsA(
           isA<AllergyRefused>().having(
@@ -1554,6 +1508,490 @@ void main() {
     });
   });
 
+  group('records as a sync or another system leaves them', () {
+    Map<String, dynamic> two(String system, List<String> codes) => {
+      'coding': [
+        for (final c in codes) {'system': system, 'code': c},
+      ],
+    };
+
+    test('a change to a record with no status gives it one: verification '
+        'needs a clinical status (rule ait-1)', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a', clinical: null),
+        ],
+      );
+      final r = await read(store);
+      await saveAllergies(
+        store,
+        writer(r).change(
+          later,
+          r.active.single,
+          const AllergyEntry(substance: 'Penicillin'),
+        ),
+      );
+      final a = await held(store, 'AllergyIntolerance', 'a');
+      expect(a['verificationStatus'], _status(_verification, 'unconfirmed'));
+      expect(a['clinicalStatus'], _status(_clinical, 'active'));
+    });
+
+    group('an allergy and none known both in force', () {
+      Future<FhirStore> both() => memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          allergy('n', code: '716186003', text: 'No known allergy'),
+          list('allergies-p1', entries: ['n']),
+        ],
+      );
+      Future<void> noneEnded(FhirStore store) async {
+        final n = await held(store, 'AllergyIntolerance', 'n');
+        expect(n['clinicalStatus'], _status(_clinical, 'inactive'));
+        expect(((n['note'] as List).single as Map)['text'], _noneNote);
+      }
+
+      test('confirm: the list names the allergy only, and none known is '
+          'made inactive', () async {
+        final store = await both();
+        await saveAllergies(store, writer(await read(store)).confirm(later));
+        expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
+          'AllergyIntolerance/a',
+        ]);
+        await noneEnded(store);
+      });
+
+      test('a change does the same', () async {
+        final store = await both();
+        final r = await read(store);
+        await saveAllergies(
+          store,
+          writer(r).change(
+            later,
+            r.active.single,
+            const AllergyEntry(substance: 'Penicillin', when: '2010'),
+          ),
+        );
+        expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
+          'AllergyIntolerance/a',
+        ]);
+        await noneEnded(store);
+      });
+
+      test('the allergy ended: nobody has asked, never none known', () async {
+        final store = await both();
+        final r = await read(store);
+        await saveAllergies(
+          store,
+          writer(r).noLongerActive(later, r.active.single, 'Tolerated since'),
+        );
+        final after = await read(store);
+        expect(after.state, AllergyState.notAsked);
+        expect(after.confirmed, isNull);
+        expect(after.noneKnown, isEmpty);
+        final l = await held(store, 'List', 'allergies-p1');
+        expect(l.containsKey('entry'), isFalse);
+        expect(
+          (((l['emptyReason'] as Map)['coding'] as List).single as Map)['code'],
+          'notasked',
+        );
+        await noneEnded(store);
+      });
+
+      test('the none-known record ended: it is ended once, with the '
+          'reason given', () async {
+        final store = await both();
+        final r = await read(store);
+        final save = writer(
+          r,
+        ).enteredInError(later, r.noneKnown.single, 'Wrong patient');
+        expect(
+          save.update.map((x) => '${x.resourceType}/${x.id}'),
+          unorderedEquals(['AllergyIntolerance/n', 'List/allergies-p1']),
+        );
+        await saveAllergies(store, save);
+        final n = await held(store, 'AllergyIntolerance', 'n');
+        expect(((n['note'] as List).single as Map)['text'], 'Wrong patient');
+        expect((await read(store)).state, AllergyState.listed);
+      });
+    });
+
+    test('a confirmation is shown only when the list names what is in '
+        'force: never a could-not-ask as the confirmation of an '
+        'allergy', () {
+      final cant = list(
+        'allergies-p1',
+        reason: 'unavailable',
+        why: 'unconscious',
+      );
+      final listed = AllergyRecord.of('p1', [allergy('a')], [cant]);
+      expect(listed.state, AllergyState.listed);
+      expect(listed.confirmed, isNull);
+      expect(listed.couldNotAskWhy, isNull);
+      final none = AllergyRecord.of(
+        'p1',
+        [
+          allergy('n', code: '716186003'),
+        ],
+        [cant],
+      );
+      expect(none.state, AllergyState.noneKnown);
+      expect(none.confirmed, isNull);
+      // A list that names only an allergy no longer in force.
+      final stale = AllergyRecord.of(
+        'p1',
+        [allergy('i', clinical: 'inactive'), allergy('a')],
+        [
+          list('allergies-p1', entries: ['i']),
+        ],
+      );
+      expect(stale.state, AllergyState.listed);
+      expect(stale.confirmed, isNull);
+      // A list whose entry for the allergy is marked deleted.
+      final struck = AllergyRecord.of(
+        'p1',
+        [allergy('a')],
+        [
+          FhirList.fromJson({
+            ...list('allergies-p1').toJson(),
+            'entry': [
+              {
+                'deleted': true,
+                'item': {'reference': 'AllergyIntolerance/a'},
+              },
+            ],
+          }),
+        ],
+      );
+      expect(struck.confirmed, isNull);
+    });
+
+    test('the first allergy on a list that names only allergies no '
+        'longer in force moves the confirmation', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('i', clinical: 'inactive'),
+          list('allergies-p1', entries: ['i']),
+        ],
+      );
+      await saveAllergies(
+        store,
+        writer(
+          await read(store),
+        ).add(later, const AllergyEntry(substance: 'Latex')),
+      );
+      final l = await held(store, 'List', 'allergies-p1');
+      expect(l['date'], offsetTime(later));
+      expect(l['source'], me.reference.toJson());
+      expect((await read(store)).confirmed?.at, later);
+    });
+
+    test('a list entry marked deleted, or pointing at one version on '
+        'another server, is written again as a plain entry; its flag '
+        'stays', () async {
+      final odd = FhirList.fromJson({
+        ...list('allergies-p1').toJson(),
+        'entry': [
+          {
+            'deleted': true,
+            'item': {'reference': 'AllergyIntolerance/a'},
+          },
+          {
+            'flag': {'text': 'checked'},
+            'item': {
+              'reference':
+                  'http://other.example/fhir/AllergyIntolerance/b/_history/2',
+              'display': 'Latex',
+            },
+          },
+        ],
+      });
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          allergy('b', text: 'Latex'),
+          odd,
+        ],
+      );
+      await saveAllergies(store, writer(await read(store)).confirm(later));
+      expect((await held(store, 'List', 'allergies-p1'))['entry'], [
+        {
+          'item': {'reference': 'AllergyIntolerance/a'},
+        },
+        {
+          'flag': {'text': 'checked'},
+          'item': {'reference': 'AllergyIntolerance/b', 'display': 'Latex'},
+        },
+      ]);
+    });
+
+    for (final (what, broken) in [
+      ('entered in error', {'status': 'entered-in-error'}),
+      ('retired', {'status': 'retired'}),
+      (
+        'given another code',
+        {
+          'code': {
+            'coding': [
+              {'system': 'http://loinc.org', 'code': '10160-0'},
+            ],
+          },
+        },
+      ),
+      ('made a snapshot', {'mode': 'snapshot'}),
+    ]) {
+      test('the list this app makes, $what: not read, and the next save '
+          'writes it again as the current list', () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('a'),
+            FhirList.fromJson({
+              ...list('allergies-p1', reason: 'unavailable').toJson(),
+              ...broken,
+            }),
+          ],
+        );
+        final r = await read(store);
+        expect(r.list, isNull);
+        expect(r.state, AllergyState.listed);
+        expect(r.confirmed, isNull);
+        await saveAllergies(store, writer(r).confirm(later));
+        final l = await held(store, 'List', 'allergies-p1');
+        expect(l['status'], 'current');
+        expect(l['mode'], 'working');
+        expect(
+          (((l['code'] as Map)['coding'] as List).single as Map)['code'],
+          '52472-8',
+        );
+        expect(entriesOf(l), ['AllergyIntolerance/a']);
+        expect(l.containsKey('emptyReason'), isFalse);
+        expect(l['date'], offsetTime(later));
+        expect((await read(store)).confirmed?.at, later);
+        // The earlier version is kept.
+        expect(
+          await store.history(resourceType: 'List', id: 'allergies-p1'),
+          hasLength(2),
+        );
+      });
+    }
+
+    test('after the list was deleted (a sync took it off the phone), the '
+        'next save makes it again', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+        ],
+      );
+      await saveAllergies(store, writer(await read(store)).confirm(at));
+      expect(
+        await store.deviceForTesting.delete(
+          resourceType: 'List',
+          id: 'allergies-p1',
+        ),
+        isTrue,
+      );
+      final r = await read(store);
+      expect(r.list, isNull);
+      expect(r.unread, isNull);
+      await saveAllergies(store, writer(r).confirm(later));
+      expect((await read(store)).confirmed?.at, later);
+    });
+
+    test('a retired list, or a snapshot, from elsewhere is not the '
+        'allergy list, however new', () {
+      final r = AllergyRecord.of('p1', const [], [
+        list('old', date: '2026-12-01T00:00:00+00:00', reason: 'notasked'),
+        FhirList.fromJson({
+          ...list(
+            'retired',
+            date: '2026-12-07T00:00:00+00:00',
+            reason: 'unavailable',
+          ).toJson(),
+          'status': 'retired',
+        }),
+        FhirList.fromJson({
+          ...list(
+            'snapshot',
+            date: '2026-12-07T00:00:00+00:00',
+            reason: 'unavailable',
+          ).toJson(),
+          'mode': 'snapshot',
+        }),
+      ]);
+      expect(r.list?.id?.valueString, 'old');
+      expect(r.state, AllergyState.notAsked);
+    });
+
+    test('a change keeps who said so, when, and how sure as recorded '
+        'while the form says the same', () async {
+      final rich = AllergyIntolerance.fromJson({
+        'resourceType': 'AllergyIntolerance',
+        'id': 'a',
+        'clinicalStatus': _status(_clinical, 'active'),
+        'verificationStatus': {
+          ..._status(_verification, 'confirmed'),
+          'text': 'Confirmed by challenge',
+        },
+        'code': {'text': 'Cashew nuts'},
+        'patient': {'reference': 'Patient/p1'},
+        'onsetDateTime': '2012-06-12T10:30:00+11:00',
+        'asserter': {
+          'reference': 'Practitioner/example',
+          'display': 'Dr. Example',
+        },
+      });
+      expect(whoSaidOf(rich.asserter), WhoSaid.healthWorker);
+      expect(allergyWhen(rich), '2012-06-12T10:30:00+11:00');
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          rich,
+        ],
+      );
+      final before = await held(store, 'AllergyIntolerance', 'a');
+      final r = await read(store);
+      await saveAllergies(
+        store,
+        writer(r).change(
+          later,
+          r.active.single,
+          AllergyEntry(
+            substance: 'Cashew nuts',
+            reactions: const [(text: 'Hives', snomed: null)],
+            when: allergyWhen(rich),
+            who: whoSaidOf(rich.asserter),
+            whoWords: 'Health worker',
+            confirmed: true,
+          ),
+        ),
+      );
+      expect(await held(store, 'AllergyIntolerance', 'a'), {
+        ...before,
+        'reaction': [
+          {
+            'manifestation': [
+              {'text': 'Hives'},
+            ],
+          },
+        ],
+      });
+    });
+
+    test('who said so is read from the record: the patient, a related '
+        'person, a practitioner or their role', () {
+      Reference ref(Map<String, dynamic> json) => Reference.fromJson(json);
+      expect(whoSaidOf(null), isNull);
+      expect(whoSaidOf(ref({'reference': 'Patient/p1'})), WhoSaid.patient);
+      expect(
+        whoSaidOf(ref({'reference': 'http://x/fhir/RelatedPerson/r'})),
+        WhoSaid.family,
+      );
+      expect(
+        whoSaidOf(ref({'type': 'RelatedPerson', 'display': 'Mother'})),
+        WhoSaid.family,
+      );
+      expect(
+        whoSaidOf(ref({'reference': 'PractitionerRole/x'})),
+        WhoSaid.healthWorker,
+      );
+      expect(
+        whoSaidOf(ref({'type': 'Practitioner', 'display': 'Nurse'})),
+        WhoSaid.healthWorker,
+      );
+      expect(whoSaidOf(ref({'display': 'someone'})), isNull);
+    });
+
+    test('an onset the form cannot show (an age, a period, a range) '
+        'stops a change, as several reactions do', () {
+      final aged = AllergyIntolerance.fromJson({
+        'resourceType': 'AllergyIntolerance',
+        'id': 'a',
+        'code': {'text': 'Egg'},
+        'patient': {'reference': 'Patient/p1'},
+        'onsetAge': {
+          'value': 6,
+          'unit': 'a',
+          'system': 'http://unitsofmeasure.org',
+          'code': 'a',
+        },
+      });
+      expect(canChangeAllergy(aged), isFalse);
+      expect(allergyWhen(aged), isNull);
+      expect(
+        () => writer(
+          AllergyRecord.of('p1', [aged], const []),
+        ).change(at, aged, const AllergyEntry(substance: 'Egg')),
+        throwsA(
+          isA<AllergyRefused>().having(
+            (e) => e.why,
+            'why',
+            AllergyRefusal.cannotShow,
+          ),
+        ),
+      );
+      expect(allergyWhen(allergy('x')), isNull);
+    });
+
+    test('a severity that is not mild, moderate or severe is an error, '
+        'never stored', () {
+      for (final severity in ['Severe', 'grave', '']) {
+        expect(
+          () => writer(AllergyRecord.of('p1', const [], const [])).add(
+            at,
+            AllergyEntry(
+              substance: 'Egg',
+              reactions: const [(text: 'Rash', snomed: null)],
+              severity: severity,
+            ),
+          ),
+          throwsArgumentError,
+          reason: severity,
+        );
+      }
+    });
+
+    test('in force is read from every coding of a status, here and for '
+        'the banner', () {
+      final a = allergy('a').copyWith(
+        clinicalStatus: CodeableConcept.fromJson(
+          two(_clinical, ['active-ish', 'inactive']),
+        ),
+      );
+      expect(allergyInForce(a), isFalse);
+      expect(AllergyRecord.of('p1', [a], const []).active, isEmpty);
+      final e = allergy('e').copyWith(
+        verificationStatus: CodeableConcept.fromJson(
+          two(_verification, ['x', 'entered-in-error']),
+        ),
+      );
+      expect(allergyInForce(e), isFalse);
+    });
+
+    test('records with no substance: one is made active again beside '
+        'another, since no name is no clash', () {
+      AllergyIntolerance bare(String id, {String? clinical}) =>
+          AllergyIntolerance.fromJson({
+            'resourceType': 'AllergyIntolerance',
+            'id': id,
+            'clinicalStatus': ?(clinical == null
+                ? null
+                : _status(_clinical, clinical)),
+            'patient': {'reference': 'Patient/p1'},
+          });
+      final gone = bare('i', clinical: 'inactive');
+      final r = AllergyRecord.of('p1', [bare('a'), gone], const []);
+      expect(
+        writer(r).activeAgain(at, gone, note: 'Made active again').update,
+        isNotEmpty,
+      );
+    });
+  });
+
   test(
     'the provider follows the store: a save shows without asking again',
     () async {
@@ -1570,11 +2008,7 @@ void main() {
       expect(first.state, AllergyState.notAsked);
       await saveAllergies(
         store,
-        writer(first).add(
-          at,
-          const AllergyEntry(substance: 'Egg'),
-          noneKnownNote: _noneNote,
-        ),
+        writer(first).add(at, const AllergyEntry(substance: 'Egg')),
       );
       await eventually(() => seen.contains(AllergyState.listed));
       final now = c.read(allergyRecordProvider('p1')).value!;

@@ -28,10 +28,7 @@ const Set<String> noKnownAllergy = {'716186003', '409137002'};
 /// would show as none known.
 const Set<String> noKnownOfOneKind = {'429625007', '428607008', '716184000'};
 
-/// The allergies for the banner: every one recorded except those inactive
-/// or resolved (allergyintolerance-clinical) and those refuted or entered
-/// in error. One with no status is shown: a safety warning is not hidden
-/// for a missing field.
+/// The allergies for the banner: every one in force ([allergyInForce]).
 final StoreWatchFamily<List<AllergyIntolerance>, String> allergiesProvider =
     watchStoreFamily<List<AllergyIntolerance>, String>((reading, id) async {
       final store = reading.store;
@@ -43,13 +40,19 @@ final StoreWatchFamily<List<AllergyIntolerance>, String> allergiesProvider =
             'patient': ['Patient/$id'],
           },
         ))
-          if (!_ruledOut(a.verificationStatus) &&
-              !const {'inactive', 'resolved'}.contains(
-                a.clinicalStatus?.coding?.firstOrNull?.code?.valueString,
-              ))
-            a,
+          if (allergyInForce(a)) a,
       ];
     });
+
+/// Whether [a] is in force: not inactive or resolved
+/// (allergyintolerance-clinical), and not refuted or entered in error
+/// (allergyintolerance-verification). One with no status is in force: a
+/// safety warning is not hidden for a missing field.
+bool allergyInForce(AllergyIntolerance a) =>
+    !_ruledOut(a.verificationStatus) &&
+    !(a.clinicalStatus?.coding ?? []).any(
+      (c) => const {'inactive', 'resolved'}.contains(c.code?.valueString),
+    );
 
 /// Whole years from [birth] to today.
 int yearsOld(DateTime birth) {

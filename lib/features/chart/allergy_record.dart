@@ -95,27 +95,35 @@ class AllergyRecord {
         if (allergyInForce(a)) a,
     ];
     final ours = allergyListId(patientId);
-    final kept =
-        [
-          for (final l in lists)
-            if (l.status.valueString != 'entered-in-error' &&
-                (l.code?.coding ?? []).any(
-                  (c) => c.code?.valueString == allergyListCode,
-                ))
-              l,
-        ]..sort((a, b) {
-          // The list this app makes first; else the newest.
-          final mine =
-              (b.id?.valueString == ours ? 1 : 0) -
-              (a.id?.valueString == ours ? 1 : 0);
-          if (mine != 0) return mine;
-          return (b.date?.valueDateTime ?? DateTime.utc(0)).compareTo(
-            a.date?.valueDateTime ?? DateTime.utc(0),
-          );
-        });
+    // The patient's current working allergy lists. A list retired,
+    // entered in error, of another kind, or not a working list is not
+    // read: list-status, retired: "The list is "old" and should no longer
+    // be considered accurate or relevant" (hl7.fhir.r4b.core 4.3.0,
+    // CodeSystem-list-status.json, read 2026-12-29); BumblebeeAllergyList
+    // fixes the mode to working.
+    bool reads(FhirList l) =>
+        l.status.valueString == 'current' &&
+        l.mode.valueString == 'working' &&
+        (l.code?.coding ?? []).any(
+          (c) => c.code?.valueString == allergyListCode,
+        );
+    final kept = lists.where(reads).toList()
+      ..sort((a, b) {
+        // The list this app makes first; else the newest.
+        final mine =
+            (b.id?.valueString == ours ? 1 : 0) -
+            (a.id?.valueString == ours ? 1 : 0);
+        if (mine != 0) return mine;
+        return (b.date?.valueDateTime ?? DateTime.utc(0)).compareTo(
+          a.date?.valueDateTime ?? DateTime.utc(0),
+        );
+      });
     return AllergyRecord._(
       patientId: patientId,
       list: kept.firstOrNull,
+      unread: lists
+          .where((l) => l.id?.valueString == ours && !reads(l))
+          .firstOrNull,
       active: [
         for (final a in inForce)
           if (!isNoKnownAllergy(a) && !isNoKnownOfOneKind(a)) a,
@@ -132,6 +140,7 @@ class AllergyRecord {
   const AllergyRecord._({
     required this.patientId,
     required this.list,
+    required this.unread,
     required this.active,
     required this.noneKnown,
     required this.oneKind,
@@ -143,6 +152,12 @@ class AllergyRecord {
 
   /// The allergy list, or null when none is stored.
   final FhirList? list;
+
+  /// The record under this app's own list id ([allergyListId]) when it is
+  /// not read as the list: retired, entered in error, or changed into
+  /// something else. The next save writes the list over it, as its next
+  /// version: a new list cannot be made under an id the store holds.
+  final FhirList? unread;
 
   /// The allergies in force, oldest recorded first.
   final List<AllergyIntolerance> active;
@@ -171,12 +186,27 @@ class AllergyRecord {
 
   /// When the record was last confirmed (the list's date), and by whom
   /// (its source). For [AllergyState.couldNotAsk], when somebody could
-  /// not ask, and who. Null when nobody has: no list, or nobody has
-  /// asked.
+  /// not ask, and who.
+  ///
+  /// Null unless the list says what the record says: it names an allergy
+  /// in force, or the no-known-allergy record in force. A list that says
+  /// could not ask, or names only records no longer in force, confirms
+  /// nothing about an allergy a sync brought in beside it.
   ({DateTime? at, Reference? by})? get confirmed {
     final l = list;
-    if (l == null || state == AllergyState.notAsked) return null;
-    return (at: l.date?.valueDateTime, by: l.source);
+    if (l == null) return null;
+    bool names(List<AllergyIntolerance> records) => listNames(l).any(
+      (key) => records.any(
+        (a) => 'AllergyIntolerance/${a.id?.valueString}' == key,
+      ),
+    );
+    final says = switch (state) {
+      AllergyState.listed => names(active),
+      AllergyState.noneKnown => names(noneKnown),
+      AllergyState.couldNotAsk => true,
+      AllergyState.notAsked => false,
+    };
+    return says ? (at: l.date?.valueDateTime, by: l.source) : null;
   }
 
   /// Why nobody could ask, in the words recorded.
@@ -184,6 +214,15 @@ class AllergyRecord {
       ? list?.emptyReason?.text?.valueString
       : null;
 }
+
+/// The records [list] names as on it, each as `Type/id`: an entry marked
+/// deleted is not on the list (R4B StructureDefinition-List.json,
+/// List.entry.deleted, read 2026-12-29: "If deleted is true, then the item
+/// included in the list isn't actually part of the list anymore").
+Iterable<String> listNames(FhirList list) => [
+  for (final e in list.entry ?? const <ListEntry>[])
+    if (e.deleted?.valueBoolean != true) ?refKey(e.item.reference?.valueString),
+];
 
 int _oldestFirst(AllergyIntolerance a, AllergyIntolerance b) {
   final at = (a.recordedDate?.valueDateTime ?? DateTime.utc(0)).compareTo(
@@ -193,14 +232,6 @@ int _oldestFirst(AllergyIntolerance a, AllergyIntolerance b) {
       ? at
       : (a.id?.valueString ?? '').compareTo(b.id?.valueString ?? '');
 }
-
-/// Whether [a] is in force: not inactive or resolved
-/// (allergyintolerance-clinical), and not refuted or entered in error
-/// (allergyintolerance-verification). One with no status is in force: a
-/// safety warning is not hidden for a missing field.
-bool allergyInForce(AllergyIntolerance a) =>
-    !_has(a.verificationStatus, const {'refuted', 'entered-in-error'}) &&
-    !_has(a.clinicalStatus, const {'inactive', 'resolved'});
 
 bool _has(CodeableConcept? c, Set<String> codes) =>
     (c?.coding ?? []).any((x) => codes.contains(x.code?.valueString));
@@ -244,6 +275,30 @@ final StoreWatchFamily<AllergyRecord, String> allergyRecordProvider =
 
 /// Who said the patient has the allergy (AllergyIntolerance.asserter).
 enum WhoSaid { patient, family, healthWorker }
+
+/// Who [asserter] says said so, as the form shows it: read from the kind
+/// of record it names, by its address or its type; null when it names
+/// neither.
+WhoSaid? whoSaidOf(Reference? asserter) {
+  final kind =
+      refKey(asserter?.reference?.valueString)?.split('/').first ??
+      asserter?.type?.valueString?.split('/').last;
+  return switch (kind) {
+    'Patient' => WhoSaid.patient,
+    'RelatedPerson' => WhoSaid.family,
+    'Practitioner' || 'PractitionerRole' => WhoSaid.healthWorker,
+    _ => null,
+  };
+}
+
+/// When [a] happened, as the form holds it ([AllergyEntry.when]): the
+/// date or the words as recorded. Null when none is recorded, and for an
+/// onset the form cannot show (an age, a period, a range).
+String? allergyWhen(AllergyIntolerance a) => switch (a.onsetX) {
+  final FhirDateTime d => d.valueString,
+  final FhirString s => s.valueString,
+  _ => null,
+};
 
 /// One reaction (AllergyIntolerance.reaction.manifestation): its words,
 /// and its SNOMED CT code when picked from the suggestions.
@@ -309,9 +364,10 @@ enum AllergyRefusal {
   /// confirm, a change to a record no longer in force.
   notNow,
 
-  /// The record holds several reactions, which the form cannot show:
-  /// changing it there would lose them.
-  severalReactions,
+  /// The record holds what the form cannot show (several reactions, or
+  /// an onset given as an age, a period or a range): changing it there
+  /// would lose them.
+  cannotShow,
 
   /// The store already holds a record this save would make.
   alreadyStored,
@@ -340,6 +396,7 @@ class AllergyWriter {
   const AllergyWriter({
     required this.record,
     required this.person,
+    required this.noneKnownNote,
     this.encounter,
     this.test = false,
     this.newId = newRecordId,
@@ -350,6 +407,10 @@ class AllergyWriter {
 
   /// The person signed in.
   final AuditPerson person;
+
+  /// The note written on a no-known-allergy record when it is made
+  /// inactive because an allergy is in force, in the writer's words.
+  final String noneKnownNote;
 
   /// The stay under way ("Encounter/id"), if one is.
   final String? encounter;
@@ -369,11 +430,7 @@ class AllergyWriter {
     if (record.active.isEmpty && record.noneKnown.isEmpty) {
       throw const AllergyRefused(AllergyRefusal.notNow);
     }
-    return _save(
-      now,
-      inForce: [...record.active, ...record.noneKnown],
-      confirm: true,
-    );
+    return _save(now, active: record.active, confirm: true);
   }
 
   /// Asked, and none known: the no-known-allergy record, on the list. A
@@ -405,7 +462,8 @@ class AllergyWriter {
           );
     return _save(
       now,
-      inForce: made == null ? record.noneKnown : [made],
+      active: const [],
+      none: made == null ? record.noneKnown : [made],
       create: [?made],
       confirm: true,
     );
@@ -421,7 +479,7 @@ class AllergyWriter {
     if (words.isEmpty) throw const AllergyRefused(AllergyRefusal.noReason);
     return _save(
       now,
-      inForce: const [],
+      active: const [],
       confirm: true,
       emptyReason: CodeableConcept(
         coding: [
@@ -443,11 +501,7 @@ class AllergyWriter {
   /// The list's date and source move only when this is the list's first
   /// entry: the person has just asked. Adding to a list that has entries
   /// is not a confirmation of the rest (Grey 2026-12-28).
-  AllergySave add(
-    DateTime now,
-    AllergyEntry entry, {
-    required String noneKnownNote,
-  }) {
+  AllergySave add(DateTime now, AllergyEntry entry) {
     _checkEntry(entry);
     _checkNotListed(entry.substance);
     final made = AllergyIntolerance(
@@ -464,12 +518,7 @@ class AllergyWriter {
       asserter: _asserter(entry),
       reaction: _reactions(entry, null),
     );
-    return _save(
-      now,
-      inForce: [...record.active, made],
-      create: [made],
-      update: _endNoneKnown(now, noneKnownNote),
-    );
+    return _save(now, active: [...record.active, made], create: [made]);
   }
 
   /// [held], an allergy in force, as [entry] now says. Who recorded it
@@ -484,24 +533,40 @@ class AllergyWriter {
       throw const AllergyRefused(AllergyRefusal.notNow);
     }
     if (!canChangeAllergy(held)) {
-      throw const AllergyRefused(AllergyRefusal.severalReactions);
+      throw const AllergyRefused(AllergyRefusal.cannotShow);
     }
     _checkEntry(entry);
     _checkNotListed(entry.substance, except: id);
     final substance = entry.substance.trim();
+    final sure = _has(held.verificationStatus, const {'confirmed'});
+    final verification =
+        held.verificationStatus != null && sure == entry.confirmed
+        ? held.verificationStatus
+        : _verified(entry);
     final changed = held.copyWith(
+      // A verification status needs a clinical status (rule ait-1 of R4B
+      // StructureDefinition-AllergyIntolerance.json); the record is in
+      // force, and one with none is given active.
+      clinicalStatus: held.clinicalStatus ?? _code(_clinical, 'active'),
       // The codes stay only while the words they were recorded with do.
       code: allergySubstance(held) == substance
           ? held.code
           : CodeableConcept(text: FhirString(substance)),
-      verificationStatus: _verified(entry),
-      onsetX: _onset(entry.when),
-      asserter: _asserter(entry),
+      // Each of these stays as recorded while the form says the same: a
+      // person's own record, a time of day, or a status's own words are
+      // more than the form holds.
+      verificationStatus: verification,
+      onsetX: (entry.when?.trim() ?? '') == (allergyWhen(held) ?? '')
+          ? held.onsetX
+          : _onset(entry.when),
+      asserter: entry.who != null && entry.who == whoSaidOf(held.asserter)
+          ? held.asserter
+          : _asserter(entry),
       reaction: _reactions(entry, held.reaction?.firstOrNull),
     );
     return _save(
       now,
-      inForce: [
+      active: [
         for (final a in record.active)
           if (_idOf(a) == id) changed else a,
       ],
@@ -557,8 +622,12 @@ class AllergyWriter {
     if (words.isEmpty) throw const AllergyRefused(AllergyRefusal.noReason);
     return _save(
       now,
-      inForce: [
-        for (final a in [...record.active, ...record.noneKnown])
+      active: [
+        for (final a in record.active)
+          if (_idOf(a) != id) a,
+      ],
+      none: [
+        for (final a in record.noneKnown)
           if (_idOf(a) != id) a,
       ],
       update: [_noted(ended(held), now, words)],
@@ -572,7 +641,6 @@ class AllergyWriter {
     DateTime now,
     AllergyIntolerance held, {
     required String note,
-    required String noneKnownNote,
   }) {
     final id = _idOf(held);
     if (!record.notActive.any((a) => _idOf(a) == id) ||
@@ -589,30 +657,17 @@ class AllergyWriter {
       now,
       words,
     );
-    return _save(
-      now,
-      inForce: [...record.active, again],
-      update: [again, ..._endNoneKnown(now, noneKnownNote)],
-    );
-  }
-
-  List<AllergyIntolerance> _endNoneKnown(DateTime now, String note) {
-    if (record.noneKnown.isEmpty) return const [];
-    final words = note.trim();
-    if (words.isEmpty) throw const AllergyRefused(AllergyRefusal.noReason);
-    return [
-      for (final a in record.noneKnown)
-        _noted(
-          a.copyWith(clinicalStatus: _code(_clinical, 'inactive')),
-          now,
-          words,
-        ),
-    ];
+    return _save(now, active: [...record.active, again], update: [again]);
   }
 
   void _checkEntry(AllergyEntry entry) {
     if (entry.substance.trim().isEmpty) {
       throw const AllergyRefused(AllergyRefusal.noSubstance);
+    }
+    // reaction.severity is bound, required, to reaction-event-severity.
+    if (entry.severity != null &&
+        !const {'mild', 'moderate', 'severe'}.contains(entry.severity)) {
+      throw ArgumentError.value(entry.severity, 'severity');
     }
     if (entry.severity != null && _words(entry.reactions).isEmpty) {
       throw const AllergyRefused(AllergyRefusal.severityWithoutReaction);
@@ -621,6 +676,8 @@ class AllergyWriter {
 
   void _checkNotListed(String substance, {String? except}) {
     final name = substance.trim().toLowerCase();
+    // A record with no substance has no name to clash.
+    if (name.isEmpty) return;
     for (final a in record.active) {
       if (_idOf(a) != except &&
           allergySubstance(a).trim().toLowerCase() == name) {
@@ -629,28 +686,65 @@ class AllergyWriter {
     }
   }
 
-  /// The change's records, and the list as the change leaves it:
-  /// [inForce] are the allergies, or the no-known-allergy records, in
-  /// force after it.
+  /// The change's records, and the list as the change leaves it. [active]
+  /// are the allergies in force after it, and [none] the no-known-allergy
+  /// records in force after it.
+  ///
+  /// The two are never in force together. A sync can leave them so: one
+  /// phone records none known, another an allergy, each offline. So while
+  /// an allergy was in force before the change, or is after it, every
+  /// no-known-allergy record is made inactive with [noneKnownNote], and
+  /// the list names the allergies only.
   AllergySave _save(
     DateTime now, {
-    required List<AllergyIntolerance> inForce,
+    required List<AllergyIntolerance> active,
+    List<AllergyIntolerance>? none,
     List<Resource> update = const [],
     List<Resource> create = const [],
     bool confirm = false,
     CodeableConcept? emptyReason,
   }) {
+    var noneAfter = none ?? record.noneKnown;
+    final ended = <Resource>[];
+    if (noneAfter.isNotEmpty &&
+        (record.active.isNotEmpty || active.isNotEmpty)) {
+      final words = noneKnownNote.trim();
+      if (words.isEmpty) throw const AllergyRefused(AllergyRefusal.noReason);
+      for (final a in noneAfter) {
+        ended.add(
+          _noted(
+            a.copyWith(clinicalStatus: _code(_clinical, 'inactive')),
+            now,
+            words,
+          ),
+        );
+      }
+      noneAfter = const [];
+    }
+    final inForce = active.isNotEmpty ? active : noneAfter;
     final held = record.list;
     final had = held?.entry ?? const <ListEntry>[];
+    final before = {
+      for (final a in [...record.active, ...record.noneKnown])
+        'AllergyIntolerance/${_idOf(a)}',
+    };
     final entries = <ListEntry>[];
     final keys = <String>{};
-    // An entry the list already holds stays as it is, in its place.
+    // An entry the list already holds keeps its place and what else it
+    // carries. It is written as on the list (not deleted: rule lst-2
+    // allows that mark only on a list of changes) and by the record's
+    // address here, with no server and no version.
     for (final e in had) {
       final key = refKey(e.item.reference?.valueString);
       if (key != null &&
           inForce.any((a) => 'AllergyIntolerance/${_idOf(a)}' == key) &&
           keys.add(key)) {
-        entries.add(e);
+        entries.add(
+          e.copyWith(
+            deleted: null,
+            item: e.item.copyWith(reference: FhirString(key)),
+          ),
+        );
       }
     }
     for (final a in inForce) {
@@ -659,9 +753,10 @@ class AllergyWriter {
         entries.add(ListEntry(item: Reference(reference: FhirString(key))));
       }
     }
-    // The first entry of a list that had none: the person has just asked.
-    final moves =
-        confirm || held == null || (had.isEmpty && entries.isNotEmpty);
+    // The first entry of a list that named nothing in force: the person
+    // has just asked.
+    final named = held != null && listNames(held).any(before.contains);
+    final moves = confirm || held == null || (!named && entries.isNotEmpty);
     final reason = entries.isNotEmpty
         ? null
         : emptyReason ??
@@ -708,9 +803,11 @@ class AllergyWriter {
     }
     final same =
         held != null && jsonEncode(held.toJson()) == jsonEncode(list.toJson());
+    // Under an id the store holds, the list is the record's next version.
+    final stored = held != null || record.unread != null;
     return (
-      update: [...update, if (held != null && !same) list],
-      create: [...create, if (held == null) list],
+      update: [...update, ...ended, if (stored && !same) list],
+      create: [...create, if (!stored) list],
     );
   }
 
@@ -860,8 +957,10 @@ class AllergyWriter {
 }
 
 /// Whether the form can change [a] without losing what it holds: the form
-/// shows one reaction.
-bool canChangeAllergy(AllergyIntolerance a) => (a.reaction?.length ?? 0) <= 1;
+/// shows one reaction, and an onset that is a date or words.
+bool canChangeAllergy(AllergyIntolerance a) =>
+    (a.reaction?.length ?? 0) <= 1 &&
+    (a.onsetX == null || allergyWhen(a) != null);
 
 /// Saves [save] in [store], every record or none.
 Future<void> saveAllergies(FhirStore store, AllergySave save) async {
