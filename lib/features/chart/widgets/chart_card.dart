@@ -181,11 +181,25 @@ String writtenTime(AppLocalizations l, FhirDateTimeBase? t) {
   };
 }
 
-/// The number of an Age in years (UCUM `a`), or null in other units.
+/// The number of an Age in years (UCUM `a`), or null in other units; with
+/// its comparator ("<1"), which changes what the number means
+/// (Quantity.comparator is a modifier element: hl7.fhir.r4b.core 4.3.0,
+/// StructureDefinition-Age.json, read 2026-12-30).
 String? ageYears(Age a) =>
-    a.code?.valueString == 'a' || a.code == null && a.unit?.valueString == 'yr'
-    ? a.value?.valueString
+    a.value != null &&
+        (a.code?.valueString == 'a' ||
+            a.code == null && a.unit?.valueString == 'yr')
+    ? _compared(a, a.value!.valueString!)
     : null;
+
+/// [number] with the comparator of [a] before it. Kept left to right
+/// inside right-to-left text (Unicode isolates U+2066 and U+2069), where
+/// "<1" would otherwise be drawn mirrored, as "1>".
+String _compared(Quantity a, String number) =>
+    switch (a.comparator?.valueString) {
+      null || '' => number,
+      final c => '\u2066$c$number\u2069',
+    };
 
 /// An Age as words: years as the language writes an age ("64", "64 ans");
 /// any other unit with its unit ("6 mo").
@@ -193,9 +207,50 @@ String ageText(AppLocalizations l, Age a) {
   final years = ageYears(a);
   if (years != null) return l.ageYears(years);
   return [
-    a.value?.valueString,
+    if (a.value?.valueString case final v?) _compared(a, v),
     a.unit?.valueString ?? a.code?.valueString,
   ].nonNulls.join(' ');
+}
+
+/// An age range: "at age 30–40" in years, else each end with its unit
+/// ("6 mo–2 yr").
+String ageRangeText(AppLocalizations l, Range r) {
+  Age? age(Quantity? q) => q == null
+      ? null
+      : Age(
+          value: q.value,
+          unit: q.unit,
+          system: q.system,
+          code: q.code,
+        );
+  final low = age(r.low);
+  final high = age(r.high);
+  final years = [
+    if (low != null) ageYears(low),
+    if (high != null) ageYears(high),
+  ];
+  // One end only: "at age 30 or older", "at age 40 or younger".
+  if (low == null || high == null) {
+    final end = low ?? high;
+    if (end == null) return '';
+    if (end.value == null) return '';
+    // In years the words name the unit; in any other, the age carries it.
+    return switch (ageYears(end)) {
+      final y? => low != null ? l.procAgeFrom(y) : l.procAgeTo(y),
+      null =>
+        low != null
+            ? l.ageOrOlder(ageText(l, end))
+            : l.ageOrYounger(ageText(l, end)),
+    };
+  }
+  if (years.every((y) => y != null)) return l.atAge(years.join('–'));
+  // Ends in different units: each with its unit as recorded, as a bare
+  // number beside "6 mo" would be read in months.
+  String withUnit(Age a) => [
+    if (a.value?.valueString case final v?) _compared(a, v),
+    a.unit?.valueString ?? a.code?.valueString,
+  ].nonNulls.join(' ');
+  return '${withUnit(low)}–${withUnit(high)}';
 }
 
 /// A day as the chart shows it: always with its four-digit year, this

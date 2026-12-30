@@ -1822,6 +1822,74 @@ void main() {
       );
     });
 
+    test('a list from elsewhere that says nil known reads as none known, '
+        'confirmed by that list', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          list('elsewhere', reason: 'nilknown'),
+        ],
+      );
+      final r = await read(store);
+      expect(r.state, AllergyState.noneKnown);
+      expect(r.confirmed?.at, DateTime.utc(2026, 12, 6, 8, 20));
+      expect(
+        r.confirmed?.by?.reference?.valueString,
+        'Practitioner/pr-mensah',
+      );
+    });
+
+    test('nil known on a list gives way to an allergy in force, and a list '
+        'that names something is not nil known', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          list('elsewhere', reason: 'nilknown'),
+        ],
+      );
+      final r = await read(store);
+      expect(r.state, AllergyState.listed);
+      expect(r.confirmed, isNull);
+
+      final other = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('old', clinical: 'resolved'),
+          FhirList.fromJson({
+            ...list('elsewhere', entries: ['old']).toJson(),
+            'emptyReason': {
+              'coding': [
+                {'code': 'nilknown'},
+              ],
+            },
+          }),
+        ],
+      );
+      expect((await read(other)).state, AllergyState.notAsked);
+    });
+
+    test(
+      'ending another record leaves nil known on the list as it was',
+      () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('food', code: '429625007'),
+            list('allergies-p1', reason: 'nilknown'),
+          ],
+        );
+        final r = await read(store);
+        await saveAllergies(
+          store,
+          writer(r).noLongerActive(later, r.oneKind.single, 'Eats everything'),
+        );
+        final after = await read(store);
+        expect(after.state, AllergyState.noneKnown);
+        expect(after.confirmed?.at, DateTime.utc(2026, 12, 6, 8, 20));
+      },
+    );
+
     test('the last allergy ended beside an old could-not-ask: nobody has '
         'asked, and the old reason goes', () async {
       final store = await memoryStore(

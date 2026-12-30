@@ -178,11 +178,23 @@ class AllergyRecord {
   /// What the record says.
   AllergyState get state {
     if (active.isNotEmpty) return AllergyState.listed;
-    if (noneKnown.isNotEmpty) return AllergyState.noneKnown;
+    if (noneKnown.isNotEmpty || _nilKnown) return AllergyState.noneKnown;
     final why = list?.emptyReason?.coding ?? const <Coding>[];
     return why.any((c) => c.code?.valueString == 'unavailable')
         ? AllergyState.couldNotAsk
         : AllergyState.notAsked;
+  }
+
+  /// Whether the list itself says none are known: a list from elsewhere,
+  /// empty, with the reason nilknown, which the list-empty-reason code
+  /// system gives for nil known allergies (hl7.fhir.r4b.core 4.3.0,
+  /// CodeSystem-list-empty-reason.json, read 2026-12-30). This app says
+  /// none known with a record on the list instead.
+  bool get _nilKnown {
+    final l = list;
+    return l != null &&
+        listNames(l).isEmpty &&
+        _has(l.emptyReason, const {'nilknown'});
   }
 
   /// When the record was last confirmed (the list's date), and by whom
@@ -203,7 +215,7 @@ class AllergyRecord {
     );
     final says = switch (state) {
       AllergyState.listed => names(active),
-      AllergyState.noneKnown => names(noneKnown),
+      AllergyState.noneKnown => noneKnown.isEmpty || names(noneKnown),
       AllergyState.couldNotAsk => true,
       AllergyState.notAsked => false,
     };
@@ -237,19 +249,20 @@ int _oldestFirst(AllergyIntolerance a, AllergyIntolerance b) {
 bool _has(CodeableConcept? c, Set<String> codes) =>
     (c?.coding ?? []).any((x) => codes.contains(x.code?.valueString));
 
-/// The substance as shown: the words recorded, else the first code's name.
-String allergySubstance(AllergyIntolerance a) =>
-    a.code?.text?.valueString ??
-    a.code?.coding?.firstOrNull?.display?.valueString ??
-    a.code?.coding?.firstOrNull?.code?.valueString ??
-    '';
+/// The substance as shown: the words recorded, else the first code's
+/// name, else its code. Empty when the record names none.
+String allergySubstance(AllergyIntolerance a) => _words(a.code);
 
 /// A reaction as shown: the words recorded, else the first code's name.
-String reactionWords(CodeableConcept m) =>
-    m.text?.valueString ??
-    m.coding?.firstOrNull?.display?.valueString ??
-    m.coding?.firstOrNull?.code?.valueString ??
-    '';
+String reactionWords(CodeableConcept m) => _words(m);
+
+/// The first of a concept's text, a coding's name and a coding's code
+/// that is not blank.
+String _words(CodeableConcept? c) => [
+  c?.text?.valueString,
+  for (final x in c?.coding ?? <Coding>[]) x.display?.valueString,
+  for (final x in c?.coding ?? <Coding>[]) x.code?.valueString,
+].map((s) => s?.trim() ?? '').firstWhere((s) => s.isNotEmpty, orElse: () => '');
 
 /// A patient's allergy record, following the store.
 final StoreWatchFamily<AllergyRecord, String> allergyRecordProvider =
@@ -570,7 +583,7 @@ class AllergyWriter {
           held.clinicalStatus ??
           (verification == null ? null : _code(_clinical, 'active')),
       // The codes stay only while the words they were recorded with do.
-      code: allergySubstance(held).trim() == substance
+      code: allergySubstance(held) == substance
           ? held.code
           : CodeableConcept(text: FhirString(substance)),
       verificationStatus: verification,
@@ -775,11 +788,13 @@ class AllergyWriter {
     // has just asked.
     final named = held != null && listNames(held).any(before.contains);
     final moves = confirm || held == null || (!named && entries.isNotEmpty);
-    // An empty list that said could not ask still says it, when nothing
+    // An empty list that said could not ask, or from elsewhere that none
+    // are known, still says it, when nothing
     // was in force before the change either: the change was not about
     // the asking.
     final couldNot =
-        before.isEmpty && _has(held?.emptyReason, const {'unavailable'})
+        before.isEmpty &&
+            _has(held?.emptyReason, const {'unavailable', 'nilknown'})
         ? held?.emptyReason
         : null;
     final reason = entries.isNotEmpty

@@ -14,7 +14,6 @@ import sys
 
 RECORD = 'lib/features/chart/allergy_record.dart'
 DATA = 'lib/features/chart/chart_data.dart'
-BANNER = 'lib/features/chart/widgets/chart_banner.dart'
 UNIT = ['test/unit/features/chart/allergy_record_test.dart']
 SCREEN = [
     'test/widget/features/chart/chart_screen_test.dart',
@@ -23,8 +22,8 @@ SCREEN = [
 
 MUTATIONS = [
     ('none known read before an allergy in force', RECORD,
-     'if (active.isNotEmpty) return AllergyState.listed;\n    if (noneKnown.isNotEmpty) return AllergyState.noneKnown;',
-     'if (noneKnown.isNotEmpty) return AllergyState.noneKnown;\n    if (active.isNotEmpty) return AllergyState.listed;', UNIT),
+     'if (active.isNotEmpty) return AllergyState.listed;\n    if (noneKnown.isNotEmpty || _nilKnown) return AllergyState.noneKnown;',
+     'if (noneKnown.isNotEmpty || _nilKnown) return AllergyState.noneKnown;\n    if (active.isNotEmpty) return AllergyState.listed;', UNIT),
     ('could not ask read from the wrong reason', RECORD,
      "why.any((c) => c.code?.valueString == 'unavailable')",
      "why.any((c) => c.code?.valueString == 'notasked')", UNIT),
@@ -74,7 +73,7 @@ MUTATIONS = [
      'confirm || held == null || (!named && entries.isNotEmpty);',
      'confirm || held == null;', UNIT),
     ('new words keep the old substance codes', RECORD,
-     'code: allergySubstance(held).trim() == substance\n          ? held.code\n          : CodeableConcept(text: FhirString(substance)),',
+     'code: allergySubstance(held) == substance\n          ? held.code\n          : CodeableConcept(text: FhirString(substance)),',
      'code: held.code,', UNIT),
     ('a change drops what the form does not show', RECORD,
      'reaction: _reactions(entry, held.reaction?.firstOrNull),',
@@ -164,7 +163,7 @@ MUTATIONS = [
      'AllergyState.listed => names(active),',
      'AllergyState.listed => true,', UNIT),
     ('a could-not-ask shown as the confirmation of none known', RECORD,
-     'AllergyState.noneKnown => names(noneKnown),',
+     'AllergyState.noneKnown => noneKnown.isEmpty || names(noneKnown),',
      'AllergyState.noneKnown => true,', UNIT),
     ('an entry marked deleted counts as on the list', RECORD,
      'if (e.deleted?.valueBoolean != true) ?refKey',
@@ -218,8 +217,8 @@ MUTATIONS = [
      '              couldNot ??\n',
      '', UNIT),
     ('a could-not-ask outlives the last allergy', RECORD,
-     "before.isEmpty && _has(held?.emptyReason, const {'unavailable'})",
-     "_has(held?.emptyReason, const {'unavailable'})", UNIT),
+     "        before.isEmpty &&\n            _has(held?.emptyReason, const {'unavailable', 'nilknown'})",
+     "        _has(held?.emptyReason, const {'unavailable', 'nilknown'})", UNIT),
     ('a who-said-so the form cannot show is dropped', RECORD,
      'asserter: entry.who == whoSaidOf(held.asserter)',
      'asserter: entry.who != null && entry.who == whoSaidOf(held.asserter)', UNIT),
@@ -229,24 +228,24 @@ MUTATIONS = [
     ('a list about another patient is read', RECORD,
      "        refKey(l.subject?.reference?.valueString) == 'Patient/$patientId' &&\n",
      '', UNIT),
-    ('a space at the end drops the substance codes', RECORD,
-     'code: allergySubstance(held).trim() == substance',
-     'code: allergySubstance(held) == substance', UNIT),
     ('a space at the end rewrites when it happened', RECORD,
      "(allergyWhen(held)?.trim() ?? '')",
      "(allergyWhen(held) ?? '')", UNIT),
     ('a change adds a status nobody gave', RECORD,
      'final verification = sure == entry.confirmed',
      'final verification = held.verificationStatus != null && sure == entry.confirmed', UNIT),
-    ('the banner lists no known food allergy as an allergy', BANNER,
-     'if (!isNoKnownAllergy(a) && !isNoKnownOfOneKind(a)) a,',
-     'if (!isNoKnownAllergy(a)) a,', SCREEN),
-    ('the banner reads any record as none known', BANNER,
-     'all.any(isNoKnownAllergy) ? l.allergiesNone : l.noAllergies,',
-     'all.isNotEmpty ? l.allergiesNone : l.noAllergies,', SCREEN),
-    ('the banner never says none known', BANNER,
-     'all.any(isNoKnownAllergy) ? l.allergiesNone : l.noAllergies,',
-     'l.noAllergies,', SCREEN),
+    ('nil known on a list from elsewhere reads as not asked', RECORD,
+     'if (noneKnown.isNotEmpty || _nilKnown) return AllergyState.noneKnown;',
+     'if (noneKnown.isNotEmpty) return AllergyState.noneKnown;', UNIT),
+    ('nil known on a list confirms nothing', RECORD,
+     'AllergyState.noneKnown => noneKnown.isEmpty || names(noneKnown),',
+     'AllergyState.noneKnown => names(noneKnown),', UNIT),
+    ('a list that names something reads as nil known', RECORD,
+     '        listNames(l).isEmpty &&\n',
+     '', UNIT),
+    ('ending another record turns nil known into not asked', RECORD,
+     "const {'unavailable', 'nilknown'})",
+     "const {'unavailable'})", UNIT),
 ]
 
 

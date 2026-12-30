@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_extensions.dart';
 import 'package:scarab/core/fhir/patient_facts.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -32,7 +35,7 @@ class ChartBanner extends StatelessWidget {
   final double? maxHeight;
 
   final Patient patient;
-  final AsyncValue<List<AllergyIntolerance>> allergies;
+  final AsyncValue<AllergyRecord> allergies;
 
   /// The phone layout.
   final bool phone;
@@ -216,12 +219,16 @@ class _Fact extends StatelessWidget {
   );
 }
 
-/// "Allergies (n)": red, as an allergy is a safety warning, and a tap
-/// lists each one with its reactions.
+/// The allergy button: what the patient's allergy record says, always in
+/// the banner (NICE CG183 1.2.5: the record is seen by whoever prescribes).
+/// With an allergy in force it is red, as an allergy is a safety warning,
+/// and names how many; with none it says which of the other three states
+/// the record is in. A tap lists each allergy with its reactions, or says
+/// who last asked (the-tinkering allergies-v1, accepted 2026-12-28).
 class _AllergyButton extends StatelessWidget {
   const _AllergyButton({required this.allergies, required this.onAll});
 
-  final AsyncValue<List<AllergyIntolerance>> allergies;
+  final AsyncValue<AllergyRecord> allergies;
   final VoidCallback onAll;
 
   @override
@@ -233,57 +240,318 @@ class _AllergyButton extends StatelessWidget {
     if (allergies.hasError) {
       return Text(l.allergiesUnread, style: TextStyle(color: scheme.error));
     }
-    final all = allergies.value;
-    if (all == null) {
+    final record = allergies.value;
+    if (record == null) {
       return const SizedBox.square(
         dimension: 24,
         child: CircularProgressIndicator(strokeWidth: 3),
       );
     }
-    final list = [
-      for (final a in all)
-        if (!isNoKnownAllergy(a) && !isNoKnownOfOneKind(a)) a,
-    ];
-    if (list.isEmpty) {
-      // "No known food allergy" alone does not say none are known.
-      return Text(
-        all.any(isNoKnownAllergy) ? l.allergiesNone : l.noAllergies,
-      );
-    }
+    final listed = record.active.isNotEmpty;
+    final screen = MediaQuery.sizeOf(context);
+    // The keyboard's height is read from the view: inside the chart's
+    // Scaffold it is already taken off what MediaQuery reports, and the
+    // popup is drawn over the whole screen.
+    final view = View.of(context);
+    final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
+    final height = (screen.height - keyboard) * 0.7;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
 
     return MenuAnchor(
       style: MenuStyle(
-        maximumSize: WidgetStatePropertyAll(
-          Size(360, MediaQuery.sizeOf(context).height * 0.7),
-        ),
+        maximumSize: WidgetStatePropertyAll(Size(_popupWidth, height)),
       ),
-      builder: (context, menu, _) => FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: scheme.errorContainer,
-          foregroundColor: scheme.onErrorContainer,
-          side: BorderSide(color: scheme.error, width: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        icon: const Icon(Icons.warning_amber),
-        label: Text(l.allergiesKnown(list.length)),
-      ),
+      builder: (context, menu, _) {
+        void toggle() => menu.isOpen ? menu.close() : menu.open();
+        return listed
+            ? FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.errorContainer,
+                  foregroundColor: scheme.onErrorContainer,
+                  side: BorderSide(color: scheme.error, width: 2),
+                  shape: shape,
+                ),
+                onPressed: toggle,
+                icon: const Icon(Icons.warning_amber),
+                label: Text(l.allergiesKnown(record.active.length)),
+              )
+            : OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(shape: shape),
+                onPressed: toggle,
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_drop_down),
+                label: Text(switch (record.state) {
+                  AllergyState.noneKnown => l.allergiesNone,
+                  AllergyState.couldNotAsk => l.allergiesCouldNotAsk,
+                  _ => l.allergiesNotAsked,
+                }),
+              );
+      },
       menuChildren: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-          child: Text(
-            l.allergiesTitle,
-            style: TextStyle(
-              color: scheme.onErrorContainer,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+        // A menu lays its children out as wide as their words and cuts
+        // what passes its edge (material_ui menu_anchor.dart, _MenuPanel:
+        // IntrinsicWidth in an UnconstrainedBox with Clip.hardEdge, read
+        // 2026-12-30). A set width makes long lines wrap, so a severity or
+        // a name at the end of a line is never cut off.
+        SizedBox(
+          width: math.min(_popupWidth, screen.width - 2 * _popupMargin),
+          child: _AllergyPopup(record: record, onAll: onAll, height: height),
         ),
-        for (final a in list) _AllergyRow(a),
-        MenuItemButton(onPressed: onAll, child: Text(l.allergiesViewAll)),
       ],
     );
   }
+}
+
+/// The popup's width where the screen has room, and the room left each
+/// side of it on a narrower screen.
+const _popupWidth = 360.0;
+const _popupMargin = 8.0;
+
+/// What the allergy button opens: every allergy in force, or what the
+/// record says with none; under it the link to the Allergies page. The
+/// list scrolls in its own frame, with its bar always shown so a long list
+/// is seen to be longer than its frame, and the link stays in reach.
+class _AllergyPopup extends StatefulWidget {
+  const _AllergyPopup({
+    required this.record,
+    required this.onAll,
+    required this.height,
+  });
+
+  final AllergyRecord record;
+  final VoidCallback onAll;
+
+  /// The most the menu may take of the screen's height.
+  final double height;
+
+  @override
+  State<_AllergyPopup> createState() => _AllergyPopupState();
+}
+
+class _AllergyPopupState extends State<_AllergyPopup> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final record = widget.record;
+    final listed = record.active.isNotEmpty;
+    return ConstrainedBox(
+      // Less the menu's own padding above and below.
+      constraints: BoxConstraints(maxHeight: widget.height - 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Text(
+              listed ? l.allergiesTitle : l.sectionAllergies,
+              style: TextStyle(
+                color: listed ? scheme.onErrorContainer : null,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Flexible(
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Each row takes the keyboard's focus in turn, and the
+                    // list scrolls to the row in focus: with a keyboard
+                    // alone every allergy can be reached.
+                    for (final a in record.active)
+                      _FocusRow(child: _AllergyRow(a)),
+                    if (!listed) _AllergyStatus(record),
+                    // "No known food allergy" and its like: shown as
+                    // recorded, never as an allergy or as none known.
+                    for (final a in record.oneKind)
+                      _FocusRow(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Text(_substance(l, a)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          MenuItemButton(
+            onPressed: widget.onAll,
+            child: Text(listed ? l.allergiesViewAll : l.allergiesOpen),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A row the keyboard can move to, marked while it has the focus.
+class _FocusRow extends StatefulWidget {
+  const _FocusRow({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FocusRow> createState() => _FocusRowState();
+}
+
+class _FocusRowState extends State<_FocusRow> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onFocusChange: (f) => setState(() => _focused = f),
+      // An outline in the theme's main colour: a tint of the surface is
+      // too faint to see (WCAG 2.2, 1.4.11, asks 3 to 1 for a focus mark).
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _focused
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 2,
+                )
+              : null,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The substance of [a], or that none is recorded: never a blank line.
+String _substance(AppLocalizations l, AllergyIntolerance a) {
+  final words = allergySubstance(a);
+  if (words.isEmpty) return l.allergySubstanceNone;
+  // "No known food allergy" recorded as a code with no words: its name,
+  // never the bare number.
+  final codes = [
+    for (final c in a.code?.coding ?? <Coding>[]) ?c.code?.valueString,
+  ];
+  if (!codes.contains(words)) return words;
+  final named = l.allergyNoKnownKind(words);
+  return named.isEmpty ? words : named;
+}
+
+/// With no allergy in force: what the record says, and who last asked.
+class _AllergyStatus extends StatelessWidget {
+  const _AllergyStatus(this.record);
+
+  final AllergyRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final asked = allergyAskedWords(l, record);
+    final why = record.couldNotAskWhy?.trim() ?? '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            switch (record.state) {
+              AllergyState.noneKnown => l.allergiesNone,
+              AllergyState.couldNotAsk =>
+                why.isEmpty
+                    ? l.allergiesCouldNotAsk
+                    : l.allergiesCouldNotAskWhy(why),
+              _ => l.allergiesNotAskedYet,
+            },
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (asked != null)
+            Text(asked, style: TextStyle(color: muted, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who last confirmed [record] and when, in words; for a record that says
+/// could not ask, who recorded that and when. "Not confirmed yet" when
+/// allergies or none known are on record and no list confirms them. Null
+/// when nobody has asked.
+String? allergyAskedWords(AppLocalizations l, AllergyRecord record) {
+  if (record.state == AllergyState.notAsked) return null;
+  final asked = record.confirmed;
+  // As precise as the list's date was written: no time is made up for a
+  // day, nor a day for a year.
+  final when = asked == null ? '' : writtenTime(l, record.list?.date);
+  if (asked == null || when.isEmpty) return l.allergiesNotConfirmed;
+  final who = asked.by?.display?.valueString?.trim() ?? '';
+  if (record.state == AllergyState.couldNotAsk) {
+    return who.isEmpty
+        ? l.allergiesTriedAt(when)
+        : l.allergiesTriedBy(when, who);
+  }
+  return who.isEmpty
+      ? l.allergiesConfirmedAt(when)
+      : l.allergiesConfirmedBy(when, who);
+}
+
+/// When the allergy [a] began or was identified (AllergyIntolerance
+/// onset[x]), in words: a date as precise as it was written, the words
+/// given, an age, a span of dates, or a span of ages. A span with one end
+/// says which end it has. Null when none is recorded.
+String? allergyWhenWords(AppLocalizations l, AllergyIntolerance a) {
+  final words = switch (a.onsetX) {
+    final FhirDateTime d => writtenTime(l, d),
+    final FhirString s => s.valueString?.trim() ?? '',
+    final Age age => switch (ageYears(age)) {
+      final years? => l.atAge(years),
+      null => ageText(l, age),
+    },
+    final Period p => switch ((
+      writtenTime(l, p.start),
+      writtenTime(l, p.end),
+    )) {
+      ('', '') => '',
+      (final from, '') => l.allergyWhenFrom(from),
+      ('', final to) => l.allergyWhenUntil(to),
+      (final from, final to) => '$from – $to',
+    },
+    final Range r => ageRangeText(l, r),
+    _ => '',
+  };
+  return words.isEmpty ? null : words;
+}
+
+/// One reaction of an allergy in words: its signs, its severity, when it
+/// began; and what was written about it. A severity outside the three
+/// codes is shown as written, never dropped.
+List<String> allergyReactionLines(
+  AppLocalizations l,
+  AllergyIntoleranceReaction r,
+) {
+  final severity = r.severity?.valueString?.trim() ?? '';
+  final named = severity.isEmpty ? '' : l.allergySeverity(severity);
+  return [
+    [
+      r.manifestation.map(reactionWords).where((w) => w.isNotEmpty).join(', '),
+      if (named.isEmpty) severity else named,
+      writtenTime(l, r.onset),
+    ].where((s) => s.isNotEmpty).join(' · '),
+    r.description?.valueString?.trim() ?? '',
+  ].where((s) => s.isNotEmpty).toList();
 }
 
 class _AllergyRow extends StatelessWidget {
@@ -295,38 +563,41 @@ class _AllergyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final reaction = a.reaction?.firstOrNull;
-    final what = [
-      for (final m in reaction?.manifestation ?? <CodeableConcept>[])
-        m.text?.valueString ?? m.coding?.firstOrNull?.display?.valueString,
-    ].nonNulls.join(', ');
-    final severity = reaction?.severity?.valueString;
+    // Every reaction, each with its own severity: a record from elsewhere
+    // may hold several.
+    final reactions = [
+      for (final r in a.reaction ?? <AllergyIntoleranceReaction>[])
+        ...allergyReactionLines(l, r),
+    ];
+    final when = allergyWhenWords(l, a);
     final recorded = a.recordedDate?.valueDateTime == null
         ? null
         : writtenTime(l, a.recordedDate);
+    final small = TextStyle(color: muted, fontSize: 12.5);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            a.code?.text?.valueString ??
-                a.code?.coding?.firstOrNull?.display?.valueString ??
-                '',
+            _substance(l, a),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          Text(
-            [
-              if (what.isNotEmpty) what,
-              if (severity != null) l.allergySeverity(severity),
-            ].join(' · '),
-            style: TextStyle(color: muted),
+          if (reactions.isEmpty)
+            Text(l.allergyReactionNone, style: TextStyle(color: muted))
+          else
+            for (final r in reactions) Text(r, style: TextStyle(color: muted)),
+          Wrap(
+            spacing: 12,
+            children: [
+              Text(
+                when == null ? l.allergyWhenNone : l.allergyWhen(when),
+                style: small,
+              ),
+              if (recorded != null)
+                Text(l.allergyRecorded(recorded), style: small),
+            ],
           ),
-          if (recorded != null)
-            Text(
-              l.allergyRecorded(recorded),
-              style: TextStyle(color: muted, fontSize: 12.5),
-            ),
         ],
       ),
     );
