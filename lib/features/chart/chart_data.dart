@@ -16,16 +16,17 @@ final StoreWatchFamily<Patient, String> chartPatientProvider =
       return r is Patient ? r : throw StateError('No patient $id');
     });
 
-/// The "no known allergy" statements of US Core 3.1.0's allergy substance
-/// value set (`ValueSet-us-core-allergy-substance.json`): a record that
-/// there is no allergy, not an allergy.
-const Set<String> noKnownAllergy = {
-  '716186003',
-  '409137002',
-  '429625007',
-  '428607008',
-  '716184000',
-};
+/// The records that say no allergy is known, of US Core 3.1.0's allergy
+/// substance value set (`ValueSet-us-core-allergy-substance.json`): a
+/// record that there is no allergy, not an allergy. "No known allergy" and
+/// "No known drug allergy" (SCREEN-ALLERGIES.md section 5).
+const Set<String> noKnownAllergy = {'716186003', '409137002'};
+
+/// The value set's statements about one kind only: no known food,
+/// environmental or latex allergy. Not an allergy, and not "no known
+/// allergies" either: read as that, a drug allergy nobody asked about
+/// would show as none known.
+const Set<String> noKnownOfOneKind = {'429625007', '428607008', '716184000'};
 
 /// The allergies for the banner: every one recorded except those inactive
 /// or resolved (allergyintolerance-clinical) and those refuted or entered
@@ -63,6 +64,13 @@ int yearsOld(DateTime birth) {
 bool isNoKnownAllergy(AllergyIntolerance a) => (a.code?.coding ?? []).any(
   (c) => noKnownAllergy.contains(c.code?.valueString),
 );
+
+/// Whether [a] says no allergy of one kind is known ([noKnownOfOneKind]).
+bool isNoKnownOfOneKind(AllergyIntolerance a) =>
+    !isNoKnownAllergy(a) &&
+    (a.code?.coding ?? []).any(
+      (c) => noKnownOfOneKind.contains(c.code?.valueString),
+    );
 
 /// The Overview's problems. Acute: this stay's diagnoses (category
 /// `encounter-diagnosis`). Chronic: every other active problem, and those

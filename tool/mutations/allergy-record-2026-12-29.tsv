@@ -1,0 +1,47 @@
+caught	none known read before an allergy in force
+caught	could not ask read from the wrong reason
+caught	a confirmation shown when nobody has asked
+caught	a resolved allergy still in force
+caught	a refuted allergy still in force
+caught	no known food allergy listed as an allergy
+caught	a newer list from elsewhere before our own
+caught	a list entered in error is used
+caught	any list is taken for the allergy list
+caught	a long patient id overflows the list id
+caught	none known written unconfirmed
+caught	none known said again does not move the confirmation
+caught	confirm does not move the date
+caught	could not ask allowed over none known
+caught	adding an allergy leaves none known in force
+caught	every add moves the confirmation
+caught	the first entry does not move the confirmation
+caught	new words keep the old substance codes
+caught	a change drops what the form does not show
+caught	a change allowed with several reactions
+caught	entered in error keeps its clinical status
+caught	no longer active written as resolved
+caught	an ended allergy stays on the list
+caught	active again allowed beside the same substance
+caught	active again allowed for entered in error
+caught	a new note drops the earlier notes
+caught	the list saved again unchanged
+caught	a refused save is silent
+caught	duplicate check is case-sensitive
+caught	severity allowed with no reaction
+caught	test mark on real patients
+caught	a day that does not exist stored as a date
+caught	a stale entry stays on the list
+caught	could not ask loses its words
+caught	could not ask allowed with no reason
+caught	a new allergy has no recorder
+caught	confirm does not move the stay
+caught	confirm does not move who
+caught	a change refused for its own name
+caught	a change allowed for a record not in force
+caught	confirm allowed with nothing to confirm
+caught	a second none-known record made
+caught	no known food allergy read as none known
+caught	no known drug allergy not read as none known
+caught	the banner lists no known food allergy as an allergy
+caught	the banner reads any record as none known
+caught	the banner never says none known

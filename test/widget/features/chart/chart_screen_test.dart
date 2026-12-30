@@ -2098,6 +2098,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('no known food allergy alone is not an allergy, and does '
+      'not read as no known allergies', (tester) async {
+    await open(
+      tester,
+      1440,
+      patientId: 'p1',
+      seed: [
+        buildPatient(id: 'p1'),
+        buildAllergy(id: 'food', patientId: 'p1').copyWith(
+          clinicalStatus: _code(_allergyClinical, 'active'),
+          code: CodeableConcept(
+            coding: [
+              Coding(
+                system: FhirUri('http://snomed.info/sct'),
+                code: FhirCode('429625007'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    expect(find.text(l.noAllergies), findsOneWidget);
+    expect(find.text(l.allergiesNone), findsNothing);
+    expect(find.text(l.allergiesKnown(1)), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [390.0, 820.0, 1440.0]) {
     testWidgets('the Orders of the fake patient at $width', (tester) async {
       await open(tester, width, page: 'orders', height: 3600);
