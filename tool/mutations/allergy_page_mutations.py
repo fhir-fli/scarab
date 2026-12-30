@@ -404,6 +404,9 @@ MUTATIONS = [
     ('the status buttons do not wrap under the words on a phone', PAGE,
      '        builder: (context, box) => box.maxWidth >= _wide\n            ? Row(\n                children: [\n                  Expanded(child: words),',
      '        builder: (context, box) => true\n            ? Row(\n                children: [\n                  words,', SCREEN),
+    ('the text box has the phone\'s own text menu, not Scarab\'s', PAGE,
+     '              contextMenuBuilder: scarabTextMenu,\n', '',
+     ['test/unit/shared/text_menu_everywhere_test.dart']),
     # Found by the review of 2026-12-30.
     ('a reference to something that holds no name is asked for', PAGE,
      '    if (!_people.contains(type) ||\n', '    if (\n', SCREEN),

@@ -16,6 +16,7 @@ import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:scarab/shared/widgets/text_menu.dart';
 
 /// When an allergy's entry was last changed, and the name of who changed
 /// it: null when nobody is recorded as saving that version (a sync
@@ -908,6 +909,7 @@ class _Question extends StatelessWidget {
             TextField(
               controller: other,
               autofillHints: null,
+              contextMenuBuilder: scarabTextMenu,
               onChanged: (_) => onTyped(),
               onSubmitted: (_) => onOk?.call(),
               minLines: 1,

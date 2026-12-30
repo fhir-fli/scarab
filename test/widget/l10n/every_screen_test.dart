@@ -615,6 +615,15 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     }
   }
 
+  // The one page still not built: the menu's own settings.
+  if (phone) {
+    await _tap(tester, find.text(l.chartMenu));
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await _tap(tester, find.byTooltip(l.menuEdit));
+  await _until(tester, find.byType(NotBuiltScreen));
+  await t.at(NotBuiltScreen);
+
   // The note pane, docked: every note type, each tab.
   if (find.text(l.closeNote).evaluate().isEmpty &&
       find.byTooltip(l.closeNote).evaluate().isEmpty) {
@@ -729,6 +738,7 @@ Future<Set<String>> _run(WidgetTester tester, Locale locale, Size size) async {
     'allergies',
     for (final s in ChartSection.values)
       if (s != ChartSection.allergies && s != ChartSection.editMenu) s.name,
+    ChartSection.editMenu.name,
   ];
   expect(
     [
