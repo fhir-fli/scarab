@@ -1154,6 +1154,19 @@ class FhirStore {
   /// the phone, or in [batch], that carries their person id. An account
   /// may take a Practitioner held under another id (made on the main
   /// server), so the id is never derived from the person id.
+  ///
+  /// Wider than the main server's rule, on purpose. There a Practitioner
+  /// is a person's own only when every version held carries their id and
+  /// no other person's (fhirant `wholeHistoryIsOwnBy`). Applying that here
+  /// was tried and taken out (scarab #114, 2026-12-29). Measured in that
+  /// pull request's first commit: a new note naming such a Practitioner
+  /// as author was refused. Read in session.dart, not run: an account
+  /// takes any Practitioner on the phone carrying the person's id
+  /// (`_practitionerFor`) and names it as author of what they write.
+  /// Measured in staff_and_lists_sync_test.dart: the main server at
+  /// ce77e17 takes such a person's signed note and refuses only the
+  /// copied-from record, and the refusal shows on the Sync page. So the
+  /// phone lets the write through.
   Future<Set<String>> _ownPractitioners(List<Resource> batch) async => {
     for (final p in [
       ...await _device.search(
