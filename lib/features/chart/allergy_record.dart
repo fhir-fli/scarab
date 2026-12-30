@@ -97,11 +97,12 @@ class AllergyRecord {
     final ours = allergyListId(patientId);
     // The patient's current working allergy lists. A list retired,
     // entered in error, of another kind, or not a working list is not
-    // read: list-status, retired: "The list is "old" and should no longer
-    // be considered accurate or relevant" (hl7.fhir.r4b.core 4.3.0,
+    // read, nor one about anybody else. The list-status code system
+    // calls a retired list old and not accurate (hl7.fhir.r4b.core 4.3.0,
     // CodeSystem-list-status.json, read 2026-12-29); BumblebeeAllergyList
     // fixes the mode to working.
     bool reads(FhirList l) =>
+        refKey(l.subject?.reference?.valueString) == 'Patient/$patientId' &&
         l.status.valueString == 'current' &&
         l.mode.valueString == 'working' &&
         (l.code?.coding ?? []).any(
@@ -252,26 +253,41 @@ String reactionWords(CodeableConcept m) =>
 
 /// A patient's allergy record, following the store.
 final StoreWatchFamily<AllergyRecord, String> allergyRecordProvider =
-    watchStoreFamily<AllergyRecord, String>((reading, id) async {
-      final store = reading.store;
-      final allergies = await store.search(
-        resourceType: 'AllergyIntolerance',
-        parameters: {
-          'patient': ['Patient/$id'],
-        },
-      );
-      final lists = await store.search(
-        resourceType: 'List',
-        parameters: {
-          'patient': ['Patient/$id'],
-        },
-      );
-      return AllergyRecord.of(
-        id,
-        allergies.whereType<AllergyIntolerance>().toList(),
-        lists.whereType<FhirList>().toList(),
-      );
-    });
+    watchStoreFamily<AllergyRecord, String>(
+      (reading, id) => readAllergyRecord(reading.store, id),
+    );
+
+/// Reads a patient's allergy record from [store].
+Future<AllergyRecord> readAllergyRecord(
+  FhirStore store,
+  String patientId,
+) async {
+  final allergies = await store.search(
+    resourceType: 'AllergyIntolerance',
+    parameters: {
+      'patient': ['Patient/$patientId'],
+    },
+  );
+  final lists = await store.search(
+    resourceType: 'List',
+    parameters: {
+      'patient': ['Patient/$patientId'],
+    },
+  );
+  // The record under this app's list id, when the search does not find
+  // it (it names another patient, or none): a save must know it is held.
+  final ours = allergyListId(patientId);
+  final found = lists.whereType<FhirList>().toList();
+  if (!found.any((l) => l.id?.valueString == ours)) {
+    final own = await store.read(resourceType: 'List', id: ours);
+    if (own is FhirList) found.add(own);
+  }
+  return AllergyRecord.of(
+    patientId,
+    allergies.whereType<AllergyIntolerance>().toList(),
+    found,
+  );
+}
 
 /// Who said the patient has the allergy (AllergyIntolerance.asserter).
 enum WhoSaid { patient, family, healthWorker }
@@ -538,28 +554,30 @@ class AllergyWriter {
     _checkEntry(entry);
     _checkNotListed(entry.substance, except: id);
     final substance = entry.substance.trim();
+    // Each of these stays as recorded while the form says the same: a
+    // person's own record, a time of day, or a status's own words are
+    // more than the form holds. One the form cannot show, it cannot
+    // have changed.
     final sure = _has(held.verificationStatus, const {'confirmed'});
-    final verification =
-        held.verificationStatus != null && sure == entry.confirmed
+    final verification = sure == entry.confirmed
         ? held.verificationStatus
         : _verified(entry);
     final changed = held.copyWith(
       // A verification status needs a clinical status (rule ait-1 of R4B
       // StructureDefinition-AllergyIntolerance.json); the record is in
       // force, and one with none is given active.
-      clinicalStatus: held.clinicalStatus ?? _code(_clinical, 'active'),
+      clinicalStatus:
+          held.clinicalStatus ??
+          (verification == null ? null : _code(_clinical, 'active')),
       // The codes stay only while the words they were recorded with do.
-      code: allergySubstance(held) == substance
+      code: allergySubstance(held).trim() == substance
           ? held.code
           : CodeableConcept(text: FhirString(substance)),
-      // Each of these stays as recorded while the form says the same: a
-      // person's own record, a time of day, or a status's own words are
-      // more than the form holds.
       verificationStatus: verification,
-      onsetX: (entry.when?.trim() ?? '') == (allergyWhen(held) ?? '')
+      onsetX: (entry.when?.trim() ?? '') == (allergyWhen(held)?.trim() ?? '')
           ? held.onsetX
           : _onset(entry.when),
-      asserter: entry.who != null && entry.who == whoSaidOf(held.asserter)
+      asserter: entry.who == whoSaidOf(held.asserter)
           ? held.asserter
           : _asserter(entry),
       reaction: _reactions(entry, held.reaction?.firstOrNull),
@@ -757,9 +775,17 @@ class AllergyWriter {
     // has just asked.
     final named = held != null && listNames(held).any(before.contains);
     final moves = confirm || held == null || (!named && entries.isNotEmpty);
+    // An empty list that said could not ask still says it, when nothing
+    // was in force before the change either: the change was not about
+    // the asking.
+    final couldNot =
+        before.isEmpty && _has(held?.emptyReason, const {'unavailable'})
+        ? held?.emptyReason
+        : null;
     final reason = entries.isNotEmpty
         ? null
         : emptyReason ??
+              couldNot ??
               CodeableConcept(
                 coding: [
                   Coding(

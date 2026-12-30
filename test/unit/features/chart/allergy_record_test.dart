@@ -110,25 +110,8 @@ void main() {
       },
   });
 
-  Future<AllergyRecord> read(FhirStore store, [String patient = 'p1']) async {
-    final allergies = await store.search(
-      resourceType: 'AllergyIntolerance',
-      parameters: {
-        'patient': ['Patient/$patient'],
-      },
-    );
-    final lists = await store.search(
-      resourceType: 'List',
-      parameters: {
-        'patient': ['Patient/$patient'],
-      },
-    );
-    return AllergyRecord.of(
-      patient,
-      allergies.whereType<AllergyIntolerance>().toList(),
-      lists.whereType<FhirList>().toList(),
-    );
-  }
+  Future<AllergyRecord> read(FhirStore store, [String patient = 'p1']) =>
+      readAllergyRecord(store, patient);
 
   var made = 0;
   setUp(() => made = 0);
@@ -1515,25 +1498,38 @@ void main() {
       ],
     };
 
-    test('a change to a record with no status gives it one: verification '
-        'needs a clinical status (rule ait-1)', () async {
+    test('a change that says confirmed, to a record with no status, '
+        'gives it a clinical status too (rule ait-1); one that does not '
+        'leaves it with none', () async {
       final store = await memoryStore(
         seed: [
           buildPatient(id: 'p1'),
           allergy('a', clinical: null),
         ],
       );
-      final r = await read(store);
+      var r = await read(store);
       await saveAllergies(
         store,
         writer(r).change(
           later,
           r.active.single,
-          const AllergyEntry(substance: 'Penicillin'),
+          const AllergyEntry(substance: 'Penicillin', when: '2010'),
         ),
       );
-      final a = await held(store, 'AllergyIntolerance', 'a');
-      expect(a['verificationStatus'], _status(_verification, 'unconfirmed'));
+      var a = await held(store, 'AllergyIntolerance', 'a');
+      expect(a.containsKey('verificationStatus'), isFalse);
+      expect(a.containsKey('clinicalStatus'), isFalse);
+      r = await read(store);
+      await saveAllergies(
+        store,
+        writer(r).change(
+          later,
+          r.active.single,
+          const AllergyEntry(substance: 'Penicillin', confirmed: true),
+        ),
+      );
+      a = await held(store, 'AllergyIntolerance', 'a');
+      expect(a['verificationStatus'], _status(_verification, 'confirmed'));
       expect(a['clinicalStatus'], _status(_clinical, 'active'));
     });
 
@@ -1800,6 +1796,149 @@ void main() {
       expect(r.unread, isNull);
       await saveAllergies(store, writer(r).confirm(later));
       expect((await read(store)).confirmed?.at, later);
+    });
+
+    test('ending a no-known-food-allergy record leaves a could-not-ask as '
+        'it was', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('f', code: '429625007'),
+          list('allergies-p1', reason: 'unavailable', why: 'unconscious'),
+        ],
+      );
+      final r = await read(store);
+      await saveAllergies(
+        store,
+        writer(r).enteredInError(later, r.oneKind.single, 'Wrong patient'),
+      );
+      final after = await read(store);
+      expect(after.oneKind, isEmpty);
+      expect(after.state, AllergyState.couldNotAsk);
+      expect(after.couldNotAskWhy, 'unconscious');
+      expect(
+        await store.history(resourceType: 'List', id: 'allergies-p1'),
+        hasLength(1),
+      );
+    });
+
+    test('the last allergy ended beside an old could-not-ask: nobody has '
+        'asked, and the old reason goes', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          list('allergies-p1', reason: 'unavailable', why: 'unconscious'),
+        ],
+      );
+      final r = await read(store);
+      await saveAllergies(
+        store,
+        writer(r).noLongerActive(later, r.active.single, 'Tolerated since'),
+      );
+      final after = await read(store);
+      expect(after.state, AllergyState.notAsked);
+      expect(
+        (await held(store, 'List', 'allergies-p1'))['emptyReason'],
+        {
+          'coding': [
+            {
+              'system':
+                  'http://terminology.hl7.org/CodeSystem/list-empty-reason',
+              'code': 'notasked',
+              'display': 'Not Asked',
+            },
+          ],
+        },
+      );
+    });
+
+    test('a change keeps a who-said-so the form cannot show', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a').copyWith(
+            asserter: Reference(display: FhirString('Mother')),
+          ),
+        ],
+      );
+      final r = await read(store);
+      expect(whoSaidOf(r.active.single.asserter), isNull);
+      await saveAllergies(
+        store,
+        writer(r).change(
+          later,
+          r.active.single,
+          const AllergyEntry(substance: 'Penicillin', when: '2010'),
+        ),
+      );
+      final a = await held(store, 'AllergyIntolerance', 'a');
+      expect(a['asserter'], {'display': 'Mother'});
+      expect(a['onsetDateTime'], '2010');
+    });
+
+    for (final (what, subject) in [
+      ('for another patient', {'reference': 'Patient/p2'}),
+      ('for nobody', null),
+    ]) {
+      test('the record under this app’s list id, $what: the next save '
+          'writes the list over it', () async {
+        final json = list('allergies-p1', entries: ['zz']).toJson()
+          ..remove('subject');
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            buildPatient(id: 'p2'),
+            allergy('a'),
+            FhirList.fromJson({...json, 'subject': ?subject}),
+          ],
+        );
+        final r = await read(store);
+        expect(r.list, isNull);
+        expect(r.unread?.id?.valueString, 'allergies-p1');
+        await saveAllergies(store, writer(r).confirm(later));
+        final l = await held(store, 'List', 'allergies-p1');
+        expect(l['subject'], {'reference': 'Patient/p1'});
+        expect(entriesOf(l), ['AllergyIntolerance/a']);
+        expect((await read(store)).confirmed?.at, later);
+      });
+    }
+
+    test('a change keeps codes and words recorded with a space at the '
+        'end, when the form says the same', () async {
+      final spaced = AllergyIntolerance.fromJson({
+        'resourceType': 'AllergyIntolerance',
+        'id': 'a',
+        'clinicalStatus': _status(_clinical, 'active'),
+        'code': {
+          'coding': [
+            {'system': 'http://snomed.info/sct', 'code': '764146007'},
+          ],
+          'text': 'Penicillin ',
+        },
+        'patient': {'reference': 'Patient/p1'},
+        'onsetString': '2010 ',
+      });
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          spaced,
+        ],
+      );
+      final before = await held(store, 'AllergyIntolerance', 'a');
+      final r = await read(store);
+      final save = writer(r).change(
+        later,
+        r.active.single,
+        const AllergyEntry(substance: 'Penicillin', when: '2010'),
+      );
+      await saveAllergies(store, save);
+      final after = await held(store, 'AllergyIntolerance', 'a');
+      expect(after['code'], before['code']);
+      expect(after['onsetString'], '2010 ');
+      expect(after.containsKey('onsetDateTime'), isFalse);
+      // Not confirmed in the form, none recorded: none is written.
+      expect(after.containsKey('verificationStatus'), isFalse);
     });
 
     test('a retired list, or a snapshot, from elsewhere is not the '
