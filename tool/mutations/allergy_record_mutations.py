@@ -101,7 +101,7 @@ MUTATIONS = [
      'if (stored) list', UNIT),
     ('a refused save is silent', RECORD,
      'throw const AllergyRefused(AllergyRefusal.alreadyStored);',
-     '', UNIT),
+     'return;', UNIT),
     ('duplicate check is case-sensitive', RECORD,
      'allergySubstance(a).trim().toLowerCase() == name',
      'allergySubstance(a).trim() == substance.trim()', UNIT),
