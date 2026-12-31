@@ -1,31 +1,39 @@
 caught	none known read before an allergy in force
 caught	could not ask read from the wrong reason
-caught	a confirmation shown when nobody has asked
 caught	a resolved allergy still in force
+caught	a confirmation shown when nobody has asked
 caught	a refuted allergy still in force
 caught	no known food allergy listed as an allergy
 caught	a newer list from elsewhere before our own
 caught	a list entered in error is used
+caught	none known written unconfirmed
 caught	any list is taken for the allergy list
 caught	a long patient id overflows the list id
-caught	none known written unconfirmed
 caught	none known said again does not move the confirmation
 caught	confirm does not move the date
 caught	could not ask allowed over none known
 caught	adding an allergy leaves none known in force
-caught	every add moves the confirmation
 caught	the first entry does not move the confirmation
+caught	every add moves the confirmation
+caught	a save about one allergy confirms the others
+caught	a confirmation of allergies nobody confirmed names nothing
+caught	the first allergy names nothing
+caught	an unconfirmed list says who confirmed it
+caught	an unconfirmed list says at which visit it was confirmed
+caught	two saves at once both make the same new record
+caught	a list left as it was is not written, so not guarded
+caught	the list confirms what is left when what it named is ended
 caught	new words keep the old substance codes
 caught	a change drops what the form does not show
 caught	a change allowed with several reactions
 caught	entered in error keeps its clinical status
-caught	no longer active written as resolved
 caught	an ended allergy stays on the list
+caught	no longer active written as resolved
 caught	active again allowed beside the same substance
 caught	active again allowed for entered in error
 caught	a new note drops the earlier notes
-caught	signs with more said of them can be taken off
 caught	the list saved again unchanged
+caught	signs with more said of them can be taken off
 caught	a description does not hold its signs
 caught	a route does not hold its signs
 caught	a time does not hold its signs
@@ -39,8 +47,8 @@ caught	a day that does not exist stored as a date
 caught	a stale entry stays on the list
 caught	could not ask loses its words
 caught	could not ask allowed with no reason
-caught	a new allergy has no recorder
 caught	confirm does not move the stay
+caught	a new allergy has no recorder
 caught	confirm does not move who
 caught	a change refused for its own name
 caught	a change allowed for a record not in force
@@ -50,26 +58,26 @@ caught	no known food allergy read as none known
 caught	no known drug allergy not read as none known
 caught	a retired list is read
 caught	a snapshot list is read
-caught	a could-not-ask shown as the confirmation of an allergy
 caught	a could-not-ask shown as the confirmation of none known
+caught	a could-not-ask shown as the confirmation of an allergy
 caught	an entry marked deleted counts as on the list
-caught	a deleted mark is written back
 caught	an entry keeps another server and version
+caught	a deleted mark is written back
 caught	our own list, not read, is made a second time
-caught	none known survives the last allergy
 caught	none known stays beside an allergy at confirm or change
-caught	a change rewrites how sure it is
+caught	none known survives the last allergy
 caught	a change leaves a record with no clinical status
-caught	a change rewrites when it happened
+caught	a change rewrites how sure it is
 caught	a change rewrites who said so
-caught	any severity word is stored
+caught	a change rewrites when it happened
 caught	a change allowed over an onset the form cannot show
+caught	any severity word is stored
 caught	no name clashes with no name
 caught	a role is not read as a health worker
 caught	who said so read from the address only
 caught	in force read from the first coding only
-caught	ending another record turns could not ask into not asked
 caught	a could-not-ask outlives the last allergy
+caught	ending another record turns could not ask into not asked
 caught	a who-said-so the form cannot show is dropped
 caught	our own list about another patient is not found
 caught	a list about another patient is read
