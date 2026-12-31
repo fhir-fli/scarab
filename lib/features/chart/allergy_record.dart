@@ -579,7 +579,7 @@ class AllergyWriter {
     // name in force, and each can still be put right.
     if (entry.substance.trim().toLowerCase() !=
         allergySubstance(held).trim().toLowerCase()) {
-      _checkNotListed(entry.substance, except: id);
+      _checkNotListed(entry.substance);
     }
     final reaction = held.reaction?.firstOrNull;
     if (reaction != null && reactionHoldsMore(reaction)) {
@@ -732,13 +732,12 @@ class AllergyWriter {
     }
   }
 
-  void _checkNotListed(String substance, {String? except}) {
+  void _checkNotListed(String substance) {
     final name = substance.trim().toLowerCase();
     // A record with no substance has no name to clash.
     if (name.isEmpty) return;
     for (final a in record.active) {
-      if (_idOf(a) != except &&
-          allergySubstance(a).trim().toLowerCase() == name) {
+      if (allergySubstance(a).trim().toLowerCase() == name) {
         throw const AllergyRefused(AllergyRefusal.alreadyListed);
       }
     }

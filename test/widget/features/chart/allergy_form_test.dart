@@ -250,6 +250,11 @@ void main() {
       await tap(tester, find.byTooltip(l.allergyReactionRemove('Cough')));
       expect(offered(tester, mild), isFalse);
       expect(picked(tester, mild), isFalse);
+      // It was that reaction's, not the next one's.
+      await type(tester, reaction, 'Wheal');
+      await tap(tester, button(l.allergyReactionAdd));
+      expect(offered(tester, mild), isTrue);
+      expect(picked(tester, mild), isFalse);
     });
 
     testWidgets('a suggestion is added when picked; Enter adds the words '
