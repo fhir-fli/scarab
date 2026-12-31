@@ -105,7 +105,12 @@ caught	only the first note is shown
 caught	who wrote a note is dropped
 caught	when a note was written is dropped
 caught	the substance is not named
-caught	a fact nobody recorded is blank
+caught	a wide card leaves a fact nobody recorded blank
+caught	a row beside its name leaves a fact nobody recorded blank
+caught	on a phone the facts nobody recorded are not named
+caught	on a phone the line names recorded facts too
+caught	on a phone a fact nobody recorded keeps a row as well
+caught	on a phone the line does not say Not recorded
 caught	who recorded it is dropped
 caught	when it was recorded is dropped
 caught	a change by nobody known reads "by" and null
