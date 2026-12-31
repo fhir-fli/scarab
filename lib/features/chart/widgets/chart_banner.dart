@@ -546,7 +546,10 @@ List<String> allergyReactionLines(
   final named = severity.isEmpty ? '' : l.allergySeverity(severity);
   return [
     [
-      r.manifestation.map(reactionWords).where((w) => w.isNotEmpty).join(', '),
+      r.manifestation
+          .map(reactionWords)
+          .where((w) => w.isNotEmpty)
+          .join(l.listComma),
       if (named.isEmpty) severity else named,
       writtenTime(l, r.onset),
     ].where((s) => s.isNotEmpty).join(' · '),
