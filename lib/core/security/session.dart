@@ -1650,8 +1650,8 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
 
   /// The main server this phone has joined, or null.
   /// Not a step ([_steps]): it is one read, sent before the lock can close
-  /// the store, and the store finishes a read sent before its close
-  /// (fhir_store_test "a read sent just before the close finishes").
+  /// the store, and the store's close waits for this read, as it does not
+  /// for others (fhir_store_test "the close waits for a read already sent").
   Future<String?> mainServer() => _requireUnlocked()._device.mainServer();
 
   /// Writes [change] to [target] as an AuditEvent, which tells everyone
