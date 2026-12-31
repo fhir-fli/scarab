@@ -897,6 +897,24 @@ void main() {
       expect(l.containsKey('emptyReason'), isFalse);
     });
 
+    test('ending the only allergy the list names does not confirm the '
+        'others', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          allergy('b', text: 'Latex'),
+          list('allergies-p1', entries: ['a']),
+        ],
+      );
+      final r = await read(store);
+      final a = r.active.firstWhere((x) => x.id?.valueString == 'a');
+      await saveAllergies(store, writer(r).noLongerActive(later, a, 'Tested'));
+      final after = await read(store);
+      expect(after.state, AllergyState.listed);
+      expect(after.confirmed, isNull);
+    });
+
     // BumblebeeAllergyList.date is "Last confirmed": a save about one
     // allergy says nothing of the others nobody has confirmed.
     for (final (name, lists) in [
@@ -904,6 +922,14 @@ void main() {
       (
         'a list that says not asked',
         [list('allergies-p1', reason: 'notasked')],
+      ),
+      (
+        'a list that says none known',
+        [list('allergies-p1', reason: 'nilknown')],
+      ),
+      (
+        'a list that says could not ask',
+        [list('allergies-p1', reason: 'unavailable')],
       ),
       (
         'a list of another allergy no longer in force',
@@ -938,6 +964,25 @@ void main() {
           await saveAllergies(store, save(writer(r), r));
           var after = await read(store);
           expect(after.confirmed, isNull);
+          // Whatever it said before must not come back as the patient's
+          // state once these allergies are ended.
+          final l = await held(store, 'List', 'allergies-p1');
+          expect(l.containsKey('entry'), isFalse);
+          expect(
+            (((l['emptyReason'] as Map)['coding'] as List).single
+                as Map)['code'],
+            'notasked',
+          );
+          if (lists.isEmpty) expect(l.containsKey('source'), isFalse);
+          // Another save from the same reading is refused.
+          await expectLater(
+            saveAllergies(
+              store,
+              writer(r).add(later, const AllergyEntry(substance: 'Dust')),
+            ),
+            throwsA(anything),
+          );
+          expect((await read(store)).active.length, after.active.length);
           await saveAllergies(store, writer(after).confirm(later));
           after = await read(store);
           expect(after.confirmed?.at, later);
@@ -1174,8 +1219,8 @@ void main() {
         {'text': 'An earlier note.'},
       ]);
       // Nobody has confirmed the allergies: changing one does not, so no
-      // list with a last-confirmed date is made.
-      expect((await read(store)).list, isNull);
+      // list that says they were is made.
+      expect((await read(store)).confirmed, isNull);
     });
 
     test('does not take off signs that a description, a route or a time is '

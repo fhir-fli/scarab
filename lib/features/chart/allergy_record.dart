@@ -62,7 +62,9 @@ enum AllergyState {
 /// 2026-12-29 on fhirant 644d549, four two-phone runs: an id that is not a
 /// UUID goes up and comes down, and the later save of the list wins
 /// whole). So the list's entries are built again from the allergy records
-/// at every save ([AllergyWriter]), never trusted to be complete.
+/// at every save ([AllergyWriter]), never trusted to be complete. After a
+/// save about one allergy, beside others nobody has confirmed, it names
+/// none and says nobody has asked.
 ///
 /// A patient id too long to carry whole is carried as its SHA-256, in
 /// hexadecimal, cut to fit an id's 64 characters.
@@ -83,7 +85,7 @@ class AllergyRecord {
   /// Every allergy in force is in [active] whether or not the list names
   /// it: a sync keeps one phone's list whole and drops the other's
   /// entries, never an allergy's own record, and a warning is not hidden
-  /// for a missing list entry. The next save here puts the list right.
+  /// for a missing list entry. The next confirmation here puts the list right.
   factory AllergyRecord.of(
     String patientId,
     List<AllergyIntolerance> allergies,
@@ -539,7 +541,8 @@ class AllergyWriter {
   ///
   /// The list's date and source move only when this is the list's first
   /// entry: the person has just asked. Adding to a list that has entries
-  /// is not a confirmation of the rest (Grey 2026-12-28).
+  /// is not a confirmation of the rest (Grey 2026-12-28), and beside
+  /// allergies nobody has confirmed the list goes on saying so.
   AllergySave add(DateTime now, AllergyEntry entry) {
     _checkEntry(entry);
     _checkNotListed(entry.substance);
@@ -812,19 +815,21 @@ class AllergyWriter {
     }
     final named = held != null && listNames(held).any(before.contains);
     // The list's date is when it was last confirmed (BumblebeeAllergyList).
-    // Allergies were in force that no list named, so nobody has confirmed
-    // them, and this save is about one allergy: it writes no list that
-    // would say they were.
+    // Of the allergies in force before and after this save, the list names
+    // none, so nobody has confirmed them, and this save is about one
+    // allergy. The list then names nothing and says nobody has asked,
+    // until somebody confirms. It is written every time, so that a save
+    // made from an old reading is refused.
+    final kept = {
+      for (final a in active)
+        if (before.contains('AllergyIntolerance/${_idOf(a)}'))
+          'AllergyIntolerance/${_idOf(a)}',
+    };
     final unconfirmed =
         !confirm &&
-        active.isNotEmpty &&
-        record.active.isNotEmpty &&
-        !(held != null &&
-            listNames(held).any(
-              (key) => record.active.any(
-                (a) => 'AllergyIntolerance/${_idOf(a)}' == key,
-              ),
-            ));
+        kept.isNotEmpty &&
+        !(held != null && listNames(held).any(kept.contains));
+    if (unconfirmed) entries.clear();
     // The first entry of a list that named nothing in force: the person
     // has just asked.
     final moves = confirm || held == null || (!named && entries.isNotEmpty);
@@ -850,14 +855,7 @@ class AllergyWriter {
         ? null
         : emptyReason ?? couldNot ?? notAsked;
     final FhirList list;
-    if (unconfirmed && held != null) {
-      // What it names is no longer in force, or comes back into force or
-      // is ended by this save: it would confirm with its old date. It
-      // names nothing until somebody confirms.
-      list = (held.entry ?? const []).isEmpty
-          ? held
-          : held.copyWith(entry: null, emptyReason: notAsked);
-    } else if (held == null) {
+    if (held == null) {
       list = FhirList(
         id: FhirId(allergyListId(_patient)),
         meta: _meta(allergyListProfile),
@@ -875,7 +873,7 @@ class AllergyWriter {
         subject: _patientRef,
         encounter: _encounterRef,
         date: _time(now),
-        source: person.reference,
+        source: unconfirmed ? null : person.reference,
         entry: entries.isEmpty ? null : entries,
         emptyReason: reason,
       );
@@ -888,15 +886,16 @@ class AllergyWriter {
         emptyReason: reason,
       );
     }
-    final same = held == null
-        ? unconfirmed
-        : jsonEncode(held.toJson()) == jsonEncode(list.toJson());
+    final same =
+        !unconfirmed &&
+        held != null &&
+        jsonEncode(held.toJson()) == jsonEncode(list.toJson());
     // Under an id the store holds, the list is the record's next version.
     final stored = held != null || record.unread != null;
     final changed = [...update, ...ended];
     return (
       update: [...changed, if (stored && !same) list],
-      create: [...create, if (!stored && !same) list],
+      create: [...create, if (!stored) list],
       readAt: {
         for (final r in changed)
           '${r.resourceType}/${r.id!.valueString}':
