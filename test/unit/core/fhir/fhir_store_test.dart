@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
+import 'package:fhirant_db/fhirant_db.dart' show AuditForwarding, FhirAntDb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/access.dart';
@@ -493,6 +494,21 @@ void main() {
       expect(await Future.wait(reads), everyElement(isNull));
     });
 
+    // The test above passed 99 times in 100 with a close that did not wait.
+    test('the close waits for a read already sent', () async {
+      final db = _HoldsTheServerRead(NativeDatabase.memory());
+      await db.initialize();
+      final store = DeviceStore(db);
+      final read = store.mainServer();
+      var closed = false;
+      final close = store.close().then((_) => closed = true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(closed, isFalse);
+      db.release.complete();
+      expect(await read, isNull);
+      await close;
+    });
+
     test('a read sent after the close is refused', () async {
       final store = await DeviceStore.openFile(
         File('${dir.path}/s.db'),
@@ -502,6 +518,19 @@ void main() {
       await expectLater(store.mainServer(), throwsStateError);
     });
   });
+}
+
+/// A store whose read of the main server's address waits for [release].
+class _HoldsTheServerRead extends FhirAntDb {
+  _HoldsTheServerRead(super.e);
+
+  final release = Completer<void>();
+
+  @override
+  Future<AuditForwarding?> auditForwarding() async {
+    await release.future;
+    return super.auditForwarding();
+  }
 }
 
 /// A store that, as the first row of an `exportJson` read reaches the
