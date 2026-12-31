@@ -2238,9 +2238,17 @@ void main() {
         await tester.tap(find.text(l.noteSign));
         await tester.pump();
         store.failNext = 1;
+        final hold = store.hold = Completer<void>();
         await tester.tap(find.text(l.noteSignConfirm));
-        await tester.pump();
-        await close(tester);
+        await settle(tester);
+        // The signature is at the store, not yet failed, as the chart
+        // closes.
+        expect(store.waiting, 1);
+        expect(store.failNext, 1);
+        await tester.pumpWidget(const SizedBox());
+        store.hold = null;
+        hold.complete();
+        await settle(tester);
         expect(store.failNext, 0);
         final after = (await mine(tester, store)).single;
         expect(after.docStatus?.valueString, 'preliminary');
@@ -2936,11 +2944,20 @@ class _FlakyStore extends FhirStore {
   /// How many of the next changes fail, then no more.
   int failNext = 0;
 
+  /// While set, a change waits here before it fails or is made.
+  Completer<void>? hold;
+  int waiting = 0;
+
   @override
-  Future<Resource> update(Resource resource, {String? ifVersion}) {
+  Future<Resource> update(Resource resource, {String? ifVersion}) async {
+    final held = hold;
+    if (held != null) {
+      waiting++;
+      await held.future;
+    }
     if (failing || failNext > 0) {
       if (failNext > 0) failNext--;
-      return Future.error(StateError('disk full'));
+      throw StateError('disk full');
     }
     return super.update(resource, ifVersion: ifVersion);
   }
