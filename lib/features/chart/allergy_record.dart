@@ -810,9 +810,23 @@ class AllergyWriter {
         entries.add(ListEntry(item: Reference(reference: FhirString(key))));
       }
     }
+    final named = held != null && listNames(held).any(before.contains);
+    // The list's date is when it was last confirmed (BumblebeeAllergyList).
+    // Allergies were in force that no list named, so nobody has confirmed
+    // them, and this save is about one allergy: it writes no list that
+    // would say they were.
+    final unconfirmed =
+        !confirm &&
+        active.isNotEmpty &&
+        record.active.isNotEmpty &&
+        !(held != null &&
+            listNames(held).any(
+              (key) => record.active.any(
+                (a) => 'AllergyIntolerance/${_idOf(a)}' == key,
+              ),
+            ));
     // The first entry of a list that named nothing in force: the person
     // has just asked.
-    final named = held != null && listNames(held).any(before.contains);
     final moves = confirm || held == null || (!named && entries.isNotEmpty);
     // An empty list that said could not ask, or from elsewhere that none
     // are known, still says it, when nothing
@@ -823,21 +837,27 @@ class AllergyWriter {
             _has(held?.emptyReason, const {'unavailable', 'nilknown'})
         ? held?.emptyReason
         : null;
+    final notAsked = CodeableConcept(
+      coding: [
+        Coding(
+          system: FhirUri(_emptyReason),
+          code: FhirCode('notasked'),
+          display: FhirString('Not Asked'),
+        ),
+      ],
+    );
     final reason = entries.isNotEmpty
         ? null
-        : emptyReason ??
-              couldNot ??
-              CodeableConcept(
-                coding: [
-                  Coding(
-                    system: FhirUri(_emptyReason),
-                    code: FhirCode('notasked'),
-                    display: FhirString('Not Asked'),
-                  ),
-                ],
-              );
+        : emptyReason ?? couldNot ?? notAsked;
     final FhirList list;
-    if (held == null) {
+    if (unconfirmed && held != null) {
+      // What it names is no longer in force, or comes back into force or
+      // is ended by this save: it would confirm with its old date. It
+      // names nothing until somebody confirms.
+      list = (held.entry ?? const []).isEmpty
+          ? held
+          : held.copyWith(entry: null, emptyReason: notAsked);
+    } else if (held == null) {
       list = FhirList(
         id: FhirId(allergyListId(_patient)),
         meta: _meta(allergyListProfile),
@@ -868,14 +888,15 @@ class AllergyWriter {
         emptyReason: reason,
       );
     }
-    final same =
-        held != null && jsonEncode(held.toJson()) == jsonEncode(list.toJson());
+    final same = held == null
+        ? unconfirmed
+        : jsonEncode(held.toJson()) == jsonEncode(list.toJson());
     // Under an id the store holds, the list is the record's next version.
     final stored = held != null || record.unread != null;
     final changed = [...update, ...ended];
     return (
       update: [...changed, if (stored && !same) list],
-      create: [...create, if (!stored) list],
+      create: [...create, if (!stored && !same) list],
       readAt: {
         for (final r in changed)
           '${r.resourceType}/${r.id!.valueString}':

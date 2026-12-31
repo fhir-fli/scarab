@@ -897,6 +897,61 @@ void main() {
       expect(l.containsKey('emptyReason'), isFalse);
     });
 
+    // BumblebeeAllergyList.date is "Last confirmed": a save about one
+    // allergy says nothing of the others nobody has confirmed.
+    for (final (name, lists) in [
+      ('no list', <FhirList>[]),
+      (
+        'a list that says not asked',
+        [list('allergies-p1', reason: 'notasked')],
+      ),
+      (
+        'a list of another allergy no longer in force',
+        [
+          list('allergies-p1', entries: ['i']),
+        ],
+      ),
+    ]) {
+      test('beside allergies nobody confirmed, with $name: no save but a '
+          'confirmation confirms them', () async {
+        for (final save in <AllergySave Function(AllergyWriter, AllergyRecord)>[
+          (w, r) => w.add(later, const AllergyEntry(substance: 'Dust')),
+          (w, r) => w.change(
+            later,
+            r.active.first,
+            const AllergyEntry(substance: 'Penicillin', when: '2010'),
+          ),
+          (w, r) => w.noLongerActive(later, r.active.first, 'Tested'),
+          (w, r) => w.activeAgain(later, r.notActive.first, note: 'Again'),
+        ]) {
+          final store = await memoryStore(
+            seed: [
+              buildPatient(id: 'p1'),
+              allergy('a'),
+              allergy('b', text: 'Latex'),
+              allergy('i', text: 'Egg', clinical: 'inactive'),
+              ...lists,
+            ],
+          );
+          final r = await read(store);
+          expect(r.confirmed, isNull);
+          await saveAllergies(store, save(writer(r), r));
+          var after = await read(store);
+          expect(after.confirmed, isNull);
+          await saveAllergies(store, writer(after).confirm(later));
+          after = await read(store);
+          expect(after.confirmed?.at, later);
+          expect(
+            entriesOf(await held(store, 'List', 'allergies-p1')),
+            unorderedEquals([
+              for (final a in after.active)
+                'AllergyIntolerance/${a.id!.valueString}',
+            ]),
+          );
+        }
+      });
+    }
+
     test('is refused with no substance, with one already in force '
         '(whatever its case), and with a severity and no reaction', () {
       final r = AllergyRecord.of('p1', [allergy('a')], const []);
@@ -1118,10 +1173,9 @@ void main() {
       expect(after['note'], [
         {'text': 'An earlier note.'},
       ]);
-      // With no list yet, the change makes it.
-      expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
-        'AllergyIntolerance/a',
-      ]);
+      // Nobody has confirmed the allergies: changing one does not, so no
+      // list with a last-confirmed date is made.
+      expect((await read(store)).list, isNull);
     });
 
     test('does not take off signs that a description, a route or a time is '
@@ -1690,7 +1744,8 @@ void main() {
         await noneEnded(store);
       });
 
-      test('a change does the same', () async {
+      test('a change ends none known too; nobody has confirmed the '
+          'allergy, so the list names nothing', () async {
         final store = await both();
         final r = await read(store);
         await saveAllergies(
@@ -1701,9 +1756,15 @@ void main() {
             const AllergyEntry(substance: 'Penicillin', when: '2010'),
           ),
         );
-        expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
-          'AllergyIntolerance/a',
-        ]);
+        final after = await read(store);
+        expect(after.state, AllergyState.listed);
+        expect(after.confirmed, isNull);
+        final l = await held(store, 'List', 'allergies-p1');
+        expect(l.containsKey('entry'), isFalse);
+        expect(
+          (((l['emptyReason'] as Map)['coding'] as List).single as Map)['code'],
+          'notasked',
+        );
         await noneEnded(store);
       });
 
