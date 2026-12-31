@@ -1,0 +1,548 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/core/security/session.dart';
+import 'package:scarab/core/security/sign_in_audit.dart';
+import 'package:scarab/features/chart/allergy_record.dart';
+import 'package:scarab/features/chart/note_writer.dart';
+import 'package:scarab/features/chart/screens/allergies_screen.dart';
+import 'package:scarab/features/chart/screens/chart_screen.dart';
+import 'package:scarab/features/chart/widgets/allergy_form.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
+import 'package:scarab/features/chart/widgets/write_pane.dart';
+import 'package:scarab/l10n/l10n.dart';
+import 'package:scarab/shared/providers/store_provider.dart';
+
+import '../../../helpers/chart_log_helpers.dart';
+import '../../../helpers/fhir_builders.dart';
+import '../../../helpers/store_helpers.dart';
+
+const _pid = 'p1';
+const _me = AuditPerson(
+  practitionerId: 'pr-osei',
+  personId: testPersonId,
+  name: 'Dr. B. Osei',
+);
+
+CodeableConcept _status(String system, String code) => CodeableConcept(
+  coding: [
+    Coding(
+      system: FhirUri('http://terminology.hl7.org/CodeSystem/$system'),
+      code: FhirCode(code),
+    ),
+  ],
+);
+
+AllergyIntolerance _allergy(
+  String id,
+  String text, {
+  List<AllergyIntoleranceReaction>? reactions,
+  String? sure = 'unconfirmed',
+}) => AllergyIntolerance(
+  id: FhirId(id),
+  clinicalStatus: _status('allergyintolerance-clinical', 'active'),
+  verificationStatus: sure == null
+      ? null
+      : _status('allergyintolerance-verification', sure),
+  code: CodeableConcept(text: FhirString(text)),
+  patient: Reference(reference: FhirString('Patient/$_pid')),
+  onsetX: FhirDateTime.fromString('2010'),
+  reaction: reactions,
+);
+
+AllergyIntoleranceReaction _reaction(String sign, String severity) =>
+    AllergyIntoleranceReaction(
+      manifestation: [CodeableConcept(text: FhirString(sign))],
+      severity: AllergyIntoleranceSeverity(severity),
+    );
+
+final AllergyIntolerance _penicillin = _allergy(
+  'a1',
+  'Penicillin',
+  reactions: [_reaction('Rash', 'mild')],
+);
+
+void main() {
+  final l = lookupAppLocalizations(const Locale('en'));
+  late FhirStore store;
+
+  Future<void> load(WidgetTester tester, [int turns = 12]) async {
+    for (var i = 0; i < turns; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> open(
+    WidgetTester tester, {
+    List<Resource> seed = const [],
+    double width = 1440,
+    double height = 900,
+    Locale? locale,
+  }) async {
+    tester.view.physicalSize = Size(width, height) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    store = (await tester.runAsync(
+      () => memoryStore(
+        seed: [
+          buildPatient(id: _pid),
+          ...seed,
+        ],
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fhirStoreProvider.overrideWithValue(store),
+          chartLogProvider.overrideWithValue(RecordingChartLog()),
+          noteAuthorProvider.overrideWithValue(_me),
+        ],
+        child: MaterialApp.router(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: AppRouter().config(
+            deepLinkBuilder: (_) =>
+                const DeepLink.path('/patient/$_pid/allergies'),
+          ),
+        ),
+      ),
+    );
+    await load(tester, 30);
+  }
+
+  Future<AllergyRecord> record(WidgetTester tester) async {
+    await load(tester, 20);
+    return (await tester.runAsync(() => readAllergyRecord(store, _pid)))!;
+  }
+
+  Finder button(String words) => find
+      .ancestor(
+        of: find.text(words),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      )
+      .last;
+
+  Finder inForm(Finder f) =>
+      find.descendant(of: find.byType(AllergyForm), matching: f);
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pump();
+    await tester.tap(f);
+    await load(tester);
+  }
+
+  Future<void> add(WidgetTester tester) => tap(tester, button(l.allergyAdd));
+  Future<void> change(WidgetTester tester, String name) =>
+      tap(tester, find.bySemanticsLabel(l.allergyChangeFor(name)));
+  final substance = find.byKey(const ValueKey('allergy-substance'));
+  final reaction = find.byKey(const ValueKey('allergy-reaction'));
+  final when = find.byKey(const ValueKey('allergy-when'));
+  final form = find.byType(AllergyForm);
+
+  Future<void> type(WidgetTester tester, Finder f, String words) async {
+    await tester.ensureVisible(f);
+    await tester.enterText(f, words);
+    await tester.pump();
+  }
+
+  Finder chip(String words) => inForm(find.widgetWithText(ChoiceChip, words));
+  bool picked(WidgetTester tester, String words) =>
+      tester.widget<ChoiceChip>(chip(words)).selected;
+  bool offered(WidgetTester tester, String words) =>
+      tester.widget<ChoiceChip>(chip(words)).onSelected != null;
+  String status(WidgetTester tester) {
+    final f = find.byKey(const ValueKey('allergy-form-status'));
+    return f.evaluate().isEmpty ? '' : tester.widget<Text>(f).data!;
+  }
+
+  group('adding', () {
+    testWidgets('every field is saved as given', (tester) async {
+      await open(tester);
+      await add(tester);
+      expect(form, findsOneWidget);
+      await type(tester, substance, ' Latex ');
+      await type(tester, reaction, 'urticaria, swollen lips');
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await type(tester, when, '2019');
+      await tap(tester, chip(l.allergyWhoName('family')));
+      await tap(tester, chip(l.allergySureName('confirmed')));
+      await tap(tester, button(l.allergySave));
+      final r = await record(tester);
+      final a = r.active.single.toJson();
+      expect(form, findsNothing);
+      expect((a['code'] as Map)['text'], 'Latex');
+      final saved = (a['reaction'] as List).single as Map;
+      expect(saved['severity'], 'severe');
+      expect(saved['manifestation'], [
+        {
+          'coding': [
+            {
+              'system': 'http://snomed.info/sct',
+              'code': '126485001',
+              'display': 'Urticaria',
+            },
+          ],
+          'text': 'Urticaria',
+        },
+        {'text': 'swollen lips'},
+      ]);
+      expect(a['onsetDateTime'], '2019');
+      expect((a['asserter'] as Map)['type'], 'RelatedPerson');
+      expect(
+        a['verificationStatus'],
+        _status('allergyintolerance-verification', 'confirmed').toJson(),
+      );
+      expect(find.text(l.allergyMsgSaved('Latex')), findsOneWidget);
+    });
+
+    testWidgets('only the substance is needed, and it is', (tester) async {
+      await open(tester);
+      await add(tester);
+      await tap(tester, button(l.allergySave));
+      expect(find.text(l.allergyNeedSubstance), findsOneWidget);
+      expect((await record(tester)).active, isEmpty);
+      await type(tester, substance, 'Egg');
+      expect(find.text(l.allergyNeedSubstance), findsNothing);
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(a.reaction, isNull);
+      expect(a.onsetX, isNull);
+      expect(a.asserter, isNull);
+      expect(
+        a.verificationStatus?.coding?.single.code?.valueString,
+        'unconfirmed',
+      );
+    });
+
+    testWidgets('one already on the list is not added again', (tester) async {
+      await open(tester, seed: [_penicillin]);
+      await add(tester);
+      await type(tester, substance, 'penicillin');
+      await tap(tester, button(l.allergySave));
+      expect(find.text(l.allergyAlreadyForm('penicillin')), findsOneWidget);
+      expect((await record(tester)).active, hasLength(1));
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets('a severity waits for a reaction, and goes with it', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      final mild = l.allergySeverityName('mild');
+      expect(offered(tester, mild), isFalse);
+      expect(find.text(l.allergySeverityNeeds), findsOneWidget);
+      await type(tester, reaction, 'Cough');
+      expect(offered(tester, mild), isTrue);
+      await tap(tester, button(l.allergyReactionAdd));
+      await tap(tester, chip(mild));
+      expect(picked(tester, mild), isTrue);
+      await tap(tester, find.byTooltip(l.allergyReactionRemove('Cough')));
+      expect(offered(tester, mild), isFalse);
+      expect(picked(tester, mild), isFalse);
+    });
+
+    testWidgets('a suggestion is added when picked; Enter adds the words '
+        'typed', (tester) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, reaction, 'erupt');
+      await load(tester, 3);
+      expect(find.text('Bullous eruption'), findsOneWidget);
+      await tester.tap(find.text('Bullous eruption'));
+      await load(tester, 3);
+      expect(
+        inForm(find.widgetWithText(InputChip, 'Bullous eruption')),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextField>(reaction).controller!.text, isEmpty);
+      await type(tester, reaction, 'erupt');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await load(tester, 3);
+      expect(inForm(find.widgetWithText(InputChip, 'erupt')), findsOneWidget);
+      expect(inForm(find.byType(InputChip)), findsNWidgets(2));
+    });
+
+    testWidgets('words with no year in them get the day they were written', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await type(tester, when, '8 years ago');
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(
+        allergyWhen(a),
+        l.allergyWhenEntered(
+          '8 years ago',
+          clinicalDay(l).format(DateTime.now()),
+        ),
+      );
+    });
+
+    testWidgets('Today is saved as a date, and never over words typed', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await type(tester, when, 'as a child');
+      await tap(tester, button(l.allergyToday));
+      expect(tester.widget<TextField>(when).controller!.text, 'as a child');
+      await type(tester, when, '');
+      await tap(tester, button(l.allergyToday));
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(a.onsetX, isA<FhirDateTime>());
+      expect(allergyWhen(a), DateTime.now().toIso8601String().substring(0, 10));
+    });
+
+    testWidgets('Save and add another saves, says so, and opens an empty '
+        'form', (tester) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tap(tester, button(l.allergySaveAgain));
+      expect(form, findsOneWidget);
+      expect(status(tester), l.allergyMsgSaved('Egg'));
+      expect(tester.widget<TextField>(substance).controller!.text, isEmpty);
+      expect((await record(tester)).active, hasLength(1));
+    });
+  });
+
+  group('changing', () {
+    testWidgets('the form opens with the entry, and saves what changed', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      expect(tester.widget<TextField>(substance).readOnly, isTrue);
+      expect(
+        tester.widget<TextField>(substance).controller!.text,
+        'Penicillin',
+      );
+      expect(inForm(find.widgetWithText(InputChip, 'Rash')), findsOneWidget);
+      expect(picked(tester, l.allergySeverityName('mild')), isTrue);
+      expect(tester.widget<TextField>(when).controller!.text, '2010');
+      expect(picked(tester, l.allergySureName('unconfirmed')), isTrue);
+      expect(find.text(l.allergySaveAgain), findsNothing);
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(a.id?.valueString, 'a1');
+      expect(a.reaction?.single.severity?.valueString, 'severe');
+      expect(reactionWords(a.reaction!.single.manifestation.single), 'Rash');
+      expect(find.text(l.allergyMsgEdited('Penicillin')), findsOneWidget);
+    });
+
+    testWidgets('one changed by somebody else meanwhile is not written over', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      await tester.runAsync(() async {
+        final now = await readAllergyRecord(store, _pid);
+        await store.writeTogether(
+          update: [
+            now.active.single.copyWith(
+              onsetX: FhirDateTime.fromString('1999'),
+            ),
+          ],
+          create: [],
+        );
+      });
+      await load(tester, 20);
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await tap(tester, button(l.allergySave));
+      expect(status(tester), l.allergyFormChanged);
+      expect(form, findsOneWidget);
+      final a = (await record(tester)).active.single;
+      expect(allergyWhen(a), '1999');
+      expect(a.reaction?.single.severity?.valueString, 'mild');
+    });
+
+    testWidgets('an entry the form cannot show has no Change, and says why', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillin',
+            reactions: [
+              _reaction('Rash', 'mild'),
+              _reaction('Wheal', 'severe'),
+            ],
+          ),
+        ],
+      );
+      expect(
+        find.bySemanticsLabel(l.allergyChangeFor('Penicillin')),
+        findsNothing,
+      );
+      expect(find.text(l.allergyCannotChange), findsOneWidget);
+    });
+
+    testWidgets('a status that is neither of the two stays unless one is '
+        'picked', (tester) async {
+      await open(
+        tester,
+        seed: [_allergy('a1', 'Penicillin', sure: 'presumed')],
+      );
+      await change(tester, 'Penicillin');
+      expect(picked(tester, l.allergySureName('unconfirmed')), isFalse);
+      expect(picked(tester, l.allergySureName('confirmed')), isFalse);
+      await type(tester, when, '2011');
+      await tap(tester, button(l.allergySave));
+      expect(
+        (await record(tester))
+            .active
+            .single
+            .verificationStatus
+            ?.coding
+            ?.single
+            .code
+            ?.valueString,
+        'presumed',
+      );
+    });
+
+    testWidgets('the entry in the form is not retired under it', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      await type(tester, when, '2011');
+      await tap(
+        tester,
+        find.bySemanticsLabel(l.allergyInactiveFor('Penicillin')),
+      );
+      expect(find.text(l.allergyWhyInactive('Penicillin')), findsNothing);
+      expect(status(tester), l.allergyFormFirst);
+    });
+  });
+
+  group('what was typed is not lost', () {
+    testWidgets('Cancel asks first; Keep editing keeps, Discard drops', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tap(tester, button(l.cancel));
+      expect(status(tester), l.allergyDiscardAsk);
+      await tap(tester, button(l.allergyKeepEditing));
+      expect(tester.widget<TextField>(substance).controller!.text, 'Egg');
+      await tap(tester, button(l.cancel));
+      await tap(tester, button(l.allergyDiscard));
+      expect(form, findsNothing);
+      expect((await record(tester)).active, isEmpty);
+    });
+
+    testWidgets('Cancel with nothing typed closes at once', (tester) async {
+      await open(tester);
+      await add(tester);
+      await tap(tester, button(l.cancel));
+      expect(form, findsNothing);
+    });
+
+    testWidgets('the note takes the dock, the chart says an allergy waits, '
+        'and Continue brings it back', (tester) async {
+      await open(tester);
+      await add(tester);
+      expect(find.byType(WritePane), findsNothing);
+      await type(tester, substance, 'Egg');
+      await tap(tester, inForm(button(l.writeNote)));
+      expect(form, findsNothing);
+      expect(find.byType(WritePane), findsOneWidget);
+      expect(find.text(l.allergyHeld), findsOneWidget);
+      await tap(tester, button(l.allergyContinue));
+      expect(tester.widget<TextField>(substance).controller!.text, 'Egg');
+      expect(find.text(l.allergyHeld), findsNothing);
+    });
+
+    testWidgets('Change on another entry asks before dropping it', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin]);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await change(tester, 'Penicillin');
+      expect(status(tester), l.allergyDiscardAsk);
+      expect(tester.widget<TextField>(substance).controller!.text, 'Egg');
+    });
+
+    testWidgets('leaving the chart asks first', (tester) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tester.binding.handlePopRoute();
+      await load(tester);
+      expect(find.byType(ChartScreen), findsOneWidget);
+      expect(status(tester), l.allergyDiscardAsk);
+    });
+
+    testWidgets('a save from another page of the chart is said there', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tap(tester, find.text(l.menuOrders).first);
+      // The page left is gone once the change of page has run.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byType(AllergiesScreen), findsNothing);
+      expect(form, findsOneWidget);
+      await tap(tester, button(l.allergySave));
+      expect(find.text(l.allergyMsgSaved('Egg')), findsOneWidget);
+    });
+  });
+
+  for (final (width, height, scale, locale) in [
+    (360.0, 640.0, 1.0, 'en'),
+    (360.0, 640.0, 2.0, 'en'),
+    (360.0, 640.0, 1.0, 'ar'),
+    (820.0, 1180.0, 2.0, 'fr'),
+    (1100.0, 700.0, 2.0, 'es'),
+  ]) {
+    testWidgets('at $width by $height, $scale times the text, in $locale, '
+        'nothing runs out of its box and Save can be reached', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final w = lookupAppLocalizations(Locale(locale));
+      await open(
+        tester,
+        seed: [_penicillin],
+        width: width,
+        height: height,
+        locale: Locale(locale),
+      );
+      await tap(tester, button(w.allergyAdd));
+      // The chart's own Write note button shrinks away as the form opens.
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await type(tester, substance, 'Egg');
+      await type(tester, reaction, 'cough,');
+      await tester.ensureVisible(button(w.allergySave));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(button(w.allergySave).hitTestable(), findsOneWidget);
+      await tap(tester, button(w.cancel));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(button(w.allergyKeepEditing));
+      expect(button(w.allergyKeepEditing).hitTestable(), findsOneWidget);
+    });
+  }
+}

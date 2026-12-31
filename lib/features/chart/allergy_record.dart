@@ -342,7 +342,7 @@ class AllergyEntry {
     this.when,
     this.who,
     this.whoWords,
-    this.confirmed = false,
+    this.confirmed,
   });
 
   /// What they are allergic to, in the words given: the only field that
@@ -370,8 +370,10 @@ class AllergyEntry {
   /// shows.
   final String? whoWords;
 
-  /// Confirmed, else reported and not confirmed.
-  final bool confirmed;
+  /// Confirmed, or reported and not confirmed. Null when nobody said in
+  /// the form: a new entry is then not confirmed, and a changed one keeps
+  /// the status it has.
+  final bool? confirmed;
 }
 
 /// Why a change to the allergy record is refused.
@@ -579,8 +581,12 @@ class AllergyWriter {
     // person's own record, a time of day, or a status's own words are
     // more than the form holds. One the form cannot show, it cannot
     // have changed.
-    final sure = _has(held.verificationStatus, const {'confirmed'});
-    final verification = sure == entry.confirmed
+    final said = switch (entry.confirmed) {
+      null => null,
+      true => 'confirmed',
+      false => 'unconfirmed',
+    };
+    final verification = said == null || _has(held.verificationStatus, {said})
         ? held.verificationStatus
         : _verified(entry);
     final changed = held.copyWith(
@@ -704,8 +710,7 @@ class AllergyWriter {
       throw const AllergyRefused(AllergyRefusal.noSubstance);
     }
     // reaction.severity is bound, required, to reaction-event-severity.
-    if (entry.severity != null &&
-        !const {'mild', 'moderate', 'severe'}.contains(entry.severity)) {
+    if (entry.severity != null && !allergySeverities.contains(entry.severity)) {
       throw ArgumentError.value(entry.severity, 'severity');
     }
     if (entry.severity != null && _words(entry.reactions).isEmpty) {
@@ -904,8 +909,10 @@ class AllergyWriter {
         ],
       );
 
-  CodeableConcept _verified(AllergyEntry entry) =>
-      _code(_verification, entry.confirmed ? 'confirmed' : 'unconfirmed');
+  CodeableConcept _verified(AllergyEntry entry) => _code(
+    _verification,
+    (entry.confirmed ?? false) ? 'confirmed' : 'unconfirmed',
+  );
 
   /// Who said so. The patient is their own record. A family member or a
   /// health worker has no record here: the reference gives the kind of
@@ -1017,10 +1024,45 @@ class AllergyWriter {
 }
 
 /// Whether the form can change [a] without losing what it holds: the form
-/// shows one reaction, and an onset that is a date or words.
+/// shows one reaction, whose signs have words and whose severity is one of
+/// the three it offers, and an onset that is a date or words.
 bool canChangeAllergy(AllergyIntolerance a) =>
     (a.reaction?.length ?? 0) <= 1 &&
-    (a.onsetX == null || allergyWhen(a) != null);
+    (a.onsetX == null || allergyWhen(a) != null) &&
+    (a.reaction ?? const []).every(
+      (r) =>
+          r.manifestation.isNotEmpty &&
+          r.manifestation.every((m) => reactionWords(m).isNotEmpty) &&
+          (r.severity == null ||
+              allergySeverities.contains(r.severity!.valueString)),
+    );
+
+/// The severities a reaction can have (reaction-event-severity).
+const allergySeverities = ['mild', 'moderate', 'severe'];
+
+/// Saves what [change] makes of the patient's allergy record as it is
+/// stored now, read again: the screen may be behind a sync. Returns the
+/// record as it was before.
+Future<AllergyRecord> writeAllergies({
+  required FhirStore store,
+  required Patient patient,
+  required AuditPerson person,
+  required String noneKnownNote,
+  required AllergySave Function(AllergyWriter writer, AllergyRecord record)
+  change,
+}) async {
+  final id = patient.id!.valueString!;
+  final record = await readAllergyRecord(store, id);
+  final writer = AllergyWriter(
+    record: record,
+    person: person,
+    noneKnownNote: noneKnownNote,
+    encounter: await stayEncounter(store, id),
+    test: isTestRecord(patient),
+  );
+  await saveAllergies(store, change(writer, record));
+  return record;
+}
 
 /// Saves [save] in [store], every record or none. None when a record it
 /// changes was changed after it was read, here or by a sync: the save

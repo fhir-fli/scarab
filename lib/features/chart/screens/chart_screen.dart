@@ -10,6 +10,7 @@ import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
+import 'package:scarab/features/chart/widgets/allergy_form.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -78,6 +79,7 @@ class ChartNav extends InheritedWidget {
     required this.open,
     required super.child,
     this.copyIntoNote,
+    this.allergies,
     super.key,
   });
 
@@ -95,6 +97,9 @@ class ChartNav extends InheritedWidget {
   })?
   copyIntoNote;
 
+  /// The chart's allergy form, for the Allergies page's buttons.
+  final AllergyDesk? allergies;
+
   static ChartNav of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChartNav>()!;
 
@@ -104,7 +109,9 @@ class ChartNav extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ChartNav old) =>
-      old.open != open || old.copyIntoNote != copyIntoNote;
+      old.open != open ||
+      old.copyIntoNote != copyIntoNote ||
+      old.allergies != allergies;
 }
 
 /// Widths from the prototype: phone under 600, laptop over 1024; the menu
@@ -161,6 +168,44 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   /// the note are one above the other. Dragging the handle changes it.
   double _share = 0.5;
 
+  /// The allergy form's share, in the same place: two thirds, as the
+  /// prototype gives it.
+  double _formShare = 2 / 3;
+
+  /// The allergy form, docked where the note is while it is shown.
+  final _allergies = AllergyDesk();
+  var _saves = 0;
+
+  void _allergyChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // The Allergies page says what a save came to; from another page it is
+    // said here.
+    if (_allergies.saves != _saves) {
+      _saves = _allergies.saves;
+      if (_section != ChartSection.allergies) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_allergies.said)));
+      }
+    }
+  }
+
+  /// The note takes the form's place, open.
+  void _toNote() {
+    _allergies.toNote();
+    setState(() => _writing = true);
+  }
+
+  /// Back, with an allergy started and not saved: the form asks first.
+  void _leave() {
+    _allergies.cancel();
+    if (_allergies.draft != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).maybePop();
+    });
+  }
+
   /// Holds focus for the whole note, to tell whether the typing is in it:
   /// with the keyboard up on a phone, the note then takes all the room
   /// above it. Asked, not remembered: a note closed while it had focus
@@ -183,6 +228,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   void initState() {
     super.initState();
     _log = ref.read(chartLogProvider);
+    _allergies.addListener(_allergyChanged);
     unawaited(
       Future.microtask(() {
         ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
@@ -197,6 +243,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _log.chartClosed(widget.patientId);
     _made?.dispose();
     _noteFocus.dispose();
+    _allergies.dispose();
     super.dispose();
   }
 
@@ -245,7 +292,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     String source, {
     required String from,
   }) async {
-    if (_writing != true) setState(() => _writing = true);
+    _toNote();
     return _draft.copyInto(ops, source, from: from);
   }
 
@@ -282,7 +329,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final phone = width < _phone;
     final laptop = width > _laptop;
-    final writing = _writing ??= laptop;
+    final noting = _writing ??= laptop;
+    final form = _allergies.shown ? _allergies.draft : null;
+    // Whether the dock is open, with the note or the allergy form in it.
+    final writing = noting || form != null;
+    final typing =
+        phone &&
+        _noteFocus.hasFocus &&
+        MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return patient.when(
       loading: () => const Scaffold(
@@ -313,6 +367,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         final page = ChartNav(
           open: _go,
           copyIntoNote: _copyIntoNote,
+          allergies: _allergies,
           child: AutoRouter(key: _pageKey),
         );
         if (_pages == null) {
@@ -326,11 +381,19 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
         final pane = Focus(
           focusNode: _noteFocus,
           onFocusChange: (_) => setState(() {}),
-          child: WritePane(
-            key: _paneKey,
-            draft: _draft,
-            onClose: () => setState(() => _writing = false),
-          ),
+          child: form != null
+              ? AllergyForm(
+                  key: ObjectKey(form),
+                  patientId: widget.patientId,
+                  desk: _allergies,
+                  draft: form,
+                  onNote: _toNote,
+                )
+              : WritePane(
+                  key: _paneKey,
+                  draft: _draft,
+                  onClose: () => setState(() => _writing = false),
+                ),
         );
         final menu = _Menu(
           section: _section,
@@ -352,10 +415,6 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
             ],
           );
         } else {
-          final typing =
-              phone &&
-              _noteFocus.hasFocus &&
-              MediaQuery.viewInsetsOf(context).bottom > 0;
           final column = !writing
               ? page
               : LayoutBuilder(
@@ -366,14 +425,22 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                     // on a small phone): the note takes all of it.
                     final alone = typing || h == 0;
                     final least = math.min(_paneLeast, h);
-                    final note = (h * _share).clamp(least, h);
+                    final dock = form == null ? _share : _formShare;
+                    void size(double share) => setState(() {
+                      if (form == null) {
+                        _share = share;
+                      } else {
+                        _formShare = share;
+                      }
+                    });
+                    final note = (h * dock).clamp(least, h);
                     return Column(
                       children: [
                         // Kept, not rebuilt, while the note has the room.
                         Offstage(
                           offstage: alone,
                           child: SizedBox(
-                            height: alone ? h * (1 - _share) : h - note,
+                            height: alone ? h * (1 - dock) : h - note,
                             child: page,
                           ),
                         ),
@@ -381,11 +448,12 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                           offstage: alone,
                           child: _SplitHandle(
                             share: h == 0 ? 1 : note / h,
-                            onDrag: (dy) => setState(
-                              () => _share = ((note - dy) / h).clamp(0, 1),
-                            ),
+                            label: form == null
+                                ? l.noteSize
+                                : l.allergyFormSize,
+                            onDrag: (dy) => size(((note - dy) / h).clamp(0, 1)),
                             least: h == 0 ? 1 : least / h,
-                            onStep: (share) => setState(() => _share = share),
+                            onStep: size,
                           ),
                         ),
                         SizedBox(
@@ -407,13 +475,15 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                 );
         }
 
-        return Scaffold(
+        final chart = Scaffold(
           key: _scaffold,
           drawer: phone ? Drawer(child: SafeArea(child: menu)) : null,
           body: SafeArea(
             child: Column(
               children: [
                 banner,
+                if (_allergies.held && !typing)
+                  _HeldAllergy(onContinue: _allergies.resume),
                 Expanded(child: body),
               ],
             ),
@@ -422,9 +492,11 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           // the bottom, in reach of the thumb; back stays at the top.
           bottomNavigationBar: phone
               ? _PhoneBar(
-                  writing: writing,
+                  writing: noting && form == null,
                   onMenu: () => _scaffold.currentState?.openDrawer(),
-                  onWrite: () => setState(() => _writing = !writing),
+                  onWrite: () => form == null
+                      ? setState(() => _writing = !noting)
+                      : _toNote(),
                 )
               : null,
           floatingActionButton: writing || phone
@@ -435,7 +507,51 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                   label: Text(l.writeNote),
                 ),
         );
+        return PopScope(
+          canPop: _allergies.draft == null,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _leave();
+          },
+          child: chart,
+        );
       },
+    );
+  }
+}
+
+/// Says an allergy was started and is not saved, on every page of the chart
+/// while the form is put aside.
+class _HeldAllergy extends StatelessWidget {
+  const _HeldAllergy({required this.onContinue});
+
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  l.allergyHeld,
+                  style: TextStyle(color: scheme.onSecondaryContainer),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onContinue,
+              child: Text(l.allergyContinue),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -445,11 +561,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
 /// small, half and all.
 class _SplitHandle extends StatelessWidget {
   const _SplitHandle({
+    required this.label,
     required this.share,
     required this.least,
     required this.onDrag,
     required this.onStep,
   });
+
+  final String label;
 
   /// The note's share now, and the least it can have.
   final double share;
@@ -469,7 +588,7 @@ class _SplitHandle extends StatelessWidget {
     final canDown = down < share - 0.005;
     String percent(double s) => '${(s * 100).round()}%';
     return Semantics(
-      label: context.l10n.noteSize,
+      label: label,
       value: percent(share),
       increasedValue: canUp ? percent(up) : null,
       decreasedValue: canDown ? percent(down) : null,

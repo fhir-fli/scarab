@@ -1213,6 +1213,167 @@
   "@allergyMsgNotSaved": {
     "description": "Said when a change to the allergy record could not be saved."
   },
+  "allergyAdd": "Add allergy",
+  "@allergyAdd": {
+    "description": "Button on the Allergies page, and the title of the form it opens."
+  },
+  "allergyChange": "Change",
+  "@allergyChange": {
+    "description": "Button on an allergy's row: opens the form with that allergy."
+  },
+  "allergyChangeFor": "Change {name}",
+  "@allergyChangeFor": {
+    "description": "Screen-reader name of the Change button on an allergy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyChangeTitle": "Change allergy",
+  "@allergyChangeTitle": {
+    "description": "Title of the allergy form when it changes an entry."
+  },
+  "allergyCannotChange": "This entry holds more than the form can show, so it cannot be changed here.",
+  "@allergyCannotChange": {
+    "description": "On an allergy with several reactions or an onset the form has no box for, in place of Change."
+  },
+  "allergySubstanceLabel": "Substance",
+  "@allergySubstanceLabel": {
+    "description": "Allergy form: what the patient is allergic to."
+  },
+  "allergySubstanceHint": "Medicine, food or anything else.",
+  "@allergySubstanceHint": {
+    "description": "Allergy form, under Substance."
+  },
+  "allergySubstanceWrong": "Wrong substance? Mark this one entered in error and add the right one.",
+  "@allergySubstanceWrong": {
+    "description": "Allergy form when changing: the substance itself cannot be changed."
+  },
+  "allergyNeedSubstance": "Enter what they are allergic to.",
+  "@allergyNeedSubstance": {
+    "description": "Allergy form: saved with no substance."
+  },
+  "allergyAlreadyForm": "{name} is already on the list. Change that entry instead.",
+  "@allergyAlreadyForm": {
+    "description": "Allergy form: the substance is already an active allergy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyReactionsLabel": "Reactions",
+  "@allergyReactionsLabel": {
+    "description": "Allergy form: the box a reaction is typed in."
+  },
+  "allergyReactionsHint": "Type a reaction, then Add",
+  "@allergyReactionsHint": {
+    "description": "Allergy form: hint in the empty reactions box."
+  },
+  "allergyReactionAdd": "Add",
+  "@allergyReactionAdd": {
+    "description": "Allergy form: adds the reaction typed."
+  },
+  "allergyReactionAddLabel": "Add reaction",
+  "@allergyReactionAddLabel": {
+    "description": "Screen-reader name of the Add button beside the reactions box."
+  },
+  "allergyReactionRemove": "Remove {name}",
+  "@allergyReactionRemove": {
+    "description": "Allergy form: takes a reaction off.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergySeverityLabel": "Severity of the reaction",
+  "@allergySeverityLabel": {
+    "description": "Allergy form: mild, moderate or severe."
+  },
+  "allergySeverityNeeds": "Add a reaction first.",
+  "@allergySeverityNeeds": {
+    "description": "Allergy form, under the severity while no reaction is given."
+  },
+  "allergyWhenExamples": "2019, age 6, 8 years ago",
+  "@allergyWhenExamples": {
+    "description": "Allergy form: hint in the empty When it happened box."
+  },
+  "allergyWhenEntered": "{when} (entered {day})",
+  "@allergyWhenEntered": {
+    "description": "When an allergy happened, in words with no year in them, with the day they were written, so that \"8 years ago\" can still be worked out later.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyToday": "Today",
+  "@allergyToday": {
+    "description": "Allergy form: puts today in When it happened."
+  },
+  "allergySaveAgain": "Save and add another",
+  "@allergySaveAgain": {
+    "description": "Allergy form button."
+  },
+  "allergyDiscardAsk": "Discard this allergy? What you entered will be lost.",
+  "@allergyDiscardAsk": {
+    "description": "Allergy form: asked before what was typed is thrown away."
+  },
+  "allergyKeepEditing": "Keep editing",
+  "@allergyKeepEditing": {
+    "description": "Allergy form: answer to Discard this allergy?"
+  },
+  "allergyDiscard": "Discard",
+  "@allergyDiscard": {
+    "description": "Allergy form: answer to Discard this allergy?"
+  },
+  "allergyMsgSaved": "{name} saved.",
+  "@allergyMsgSaved": {
+    "description": "Said after an allergy is added.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyMsgEdited": "{name} changed.",
+  "@allergyMsgEdited": {
+    "description": "Said after an allergy is changed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allergyFormChanged": "This allergy was changed after you opened it. Nothing was saved. Cancel, then open it again.",
+  "@allergyFormChanged": {
+    "description": "Allergy form: a save refused because the entry is no longer as it was opened."
+  },
+  "allergyFormFirst": "Save or cancel this change first.",
+  "@allergyFormFirst": {
+    "description": "Allergy form: somebody tried to retire the entry the form is changing."
+  },
+  "allergyHeld": "An allergy you started is not saved.",
+  "@allergyHeld": {
+    "description": "Strip under the banner while an allergy form is started and put aside."
+  },
+  "allergyContinue": "Continue",
+  "@allergyContinue": {
+    "description": "Button on that strip: shows the form again."
+  },
+  "allergyFormLabel": "Allergy form",
+  "@allergyFormLabel": {
+    "description": "Screen-reader name of the allergy form."
+  },
+  "allergyFormSize": "Form size",
+  "@allergyFormSize": {
+    "description": "Screen-reader name of the handle between the chart and the allergy form."
+  },
   "allergyStatusLabel": "Allergy status",
   "@allergyStatusLabel": {
     "description": "Screen reader name of the card that says whether anybody asked about allergies."
