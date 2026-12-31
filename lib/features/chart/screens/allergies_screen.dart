@@ -1193,6 +1193,16 @@ class _Facts extends StatelessWidget {
     // One reaction: its signs, and its severity beside them. Several (a
     // record from elsewhere): each on its own line with its own severity.
     final one = reactions.length == 1 ? reactions.single : null;
+    // Several reactions with no words in any of them say nothing: the
+    // reaction is then not recorded, like one that is absent.
+    final each = [
+      for (final r in reactions)
+        for (final line in [
+          ...allergyReactionLines(l, r),
+          ..._reactionMore(l, r),
+        ])
+          ?value(line),
+    ];
     final severity = one?.severity?.valueString?.trim() ?? '';
     final sure = [
       for (final c in a.verificationStatus?.coding ?? <Coding>[])
@@ -1214,17 +1224,12 @@ class _Facts extends StatelessWidget {
             (
               l.allergyFactReaction,
               reactions.length > 1
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final r in reactions)
-                          for (final line in [
-                            ...allergyReactionLines(l, r),
-                            ..._reactionMore(l, r),
-                          ])
-                            ?value(line),
-                      ],
-                    )
+                  ? each.isEmpty
+                        ? null
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: each,
+                          )
                   : value(
                       one == null
                           ? null
@@ -1232,7 +1237,7 @@ class _Facts extends StatelessWidget {
                               one.manifestation
                                   .map(reactionWords)
                                   .where((w) => w.isNotEmpty)
-                                  .join(', '),
+                                  .join(l.listComma),
                               one.description?.valueString?.trim() ?? '',
                               writtenTime(l, one.onset),
                               ..._reactionMore(l, one),
@@ -1291,7 +1296,11 @@ class _Facts extends StatelessWidget {
       if (kind.isNotEmpty)
         (
           l.allergyFactKind,
-          value(kind.map((k) => l.allergyKindName(k).nonEmpty ?? k).join(', ')),
+          value(
+            kind
+                .map((k) => l.allergyKindName(k).nonEmpty ?? k)
+                .join(l.listComma),
+          ),
         ),
       if (type.isNotEmpty)
         (l.allergyFactType, value(l.allergyTypeName(type).nonEmpty ?? type)),
@@ -1315,7 +1324,11 @@ class _Facts extends StatelessWidget {
     Widget rows(List<(String, Widget?)> facts) {
       final blank = [
         for (final f in facts)
-          if (f.$2 == null) f.$1,
+          // "Not recorded: Recorded" would say nothing.
+          if (f.$2 == null && f.$1 == l.allergyFactRecorded)
+            l.allergyFactRecordedBy
+          else if (f.$2 == null)
+            f.$1,
       ];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1326,7 +1339,7 @@ class _Facts extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                l.allergyNotRecordedOf(blank.join(', ')),
+                l.allergyNotRecordedOf(blank.join(l.listComma)),
                 style: muted.copyWith(
                   fontSize: 14.5,
                   fontStyle: FontStyle.italic,

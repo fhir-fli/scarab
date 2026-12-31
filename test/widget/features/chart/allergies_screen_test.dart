@@ -1870,12 +1870,14 @@ void main() {
         l.allergyFactWhen,
         l.allergyFactWho,
         l.allergyFactSure,
-        l.allergyFactRecorded,
+        // Not "Not recorded: Recorded".
+        l.allergyFactRecordedBy,
       ];
       expect(
         find.text(l.allergyNotRecordedOf(names.join(', '))),
         findsOneWidget,
       );
+      expect(find.text(l.allergyFactRecorded), findsNothing);
       // No row for a fact that has nothing to show.
       expect(find.text(l.allergyNotRecorded), findsNothing);
       for (final name in names) {
@@ -1902,7 +1904,7 @@ void main() {
         l.allergyFactWhen,
         l.allergyFactWho,
         l.allergyFactSure,
-        l.allergyFactRecorded,
+        l.allergyFactRecordedBy,
       ];
       final line = find.text(l.allergyNotRecordedOf(names.join(', ')));
       expect(line, findsOneWidget);
@@ -1914,6 +1916,213 @@ void main() {
         tester.getTopLeft(line).dy,
         greaterThan(tester.getTopLeft(find.text('Mild')).dy),
       );
+    });
+
+    testWidgets('several reactions keep a line each; the rest is named', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillin',
+            reactions: [
+              _reaction(['Urticaria'], 'mild'),
+              _reaction(['Anaphylaxis'], 'severe'),
+            ],
+          ),
+        ],
+        width: 360,
+      );
+      expect(find.text(l.allergyFactReaction), findsOneWidget);
+      expect(find.text('Urticaria · mild'), findsOneWidget);
+      expect(find.text('Anaphylaxis · severe'), findsOneWidget);
+      expect(
+        find.text(
+          l.allergyNotRecordedOf(
+            [
+              l.allergyFactWhen,
+              l.allergyFactWho,
+              l.allergyFactSure,
+              l.allergyFactRecordedBy,
+            ].join(', '),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final width in [360.0, 1440.0]) {
+      testWidgets('several reactions with no words in any are a reaction '
+          'not recorded, at $width wide', (tester) async {
+        await open(
+          tester,
+          seed: [
+            _allergy(
+              'a1',
+              'Penicillin',
+              // Each holds a coding system and no word or code.
+              reactions: [
+                for (var i = 0; i < 2; i++)
+                  AllergyIntoleranceReaction(
+                    manifestation: [
+                      CodeableConcept(
+                        coding: [
+                          Coding(system: FhirUri('http://snomed.info/sct')),
+                        ],
+                      ),
+                    ],
+                  ),
+              ],
+              recorded: '2026-12-01T08:30:00Z',
+            ),
+          ],
+          width: width,
+        );
+        if (width < 560) {
+          expect(
+            find.text(
+              l.allergyNotRecordedOf(
+                [
+                  l.allergyFactReaction,
+                  l.allergyFactWhen,
+                  l.allergyFactWho,
+                  l.allergyFactSure,
+                ].join(', '),
+              ),
+            ),
+            findsOneWidget,
+          );
+        } else {
+          // Reaction, when, who said, how sure.
+          expect(find.text(l.allergyNotRecorded), findsNWidgets(4));
+          expect(
+            tester.getTopLeft(find.text(l.allergyNotRecorded).first).dx,
+            tester.getTopLeft(find.text(l.allergyFactReaction)).dx,
+          );
+        }
+      });
+    }
+
+    testWidgets('risk, last reaction, kind and type keep their rows', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          _allergy('a1', 'Penicillin').copyWith(
+            criticality: AllergyIntoleranceCriticality('high'),
+            lastOccurrence: FhirDateTime.fromString('2024-03'),
+            category: [AllergyIntoleranceCategory('medication')],
+            type: AllergyIntoleranceType('allergy'),
+          ),
+        ],
+        width: 360,
+      );
+      for (final (name, words) in [
+        (l.allergyFactCriticality, 'High'),
+        (l.allergyFactLast, 'Mar 2024'),
+        (l.allergyFactKind, l.allergyKindName('medication')),
+        (l.allergyFactType, l.allergyTypeName('allergy')),
+      ]) {
+        expect(find.text(name), findsOneWidget, reason: name);
+        expect(
+          tester.getTopLeft(find.text(words)).dy,
+          closeTo(tester.getTopLeft(find.text(name)).dy, 4),
+          reason: name,
+        );
+      }
+      expect(
+        find.text(
+          l.allergyNotRecordedOf(
+            [
+              l.allergyFactReaction,
+              l.allergyFactSeverity,
+              l.allergyFactWhen,
+              l.allergyFactWho,
+              l.allergyFactSure,
+              l.allergyFactRecordedBy,
+            ].join(', '),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a record that none is known names only who recorded it', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [
+          _allergy('f1', 'No known food allergy', snomed: '429625007'),
+        ],
+        width: 360,
+      );
+      expect(
+        find.text(l.allergyNotRecordedOf(l.allergyFactRecordedBy)),
+        findsOneWidget,
+      );
+      expect(find.text(l.allergyFactReaction), findsNothing);
+      expect(find.textContaining(l.allergyFactSeverity), findsNothing);
+    });
+
+    testWidgets('in Arabic the names are joined by the Arabic comma', (
+      tester,
+    ) async {
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a9',
+            'Latex',
+            reactions: [
+              _reaction(['Rash', 'Itch'], 'mild'),
+            ],
+          ).copyWith(
+            category: [
+              AllergyIntoleranceCategory('medication'),
+              AllergyIntoleranceCategory('food'),
+            ],
+          ),
+          // Several reactions: each line's signs are joined the same way.
+          _allergy(
+            'a8',
+            'Peanuts',
+            reactions: [
+              _reaction(['Hives', 'Wheeze'], 'mild'),
+              _reaction(['Swelling'], 'severe'),
+            ],
+          ),
+        ],
+        width: 360,
+        locale: const Locale('ar'),
+      );
+      expect(
+        find.text(
+          '${ar.allergyKindName('medication')}، '
+          '${ar.allergyKindName('food')}',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Hives، Wheeze'), findsOneWidget);
+      expect(
+        find.text(
+          ar.allergyNotRecordedOf(
+            [
+              ar.allergyFactWhen,
+              ar.allergyFactWho,
+              ar.allergyFactSure,
+              ar.allergyFactRecordedBy,
+            ].join('، '),
+          ),
+        ),
+        findsNWidgets(2),
+      );
+      expect(find.textContaining('Rash، Itch'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('with every fact recorded there is no such line', (

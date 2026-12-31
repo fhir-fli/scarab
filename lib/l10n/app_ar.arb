@@ -230,6 +230,8 @@
   "allergyFactLast": "آخر تفاعل",
   "allergyNotRecorded": "غير مسجَّل",
   "allergyNotRecordedOf": "غير مسجَّل: {facts}",
+  "allergyFactRecordedBy": "من سجّله",
+  "listComma": "، ",
   "allergySeverityName": "{code, select, mild{خفيفة} moderate{متوسطة} severe{شديدة} other{}}",
   "allergySureName": "{code, select, unconfirmed{مُبلَّغ عنها، غير مؤكدة} presumed{مفترضة} confirmed{مؤكدة} refuted{منفيّة} entered_in_error{أُدخل بالخطأ} other{}}",
   "allergyCriticalityName": "{code, select, low{منخفض} high{مرتفع} unable_to_assess{يتعذّر التقييم} other{}}",

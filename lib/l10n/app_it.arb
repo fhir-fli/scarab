@@ -230,6 +230,8 @@
   "allergyFactLast": "Ultima reazione",
   "allergyNotRecorded": "Non registrato",
   "allergyNotRecordedOf": "Non registrato: {facts}",
+  "allergyFactRecordedBy": "Chi l’ha registrato",
+  "listComma": ", ",
   "allergySeverityName": "{code, select, mild{Lieve} moderate{Moderata} severe{Grave} other{}}",
   "allergySureName": "{code, select, unconfirmed{Riferita, non confermata} presumed{Presunta} confirmed{Confermata} refuted{Esclusa} entered_in_error{Inserito per errore} other{}}",
   "allergyCriticalityName": "{code, select, low{Basso} high{Alto} unable_to_assess{Non valutabile} other{}}",
