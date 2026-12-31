@@ -1151,9 +1151,10 @@ class _Facts extends StatelessWidget {
       l.allergyNotRecorded,
       style: muted.copyWith(fontSize: 14.5, fontStyle: FontStyle.italic),
     );
-    Widget value(String? words, {bool strong = false}) =>
+    // Null when nobody recorded it: the caller says so in words.
+    Widget? value(String? words, {bool strong = false}) =>
         words == null || words.isEmpty
-        ? none
+        ? null
         : Text(
             words,
             style: TextStyle(
@@ -1208,8 +1209,8 @@ class _Facts extends StatelessWidget {
     final last = writtenTime(l, a.lastOccurrence);
 
     final main = plain
-        ? const <(String, Widget)>[]
-        : [
+        ? const <(String, Widget?)>[]
+        : <(String, Widget?)>[
             (
               l.allergyFactReaction,
               reactions.length > 1
@@ -1221,7 +1222,7 @@ class _Facts extends StatelessWidget {
                             ...allergyReactionLines(l, r),
                             ..._reactionMore(l, r),
                           ])
-                            value(line),
+                            ?value(line),
                       ],
                     )
                   : value(
@@ -1276,7 +1277,7 @@ class _Facts extends StatelessWidget {
           ];
     // Shown when recorded: this app does not ask for them, and a record
     // from elsewhere may carry them.
-    final more = [
+    final more = <(String, Widget?)>[
       if (risk.isNotEmpty)
         (
           l.allergyFactCriticality,
@@ -1297,49 +1298,76 @@ class _Facts extends StatelessWidget {
       (l.allergyFactRecorded, value(recorded)),
     ];
 
-    Widget beside((String, Widget) f) => Padding(
+    Widget beside((String, Widget?) f) => Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(width: _labelWidth, child: label(f.$1)),
           const SizedBox(width: 10),
-          Expanded(child: f.$2),
+          Expanded(child: f.$2 ?? none),
         ],
       ),
     );
+    // Down a narrow screen every fact is a row of its own, so the facts
+    // nobody recorded are named together on one line: each is still said
+    // to be not recorded (allergies-v1), in a line and not a row apiece.
+    Widget rows(List<(String, Widget?)> facts) {
+      final blank = [
+        for (final f in facts)
+          if (f.$2 == null) f.$1,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final f in facts)
+            if (f.$2 != null) beside(f),
+          if (blank.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${l.allergyNotRecorded}: ${blank.join(', ')}',
+                style: muted.copyWith(
+                  fontSize: 14.5,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: LayoutBuilder(
-        builder: (context, box) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (box.maxWidth >= _wide && main.isNotEmpty)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        builder: (context, box) => box.maxWidth < _wide
+            ? rows([...main, ...more])
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, f) in main.indexed) ...[
-                    if (i > 0) const SizedBox(width: 16),
-                    Expanded(
-                      // allergies-v1: 2fr 1fr 1.3fr 1.2fr 1.6fr, the
-                      // reaction widest.
-                      flex: main.length == 5
-                          ? const [20, 10, 13, 12, 16][i]
-                          : const [20, 13, 12, 16][i],
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [label(f.$1), f.$2],
-                      ),
+                  if (main.isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final (i, f) in main.indexed) ...[
+                          if (i > 0) const SizedBox(width: 16),
+                          Expanded(
+                            // allergies-v1: 2fr 1fr 1.3fr 1.2fr 1.6fr, the
+                            // reaction widest.
+                            flex: main.length == 5
+                                ? const [20, 10, 13, 12, 16][i]
+                                : const [20, 13, 12, 16][i],
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [label(f.$1), f.$2 ?? none],
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  for (final f in more) beside(f),
                 ],
-              )
-            else
-              for (final f in main) beside(f),
-            for (final f in more) beside(f),
-          ],
-        ),
+              ),
       ),
     );
   }

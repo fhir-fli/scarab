@@ -1856,6 +1856,86 @@ void main() {
     });
   });
 
+  group('on a phone, what nobody recorded', () {
+    testWidgets('is named on one line, each fact by name, not a row '
+        'apiece', (tester) async {
+      await open(
+        tester,
+        seed: [_allergy('a9', 'Latex', clinical: null)],
+        width: 360,
+      );
+      final names = [
+        l.allergyFactReaction,
+        l.allergyFactSeverity,
+        l.allergyFactWhen,
+        l.allergyFactWho,
+        l.allergyFactSure,
+        l.allergyFactRecorded,
+      ];
+      expect(
+        find.text('${l.allergyNotRecorded}: ${names.join(', ')}'),
+        findsOneWidget,
+      );
+      // No row for a fact that has nothing to show.
+      expect(find.text(l.allergyNotRecorded), findsNothing);
+      for (final name in names) {
+        expect(find.text(name), findsNothing, reason: name);
+      }
+    });
+
+    testWidgets('what was recorded keeps its rows; the line names only the '
+        'rest, under them', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a9',
+            'Latex',
+            reactions: [
+              _reaction(['Rash'], 'mild'),
+            ],
+          ),
+        ],
+        width: 360,
+      );
+      final names = [
+        l.allergyFactWhen,
+        l.allergyFactWho,
+        l.allergyFactSure,
+        l.allergyFactRecorded,
+      ];
+      final line = find.text('${l.allergyNotRecorded}: ${names.join(', ')}');
+      expect(line, findsOneWidget);
+      expect(find.text(l.allergyFactReaction), findsOneWidget);
+      expect(find.text('Rash'), findsOneWidget);
+      expect(find.text(l.allergyFactSeverity), findsOneWidget);
+      expect(find.text('Mild'), findsOneWidget);
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getTopLeft(find.text('Mild')).dy),
+      );
+    });
+
+    testWidgets('with every fact recorded there is no such line', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin], width: 360);
+      expect(find.textContaining(l.allergyNotRecorded), findsNothing);
+    });
+
+    testWidgets('a wide card still says Not recorded under each name', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [_allergy('a9', 'Latex', clinical: null)],
+        width: 1440,
+      );
+      expect(find.text(l.allergyNotRecorded), findsNWidgets(6));
+      expect(find.textContaining('${l.allergyNotRecorded}:'), findsNothing);
+    });
+  });
+
   testWidgets("every text box is kept from the phone's autofill", (
     tester,
   ) async {
