@@ -373,7 +373,14 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           open: _go,
           copyIntoNote: _copyIntoNote,
           allergies: _allergies,
-          child: AutoRouter(key: _pageKey),
+          // The page is a route, and a route's barrier hides from a screen
+          // reader everything painted before it up to the next container
+          // (BlockSemantics): without this one, the banner with the
+          // allergies, the strip and the menu.
+          child: Semantics(
+            container: true,
+            child: AutoRouter(key: _pageKey),
+          ),
         );
         if (_pages == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {

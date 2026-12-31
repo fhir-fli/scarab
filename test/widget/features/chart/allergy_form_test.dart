@@ -952,4 +952,45 @@ void main() {
       expect(button(w.allergyKeepEditing).hitTestable(), findsOneWidget);
     });
   }
+
+  // The page inside the chart is a route with a barrier, which hides from
+  // a screen reader what was painted before it (BlockSemantics): it must
+  // hide nothing of the chart around it.
+  for (final (name, width, height) in [
+    ('phone', 390.0, 844.0),
+    ('tablet', 820.0, 1180.0),
+    ('laptop', 1440.0, 900.0),
+  ]) {
+    testWidgets('a screen reader reaches the banner, the menu and the strip '
+        'on a $name', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, seed: [_penicillin], width: width, height: height);
+      void reaches(Pattern words) => expect(
+        find.semantics.byLabel(words),
+        findsAtLeast(1),
+        reason: '$words',
+      );
+      void around() {
+        reaches(RegExp('Doe, Jane'));
+        reaches(RegExp(r'Allergies \(1\)'));
+        expect(
+          find.semantics.byPredicate(
+            (node) => node.tooltip == l.chartBack || node.label == l.chartBack,
+          ),
+          findsAtLeast(1),
+        );
+        reaches(name == 'phone' ? l.chartMenu : l.menuOverview);
+      }
+
+      around();
+      await add(tester);
+      around();
+      await type(tester, substance, 'Egg');
+      await tap(tester, inForm(find.text(l.writeNote)));
+      around();
+      reaches(l.allergyHeld);
+      reaches(l.allergyContinue);
+      handle.dispose();
+    });
+  }
 }
