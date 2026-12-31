@@ -314,7 +314,7 @@ MUTATIONS = [
      "            (c) => c.code?.valueString == 'none',", SCREEN),
     ('an entry not active has no tag', PAGE,
      '          if (tag != null)\n            Align(',
-     '          if (false)\n            Align(', SCREEN),
+     '          if (tag != null && tag.isEmpty)\n            Align(', SCREEN),
     ('the notes on an entry are not shown', PAGE,
      '          for (final n in a.note ?? <Annotation>[])\n            Padding(',
      '          for (final n in <Annotation>[])\n            Padding(', SCREEN),

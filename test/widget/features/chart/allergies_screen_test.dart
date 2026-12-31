@@ -618,6 +618,8 @@ void main() {
       await tester.tap(confirm);
       await load(tester);
       expect(await versions(tester, 'List', allergyListId(_pid)), 2);
+      // Nor is a second save tried and refused as somebody else's change.
+      expect(find.text(l.allergyMsgChanged), findsNothing);
     });
 
     testWidgets('No longer active asks why, and saves only with a reason', (
