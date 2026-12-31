@@ -24,10 +24,17 @@ caught	an ended allergy stays on the list
 caught	active again allowed beside the same substance
 caught	active again allowed for entered in error
 caught	a new note drops the earlier notes
+caught	signs with more said of them can be taken off
 caught	the list saved again unchanged
+caught	a description does not hold its signs
+caught	a route does not hold its signs
+caught	a time does not hold its signs
+caught	a cause does not hold its signs
+caught	a note does not hold its signs
+caught	a refused save is silent
 caught	duplicate check is case-sensitive
-caught	test mark on real patients
 caught	severity allowed with no reaction
+caught	test mark on real patients
 caught	a day that does not exist stored as a date
 caught	a stale entry stays on the list
 caught	could not ask loses its words
@@ -41,23 +48,23 @@ caught	confirm allowed with nothing to confirm
 caught	a second none-known record made
 caught	no known food allergy read as none known
 caught	no known drug allergy not read as none known
+caught	a retired list is read
 caught	a snapshot list is read
 caught	a could-not-ask shown as the confirmation of an allergy
-caught	a retired list is read
 caught	a could-not-ask shown as the confirmation of none known
 caught	an entry marked deleted counts as on the list
 caught	a deleted mark is written back
-caught	none known stays beside an allergy at confirm or change
-caught	our own list, not read, is made a second time
 caught	an entry keeps another server and version
-caught	a change leaves a record with no clinical status
+caught	our own list, not read, is made a second time
 caught	none known survives the last allergy
+caught	none known stays beside an allergy at confirm or change
 caught	a change rewrites how sure it is
+caught	a change leaves a record with no clinical status
 caught	a change rewrites when it happened
 caught	a change rewrites who said so
+caught	any severity word is stored
 caught	a change allowed over an onset the form cannot show
 caught	no name clashes with no name
-caught	any severity word is stored
 caught	a role is not read as a health worker
 caught	who said so read from the address only
 caught	in force read from the first coding only
@@ -72,4 +79,3 @@ caught	nil known on a list from elsewhere reads as not asked
 caught	nil known on a list confirms nothing
 caught	a list that names something reads as nil known
 caught	ending another record turns nil known into not asked
-caught	a refused save is silent
