@@ -135,7 +135,7 @@ MUTATIONS = [
      '              if (recorded != null)\n                Text(l.allergyRecorded(recorded), style: small),\n',
      '', SCREEN),
     ('the substance is not named', BANNER,
-     '            _substance(l, a),\n            style',
+     '            allergyName(l, a),\n            style',
      "            '',\n            style", SCREEN),
     ('allergies that cannot be read show nothing', BANNER,
      'return Text(l.allergiesUnread, style: TextStyle(color: scheme.error));',
