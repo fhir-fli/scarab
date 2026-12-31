@@ -870,74 +870,110 @@ class _Question extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      label: label,
-      child: Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(question, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (i, r) in reasons.indexed)
-                  if (picked == null)
-                    ActionChip(
-                      autofocus: i == 0,
-                      label: Text(r),
-                      onPressed: onPick == null ? null : () => onPick!(r),
-                    )
-                  else
-                    FilterChip(
-                      autofocus: i == 0,
-                      label: Text(r),
-                      selected: picked == r,
-                      onSelected: onPick == null ? null : (_) => onPick!(r),
-                    ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: other,
-              autofillHints: null,
-              contextMenuBuilder: scarabTextMenu,
-              onChanged: (_) => onTyped(),
-              onSubmitted: (_) => onOk?.call(),
-              minLines: 1,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: l.allergyOtherReason,
-                border: const OutlineInputBorder(),
-                isDense: true,
+    return _ShownWhole(
+      child: Semantics(
+        container: true,
+        label: label,
+        child: Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                question,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  OutlinedButton(onPressed: onCancel, child: Text(l.cancel)),
-                  FilledButton(onPressed: onOk, child: Text(ok)),
+                  for (final (i, r) in reasons.indexed)
+                    if (picked == null)
+                      ActionChip(
+                        autofocus: i == 0,
+                        label: Text(r),
+                        onPressed: onPick == null ? null : () => onPick!(r),
+                      )
+                    else
+                      FilterChip(
+                        autofocus: i == 0,
+                        label: Text(r),
+                        selected: picked == r,
+                        onSelected: onPick == null ? null : (_) => onPick!(r),
+                      ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              TextField(
+                controller: other,
+                autofillHints: null,
+                contextMenuBuilder: scarabTextMenu,
+                onChanged: (_) => onTyped(),
+                onSubmitted: (_) => onOk?.call(),
+                minLines: 1,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: l.allergyOtherReason,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    OutlinedButton(onPressed: onCancel, child: Text(l.cancel)),
+                    FilledButton(onPressed: onOk, child: Text(ok)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Scrolls the page, when [child] opens, until all of [child] is on the
+/// screen; where it is taller than the screen, its top. On a phone the
+/// question under an allergy otherwise opens below the screen's edge.
+class _ShownWhole extends StatefulWidget {
+  const _ShownWhole({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShownWhole> createState() => _ShownWholeState();
+}
+
+class _ShownWholeState extends State<_ShownWhole> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        if (!mounted) return;
+        await Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// One entry: the substance, what can be done to it, the notes written on
