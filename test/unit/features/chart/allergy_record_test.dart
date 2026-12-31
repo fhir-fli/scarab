@@ -897,6 +897,57 @@ void main() {
       expect(l.containsKey('emptyReason'), isFalse);
     });
 
+    test('a list this app wrote as not asked is written again by every '
+        'save, so a second save from one reading is refused', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+        ],
+      );
+      AllergySave dust(AllergyRecord r) =>
+          writer(r).add(later, const AllergyEntry(substance: 'Dust'));
+      await saveAllergies(
+        store,
+        writer(await read(store))
+            .add(later, const AllergyEntry(substance: 'Egg')),
+      );
+      final r = await read(store);
+      final save = dust(r);
+      final again = dust(r);
+      await saveAllergies(store, save);
+      await expectLater(
+        saveAllergies(store, again),
+        throwsA(
+          isA<AllergyRefused>().having(
+            (e) => e.why,
+            'why',
+            AllergyRefusal.changedSince,
+          ),
+        ),
+      );
+      expect((await read(store)).active, hasLength(3));
+    });
+
+    test('two saves at once, with no list yet: one is refused', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+        ],
+      );
+      Future<bool> dust() => writeAllergies(
+        store: store,
+        patient: buildPatient(id: 'p1'),
+        person: me,
+        noneKnownNote: _noneNote,
+        change: (w, _) => w.add(later, const AllergyEntry(substance: 'Dust')),
+      ).then((_) => true, onError: (Object _) => false);
+      final saved = await Future.wait([dust(), dust()]);
+      expect(saved.where((x) => x), hasLength(1));
+      expect((await read(store)).active, hasLength(2));
+    });
+
     test('ending the only allergy the list names does not confirm the '
         'others', () async {
       final store = await memoryStore(
@@ -961,7 +1012,7 @@ void main() {
           );
           final r = await read(store);
           expect(r.confirmed, isNull);
-          await saveAllergies(store, save(writer(r), r));
+          await saveAllergies(store, save(writer(r, encounter: 'e1'), r));
           var after = await read(store);
           expect(after.confirmed, isNull);
           // Whatever it said before must not come back as the patient's
@@ -973,7 +1024,11 @@ void main() {
                 as Map)['code'],
             'notasked',
           );
-          if (lists.isEmpty) expect(l.containsKey('source'), isFalse);
+          // Who confirmed it and at which visit: nobody, at none.
+          if (lists.isEmpty) {
+            expect(l.containsKey('source'), isFalse);
+            expect(l.containsKey('encounter'), isFalse);
+          }
           // Another save from the same reading is refused.
           await expectLater(
             saveAllergies(

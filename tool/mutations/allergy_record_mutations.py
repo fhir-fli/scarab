@@ -11,6 +11,7 @@ import sys
 
 RECORD = 'lib/features/chart/allergy_record.dart'
 DATA = 'lib/features/chart/chart_data.dart'
+STORE = 'lib/core/fhir/fhir_store.dart'
 UNIT = ['test/unit/features/chart/allergy_record_test.dart']
 SCREEN = [
     'test/widget/features/chart/chart_screen_test.dart',
@@ -79,6 +80,12 @@ MUTATIONS = [
     ('an unconfirmed list says who confirmed it', RECORD,
      'source: unconfirmed ? null : person.reference,',
      'source: person.reference,', UNIT),
+    ('an unconfirmed list says at which visit it was confirmed', RECORD,
+     'encounter: unconfirmed ? null : _encounterRef,',
+     'encounter: _encounterRef,', UNIT),
+    ('two saves at once both make the same new record', STORE,
+     'if (ifVersions.isEmpty) return _db.transaction(write);',
+     'if (ifVersions.isEmpty) return write();', UNIT),
     ('a list left as it was is not written, so not guarded', RECORD,
      '        !unconfirmed &&\n', '', UNIT),
     ('the list confirms what is left when what it named is ended', RECORD,

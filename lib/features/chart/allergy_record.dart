@@ -871,7 +871,7 @@ class AllergyWriter {
           ],
         ),
         subject: _patientRef,
-        encounter: _encounterRef,
+        encounter: unconfirmed ? null : _encounterRef,
         date: _time(now),
         source: unconfirmed ? null : person.reference,
         entry: entries.isEmpty ? null : entries,
