@@ -6,9 +6,10 @@
 # EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, set for every box by
 # ScarabFlutterView.onCreateInputConnection. Builds and installs Scarab,
 # opens it, taps its first text box, and reads the box's options back from
-# the phone itself (`dumpsys input_method`): once as Android's input
-# method service holds them, once as the keyboard app says it was given
-# them.
+# the phone itself (`dumpsys input_method`): once as Android holds them
+# for the box in focus (the input method service's record on Android 16,
+# the app's own input method manager's on 13 and 11), once as the keyboard
+# was given them (its InputMethodService's record).
 #
 # app (the default): the real app; its first box, "Your name".
 # view: Scarab's Android window around autofill_view_main.dart, one plain
@@ -24,7 +25,8 @@
 # with no box in focus), or the keyboard's own record of the box could not
 # be found).
 # Seen to exit 1 before the flag was set (2026-12-30, Android 16 emulator,
-# Gboard: imeOptions=0x2000006).
+# Gboard: imeOptions=0x2000006). Its reader was also run on dumps taken on
+# Android 13 and 11 with and without the flag (HIPAA session, 2026-12-30).
 #
 # What this does not show: that a keyboard obeys. Android's own text for
 # the flag (EditorInfo.java, SDK sources android-36): "the flag is not a
@@ -95,10 +97,9 @@ $A shell dumpsys input_method > "$OUT/ime.txt" 2>&1 \
   || { step dump "could not read the phone's input method state"; exit 2; }
 
 # Each record of a box in the dump is a line "inputType=… imeOptions=0x…
-# privateImeOptions=…" with a "packageName=…" line within the next six.
-# The first is the input method service's own (curEditorInfo); the record
-# under "appEditorInfo:" is the keyboard app's (Gboard prints it; a
-# keyboard that prints none leaves the run unable to tell).
+# privateImeOptions=…" with a "packageName=…" line within the next six,
+# under a heading. A dump with no heading known here for a record leaves
+# the run unable to tell.
 python3 -I - "$OUT/ime.txt" "$PKG" > "$OUT/read.tsv" <<'PY'
 import re, sys
 lines = open(sys.argv[1], encoding='utf-8', errors='replace').read().splitlines()
@@ -115,9 +116,19 @@ def record(start):
             if p:
                 return p.group(1), int(m.group(2), 16), int(m.group(1), 16)
     return None
-for name, head in (('service', r'^\s*curEditorInfo:\s*$'),
-                   ('keyboard', r'^\s*appEditorInfo:\s*$')):
-    at = [i for i, l in enumerate(lines) if re.match(head, l)]
+# The headings differ by Android version (dumps read 2026-12-30, Gboard:
+# Android 16 has curEditorInfo, mInputEditorInfo and appEditorInfo; 13 has
+# mCurrentTextBoxAttribute, mInputEditorInfo and appEditorInfo; 11 has
+# mCurrentTextBoxAttribute and mInputEditorInfo). For each record, the
+# first heading of its list that the dump has.
+for name, heads in (('service', ('curEditorInfo', 'mCurrentTextBoxAttribute')),
+                    ('keyboard', ('mInputEditorInfo', 'appEditorInfo'))):
+    at = []
+    for head in heads:
+        at = [i for i, l in enumerate(lines)
+              if re.match(r'^\s*' + head + r':\s*$', l)]
+        if at:
+            break
     got = record(at[0] + 1) if at else None
     if got is None:
         print(f'{name}\tnone\t\t', flush=True)
