@@ -286,8 +286,8 @@ MUTATIONS = [
      '              autofillHints: null,\n', '', SCREEN),
     # A row.
     ('an active entry offers Make active again', PAGE,
-     '        : inForce\n        ? [\n            action(\n              l.allergyNoLongerActive,',
-     '        : !inForce\n        ? [\n            action(\n              l.allergyNoLongerActive,', SCREEN),
+     '        : inForce\n        ? [\n            if (changes',
+     '        : !inForce\n        ? [\n            if (changes', SCREEN),
     ('No longer active marks entered in error', PAGE,
      '              l.allergyInactiveFor(name),\n              onInactive,',
      '              l.allergyInactiveFor(name),\n              onError,', SCREEN),
