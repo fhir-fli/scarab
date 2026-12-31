@@ -32,6 +32,7 @@ import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/store_provider.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 import '../../../helpers/helpers.dart';
 
@@ -1562,6 +1563,25 @@ void main() {
     expect(noteWebLink('Patient/123'), isFalse);
     // A kept link that does not parse opens nothing, and does not throw.
     expect(() => openNoteLink('http://[x'), returnsNormally);
+  });
+
+  test('a note link opens in another app, never a page inside Scarab', () {
+    final opened = <(Uri, LaunchMode)>[];
+    Future<bool> launch(
+      Uri url, {
+      LaunchMode mode = LaunchMode.platformDefault,
+    }) {
+      opened.add((url, mode));
+      return Future.value(true);
+    }
+
+    openNoteLink('https://example.org/a', launch: launch);
+    expect(opened, [
+      (Uri.parse('https://example.org/a'), LaunchMode.externalApplication),
+    ]);
+    // A record link opens nothing.
+    openNoteLink('Patient/1', launch: launch);
+    expect(opened, hasLength(1));
   });
 
   testWidgets('words that are only spaces make no draft; typed then deleted, '

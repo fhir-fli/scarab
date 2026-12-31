@@ -381,6 +381,15 @@ class SlowRoad {
         InternetAddress.loopbackIPv4,
         main.server.port!,
       );
+      // A write to a side that has closed fails later, on the socket's
+      // done future, where the try around add() below does not catch it:
+      // unhandled, it fails whichever test is running ("SocketException:
+      // Broken pipe", seen once in CI, 2026-12-31, in the lock-while-
+      // connecting test; the same error from add() after the other end
+      // closed, and none with done handled, 3 of 3 each in a probe of two
+      // bare sockets).
+      unawaited(phone.done.then((_) {}, onError: (_) {}));
+      unawaited(to.done.then((_) {}, onError: (_) {}));
       var phoneWrites = 0;
       phone.listen(
         (bytes) {
