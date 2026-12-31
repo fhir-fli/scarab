@@ -134,7 +134,11 @@ class DeviceStore {
     // listener subscribes and before that listener reads, so the store
     // (one connection, which answers in the order asked) counts before it
     // reads: a write the count missed is in the read.
-    var counting = _countTypes().then<void>((c) => _counted = c);
+    // One that fails leaves no baseline: the next write is told as a
+    // change of every type.
+    var counting = _finishes(
+      _countTypes(),
+    ).then<void>((c) => _counted = c).catchError((Object _) {});
     _watching = _db
         .tableUpdates(
           const TableUpdateQuery.allOf([
@@ -148,7 +152,7 @@ class DeviceStore {
           counting = counting
               .then((_) async {
                 if (_closed) return;
-                final now = await _countTypes();
+                final now = await _finishes(_countTypes());
                 final before = _counted ?? const {};
                 _counted = now;
                 final moved = {
@@ -460,16 +464,19 @@ class DeviceStore {
 
   /// The main server this phone has joined, or null when none. [close]
   /// waits for a read already sent.
-  Future<String?> mainServer() {
-    final read = _db.auditForwarding().then((f) => f?.receiver);
+  Future<String?> mainServer() =>
+      _finishes(_db.auditForwarding().then((f) => f?.receiver));
+
+  /// [read], which [close] waits for.
+  Future<T> _finishes<T>(Future<T> read) {
     final done = read.then<void>((_) {}, onError: (Object _) {});
-    _serverReads.add(done);
-    unawaited(done.whenComplete(() => _serverReads.remove(done)));
+    _unanswered.add(done);
+    unawaited(done.whenComplete(() => _unanswered.remove(done)));
     return read;
   }
 
-  /// The [mainServer] reads not yet answered.
-  final _serverReads = <Future<void>>{};
+  /// The reads [close] waits for, not yet answered.
+  final _unanswered = <Future<void>>{};
 
   /// When a sync with this phone's main server last completed, when a
   /// sync was last tried, and why that try failed; null when it has joined
@@ -730,14 +737,16 @@ class DeviceStore {
         // cancelWaitingTakeOffs, fhirant #219).
         ..cancelWaitingTakeOffs();
     }
-    // Nothing more to tell the screens; no count runs on a closed store.
+    // Nothing more to tell the screens.
     await _watchStop();
     await _changes.close();
     // drift's close ends its channel to the store's isolate without waiting
     // for what was asked through it: a read sent just before failed with
     // "Channel was closed" in 239 of 27,970 closes on a quiet machine and
     // 4,462 of 6,598 on a loaded one (2026-12-31).
-    await Future.wait(_serverReads.toList());
+    // Only the main server's address and the counts behind [changes] are
+    // waited for; any other read not awaited can still fail this way.
+    await Future.wait(_unanswered.toList());
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
     try {

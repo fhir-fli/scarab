@@ -43,6 +43,7 @@ Future<_Stores> _pump(
   Access? access,
   Size size = const Size(390, 844),
   List<Resource> more = const [],
+  bool idHeldOnce = false,
 }) async {
   late FhirStore store;
   late FhirStore all;
@@ -51,10 +52,12 @@ Future<_Stores> _pump(
     for (final r in [..._demo(), ...more]) {
       await device.create(r);
     }
-    store = await memoryStore(
-      device: device,
-      access: access ?? Access.of(roles),
-    );
+    store = idHeldOnce
+        ? _IdHeldOnce(device: device)
+        : await memoryStore(
+            device: device,
+            access: access ?? Access.of(roles),
+          );
     all = await memoryStore(device: device);
   });
   tester.view
@@ -86,6 +89,24 @@ Future<_Stores> _pump(
   );
   await _settle(tester);
   return (screen: store, all: all);
+}
+
+/// Says once that an id is held, as when a new random id is already used.
+class _IdHeldOnce extends FhirStore {
+  _IdHeldOnce({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  final asked = <String>[];
+
+  @override
+  Future<bool> createAll(List<Resource> records) async {
+    asked.add(records.first.id!.valueString!);
+    return asked.length > 1 && await super.createAll(records);
+  }
 }
 
 Future<void> _settle(WidgetTester tester) => settleStore(tester);
@@ -173,6 +194,25 @@ void main() {
     await _tap(tester, find.text(_en.rgNotKnown));
     expect(find.text(_en.rgErrSex), findsNothing);
     expect(find.text(_en.rgErrName, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('Save when the new id is already held saves under another, '
+      'once', (tester) async {
+    final stores = await _pump(tester, idHeldOnce: true);
+    await _search(tester, 'rose dorvil');
+    await _tap(tester, find.text(_en.ptRegisterQuery('rose dorvil')));
+    await _fillAdult(tester);
+    await _tap(tester, find.text(_en.rgNo));
+    await _tap(tester, find.text(_en.rgSave));
+    expect(find.byType(RegisterScreen), findsNothing);
+    final asked = (stores.screen as _IdHeldOnce).asked;
+    expect(asked, hasLength(2));
+    expect(asked.first, isNot(asked.last));
+    final roses = [
+      for (final p in await _all<Patient>(tester, stores.all, 'Patient'))
+        if (PatientFacts.of(p).name == 'Rose Dorvil') p.id?.valueString,
+    ];
+    expect(roses, [asked.last]);
   });
 
   testWidgets('a search that finds no one offers to register what was '

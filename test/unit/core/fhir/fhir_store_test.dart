@@ -509,6 +509,18 @@ void main() {
       await close;
     });
 
+    // The first count behind `changes`: before, a close straight after the
+    // first listener failed it, caught by nobody.
+    test('the close waits for the count of a listener just begun', () async {
+      final store = await DeviceStore.openFile(
+        File('${dir.path}/s.db'),
+        Uint8List.fromList(List.filled(32, 7)),
+      );
+      store.changes.listen((_) {});
+      await store.close();
+      await pumpEventQueue();
+    });
+
     test('a read sent after the close is refused', () async {
       final store = await DeviceStore.openFile(
         File('${dir.path}/s.db'),
