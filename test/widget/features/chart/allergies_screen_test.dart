@@ -184,9 +184,14 @@ class _SlowSaves extends FhirStore {
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
+    Map<String, String> ifVersions = const {},
   }) async {
     await go.future;
-    return super.writeTogether(update: update, create: create);
+    return super.writeTogether(
+      update: update,
+      create: create,
+      ifVersions: ifVersions,
+    );
   }
 }
 
@@ -203,6 +208,7 @@ class _BadSaves extends FhirStore {
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
+    Map<String, String> ifVersions = const {},
   }) async => fail ? throw StateError('disk full') : false;
 }
 
