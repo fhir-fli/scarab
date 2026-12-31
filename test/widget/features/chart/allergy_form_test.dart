@@ -273,6 +273,20 @@ void main() {
       expect(inForm(find.byType(InputChip)), findsNWidgets(2));
     });
 
+    testWidgets('names that start with what is typed come first', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, reaction, 'erupt');
+      await load(tester, 3);
+      // By itself in the list order it is the last of the three.
+      final first = tester.getTopLeft(find.text('Eruption')).dy;
+      for (final other in ['Papular eruption', 'Bullous eruption']) {
+        expect(tester.getTopLeft(find.text(other)).dy, greaterThan(first));
+      }
+    });
+
     testWidgets('words with no year in them get the day they were written', (
       tester,
     ) async {

@@ -5,11 +5,11 @@ the page's buttons for it.
 Each mutation breaks one thing; the tests named must fail for every one.
 Run from the repo root, on a committed tree:
 
-    python3 -I tool/mutations/allergy_form_mutations.py OUT.tsv WORKDIR [N]
+    python3 -I tool/mutations/allergy_form_mutations.py OUT.tsv WORKDIR [N] [NAME...]
 
 N (4) run at once, each in its own git worktree of HEAD under WORKDIR,
 removed at the end, so this checkout is never changed. Writes one line per
-mutation as it finishes.
+mutation as it finishes. With NAMEs, only those whose name holds one.
 """
 import pathlib
 import queue
@@ -75,7 +75,7 @@ MUTATIONS = [
     ('the note taking the dock drops the form', FORM,
      '    if (now.dirty || now.busy) {', '    if (false) {', T),
     ('the entry in the form can be retired under it', FORM,
-     '    if (now == null || now.heldId != id) return false;', '    if (true) return false;', T),
+     '    if (now == null || now.heldId != id) return false;', '    if (now == null || now.heldId != null) return false;', T),
     ('Today writes over what was typed', FORM,
      '    if (_d.when.text.trim().isNotEmpty) {', '    if (false) {', T),
     ('the fields are built anew as the keyboard comes up', FORM,
@@ -120,7 +120,9 @@ MUTATIONS = [
 def main() -> None:
     out_path, work = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 4
-    todo = MUTATIONS
+    names = sys.argv[4:]
+    todo = [m for m in MUTATIONS
+            if not names or any(x in m[0] for x in names)]
     # Every target first, so a stale one stops the run before any test.
     for name, path, old, _, _ in todo:
         found = pathlib.Path(path).read_text().count(old)
