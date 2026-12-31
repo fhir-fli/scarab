@@ -1,15 +1,12 @@
 """Mutation check for the allergy record (lib/features/chart/allergy_record.dart).
 
 Each mutation breaks one rule of reading or writing a patient's allergy
-record. The tests named must fail for every one. Run from the repo root:
+record. The tests named must fail for every one. Run from the repo root (see
+run_mutations.py):
 
-    python3 -I tool/mutations/allergy_record_mutations.py OUT.tsv
-
-Writes one line per mutation as it finishes; restores each file from the
-copy read at the start, after each mutation and at the end.
+    python3 -I tool/mutations/allergy_record_mutations.py OUT.tsv WORKDIR [N] [NAME...]
 """
 import pathlib
-import subprocess
 import sys
 
 RECORD = 'lib/features/chart/allergy_record.dart'
@@ -249,30 +246,7 @@ MUTATIONS = [
 ]
 
 
-def main() -> None:
-    out = open(sys.argv[1], 'w')
-    saved = {f: pathlib.Path(f).read_text() for f in {m[1] for m in MUTATIONS}}
-    # Every target first, so a stale one stops the run before any test.
-    for name, path, old, _, _ in MUTATIONS:
-        assert saved[path].count(old) == 1, name
-    missed = 0
-    try:
-        for name, path, old, new, tests in MUTATIONS:
-            original = saved[path]
-            pathlib.Path(path).write_text(original.replace(old, new))
-            r = subprocess.run(
-                ['flutter', 'test', *tests], capture_output=True, text=True)
-            pathlib.Path(path).write_text(original)
-            verdict = 'caught' if r.returncode != 0 else 'MISSED'
-            missed += verdict == 'MISSED'
-            out.write(f'{verdict}\t{name}\n')
-            out.flush()
-            print(verdict, name, flush=True)
-    finally:
-        for f, text in saved.items():
-            pathlib.Path(f).write_text(text)
-    sys.exit(1 if missed else 0)
-
-
 if __name__ == '__main__':
-    main()
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    import run_mutations
+    run_mutations.main(MUTATIONS, [UNIT, SCREEN])
