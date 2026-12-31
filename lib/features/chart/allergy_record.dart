@@ -400,6 +400,9 @@ enum AllergyRefusal {
 
   /// The store already holds a record this save would make.
   alreadyStored,
+
+  /// A record this save changes was changed after it was read.
+  changedSince,
 }
 
 /// A change to the allergy record that is refused, and why.
@@ -412,8 +415,13 @@ class AllergyRefused implements Exception {
   String toString() => 'AllergyRefused(${why.name})';
 }
 
-/// The records one change to the allergy record saves, together.
-typedef AllergySave = ({List<Resource> update, List<Resource> create});
+/// The records one change to the allergy record saves, together, and the
+/// version each updated record was read at, by `Type/id`.
+typedef AllergySave = ({
+  List<Resource> update,
+  List<Resource> create,
+  Map<String, String> readAt,
+});
 
 /// Writes one patient's allergy record as one person.
 ///
@@ -846,9 +854,20 @@ class AllergyWriter {
         held != null && jsonEncode(held.toJson()) == jsonEncode(list.toJson());
     // Under an id the store holds, the list is the record's next version.
     final stored = held != null || record.unread != null;
+    final changed = [...update, ...ended];
     return (
-      update: [...update, ...ended, if (stored && !same) list],
+      update: [...changed, if (stored && !same) list],
       create: [...create, if (!stored) list],
+      readAt: {
+        for (final r in changed)
+          '${r.resourceType}/${r.id!.valueString}':
+              ?r.meta?.versionId?.valueString,
+        // The list as read, not as built: one that could not be read is
+        // built anew and carries no version.
+        if (stored && !same)
+          'List/${list.id!.valueString}':
+              ?(held ?? record.unread)?.meta?.versionId?.valueString,
+      },
     );
   }
 
@@ -1003,10 +1022,20 @@ bool canChangeAllergy(AllergyIntolerance a) =>
     (a.reaction?.length ?? 0) <= 1 &&
     (a.onsetX == null || allergyWhen(a) != null);
 
-/// Saves [save] in [store], every record or none.
+/// Saves [save] in [store], every record or none. None when a record it
+/// changes was changed after it was read, here or by a sync: the save
+/// would write over that change.
 Future<void> saveAllergies(FhirStore store, AllergySave save) async {
   if (save.update.isEmpty && save.create.isEmpty) return;
-  if (!await store.writeTogether(update: save.update, create: save.create)) {
-    throw const AllergyRefused(AllergyRefusal.alreadyStored);
+  final bool saved;
+  try {
+    saved = await store.writeTogether(
+      update: save.update,
+      create: save.create,
+      ifVersions: save.readAt,
+    );
+  } on VersionConflict {
+    throw const AllergyRefused(AllergyRefusal.changedSince);
   }
+  if (!saved) throw const AllergyRefused(AllergyRefusal.alreadyStored);
 }

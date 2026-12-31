@@ -1246,6 +1246,80 @@ void main() {
       expect(after.confirmed, isNull);
     });
 
+    group('a record changed after it was read', () {
+      Matcher changedSince() => throwsA(
+        isA<AllergyRefused>().having(
+          (e) => e.why,
+          'why',
+          AllergyRefusal.changedSince,
+        ),
+      );
+
+      test('an allergy: the later change stays, nothing is saved', () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('a'),
+            list('allergies-p1', entries: ['a']),
+          ],
+        );
+        final opened = await read(store);
+        await saveAllergies(
+          store,
+          writer(opened).change(
+            at,
+            opened.active.single,
+            const AllergyEntry(substance: 'Penicillin', when: '2010'),
+          ),
+        );
+        final listBefore = await held(store, 'List', 'allergies-p1');
+        // The record is read again before a save, but the form still holds
+        // the allergy as it was opened.
+        await expectLater(
+          saveAllergies(
+            store,
+            writer(await read(store)).change(
+              later,
+              opened.active.single,
+              const AllergyEntry(substance: 'Penicillin', confirmed: true),
+            ),
+          ),
+          changedSince(),
+        );
+        final after = await read(store);
+        expect(allergyWhen(after.active.single), '2010');
+        expect(await held(store, 'List', 'allergies-p1'), listBefore);
+      });
+
+      test('the list: an allergy added meanwhile stays on it, and the new '
+          'one is not saved without it', () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('a'),
+            list('allergies-p1', entries: ['a']),
+          ],
+        );
+        final opened = await read(store);
+        await saveAllergies(
+          store,
+          writer(opened).add(at, const AllergyEntry(substance: 'Egg')),
+        );
+        await expectLater(
+          saveAllergies(
+            store,
+            writer(opened).add(later, const AllergyEntry(substance: 'Latex')),
+          ),
+          changedSince(),
+        );
+        final after = await read(store);
+        expect(
+          after.active.map(allergySubstance),
+          unorderedEquals(['Penicillin', 'Egg']),
+        );
+      });
+    });
+
     test('none known entered in error: nobody has asked', () async {
       final store = await memoryStore(seed: [buildPatient(id: 'p1')]);
       await saveAllergies(store, writer(await read(store)).noneKnown(at));
