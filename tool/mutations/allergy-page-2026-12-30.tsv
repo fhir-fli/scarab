@@ -1,0 +1,148 @@
+caught	who saved a record is told to a person who may not read its type
+caught	who saved a record is checked as a search, not a read
+caught	a refusal does not name the record asked for
+caught	the savers read returns nothing
+caught	a status change counts as a change to the entry
+caught	a note counts as a change to the entry
+caught	entered in error counts as a change to the entry
+caught	a change to how sure is never a change
+caught	the first change is named, not the last
+caught	only the newest version is compared
+caught	the saver of the newest version is named, not of the change
+caught	a change is never shown
+caught	who changed it is never named
+caught	the person id is shown when there is no staff record
+caught	a recorder named by reference is not looked up
+caught	a person who may not write still gets the buttons
+caught	the list is not asked about before the buttons show
+caught	nobody signed in still gets the buttons
+caught	a read that failed looks as if it were still being read
+caught	two allergies read as one
+caught	none known reads as not asked
+caught	not asked reads as none known
+caught	the reason nobody could ask is dropped
+caught	who last confirmed is not shown
+caught	Confirm is offered with nothing to confirm
+caught	none known on record still offers None known
+caught	Entered in error is offered for none known beside allergies
+caught	Confirm does nothing
+caught	None known opens Could not ask
+caught	Could not ask saves none known
+caught	a second tap saves again
+caught	Confirm says nothing
+caught	Confirm says a time with no day
+caught	None known is saved as a confirmation
+caught	None known says could not ask
+caught	none known entered in error is marked no longer active
+caught	none known entered in error says nothing
+caught	a blank reason for could not ask is saved
+caught	the reason typed for could not ask is not the one saved
+caught	could not ask leaves its question open
+caught	could not ask says nothing
+caught	cancelling could not ask keeps what was typed
+caught	cancelling could not ask leaves it open
+caught	a half typed reason is thrown away by another row
+caught	a reason typed for an entry that is gone blocks every other row
+caught	a reason picked for one row is kept for the next
+caught	Cancel leaves the question open
+caught	the reason typed is dropped
+caught	the reason picked is dropped
+caught	the reason typed is saved with its spaces
+caught	entered in error is saved as no longer active
+caught	no longer active is saved as entered in error
+caught	the note of an entry entered in error says no longer active
+caught	the note of a retired entry has no reason
+caught	no known food allergy cannot be retired
+caught	retiring one of two says to ask again
+caught	retiring the last allergy does not say to ask again
+caught	retiring a one-kind record beside no allergy says to ask again
+caught	an entry entered in error is said to be no longer active
+caught	the question stays open after its save
+caught	Make active again writes no note of its own
+caught	an already active substance is said to have changed
+caught	Make active again says nothing
+caught	none known ended by a revival is not said
+caught	none known ended is said after every revival
+caught	a failed save says the record changed
+caught	a failed save says nothing
+caught	a refused save says nothing
+caught	a save that fails leaves the buttons dead
+caught	the note written on none known when an allergy returns is blank
+caught	the heading counts entries not active
+caught	the empty list says none known when nobody asked
+caught	the empty list says not asked when none is known
+caught	the empty list says not asked when nobody could ask
+caught	no known food allergy is not shown
+caught	only the first allergy is shown
+caught	the record that says none known is not shown
+caught	the record that says none known has row buttons
+caught	entries not active are shown unfolded
+caught	entries not active cannot be opened
+caught	entries not active cannot be folded again
+caught	entries not active are counted one short
+caught	only the first entry not active is shown
+caught	the question of an entry that is gone stays
+caught	the question is asked under every row
+caught	entered in error is asked with the reasons of no longer active
+caught	entered in error asks why it is no longer active
+caught	a reason picked cannot be taken back
+caught	the save waits for no reason
+caught	typing a reason does not wake the save
+caught	the save button of entered in error reads no longer active
+caught	the text box is offered to the phone's autofill
+caught	an active entry offers Make active again
+caught	No longer active marks entered in error
+caught	Entered in error marks no longer active
+caught	an entry entered in error can be made active again
+caught	a refuted entry can be made active again
+caught	none known retired can be made active again
+caught	an entry entered in error is tagged no longer active
+caught	a refuted entry is tagged no longer active
+caught	a resolved entry is tagged no longer active
+caught	an entry not active has no tag
+caught	the notes on an entry are not shown
+caught	only the first note is shown
+caught	who wrote a note is dropped
+caught	when a note was written is dropped
+caught	the substance is not named
+caught	a fact nobody recorded is blank
+caught	who recorded it is dropped
+caught	when it was recorded is dropped
+caught	a change by nobody known reads "by" and null
+caught	who changed it is dropped
+caught	the change has its time and no day
+caught	no known food allergy is given reaction rows
+caught	several reactions show the first only
+caught	only the first sign of the reaction is shown
+caught	what was written about the reaction is dropped
+caught	one severity is shown for several reactions
+caught	the severity is dropped
+caught	when it happened is dropped
+caught	who said is dropped
+caught	the words about who said are dropped for the kind of person
+caught	who said repeats the kind of person
+caught	a health worker who said is not read by name
+caught	family reads as the patient
+caught	how sure is dropped
+caught	entered in error reads as its code
+caught	the risk of a serious reaction is dropped
+caught	the last reaction is dropped
+caught	who recorded it is not shown
+caught	a wide card stacks its facts
+caught	a phone puts five facts across
+caught	the status buttons do not wrap under the words on a phone
+caught	the text box has the phone's own text menu, not Scarab's
+caught	a reference to something that holds no name is asked for
+caught	a reference with an id no record can have is asked for
+caught	a name this person may not read is asked for
+caught	could not ask is offered over a list that says none known
+caught	when the one reaction began is dropped
+caught	what else the one reaction holds is dropped
+caught	what else each of several reactions holds is dropped
+caught	what caused the reaction is dropped
+caught	how the patient met the substance is dropped
+caught	the note on a reaction is dropped
+caught	the kind of substance is dropped
+caught	only the first kind of substance is shown
+caught	allergy or intolerance is dropped
+caught	a save that lands after the page is left throws
