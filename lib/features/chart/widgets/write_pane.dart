@@ -33,7 +33,7 @@ import 'package:scarab/core/fhir/note_xhtml.dart'
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/draft_rebuild.dart'
-    show draftParts, noteLanguage;
+    show DraftClash, DraftClashes, draftParts, noteLanguage;
 import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -76,6 +76,7 @@ class NoteDraft extends ChangeNotifier {
     required this.store,
     required this.writer,
     required this.onSaved,
+    this.clashes,
     this.clock = DateTime.now,
     this.pause = const Duration(milliseconds: 800),
   }) {
@@ -267,6 +268,9 @@ class NoteDraft extends ChangeNotifier {
 
   final String patientId;
   final FhirStore store;
+
+  /// The sync clashes waiting on the draft ([_catchUp]).
+  final DraftClashes? clashes;
 
   /// Who is signed in, read when a note is saved; null (the chart is not
   /// open then) saves nothing.
@@ -514,9 +518,26 @@ class NoteDraft extends ChangeNotifier {
     if (held != null && version == _version) {
       return (held: held, changed: false);
     }
+    // The stored words may have replaced, whole, words saved in this pane
+    // (a sync clash). What each side changed is then told against the
+    // version both devices last had: against the pane's own last save, a
+    // part saved here and not typed in since would read as unchanged and
+    // go. Once for each clash: after it, the pane's words hold both.
+    final clash = held == null ? null : await clashes?.waiting(id);
     final theirs = held == null
         ? List.filled(3, const <Map<String, dynamic>>[])
         : _partsIn(held);
+    if (clash != null && clash.id != _clash?.id) {
+      _clash = clash;
+      final shared = clash.shared;
+      final base = shared == null
+          ? List.filled(3, const <Map<String, dynamic>>[])
+          : _partsIn(shared);
+      for (var i = 0; i < _parts.length; i++) {
+        _shown[i] = _asShown(base[i]);
+        _stored[i] = _key(base[i]);
+      }
+    }
     if (held == null) _gone++;
     var changed = false;
     for (var i = 0; i < _parts.length; i++) {
@@ -557,6 +578,25 @@ class NoteDraft extends ChangeNotifier {
     }
     return (held: held, changed: changed);
   }
+
+  /// The clash whose words are in the pane, until a save holds them.
+  DraftClash? _clash;
+
+  /// The store holds the pane's words, a clash's among them.
+  Future<void> _clashSaved() async {
+    final clash = _clash;
+    if (clash == null) return;
+    await clashes?.handled(clash);
+    _clash = null;
+  }
+
+  /// [ops] as the editor tells them once they are loaded.
+  static String _asShown(List<Map<String, dynamic>> ops) => _key(
+    (ops.isEmpty ? Document() : Document.fromJson(ops))
+        .toDelta()
+        .toJson()
+        .cast<Map<String, dynamic>>(),
+  );
 
   /// How many times the stored draft was found gone (signed or deleted
   /// elsewhere), and how many times the pane's words were changed to take
@@ -607,7 +647,9 @@ class NoteDraft extends ChangeNotifier {
       // The same words (the draft changed in what the pane does not
       // write, or not at all): the pane, and a question it is asking,
       // stay as they are.
-      if (_disposed || !now.changed) return;
+      // Words of the pane's the store no longer holds (a clash) are saved
+      // though none of them changed.
+      if (_disposed || (!now.changed && !_unsaved)) return;
       if (_timer != null) return;
       if (_id == null) {
         if (_clean && !hasWords) {
@@ -731,6 +773,7 @@ class NoteDraft extends ChangeNotifier {
             if (state != NoteState.asking && state != NoteState.signing) {
               _set(NoteState.saved);
             }
+            await _clashSaved();
             return;
           }
           _encounter ??= await stayEncounter(store, patientId);
@@ -743,6 +786,7 @@ class NoteDraft extends ChangeNotifier {
                   ifVersion: _version,
                 );
           _kept(saved, words);
+          await _clashSaved();
           // A signature waiting behind this save keeps the pane closed
           // to typing: words typed then would be signed unasked, or
           // wiped with the signed ones.

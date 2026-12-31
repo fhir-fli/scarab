@@ -86,10 +86,50 @@ NotePartOps _rebuilt(NotePartOps base, NotePartOps mine, NotePartOps theirs) {
   if (jsonEncode(theirs) == was) return mine;
   final myWords = notePlainText(mine).trim();
   final theirWords = notePlainText(theirs).trim();
-  if (myWords.isEmpty || theirWords.contains(myWords)) return theirs;
+  if (myWords.isEmpty || holdsLines(theirWords, myWords)) return theirs;
   if (theirWords.isEmpty) return mine;
   return [...mine, ...theirs];
 }
+
+/// Whether [theirs] already holds [mine]: its lines, whole and in order,
+/// one after another. Whole lines, because words inside words say other
+/// things: "tender" is in "non-tender" (review, 2026-12-31).
+bool holdsLines(String theirs, String mine) {
+  List<String> lines(String words) => [
+    for (final line in words.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+  final all = lines(theirs);
+  final some = lines(mine);
+  for (var at = 0; at + some.length <= all.length; at++) {
+    if (listEquals(all.sublist(at, at + some.length), some)) return true;
+  }
+  return false;
+}
+
+/// A sync clash on a draft note not yet dealt with: [id] tells it from
+/// any other, and [shared] is the version both devices last had, null
+/// when this phone made the note and the other device's words are under
+/// the same record all the same.
+typedef DraftClash = ({Object id, DocumentReference? shared});
+
+/// The clashes waiting on a draft note, for the pane that has it open.
+/// The pane puts such a draft together itself: it holds words the store
+/// does not, so a rebuild made in the store beside it would repeat a line
+/// the pane has since added to, or bring back one it has replaced
+/// (review, 2026-12-31).
+abstract interface class DraftClashes {
+  /// The clash waiting on the note [noteId], or null.
+  Future<DraftClash?> waiting(String noteId);
+
+  /// [clash]'s words are saved in the draft.
+  Future<void> handled(DraftClash clash);
+}
+
+/// Null until the phone's sync keeps its clashes in the store (asked of
+/// fhirant 2026-12-31): the sync's report in memory comes after the other
+/// device's version is already in the pane, too late for it.
+final draftClashesProvider = Provider<DraftClashes?>((ref) => null);
 
 /// What [rebuildLostDraft] did.
 enum DraftRebuild {

@@ -9,6 +9,8 @@ import 'package:scarab/core/security/chart_audit.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/draft_rebuild.dart'
+    show draftClashesProvider;
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
@@ -173,6 +175,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     patientId: widget.patientId,
     store: ref.read(fhirStoreProvider),
     writer: () => ref.read(noteAuthorProvider),
+    clashes: ref.read(draftClashesProvider),
     // Notes shows a draft as it is saved, and the note once signed.
     onSaved: () {
       if (mounted) ref.invalidate(notesProvider(widget.patientId));

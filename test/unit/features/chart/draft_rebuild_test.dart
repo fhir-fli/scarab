@@ -203,6 +203,14 @@ void main() {
     ]);
   });
 
+  test('words inside other words are not the same words: both kept', () {
+    expect(_rebuilt(['', '', ''], ['', 'tender', ''], ['', 'non-tender', '']), [
+      '',
+      'tender\nnon-tender',
+      '',
+    ]);
+  });
+
   test('rebuilt twice: nothing is added twice', () {
     final once = _rebuilt(['a', '', ''], ['a mine', '', ''], [
       'a theirs',

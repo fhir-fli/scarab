@@ -26,6 +26,7 @@ import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart' show noteXhtml;
+import 'package:scarab/features/chart/draft_rebuild.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
 import 'package:scarab/features/chart/widgets/note_piece.dart';
@@ -94,6 +95,7 @@ void main() {
     Locale locale = const Locale('en'),
     double height = 900,
     bool pane = true,
+    DraftClashes? clashes,
   }) async {
     tester.view.physicalSize = Size(width, height) * 2;
     tester.view.devicePixelRatio = 2;
@@ -104,6 +106,7 @@ void main() {
           fhirStoreProvider.overrideWithValue(store),
           chartLogProvider.overrideWithValue(RecordingChartLog()),
           noteAuthorProvider.overrideWithValue(me),
+          draftClashesProvider.overrideWithValue(clashes),
         ],
         child: MaterialApp.router(
           locale: locale,
@@ -1706,6 +1709,129 @@ void main() {
       expect(parts((await mine(tester, store)).single), ['$both Up.', '', '']);
     });
 
+    // HIPAA item 17 (d): a sync put the other device's draft over words
+    // already saved in this pane. Review, 2026-12-31.
+    group('a sync clash waiting on the draft', () {
+      Future<void> typeIn(WidgetTester tester, int i, String text) async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(WritePane),
+            matching: find.text(names[i]),
+          ),
+        );
+        await settle(tester);
+        await type(tester, part(names[i]), text);
+      }
+
+      /// The pane open on a draft both devices have, with [here] then
+      /// saved in it.
+      Future<({FhirStore store, _Clashes clashes, DocumentReference mine})>
+      clashed(
+        WidgetTester tester,
+        Map<int, String> here, {
+        FhirStore? from,
+      }) async {
+        final store = from ?? await demoStore(tester);
+        final clashes = _Clashes();
+        await open(tester, store, 1440, clashes: clashes);
+        await type(tester, box(0), 'Afebrile overnight');
+        await settle(tester);
+        final shared = (await mine(tester, store)).single;
+        for (final MapEntry(:key, :value) in here.entries) {
+          await typeIn(tester, key, value);
+          await settle(tester);
+        }
+        clashes.now = (id: 1, shared: shared);
+        return (
+          store: store,
+          clashes: clashes,
+          mine: (await mine(tester, store)).single,
+        );
+      }
+
+      testWidgets('nothing unsaved here: the words saved here are put back '
+          'beside theirs, and saved', (tester) async {
+        final c = await clashed(tester, {2: 'Continue ceftriaxone'});
+        await tester.runAsync(
+          () => c.store.update(
+            with_(c.mine, ['Afebrile overnight', 'Chest clear', '']),
+          ),
+        );
+        await settle(tester);
+        expect(parts((await mine(tester, c.store)).single), [
+          'Afebrile overnight',
+          'Chest clear',
+          'Continue ceftriaxone',
+        ]);
+        expect(c.clashes.handledIds, [1]);
+      });
+
+      testWidgets('the other device changed none of the parts: the words '
+          'saved here are still put back', (tester) async {
+        final c = await clashed(tester, {2: 'Continue ceftriaxone'});
+        await tester.runAsync(
+          () => c.store.update(with_(c.mine, ['Afebrile overnight', '', ''])),
+        );
+        await settle(tester);
+        expect(parts((await mine(tester, c.store)).single), [
+          'Afebrile overnight',
+          '',
+          'Continue ceftriaxone',
+        ]);
+        expect(c.clashes.handledIds, [1]);
+      });
+
+      testWidgets('words typed since: a line added to is not repeated, one '
+          'replaced does not come back, one not touched is kept', (
+        tester,
+      ) async {
+        final c = await clashed(tester, {
+          0: 'Afebrile overnight. Eating.',
+          1: 'Chest clear',
+          2: 'Continue ceftriaxone',
+        });
+        await typeIn(tester, 0, 'Afebrile overnight. Eating. Up.');
+        await typeIn(tester, 2, 'Stop ceftriaxone');
+        await tester.runAsync(
+          () => c.store.update(
+            with_(c.mine, ['Afebrile overnight. K 3.1.', '', 'Home tomorrow']),
+          ),
+        );
+        await settle(tester);
+        expect(parts((await mine(tester, c.store)).single), [
+          'Afebrile overnight. Eating. Up.\nAfebrile overnight. K 3.1.',
+          'Chest clear',
+          'Stop ceftriaxone\nHome tomorrow',
+        ]);
+        expect(c.clashes.handledIds, [1]);
+      });
+
+      testWidgets('changed there again before the save: nothing twice', (
+        tester,
+      ) async {
+        final device = await demoDevice(tester);
+        final racing = _RacingStore(device: device);
+        final c = await clashed(
+          tester,
+          {0: 'Afebrile overnight. Eating.'},
+          from: racing,
+        );
+        final theirs = ['Afebrile overnight. K 3.1.', '', ''];
+        racing.elsewhere = () => device.update(
+          with_(c.mine, ['Afebrile overnight. K 3.1.', 'Chest clear', '']),
+        );
+        await tester.runAsync(() => device.update(with_(c.mine, theirs)));
+        await settle(tester);
+        expect(racing.refused, 1);
+        expect(parts((await mine(tester, racing)).single), [
+          'Afebrile overnight. Eating.\nAfebrile overnight. K 3.1.',
+          'Chest clear',
+          '',
+        ]);
+        expect(c.clashes.handledIds, [1]);
+      });
+    });
+
     testWidgets('the same words typed on both are kept once', (tester) async {
       final store = await demoStore(tester);
       final draft = await saved(tester, store);
@@ -2947,6 +3073,21 @@ class _SlowStore extends FhirStore {
   Future<Resource> update(Resource resource, {String? ifVersion}) async {
     if (slow) await Future<void>.delayed(delay);
     return super.update(resource, ifVersion: ifVersion);
+  }
+}
+
+/// One clash waiting ([now]) until it is dealt with.
+class _Clashes implements DraftClashes {
+  DraftClash? now;
+  final List<Object> handledIds = [];
+
+  @override
+  Future<DraftClash?> waiting(String noteId) async => now;
+
+  @override
+  Future<void> handled(DraftClash clash) async {
+    handledIds.add(clash.id);
+    now = null;
   }
 }
 
