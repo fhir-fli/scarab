@@ -134,7 +134,11 @@ class DeviceStore {
     // listener subscribes and before that listener reads, so the store
     // (one connection, which answers in the order asked) counts before it
     // reads: a write the count missed is in the read.
-    var counting = _countTypes().then<void>((c) => _counted = c);
+    // One that fails leaves no baseline: the next write is told as a
+    // change of every type.
+    var counting = _finishes(
+      _countTypes(),
+    ).then<void>((c) => _counted = c).catchError((Object _) {});
     _watching = _db
         .tableUpdates(
           const TableUpdateQuery.allOf([
@@ -148,7 +152,7 @@ class DeviceStore {
           counting = counting
               .then((_) async {
                 if (_closed) return;
-                final now = await _countTypes();
+                final now = await _finishes(_countTypes());
                 final before = _counted ?? const {};
                 _counted = now;
                 final moved = {
@@ -162,8 +166,11 @@ class DeviceStore {
   }
 
   Future<void> _watchStop() async {
-    await _watching?.cancel();
+    // Let go of first: a listener that comes back during the cancel starts
+    // a new one, which is not this one's to clear.
+    final stopped = _watching?.cancel();
     _watching = null;
+    await stopped;
   }
 
   /// Per resource type: how many current versions, and how many earlier
@@ -400,11 +407,14 @@ class DeviceStore {
 
   /// Stores [records] under their own ids, all in one transaction, unless
   /// the store already holds any of them. False when it held one.
-  Future<bool> addAllUnlessHeld(List<Resource> records) async {
-    if ((await _db.heldKeys(records)).isNotEmpty) return false;
-    await _db.saveResourceList(records);
-    return true;
-  }
+  /// The check is in the same transaction as the write: of two overlapping
+  /// calls with the same record, one stores it and the other is false.
+  Future<bool> addAllUnlessHeld(List<Resource> records) =>
+      _db.transaction(() async {
+        if ((await _db.heldKeys(records)).isNotEmpty) return false;
+        await _db.saveResourceList(records);
+        return true;
+      });
 
   /// Registers this phone at the main server [invitation] names, with the
   /// one-time code in it, by fhirant's own join (`MainServerSync.join`:
@@ -455,8 +465,21 @@ class DeviceStore {
   Future<void> forgetMainServerForTest() =>
       _db.setAuditForwardingReceiver(null);
 
-  /// The main server this phone has joined, or null when none.
-  Future<String?> mainServer() async => (await _db.auditForwarding())?.receiver;
+  /// The main server this phone has joined, or null when none. [close]
+  /// waits for a read already sent.
+  Future<String?> mainServer() =>
+      _finishes(_db.auditForwarding().then((f) => f?.receiver));
+
+  /// [read], which [close] waits for.
+  Future<T> _finishes<T>(Future<T> read) {
+    final done = read.then<void>((_) {}, onError: (Object _) {});
+    _unanswered.add(done);
+    unawaited(done.whenComplete(() => _unanswered.remove(done)));
+    return read;
+  }
+
+  /// The reads [close] waits for, not yet answered.
+  final _unanswered = <Future<void>>{};
 
   /// When a sync with this phone's main server last completed, when a
   /// sync was last tried, and why that try failed; null when it has joined
@@ -717,9 +740,16 @@ class DeviceStore {
         // cancelWaitingTakeOffs, fhirant #219).
         ..cancelWaitingTakeOffs();
     }
-    // Nothing more to tell the screens; no count runs on a closed store.
+    // Nothing more to tell the screens.
     await _watchStop();
     await _changes.close();
+    // drift's close ends its channel to the store's isolate without waiting
+    // for what was asked through it: a read sent just before failed with
+    // "Channel was closed" in 239 of 27,970 closes on a quiet machine and
+    // 4,462 of 6,598 on a loaded one (2026-12-31).
+    // Only the main server's address and the counts behind [changes] are
+    // waited for; any other read not awaited can still fail this way.
+    await Future.wait(_unanswered.toList());
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
     try {

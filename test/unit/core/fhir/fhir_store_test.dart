@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart'
+    show QueryRow, ResultSetImplementation, Selectable, Variable;
 import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
-import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
+import 'package:fhirant_db/fhirant_db.dart' show AuditForwarding, FhirAntDb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/access.dart';
@@ -493,6 +496,62 @@ void main() {
       expect(await Future.wait(reads), everyElement(isNull));
     });
 
+    // The test above passed 99 times in 100 with a close that did not wait.
+    test('the close waits for a read already sent', () async {
+      final db = _HoldsTheServerRead(NativeDatabase.memory());
+      await db.initialize();
+      final store = DeviceStore(db);
+      final read = store.mainServer();
+      var closed = false;
+      final close = store.close().then((_) => closed = true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(closed, isFalse);
+      db.release.complete();
+      expect(await read, isNull);
+      await close;
+    });
+
+    // The first count behind `changes`: before, a close straight after the
+    // first listener failed it, caught by nobody.
+    test('the close waits for the count of a listener just begun', () async {
+      final store = await DeviceStore.openFile(
+        File('${dir.path}/s.db'),
+        Uint8List.fromList(List.filled(32, 7)),
+      );
+      store.changes.listen((_) {});
+      await store.close();
+      await pumpEventQueue();
+    });
+
+    test('the close waits for a count that has not been answered', () async {
+      final db = _HoldsCounts(NativeDatabase.memory());
+      await db.initialize();
+      final store = DeviceStore(db);
+      store.changes.listen((_) {});
+      var closed = false;
+      final close = store.close().then((_) => closed = true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(closed, isFalse);
+      db.release.complete();
+      await close;
+    });
+
+    test('a listener that comes back at once leaves no second count '
+        'behind', () async {
+      final db = _HoldsCounts(NativeDatabase.memory())..release.complete();
+      await db.initialize();
+      final store = DeviceStore(db);
+      addTearDown(store.close);
+      unawaited(store.changes.listen((_) {}).cancel());
+      final back = store.changes.listen((_) {});
+      await pumpEventQueue(times: 200);
+      await back.cancel();
+      db.counts = 0;
+      await store.create(buildPatient(id: 'p1'));
+      await pumpEventQueue(times: 200);
+      expect(db.counts, 0);
+    });
+
     test('a read sent after the close is refused', () async {
       final store = await DeviceStore.openFile(
         File('${dir.path}/s.db'),
@@ -502,6 +561,56 @@ void main() {
       await expectLater(store.mainServer(), throwsStateError);
     });
   });
+}
+
+/// A store whose counts by type wait for [release], and are counted.
+class _HoldsCounts extends FhirAntDb {
+  _HoldsCounts(super.e);
+
+  final release = Completer<void>();
+  int counts = 0;
+
+  @override
+  Selectable<QueryRow> customSelect(
+    String query, {
+    List<Variable> variables = const [],
+    Set<ResultSetImplementation<dynamic, dynamic>> readsFrom = const {},
+  }) {
+    final rows = super.customSelect(
+      query,
+      variables: variables,
+      readsFrom: readsFrom,
+    );
+    if (!query.contains('GROUP BY resource_type')) return rows;
+    counts++;
+    return _Held(rows, release.future);
+  }
+}
+
+class _Held extends Selectable<QueryRow> {
+  _Held(this.rows, this.until);
+
+  final Selectable<QueryRow> rows;
+  final Future<void> until;
+
+  @override
+  Future<List<QueryRow>> get() => until.then((_) => rows.get());
+
+  @override
+  Stream<List<QueryRow>> watch() => rows.watch();
+}
+
+/// A store whose read of the main server's address waits for [release].
+class _HoldsTheServerRead extends FhirAntDb {
+  _HoldsTheServerRead(super.e);
+
+  final release = Completer<void>();
+
+  @override
+  Future<AuditForwarding?> auditForwarding() async {
+    await release.future;
+    return super.auditForwarding();
+  }
 }
 
 /// A store that, as the first row of an `exportJson` read reaches the
