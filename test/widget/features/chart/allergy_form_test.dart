@@ -698,6 +698,219 @@ void main() {
     });
   });
 
+  group('found by the second review of 2026-12-31', () {
+    String text(WidgetTester tester, Finder f) =>
+        tester.widget<TextField>(f).controller!.text;
+
+    Future<void> pick(WidgetTester tester, String typed, String name) async {
+      await type(tester, reaction, typed);
+      await load(tester, 3);
+      await tester.tap(find.text(name));
+      await load(tester, 3);
+    }
+
+    testWidgets('after a pick the old suggestions do not come back over the '
+        'empty box', (tester) async {
+      await open(tester, width: 360, height: 740);
+      await add(tester);
+      await pick(tester, 'swollen lips, erupt', 'Bullous eruption');
+      await tap(
+        tester,
+        find.byTooltip(l.allergyReactionRemove('swollen lips')),
+      );
+      await tap(tester, when);
+      await tap(tester, reaction);
+      expect(text(tester, reaction), isEmpty);
+      expect(find.text('Papular eruption'), findsNothing);
+      expect(inForm(find.byType(InputChip)), findsOneWidget);
+      // And the same one can be picked again once removed.
+      await tap(
+        tester,
+        find.byTooltip(l.allergyReactionRemove('Bullous eruption')),
+      );
+      await pick(tester, 'erupt', 'Bullous eruption');
+      expect(inForm(find.byType(InputChip)), findsOneWidget);
+    });
+
+    testWidgets('signs whose reaction says more than the form shows stay; '
+        'others can be added', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillin',
+            reactions: [
+              _reaction('Rash', 'mild').copyWith(
+                description: FhirString('red rash on both arms'),
+              ),
+            ],
+          ),
+        ],
+      );
+      await change(tester, 'Penicillin');
+      expect(find.byTooltip(l.allergyReactionRemove('Rash')), findsNothing);
+      expect(find.text(l.allergyReactionsStay), findsOneWidget);
+      await type(tester, reaction, 'Vomiting');
+      await tap(tester, button(l.allergySave));
+      final r = (await record(tester)).active.single.reaction!.single;
+      expect(r.manifestation.map(reactionWords), ['Rash', 'Vomiting']);
+      expect(r.description?.valueString, 'red rash on both arms');
+    });
+
+    testWidgets('one of two entries with the same name can be changed', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [_penicillin, _allergy('a2', 'penicillin')],
+      );
+      await change(tester, 'Penicillin');
+      await tap(tester, chip(l.allergySureName('confirmed')));
+      await tap(tester, button(l.allergySave));
+      expect(form, findsNothing);
+      final a = (await record(tester)).active.singleWhere(
+        (a) => a.id?.valueString == 'a1',
+      );
+      expect(
+        a.verificationStatus?.coding?.single.code?.valueString,
+        'confirmed',
+      );
+    });
+
+    testWidgets('turning the phone keeps the box being typed in', (
+      tester,
+    ) async {
+      await open(tester, width: 400, height: 800);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tester.showKeyboard(reaction);
+      tester.testTextInput.enterText('swollen');
+      await tester.pump();
+      tester.view.physicalSize = const Size(800, 400) * 2;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText('swollen lips');
+      await tester.pump();
+      expect(text(tester, reaction), 'swollen lips');
+      expect(text(tester, substance), 'Egg');
+    });
+
+    testWidgets('words for when in Arabic digits stay as recorded', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [_penicillin.copyWith(onsetX: FhirString('٢٠١٩'))],
+      );
+      await change(tester, 'Penicillin');
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(a.reaction?.single.severity?.valueString, 'severe');
+      expect(a.onsetX, isA<FhirString>());
+      expect(allergyWhen(a), '٢٠١٩');
+    });
+
+    testWidgets('Change pressed again on a form with nothing typed shows the '
+        'entry as it is now', (tester) async {
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      await tester.runAsync(() async {
+        final now = await readAllergyRecord(store, _pid);
+        await store.writeTogether(
+          update: [
+            now.active.single.copyWith(
+              onsetX: FhirDateTime.fromString('1999'),
+            ),
+          ],
+          create: [],
+        );
+      });
+      await load(tester, 20);
+      await change(tester, 'Penicillin');
+      expect(text(tester, when), '1999');
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await tap(tester, button(l.allergySave));
+      expect(form, findsNothing);
+      // With something typed, it is kept.
+      await change(tester, 'Penicillin');
+      await type(tester, when, '2001');
+      await change(tester, 'Penicillin');
+      expect(text(tester, when), '2001');
+      expect(status(tester), isEmpty);
+    });
+
+    testWidgets('a suggestion moved to with Page Down is picked by Enter', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, reaction, 'erupt');
+      await load(tester, 3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await load(tester, 3);
+      expect(inForm(find.widgetWithText(InputChip, 'erupt')), findsNothing);
+      expect(inForm(find.byType(InputChip)), findsOneWidget);
+    });
+
+    testWidgets('what was saved is not said while the next is typed', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tap(tester, button(l.allergySaveAgain));
+      expect(status(tester), l.allergyMsgSaved('Egg'));
+      await tap(tester, button(l.allergySave));
+      expect(status(tester), isEmpty);
+      await type(tester, substance, 'Fish');
+      await tap(tester, button(l.allergySaveAgain));
+      expect(status(tester), l.allergyMsgSaved('Fish'));
+      await type(tester, substance, 'Milk');
+      expect(status(tester), isEmpty);
+    });
+
+    testWidgets('each box tells a screen reader its name, empty or filled', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      Finder box(Finder f) =>
+          find.descendant(of: f, matching: find.byType(EditableText));
+      expect(
+        tester.getSemantics(box(when)),
+        isSemantics(label: l.allergyFactWhen, value: '2010'),
+      );
+      expect(
+        tester.getSemantics(box(reaction)).label,
+        startsWith(l.allergyReactionsLabel),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a reaction typed again keeps the severity; none is saved '
+        'without a reaction', (tester) async {
+      await open(tester);
+      await add(tester);
+      final severe = l.allergySeverityName('severe');
+      await type(tester, substance, 'Egg');
+      await type(tester, reaction, 'cogh');
+      await tap(tester, chip(severe));
+      await type(tester, reaction, '');
+      expect(picked(tester, severe), isFalse);
+      await type(tester, reaction, 'cough');
+      expect(picked(tester, severe), isTrue);
+      await type(tester, reaction, '');
+      await tap(tester, button(l.allergySave));
+      expect((await record(tester)).active.single.reaction, isNull);
+    });
+  });
+
   for (final (width, height, scale, locale) in [
     (360.0, 640.0, 1.0, 'en'),
     (360.0, 640.0, 2.0, 'en'),

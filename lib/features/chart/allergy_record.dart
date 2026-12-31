@@ -575,7 +575,21 @@ class AllergyWriter {
       throw const AllergyRefused(AllergyRefusal.cannotShow);
     }
     _checkEntry(entry);
-    _checkNotListed(entry.substance, except: id);
+    // A name left as it was is no new clash: a sync can leave two of one
+    // name in force, and each can still be put right.
+    if (entry.substance.trim().toLowerCase() !=
+        allergySubstance(held).trim().toLowerCase()) {
+      _checkNotListed(entry.substance, except: id);
+    }
+    final reaction = held.reaction?.firstOrNull;
+    if (reaction != null && reactionHoldsMore(reaction)) {
+      final kept = {for (final r in entry.reactions) r.text.trim()};
+      if (!reaction.manifestation.every(
+        (m) => kept.contains(reactionWords(m)),
+      )) {
+        throw const AllergyRefused(AllergyRefusal.cannotShow);
+      }
+    }
     final substance = entry.substance.trim();
     // Each of these stays as recorded while the form says the same: a
     // person's own record, a time of day, or a status's own words are
@@ -1042,6 +1056,16 @@ bool canChangeAllergy(AllergyIntolerance a) =>
           (r.severity == null ||
               allergySeverities.contains(r.severity!.valueString)),
     );
+
+/// Whether [r] says more about its signs than which they are and how bad:
+/// a description, a route, a time. The form shows none of it, and it is
+/// about the signs recorded with it, which therefore stay.
+bool reactionHoldsMore(AllergyIntoleranceReaction r) =>
+    r.description != null ||
+    r.exposureRoute != null ||
+    r.onset != null ||
+    r.substance != null ||
+    (r.note ?? const []).isNotEmpty;
 
 /// The severities a reaction can have (reaction-event-severity).
 const allergySeverities = ['mild', 'moderate', 'severe'];

@@ -388,7 +388,9 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
           onFocusChange: (_) => setState(() {}),
           child: form != null
               ? AllergyForm(
-                  key: ObjectKey(form),
+                  // Carried whole when turning the phone moves the dock:
+                  // the box being typed in keeps the keyboard.
+                  key: GlobalObjectKey(form),
                   patientId: widget.patientId,
                   desk: _allergies,
                   draft: form,

@@ -274,6 +274,7 @@
   "allergyReactionAdd": "Añadir",
   "allergyReactionAddLabel": "Añadir reacción",
   "allergyReactionRemove": "Quitar {name}",
+  "allergyReactionsStay": "La reacción registrada tiene detalles que este formulario no muestra, así que sus signos se quedan como están. Puede añadir otros.",
   "allergySeverityLabel": "Gravedad de la reacción",
   "allergySeverityNeeds": "Primero añada una reacción.",
   "allergyWhenExamples": "2019, a los 6 años, hace 8 años",

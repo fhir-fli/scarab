@@ -274,6 +274,7 @@
   "allergyReactionAdd": "Ajoute",
   "allergyReactionAddLabel": "Ajoute reyaksyon",
   "allergyReactionRemove": "Retire {name}",
+  "allergyReactionsStay": "Reyaksyon ki anrejistre a gen detay fòm sa a pa montre, kidonk siy li yo rete jan yo ye a. Ou ka ajoute lòt.",
   "allergySeverityLabel": "Gravite reyaksyon an",
   "allergySeverityNeeds": "Ajoute yon reyaksyon anvan.",
   "allergyWhenExamples": "2019, laj 6 an, sa gen 8 an",

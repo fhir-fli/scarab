@@ -78,6 +78,9 @@ class AllergyDraft extends ChangeNotifier {
         for (final m in reaction?.manifestation ?? <CodeableConcept>[])
           reactionWords(m),
       ]);
+      if (reaction != null && reactionHoldsMore(reaction)) {
+        staying.addAll(reactions);
+      }
       severity = reaction?.severity?.valueString;
       when.text = allergyWhen(a)?.trim() ?? '';
       who = whoSaidOf(a.asserter);
@@ -93,6 +96,8 @@ class AllergyDraft extends ChangeNotifier {
           : null;
     }
     _start = _snapshot;
+    _had = hasReaction;
+    _name = substance.text;
     reaction.addListener(_typed);
     substance.addListener(_named);
   }
@@ -107,6 +112,12 @@ class AllergyDraft extends ChangeNotifier {
   final reaction = TextEditingController();
   final when = TextEditingController();
   final reactions = <String>[];
+
+  /// The recorded signs that cannot be removed here ([reactionHoldsMore]).
+  final staying = <String>{};
+
+  /// As last picked; it counts only while there is a reaction
+  /// ([severityNow]).
   String? severity;
   WhoSaid? who;
   bool? confirmed = false;
@@ -127,7 +138,7 @@ class AllergyDraft extends ChangeNotifier {
     substance.text.trim(),
     reactions,
     reaction.text.trim(),
-    severity,
+    severityNow,
     when.text.trim(),
     who?.name,
     confirmed,
@@ -141,19 +152,29 @@ class AllergyDraft extends ChangeNotifier {
   bool get hasReaction =>
       reactions.isNotEmpty || _parts(reaction.text).isNotEmpty;
 
+  /// The severity, while there is a reaction for it to belong to. One
+  /// typed, cleared and typed again keeps it.
+  String? get severityNow => hasReaction ? severity : null;
+
   bool _had = false;
+
+  /// The substance as last heard: the box also tells of a moved cursor.
+  String _name = '';
 
   void _typed() {
     // Rebuilt only when it changes what can be picked.
     if (hasReaction == _had) return;
     _had = hasReaction;
-    if (!hasReaction) severity = null;
     notifyListeners();
   }
 
   void _named() {
-    if (substanceError == null) return;
+    if (substance.text == _name) return;
+    _name = substance.text;
+    if (substanceError == null && status.isEmpty) return;
+    // "Egg saved." is not said of the next one being typed.
     substanceError = null;
+    status = '';
     notifyListeners();
   }
 
@@ -201,16 +222,19 @@ class AllergyDraft extends ChangeNotifier {
     final typed = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$').hasMatch(plain)
         ? plain
         : written;
-    final kept = held != null && typed == (allergyWhen(held!)?.trim() ?? '');
+    // Compared as written: words left alone are saved as recorded.
+    final kept = held != null && written == (allergyWhen(held!)?.trim() ?? '');
     return AllergyEntry(
       substance: substance.text.trim(),
       reactions: [
         for (final r in reactions) (text: r, snomed: allergyReactionCodes[r]),
       ],
-      severity: severity,
+      severity: severityNow,
       when: typed.isEmpty
           ? null
-          : kept || RegExp(r'(19|20)\d\d').hasMatch(plain)
+          : kept
+          ? written
+          : RegExp(r'(19|20)\d\d').hasMatch(plain)
           ? typed
           : l.allergyWhenEntered(typed, clinicalDay(l).format(now)),
       who: who,
@@ -248,10 +272,12 @@ class AllergyDesk extends ChangeNotifier {
     final now = draft;
     if (now != null) {
       shown = true;
-      if (now.busy || now.heldId == allergy?.id?.valueString) {
+      final same = now.heldId == allergy?.id?.valueString;
+      if (now.busy || (same && now.dirty)) {
         notifyListeners();
         return;
       }
+      // With nothing typed it opens anew, from the record as it is now.
       if (now.dirty) {
         now.set(() => now.asking = true);
         notifyListeners();
@@ -421,7 +447,11 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     if (d.busy) return;
     d.addTyped();
     if (d.substance.text.trim().isEmpty) {
-      d.set(() => d.substanceError = l.allergyNeedSubstance);
+      d.set(() {
+        d
+          ..substanceError = l.allergyNeedSubstance
+          ..status = '';
+      });
       _substance.requestFocus();
       return;
     }
@@ -627,9 +657,9 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
               errorMaxLines: 4,
             ),
           ),
-          field(
-            l.allergyReactionsLabel,
-            Column(
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (d.reactions.isNotEmpty)
@@ -645,7 +675,7 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
                             deleteButtonTooltipMessage: l.allergyReactionRemove(
                               r,
                             ),
-                            onDeleted: open
+                            onDeleted: open && !d.staying.contains(r)
                                 ? () {
                                     d.remove(r);
                                     _reaction.requestFocus();
@@ -653,6 +683,14 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
                                 : null,
                           ),
                       ],
+                    ),
+                  ),
+                if (d.staying.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      l.allergyReactionsStay,
+                      style: chartMuted(context),
                     ),
                   ),
                 beside(
@@ -678,14 +716,14 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
               {
                 for (final s in allergySeverities) s: l.allergySeverityName(s),
               },
-              d.severity,
+              d.severityNow,
               open && d.hasReaction ? (v) => d.set(() => d.severity = v) : null,
             ),
             hint: d.hasReaction ? null : l.allergySeverityNeeds,
           ),
-          field(
-            l.allergyFactWhen,
-            beside(
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: beside(
               TextField(
                 key: const ValueKey('allergy-when'),
                 autofillHints: null,
@@ -695,6 +733,8 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
                 enabled: open,
                 decoration: InputDecoration(
                   border: const OutlineInputBorder(),
+                  labelText: l.allergyFactWhen,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                   hintText: l.allergyWhenExamples,
                 ),
               ),
@@ -816,15 +856,21 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     );
   }
 
+  /// The keys that move through the suggestions (RawAutocomplete's
+  /// shortcuts).
+  static final Set<LogicalKeyboardKey> _moves = {
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.pageDown,
+    LogicalKeyboardKey.pageUp,
+  };
+
   /// Whether a suggestion was moved to with the arrow keys since the last
   /// typing: Enter then picks it.
   var _arrowed = false;
 
   KeyEventResult _reactionKey(FocusNode _, KeyEvent event) {
-    if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
-        event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      _arrowed = true;
-    }
+    if (_moves.contains(event.logicalKey)) _arrowed = true;
     return KeyEventResult.ignored;
   }
 
@@ -861,8 +907,14 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     // Picking one adds it at once, with what was typed before it: the
     // picked name has just taken the box's place for all of it.
     onSelected: (s) {
-      _d.reaction.text = '${s.lead}${s.name}';
-      _addReaction();
+      final d = _d;
+      d.reaction.text = '${s.lead}${s.name}';
+      // Once the picking is over: until then the box does not look for
+      // suggestions again (RawAutocomplete _selecting), and the old ones
+      // would come back over the emptied box.
+      scheduleMicrotask(() {
+        if (mounted && _d == d) _addReaction();
+      });
     },
     fieldViewBuilder: (context, controller, focus, pick) => Focus(
       canRequestFocus: false,
@@ -885,6 +937,8 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
         },
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
+          labelText: l.allergyReactionsLabel,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           hintText: l.allergyReactionsHint,
         ),
       ),

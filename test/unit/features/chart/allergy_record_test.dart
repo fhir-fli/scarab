@@ -1085,7 +1085,16 @@ void main() {
       final store = await memoryStore(
         seed: [
           buildPatient(id: 'p1'),
-          fromElsewhere,
+          // A reaction of signs and a severity only: nothing else goes
+          // with it.
+          fromElsewhere.copyWith(
+            reaction: [
+              AllergyIntoleranceReaction(
+                manifestation: fromElsewhere.reaction!.single.manifestation,
+                severity: AllergyIntoleranceSeverity.severe,
+              ),
+            ],
+          ),
         ],
       );
       final r = await read(store);
@@ -1113,6 +1122,55 @@ void main() {
       expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
         'AllergyIntolerance/a',
       ]);
+    });
+
+    test('does not take off signs that a description, a route or a time is '
+        'about, nor put others in their place', () {
+      for (final reactions in const <List<AllergyReaction>>[
+        [],
+        [(text: 'Vomiting', snomed: null)],
+      ]) {
+        expect(
+          () =>
+              writer(
+                AllergyRecord.of('p1', [fromElsewhere], const []),
+              ).change(
+                at,
+                fromElsewhere,
+                AllergyEntry(substance: 'Cashew nuts', reactions: reactions),
+              ),
+          throwsA(
+            isA<AllergyRefused>().having(
+              (e) => e.why,
+              'why',
+              AllergyRefusal.cannotShow,
+            ),
+          ),
+        );
+      }
+    });
+
+    test('each part of a reaction the form does not show keeps its signs', () {
+      final plain = AllergyIntoleranceReaction(
+        manifestation: [CodeableConcept(text: FhirString('Hives'))],
+        severity: AllergyIntoleranceSeverity.mild,
+      );
+      expect(reactionHoldsMore(plain), isFalse);
+      for (final more in [
+        plain.copyWith(description: FhirString('both arms')),
+        plain.copyWith(
+          exposureRoute: CodeableConcept(text: FhirString('Oral')),
+        ),
+        plain.copyWith(onset: FhirDateTime.fromString('2011')),
+        plain.copyWith(
+          substance: CodeableConcept(text: FhirString('Penicillin V')),
+        ),
+        plain.copyWith(
+          note: [Annotation(text: FhirMarkdown('Seen by the mother.'))],
+        ),
+      ]) {
+        expect(reactionHoldsMore(more), isTrue);
+      }
     });
 
     test('is refused for a record with several reactions, for one no '

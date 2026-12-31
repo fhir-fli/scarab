@@ -274,6 +274,7 @@
   "allergyReactionAdd": "إضافة",
   "allergyReactionAddLabel": "إضافة تفاعل",
   "allergyReactionRemove": "إزالة {name}",
+  "allergyReactionsStay": "يحتوي التفاعل المسجَّل على تفاصيل لا يعرضها هذا النموذج، لذا تبقى علاماته كما هي. يمكنك إضافة غيرها.",
   "allergySeverityLabel": "شدة التفاعل",
   "allergySeverityNeeds": "أضف تفاعلًا أولًا.",
   "allergyWhenExamples": "2019، عمر 6 سنوات، قبل 8 سنوات",

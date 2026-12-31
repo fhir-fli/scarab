@@ -1288,6 +1288,10 @@
       }
     }
   },
+  "allergyReactionsStay": "The recorded reaction has details this form does not show, so its signs stay as they are. You can add others.",
+  "@allergyReactionsStay": {
+    "description": "Allergy form, under the reactions: why the recorded ones have no remove button. The details are such things as a description or a route."
+  },
   "allergySeverityLabel": "Severity of the reaction",
   "@allergySeverityLabel": {
     "description": "Allergy form: mild, moderate or severe."
