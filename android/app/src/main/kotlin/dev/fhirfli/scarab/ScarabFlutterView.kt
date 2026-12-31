@@ -58,6 +58,21 @@ import io.flutter.embedding.android.FlutterView
  * 2026-12-28 at pages.nist.gov/800-63-4/sp800-63b/authenticators/). The
  * section does not name password managers; a manager that copies what it
  * saves to its maker's servers takes the PIN off the phone.
+ *
+ * It also asks the keyboard not to learn from what is typed in any box
+ * of Scarab's (hipaa-program REQUEST-scarab item 19; Grey 2026-12-30):
+ * EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, a request that the
+ * keyboard "should not update any personalized data such as typing
+ * history and personalized language model", of which Android says "the
+ * flag is not a guarantee, and some IMEs may not respect it" (both read
+ * 2026-12-29 in EditorInfo.java, SDK sources android-36). Flutter sets
+ * the flag only for a box that asks (enableIMEPersonalizedLearning:
+ * false), and the note editor (flutter_quill) cannot ask; set here, every
+ * box carries it. Measured 2026-12-30, Android 16 emulator, Gboard
+ * (tool/device_tests/run_keyboard_learning.sh): without it the box's
+ * options reached the keyboard as 0x2000006 and 0x2000005, flag unset.
+ * The cost: a keyboard that obeys stops learning names and words typed
+ * in Scarab, so it does not offer them later, in Scarab or elsewhere.
  */
 class ScarabFlutterView(
     context: Context,
@@ -75,6 +90,8 @@ class ScarabFlutterView(
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val flutters = super.onCreateInputConnection(outAttrs) ?: return null
+        // After Flutter has filled the options in: it sets them whole.
+        outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         return object : InputConnectionWrapper(flutters, false) {
             override fun performContextMenuAction(id: Int): Boolean {
                 val action = when (id) {
