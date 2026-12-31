@@ -1,0 +1,47 @@
+caught	a suggested reaction is saved with no code
+caught	a typed name does not become the suggestion it matches
+caught	the severity is not saved
+caught	who said is not saved
+caught	how sure is not saved
+caught	Change opens with no severity
+caught	Change opens with no words for when
+caught	another status reads as unconfirmed
+caught	Change opens with nobody having said
+caught	words with no year get no day
+caught	a severity stays when its reaction goes
+caught	a severity is offered with no reaction
+caught	words for when left alone get a new day
+caught	a reaction typed and not added is dropped at the save
+caught	no substance is needed
+caught	Arabic digits are not read
+caught	one already listed says nothing
+caught	the allergy is read again before it is changed
+caught	the page is not told a save was made
+caught	Save and add another closes the form
+caught	a change by somebody else says nothing
+caught	Cancel drops what was typed
+caught	Cancel asks with nothing typed
+caught	the note taking the dock drops the form
+caught	another entry takes the form without asking
+caught	Today writes over what was typed
+caught	the fields are built anew as the keyboard comes up
+caught	Enter always picks the first suggestion
+caught	picking a suggestion drops what was typed before it
+caught	Enter never picks the suggestion moved to
+caught	the substance can be changed
+caught	an entry with no substance cannot be given one
+caught	the form is not shown in the dock
+caught	a box keeps its button beside it at large text
+caught	several reactions can be changed
+caught	signs worded alike can be changed
+caught	an unsaved allergy put aside is not said
+caught	leaving the chart drops the form
+caught	the page does not say a save was made
+caught	Copy into my note leaves the form in the dock
+caught	a save from another page is not said
+caught	Back acts on the form behind the open menu
+caught	an entry that cannot be changed does not say why
+caught	an entry the form cannot show has Change
+caught	names that start with the words do not come first
+caught	Change opens with no reactions
+caught	the entry in the form can be retired under it
