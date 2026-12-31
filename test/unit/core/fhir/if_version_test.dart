@@ -143,4 +143,21 @@ void main() {
       expect(await store.read(resourceType: 'Condition', id: 'c2'), isNull);
     });
   });
+
+  test('two overlapping saves of the same new record: one is stored, the '
+      'other is told it is held', () async {
+    Condition named(String text) =>
+        _problem(text).copyWith(id: FhirId('c-new'));
+    final saved = await Future.wait([
+      store.createAll([named('first')]),
+      store.createAll([named('second')]),
+    ]);
+    expect(saved.where((s) => s), hasLength(1));
+    final held = await store.history(resourceType: 'Condition', id: 'c-new');
+    expect(held, hasLength(1));
+    expect(
+      (held.single as Condition).code?.text?.valueString,
+      saved.first ? 'first' : 'second',
+    );
+  });
 }
