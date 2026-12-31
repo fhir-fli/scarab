@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -102,9 +103,13 @@ class _IdHeldOnce extends FhirStore {
 
   final asked = <String>[];
 
+  /// The first answer waits for this.
+  Future<void> until = Future.value();
+
   @override
   Future<bool> createAll(List<Resource> records) async {
     asked.add(records.first.id!.valueString!);
+    if (asked.length == 1) await until;
     return asked.length > 1 && await super.createAll(records);
   }
 }
@@ -213,6 +218,24 @@ void main() {
         if (PatientFacts.of(p).name == 'Rose Dorvil') p.id?.valueString,
     ];
     expect(roses, [asked.last]);
+  });
+
+  testWidgets('the form gone before the store says the id is held: no '
+      'second try, no error', (tester) async {
+    final stores = await _pump(tester, idHeldOnce: true);
+    final screen = stores.screen as _IdHeldOnce;
+    final held = Completer<void>();
+    screen.until = held.future;
+    await _search(tester, 'rose dorvil');
+    await _tap(tester, find.text(_en.ptRegisterQuery('rose dorvil')));
+    await _fillAdult(tester);
+    await _tap(tester, find.text(_en.rgNo));
+    await _tap(tester, find.text(_en.rgSave));
+    await tester.pumpWidget(const SizedBox());
+    held.complete();
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(screen.asked, hasLength(1));
   });
 
   testWidgets('a search that finds no one offers to register what was '

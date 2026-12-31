@@ -166,8 +166,11 @@ class DeviceStore {
   }
 
   Future<void> _watchStop() async {
-    await _watching?.cancel();
+    // Let go of first: a listener that comes back during the cancel starts
+    // a new one, which is not this one's to clear.
+    final stopped = _watching?.cancel();
     _watching = null;
+    await stopped;
   }
 
   /// Per resource type: how many current versions, and how many earlier

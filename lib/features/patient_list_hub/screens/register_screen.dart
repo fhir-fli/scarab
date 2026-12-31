@@ -408,10 +408,11 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         pregnancy(id).copyWith(id: FhirId(newResourceId(_random))),
     ];
     try {
+      final stored = await _store.createAll(all);
+      if (!mounted) return;
       // Nothing was stored: the store already holds one of these ids. Again
       // with new ones.
-      if (!await _store.createAll(all)) return await _commit(preview);
-      if (!mounted) return;
+      if (!stored) return await _commit(preview);
       Navigator.pop(
         context,
         NewPatient(id, name: preview.name ?? '', number: number),
