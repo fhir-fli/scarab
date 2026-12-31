@@ -1873,7 +1873,7 @@ void main() {
         l.allergyFactRecorded,
       ];
       expect(
-        find.text('${l.allergyNotRecorded}: ${names.join(', ')}'),
+        find.text(l.allergyNotRecordedOf(names.join(', '))),
         findsOneWidget,
       );
       // No row for a fact that has nothing to show.
@@ -1904,7 +1904,7 @@ void main() {
         l.allergyFactSure,
         l.allergyFactRecorded,
       ];
-      final line = find.text('${l.allergyNotRecorded}: ${names.join(', ')}');
+      final line = find.text(l.allergyNotRecordedOf(names.join(', ')));
       expect(line, findsOneWidget);
       expect(find.text(l.allergyFactReaction), findsOneWidget);
       expect(find.text('Rash'), findsOneWidget);
@@ -1933,6 +1933,7 @@ void main() {
       );
       expect(find.text(l.allergyNotRecorded), findsNWidgets(6));
       expect(find.textContaining('${l.allergyNotRecorded}:'), findsNothing);
+      expect(find.textContaining(l.allergyFactWhen), findsOneWidget);
     });
   });
 

@@ -1012,6 +1012,15 @@
   "@allergyNotRecorded": {
     "description": "An allergy fact nobody recorded."
   },
+  "allergyNotRecordedOf": "Not recorded: {facts}",
+  "@allergyNotRecordedOf": {
+    "description": "Allergies page on a narrow screen: one line naming every fact of an allergy that nobody recorded. facts is the fact names, joined.",
+    "placeholders": {
+      "facts": {
+        "type": "String"
+      }
+    }
+  },
   "allergySeverityName": "{code, select, mild{Mild} moderate{Moderate} severe{Severe} other{}}",
   "@allergySeverityName": {
     "description": "AllergyIntolerance.reaction.severity (hl7.org/fhir/reaction-event-severity), as a value standing alone.",

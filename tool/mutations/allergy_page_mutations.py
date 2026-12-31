@@ -346,7 +346,7 @@ MUTATIONS = [
      '            if (f.$2 != null) beside(f),',
      '            beside(f),', SCREEN),
     ('on a phone the line does not say Not recorded', PAGE,
-     "                '${l.allergyNotRecorded}: ${blank.join(', ')}',",
+     "                l.allergyNotRecordedOf(blank.join(', ')),",
      "                blank.join(', '),", SCREEN),
     ('who recorded it is dropped', PAGE,
      '      if (at.isNotEmpty && by != null)\n        l.allergyByWho(at, by)\n      else if (at.isNotEmpty)\n        at\n      else\n        ?by,\n      if (changedAt',

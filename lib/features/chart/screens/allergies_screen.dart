@@ -1326,7 +1326,7 @@ class _Facts extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                '${l.allergyNotRecorded}: ${blank.join(', ')}',
+                l.allergyNotRecordedOf(blank.join(', ')),
                 style: muted.copyWith(
                   fontSize: 14.5,
                   fontStyle: FontStyle.italic,

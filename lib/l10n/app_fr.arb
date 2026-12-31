@@ -229,6 +229,7 @@
   "allergyFactCriticality": "Risque de réaction grave",
   "allergyFactLast": "Dernière réaction",
   "allergyNotRecorded": "Non enregistré",
+  "allergyNotRecordedOf": "Non enregistré : {facts}",
   "allergySeverityName": "{code, select, mild{Légère} moderate{Modérée} severe{Sévère} other{}}",
   "allergySureName": "{code, select, unconfirmed{Signalée, non confirmée} presumed{Présumée} confirmed{Confirmée} refuted{Réfutée} entered_in_error{Saisi par erreur} other{}}",
   "allergyCriticalityName": "{code, select, low{Faible} high{Élevé} unable_to_assess{Impossible à évaluer} other{}}",

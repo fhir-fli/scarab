@@ -229,6 +229,7 @@
   "allergyFactCriticality": "Risk reyaksyon grav",
   "allergyFactLast": "Dènye reyaksyon",
   "allergyNotRecorded": "Pa anrejistre",
+  "allergyNotRecordedOf": "Pa anrejistre: {facts}",
   "allergySeverityName": "{code, select, mild{Lejè} moderate{Mwayen} severe{Grav} other{}}",
   "allergySureName": "{code, select, unconfirmed{Yo di sa, pa konfime} presumed{Sipoze} confirmed{Konfime} refuted{Yo demanti l} entered_in_error{Antre pa erè} other{}}",
   "allergyCriticalityName": "{code, select, low{Ba} high{Wo} unable_to_assess{Pa ka evalye} other{}}",
