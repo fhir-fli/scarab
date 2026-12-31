@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -510,10 +511,184 @@ void main() {
     });
   });
 
+  group('found by the review of 2026-12-31', () {
+    // The first three closed the keyboard as it opened: the form's height
+    // crossed the line between its two layouts.
+    for (final (width, height, keys, scale) in [
+      (360.0, 700.0, 280.0, 1.0),
+      (390.0, 700.0, 300.0, 1.0),
+      (360.0, 915.0, 320.0, 1.3),
+      (360.0, 640.0, 280.0, 1.0),
+      (412.0, 915.0, 320.0, 1.0),
+    ]) {
+      testWidgets('the keyboard stays up at $width by $height, $scale times '
+          'the text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, width: width, height: height);
+        await add(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.showKeyboard(substance);
+        // It slides up, a step at a time.
+        for (var up = 0.0; up <= keys; up += keys / 10) {
+          tester.view.viewInsets = FakeViewPadding(bottom: up * 2);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isTrue);
+        tester.testTextInput.enterText('Egg');
+        await tester.pump();
+        expect(tester.widget<TextField>(substance).controller!.text, 'Egg');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('picking a suggestion keeps the reactions typed before it', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, reaction, 'swollen lips, erupt');
+      await load(tester, 3);
+      await tester.tap(find.text('Bullous eruption'));
+      await load(tester, 3);
+      for (final r in ['swollen lips', 'Bullous eruption']) {
+        expect(inForm(find.widgetWithText(InputChip, r)), findsOneWidget);
+      }
+      expect(inForm(find.byType(InputChip)), findsNWidgets(2));
+    });
+
+    testWidgets('a suggestion moved to with the arrows is picked by Enter', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, reaction, 'erupt');
+      await load(tester, 3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await load(tester, 3);
+      expect(inForm(find.widgetWithText(InputChip, 'erupt')), findsNothing);
+      final name = tester
+          .widget<Text>(
+            find.descendant(
+              of: inForm(find.byType(InputChip)),
+              matching: find.byType(Text),
+            ),
+          )
+          .data;
+      expect(allergyReactionCodes, contains(name));
+    });
+
+    testWidgets('an entry with no substance recorded can be given one', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        seed: [_allergy('a1', 'x').copyWith(code: null)],
+      );
+      await tap(
+        tester,
+        find.bySemanticsLabel(l.allergyChangeFor(l.allergySubstanceNone)),
+      );
+      expect(tester.widget<TextField>(substance).readOnly, isFalse);
+      await type(tester, substance, 'Egg');
+      await tap(tester, button(l.allergySave));
+      expect(allergySubstance((await record(tester)).active.single), 'Egg');
+    });
+
+    testWidgets('two signs worded alike with different codes: no Change', (
+      tester,
+    ) async {
+      CodeableConcept rash(String code) => CodeableConcept(
+        text: FhirString('Rash'),
+        coding: [
+          Coding(
+            system: FhirUri('http://snomed.info/sct'),
+            code: FhirCode(code),
+          ),
+        ],
+      );
+      await open(
+        tester,
+        seed: [
+          _allergy(
+            'a1',
+            'Penicillin',
+            reactions: [
+              AllergyIntoleranceReaction(
+                manifestation: [rash('271807003'), rash('271759003')],
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(
+        find.bySemanticsLabel(l.allergyChangeFor('Penicillin')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('years in Arabic digits are years', (tester) async {
+      final draft = AllergyDraft();
+      addTearDown(draft.dispose);
+      final now = DateTime(2026, 12, 31);
+      draft.when.text = '٢٠١٩';
+      expect(draft.entry(l, now).when, '2019');
+      draft.when.text = 'صيف ٢٠١٩';
+      expect(draft.entry(l, now).when, 'صيف ٢٠١٩');
+    });
+
+    testWidgets('Back with the menu open closes the menu only', (
+      tester,
+    ) async {
+      await open(tester, width: 360, height: 740);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tap(tester, find.text(l.chartMenu));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(Drawer), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byType(Drawer), findsNothing);
+      expect(form, findsOneWidget);
+      expect(status(tester), '');
+    });
+
+    testWidgets('a change leaves who said it, and the words for when, as '
+        'recorded', (tester) async {
+      await open(
+        tester,
+        seed: [
+          _penicillin.copyWith(
+            onsetX: FhirString('as a child'),
+            asserter: Reference(
+              reference: FhirString('Patient/$_pid'),
+              display: FhirString('the patient, by phone'),
+            ),
+          ),
+        ],
+      );
+      await change(tester, 'Penicillin');
+      expect(picked(tester, l.allergyWhoName('patient')), isTrue);
+      await tap(tester, chip(l.allergySeverityName('severe')));
+      await tap(tester, button(l.allergySave));
+      final a = (await record(tester)).active.single;
+      expect(a.reaction?.single.severity?.valueString, 'severe');
+      expect(allergyWhen(a), 'as a child');
+      expect(a.asserter?.display?.valueString, 'the patient, by phone');
+    });
+  });
+
   for (final (width, height, scale, locale) in [
     (360.0, 640.0, 1.0, 'en'),
     (360.0, 640.0, 2.0, 'en'),
-    (360.0, 640.0, 1.0, 'ar'),
+    (360.0, 640.0, 2.0, 'fr'),
+    (360.0, 640.0, 2.0, 'ar'),
     (820.0, 1180.0, 2.0, 'fr'),
     (1100.0, 700.0, 2.0, 'es'),
   ]) {

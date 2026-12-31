@@ -199,6 +199,11 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
 
   /// Back, with an allergy started and not saved: the form asks first.
   void _leave() {
+    // The menu is over the form: Back closes it, and nothing else.
+    if (_scaffold.currentState?.isDrawerOpen ?? false) {
+      _scaffold.currentState!.closeDrawer();
+      return;
+    }
     _allergies.cancel();
     if (_allergies.draft != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {

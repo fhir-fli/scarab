@@ -27,7 +27,9 @@ import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart' show noteXhtml;
 import 'package:scarab/features/chart/note_writer.dart';
+import 'package:scarab/features/chart/screens/chart_screen.dart';
 import 'package:scarab/features/chart/screens/notes_screen.dart';
+import 'package:scarab/features/chart/widgets/allergy_form.dart';
 import 'package:scarab/features/chart/widgets/note_piece.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -818,6 +820,26 @@ void main() {
     await tester.tap(find.text(l.notesCopyInto));
     await settle(tester);
     expect(find.byType(WritePane), findsOneWidget);
+    expect(copiedIn(tester, 0), isNotEmpty);
+  });
+
+  testWidgets('Copy into my note puts an allergy being added aside, kept, '
+      'and opens the note', (tester) async {
+    await openSignedNote(tester);
+    ChartNav.maybeOf(
+      tester.element(find.text(l.notesCopyInto)),
+    )!.allergies!.open();
+    await settle(tester);
+    expect(find.byType(WritePane), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('allergy-substance')),
+      'Egg',
+    );
+    await tester.pump();
+    await tester.tap(find.text(l.notesCopyInto));
+    await settle(tester);
+    expect(find.byType(AllergyForm), findsNothing);
+    expect(find.text(l.allergyHeld), findsOneWidget);
     expect(copiedIn(tester, 0), isNotEmpty);
   });
 

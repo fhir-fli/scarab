@@ -1024,8 +1024,10 @@ class AllergyWriter {
 }
 
 /// Whether the form can change [a] without losing what it holds: the form
-/// shows one reaction, whose signs have words and whose severity is one of
-/// the three it offers, and an onset that is a date or words.
+/// shows one reaction, whose signs each have words of their own (two worded
+/// alike with different codes would be saved with one code) and whose
+/// severity is one of the three it offers, and an onset that is a date or
+/// words.
 bool canChangeAllergy(AllergyIntolerance a) =>
     (a.reaction?.length ?? 0) <= 1 &&
     (a.onsetX == null || allergyWhen(a) != null) &&
@@ -1033,6 +1035,10 @@ bool canChangeAllergy(AllergyIntolerance a) =>
       (r) =>
           r.manifestation.isNotEmpty &&
           r.manifestation.every((m) => reactionWords(m).isNotEmpty) &&
+          {
+                for (final m in r.manifestation) reactionWords(m).toLowerCase(),
+              }.length ==
+              r.manifestation.length &&
           (r.severity == null ||
               allergySeverities.contains(r.severity!.valueString)),
     );

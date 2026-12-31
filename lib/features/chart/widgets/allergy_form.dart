@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fhir_r4/fhir_r4.dart'
     show AllergyIntolerance, CodeableConcept, Coding;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
@@ -51,6 +52,20 @@ const allergyReactionCodes = {
   'Lyell syndrome': '768962006',
   'Hyperemia of eye': '781682005',
 };
+
+/// [words] with Arabic digits, both sets, written 0 to 9.
+String _latinDigits(String words) => String.fromCharCodes([
+  for (final c in words.runes)
+    if (c >= 0x660 && c <= 0x669)
+      c - 0x660 + 0x30
+    else if (c >= 0x6F0 && c <= 0x6F9)
+      c - 0x6F0 + 0x30
+    else
+      c,
+]);
+
+/// A reaction suggested, and what was typed before it in the box.
+typedef _Suggestion = ({String lead, String name});
 
 /// What is typed in the allergy form, kept while the form is hidden.
 class AllergyDraft extends ChangeNotifier {
@@ -179,7 +194,13 @@ class AllergyDraft extends ChangeNotifier {
   /// the day they were written: "8 years ago" says nothing later without
   /// it.
   AllergyEntry entry(AppLocalizations l, DateTime now) {
-    final typed = when.text.trim();
+    final written = when.text.trim();
+    // A year in Arabic digits is a year: a date in them alone is saved as
+    // a date.
+    final plain = _latinDigits(written);
+    final typed = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$').hasMatch(plain)
+        ? plain
+        : written;
     final kept = held != null && typed == (allergyWhen(held!)?.trim() ?? '');
     return AllergyEntry(
       substance: substance.text.trim(),
@@ -189,7 +210,7 @@ class AllergyDraft extends ChangeNotifier {
       severity: severity,
       when: typed.isEmpty
           ? null
-          : kept || RegExp(r'(19|20)\d\d').hasMatch(typed)
+          : kept || RegExp(r'(19|20)\d\d').hasMatch(plain)
           ? typed
           : l.allergyWhenEntered(typed, clinicalDay(l).format(now)),
       who: who,
@@ -350,6 +371,11 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
   final _when = FocusNode();
   final _keep = FocusNode();
 
+  /// Carries the fields between the form's two layouts: built anew, the
+  /// box being typed in would lose the keyboard as the keyboard, coming
+  /// up, changes the layout.
+  final GlobalKey _fields = GlobalKey();
+
   AllergyDraft get _d => widget.draft;
 
   @override
@@ -485,6 +511,9 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     final d = _d;
     final adding = d.held == null;
     final open = !d.busy;
+    // The substance of an entry stays as recorded. An entry from elsewhere
+    // with none recorded can be given one.
+    final named = !adding && allergySubstance(d.held!).trim().isNotEmpty;
 
     Widget field(String label, Widget child, {String? hint}) => Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -508,6 +537,22 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
         ),
       ),
     );
+
+    // A box with its button beside it, or under it at large text, where
+    // "Aujourd'hui" would leave the box no room on a phone.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    Widget beside(Widget box, Widget button) => large
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [box, const SizedBox(height: 4), button],
+          )
+        : Row(
+            children: [
+              Expanded(child: box),
+              const SizedBox(width: 8),
+              button,
+            ],
+          );
 
     Widget chips<T>(
       Map<T, String> options,
@@ -556,6 +601,7 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     );
 
     final fields = Padding(
+      key: _fields,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -567,15 +613,15 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
             controller: d.substance,
             focusNode: _substance,
             enabled: open,
-            readOnly: !adding,
+            readOnly: named,
             textInputAction: TextInputAction.next,
             onSubmitted: (_) => _reaction.requestFocus(),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: l.allergySubstanceLabel,
-              helperText: adding
-                  ? l.allergySubstanceHint
-                  : l.allergySubstanceWrong,
+              helperText: named
+                  ? l.allergySubstanceWrong
+                  : l.allergySubstanceHint,
               helperMaxLines: 4,
               errorText: d.substanceError,
               errorMaxLines: 4,
@@ -609,22 +655,19 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
                       ],
                     ),
                   ),
-                Row(
-                  children: [
-                    Expanded(child: _reactionBox(l, open)),
-                    const SizedBox(width: 8),
-                    Semantics(
-                      label: l.allergyReactionAddLabel,
-                      excludeSemantics: true,
-                      button: true,
-                      enabled: open,
-                      onTap: open ? _addReaction : null,
-                      child: OutlinedButton(
-                        onPressed: open ? _addReaction : null,
-                        child: Text(l.allergyReactionAdd),
-                      ),
+                beside(
+                  _reactionBox(l, open),
+                  Semantics(
+                    label: l.allergyReactionAddLabel,
+                    excludeSemantics: true,
+                    button: true,
+                    enabled: open,
+                    onTap: open ? _addReaction : null,
+                    child: OutlinedButton(
+                      onPressed: open ? _addReaction : null,
+                      child: Text(l.allergyReactionAdd),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -642,28 +685,23 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
           ),
           field(
             l.allergyFactWhen,
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('allergy-when'),
-                    autofillHints: null,
-                    contextMenuBuilder: scarabTextMenu,
-                    controller: d.when,
-                    focusNode: _when,
-                    enabled: open,
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      hintText: l.allergyWhenExamples,
-                    ),
-                  ),
+            beside(
+              TextField(
+                key: const ValueKey('allergy-when'),
+                autofillHints: null,
+                contextMenuBuilder: scarabTextMenu,
+                controller: d.when,
+                focusNode: _when,
+                enabled: open,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: l.allergyWhenExamples,
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: open ? _today : null,
-                  child: Text(l.allergyToday),
-                ),
-              ],
+              ),
+              OutlinedButton(
+                onPressed: open ? _today : null,
+                child: Text(l.allergyToday),
+              ),
             ),
           ),
           field(
@@ -778,42 +816,77 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     );
   }
 
+  /// Whether a suggestion was moved to with the arrow keys since the last
+  /// typing: Enter then picks it.
+  var _arrowed = false;
+
+  KeyEventResult _reactionKey(FocusNode _, KeyEvent event) {
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
+        event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _arrowed = true;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _addReaction() {
+    _arrowed = false;
     _d.addTyped();
     _reaction.requestFocus();
   }
 
-  Widget _reactionBox(AppLocalizations l, bool open) => Autocomplete<String>(
+  Widget _reactionBox(
+    AppLocalizations l,
+    bool open,
+  ) => Autocomplete<_Suggestion>(
     textEditingController: _d.reaction,
     focusNode: _reaction,
     optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
     optionsBuilder: (typed) {
-      final want = typed.text.split(RegExp('[,،]')).last.trim().toLowerCase();
+      final at = typed.text.lastIndexOf(RegExp('[,،]')) + 1;
+      final lead = typed.text.substring(0, at);
+      final want = typed.text.substring(at).trim().toLowerCase();
       if (want.isEmpty) return const [];
       final left = allergyReactionCodes.keys.where(
         (r) => !_d.reactions.contains(r) && r.toLowerCase().contains(want),
       );
       // Names that start with what is typed come first.
       return [
-        ...left.where((r) => r.toLowerCase().startsWith(want)),
-        ...left.where((r) => !r.toLowerCase().startsWith(want)),
+        for (final starts in [true, false])
+          for (final name in left)
+            if (name.toLowerCase().startsWith(want) == starts)
+              (lead: lead, name: name),
       ];
     },
-    // Picking one adds it at once.
-    onSelected: (_) => _addReaction(),
-    fieldViewBuilder: (context, controller, focus, _) => TextField(
-      key: const ValueKey('allergy-reaction'),
-      autofillHints: null,
-      contextMenuBuilder: scarabTextMenu,
-      controller: controller,
-      focusNode: focus,
-      enabled: open,
-      // Enter adds the words typed, never the first suggestion: "eruption"
-      // must not become "Bullous eruption".
-      onSubmitted: (_) => _addReaction(),
-      decoration: InputDecoration(
-        border: const OutlineInputBorder(),
-        hintText: l.allergyReactionsHint,
+    displayStringForOption: (s) => s.name,
+    // Picking one adds it at once, with what was typed before it: the
+    // picked name has just taken the box's place for all of it.
+    onSelected: (s) {
+      _d.reaction.text = '${s.lead}${s.name}';
+      _addReaction();
+    },
+    fieldViewBuilder: (context, controller, focus, pick) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _reactionKey,
+      child: TextField(
+        key: const ValueKey('allergy-reaction'),
+        autofillHints: null,
+        contextMenuBuilder: scarabTextMenu,
+        controller: controller,
+        focusNode: focus,
+        enabled: open,
+        onChanged: (_) => _arrowed = false,
+        // Enter adds the words typed, never the first suggestion, unless the
+        // arrow keys chose one: "eruption" must not become "Bullous
+        // eruption".
+        onSubmitted: (_) {
+          if (_arrowed) pick();
+          if (_d.reaction.text.trim().isNotEmpty) _addReaction();
+        },
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          hintText: l.allergyReactionsHint,
+        ),
       ),
     ),
   );
