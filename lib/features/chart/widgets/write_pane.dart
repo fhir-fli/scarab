@@ -1598,16 +1598,20 @@ TextStyle Function(Attribute<dynamic>) copiedStyle(BuildContext context) {
       : const TextStyle();
 }
 
-/// Opens a tapped note link: a web address in the browser; a record link
-/// opens nothing, there being no screen for it yet.
+/// Opens a tapped note link: a web address in another app, the one the
+/// phone opens that address with (a browser, or an app that takes such
+/// links); a record link opens nothing, there being no screen for it yet.
 ///
-/// Always the browser app, never a page inside Scarab: left to choose,
-/// the Android launcher opens a web page in a window of its own inside
-/// Scarab when the phone's browser cannot show it in a tab
-/// (url_launcher_android 6.3.35, UrlLauncher.kt: WebViewActivity on
-/// ActivityNotFoundException). That window is not Scarab's view, so it
-/// is not kept out of screenshots and its boxes do not ask the keyboard
-/// not to learn (ScarabFlutterView).
+/// Always another app, never a page inside Scarab. On Android the
+/// launcher's default opens a web address inside the app
+/// (url_launcher_android 6.3.35, lib/url_launcher_android.dart: the
+/// default mode calls openUrlInApp), and when the phone's browser cannot
+/// show it in a tab that is a window of the launcher's own inside Scarab
+/// (UrlLauncher.kt: WebViewActivity on ActivityNotFoundException). That
+/// window is not Scarab's view, so it is not kept out of screenshots and
+/// its boxes do not ask the keyboard not to learn (ScarabFlutterView).
+/// Asked for another app, the launcher sends Android the address to open
+/// (UrlLauncher.kt launchUrl: Intent.ACTION_VIEW).
 void openNoteLink(
   String link, {
   Future<bool> Function(Uri url, {LaunchMode mode}) launch = launchUrl,

@@ -1565,7 +1565,7 @@ void main() {
     expect(() => openNoteLink('http://[x'), returnsNormally);
   });
 
-  test('a note link opens in the browser app, never a page inside Scarab', () {
+  test('a note link opens in another app, never a page inside Scarab', () {
     final opened = <(Uri, LaunchMode)>[];
     Future<bool> launch(
       Uri url, {
