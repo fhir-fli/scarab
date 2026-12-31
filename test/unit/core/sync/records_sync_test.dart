@@ -134,6 +134,53 @@ class _Fake {
 }
 
 void main() {
+  group('draft notes that lost in a sync', () {
+    final at = DateTime.utc(2026, 12, 31, 8);
+    WaitingChange waiting(String key, String version, {String? by}) =>
+        (key: key, versionId: version, savedAt: at, savedBy: by ?? _person.id);
+
+    test('a note of the person\u2019s with unsent versions that the main '
+        'server settled against the phone is kept, with its first and last '
+        'unsent version, until dealt with', () async {
+      final f = _Fake()
+        ..release.complete()
+        ..toSend = [
+          waiting('DocumentReference/mine', '2'),
+          waiting('DocumentReference/mine', '3'),
+          waiting('DocumentReference/others', '2', by: 'urn:uuid:other'),
+          waiting('DocumentReference/won', '2'),
+          waiting('Patient/p1', '2'),
+        ];
+      final s = f.sync()..request();
+      await s.idle;
+      await s.openLiveNow();
+      f.toSend = const [];
+      f.lives.last.add(
+        LiveSynced(
+          SyncReport()
+            ..conflicts.addAll([
+              'DocumentReference/mine date: kept here',
+              'DocumentReference/mine content: kept here',
+              'DocumentReference/others content: kept here',
+              'DocumentReference/won content: kept from below',
+              'DocumentReference/sent content: kept here',
+              'Patient/p1 name: kept here',
+            ]),
+        ),
+      );
+      await pumpEventQueue();
+      const lost = (key: 'DocumentReference/mine', first: '2', last: '3');
+      expect(s.lostDrafts.value, [lost]);
+      // The next sync, which reports nothing, leaves it.
+      f.lives.last.add(LiveSynced(SyncReport()));
+      await pumpEventQueue();
+      expect(s.lostDrafts.value, [lost]);
+      s.draftHandled(lost);
+      expect(s.lostDrafts.value, isEmpty);
+      await s.stop();
+    });
+  });
+
   test('asked once, it syncs once', () async {
     final f = _Fake()..release.complete();
     final s = f.sync()..request();

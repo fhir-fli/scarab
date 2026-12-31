@@ -11,6 +11,7 @@ import 'package:scarab/core/theme/scarab_theme.dart';
 import 'package:scarab/core/time/clinical_clock.dart';
 import 'package:scarab/features/auth/screens/recovery_screens.dart';
 import 'package:scarab/features/auth/screens/sign_in_screens.dart';
+import 'package:scarab/features/chart/draft_rebuild.dart';
 import 'package:scarab/features/language/language_screen.dart';
 import 'package:scarab/l10n/l10n.dart';
 
@@ -75,6 +76,9 @@ class _ScarabAppState extends ConsumerState<ScarabApp>
         _ => null,
       }),
     );
+    // Kept alive while the app runs: a draft note of the signed-in
+    // person's that lost in a sync gets its words back (it shows nothing).
+    ref.watch(draftRebuildProvider);
     final session = ref.watch(sessionProvider);
     final chosen = ref.watch(languageChoiceProvider);
     // No language is first (bumblebee ADR-015): with no choice made and

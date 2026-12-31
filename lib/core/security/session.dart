@@ -2011,6 +2011,14 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
   /// screen; null when no session is open.
   ValueListenable<SyncStatus>? get syncStatus => _sync?.status;
 
+  /// The signed-in person's draft notes that lost to another device's
+  /// later save in a sync and are still to be put back by parts
+  /// (RecordsSync.lostDrafts); null when no session is open.
+  ValueListenable<List<LostDraft>>? get lostDrafts => _sync?.lostDrafts;
+
+  /// [draft] has been dealt with (RecordsSync.draftHandled).
+  void draftHandled(LostDraft draft) => _sync?.draftHandled(draft);
+
   /// Syncs now (the Sync page's Sync now and Try again: every sync tries
   /// each refused change again, fhirant SyncRefusal), and completes once
   /// it has ended. Nothing when no session is open.

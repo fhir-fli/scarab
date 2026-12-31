@@ -63,6 +63,15 @@ typedef RefusedChange = ({
   DateTime last,
 });
 
+/// A draft note this phone had saved that lost, whole, to a later save
+/// from another device when a sync sent it up (hipaa-program
+/// REQUEST-scarab item 17 d): the record (`DocumentReference/id`), and the
+/// first and last of this phone's versions of it that had not gone up
+/// when that sync began. The version before [first] is the one both
+/// devices started from; the main server's is the record as it is here
+/// now. All three are in this phone's history of the record.
+typedef LostDraft = ({String key, String first, String last});
+
 /// What the sync status words and the Sync page read (sync-v1, agreed by
 /// Grey 2026-12-18 with Miami screens: "Synced 08:26", "Not synced, last
 /// synced 07:15", "Sending"; the Sync page lists the refused changes, then
@@ -398,6 +407,65 @@ class RecordsSync {
   ValueListenable<SyncStatus> get status => _status;
   final ValueNotifier<SyncStatus> _status = ValueNotifier(const SyncStatus());
 
+  /// The signed-in person's draft notes that lost to another device's
+  /// later save in a sync, each kept until [draftHandled]: a record of
+  /// any other type that loses is taken whole, as agreed (Grey
+  /// 2026-12-15), but a draft's losing words are words typed, and are
+  /// put back by parts (draft_rebuild.dart; Grey 2026-12-31).
+  ///
+  /// [SyncStatus.settled] cannot serve: it holds the last sync's clashes
+  /// only, and the next sync empties it (measured 2026-12-30: told in the
+  /// sync that settled it, gone after the next).
+  ValueListenable<List<LostDraft>> get lostDrafts => _lostDrafts;
+  final ValueNotifier<List<LostDraft>> _lostDrafts = ValueNotifier(const []);
+
+  /// [draft] has been dealt with: no longer among [lostDrafts].
+  void draftHandled(LostDraft draft) {
+    _lostDrafts.value = List.unmodifiable([
+      for (final d in _lostDrafts.value)
+        if (d != draft) d,
+    ]);
+  }
+
+  /// The signed-in person's notes with versions not yet sent, as last
+  /// read: record to its first and last unsent version.
+  final Map<String, ({String first, String last})> _unsentNotes = {};
+
+  /// Reads [_unsentNotes] from [waiting] (records in key order, versions
+  /// oldest first: fhirant `changesWaiting`). Not changed when the list
+  /// could not be read.
+  void _rememberNotes(List<WaitingChange>? waiting) {
+    if (waiting == null) return;
+    _unsentNotes.clear();
+    for (final w in waiting) {
+      if (!w.key.startsWith('DocumentReference/')) continue;
+      if (w.savedBy != _person.id) continue;
+      final first = _unsentNotes[w.key]?.first ?? w.versionId;
+      _unsentNotes[w.key] = (first: first, last: w.versionId);
+    }
+  }
+
+  static final _keptHere = RegExp(r'^(DocumentReference/\S+) .*: kept here$');
+
+  /// Adds to [lostDrafts] each note in [report] that the main server
+  /// settled against this phone (`kept here`, "here" being the main
+  /// server) and that had unsent versions of the signed-in person's when
+  /// the sync began. Called before the unsent versions are read again.
+  void _noteLost(SyncReport? report) {
+    if (report == null || _stopped) return;
+    final lost = [..._lostDrafts.value];
+    for (final line in report.conflicts) {
+      final key = _keptHere.firstMatch(line)?.group(1);
+      final unsent = _unsentNotes[key];
+      if (key == null || unsent == null) continue;
+      if (lost.any((d) => d.key == key && d.last == unsent.last)) continue;
+      lost.add((key: key, first: unsent.first, last: unsent.last));
+    }
+    if (lost.length != _lostDrafts.value.length) {
+      _lostDrafts.value = List.unmodifiable(lost);
+    }
+  }
+
   final _callOff = Completer<void>();
   Future<void>? _running;
   var _again = false;
@@ -477,6 +545,7 @@ class RecordsSync {
     // The person's own changes this run is to send: any still waiting
     // after it ended were not taken by the main server.
     final (waitingBefore, _) = await _readToSend();
+    _rememberNotes(waitingBefore);
     final mine = _mine(waitingBefore);
     String? problem;
     var unreached = false;
@@ -538,7 +607,9 @@ class RecordsSync {
         );
       }
     }
+    _noteLost(job?.report);
     final (toSend, unread) = await _readToSend();
+    _rememberNotes(toSend);
     if (problem == null && unread != null) {
       problem = 'The changes waiting on this phone could not be read: $unread';
     } else if (problem == null && job != null) {
@@ -766,6 +837,9 @@ class RecordsSync {
   /// again, unless a sync runs, which reads it as it ends.
   Future<void> _afterLive(SyncReport report, {required bool synced}) async {
     if (_stopped) return;
+    // Live updates' own sync sends the person's changes too: a draft of
+    // theirs that lost in it is noted before anything else is read.
+    _noteLost(report);
     final read = ++_liveReads;
     bool stale() => _stopped || _running != null || read != _liveReads;
     if (_sendAfterTaken || report.retryLater.isNotEmpty) {
@@ -776,6 +850,8 @@ class RecordsSync {
     final state = await _state();
     if (state == null || stale()) return;
     final (toSend, unread) = await _readToSend();
+    if (stale()) return;
+    _rememberNotes(toSend);
     final refused = await _readRefused();
     if (stale()) return;
     final last = _status.value;

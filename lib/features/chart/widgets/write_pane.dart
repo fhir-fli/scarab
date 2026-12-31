@@ -32,6 +32,8 @@ import 'package:scarab/core/fhir/note_xhtml.dart'
         noteWebLink;
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/chart_data.dart';
+import 'package:scarab/features/chart/draft_rebuild.dart'
+    show draftParts, noteLanguage;
 import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -445,30 +447,11 @@ class NoteDraft extends ChangeNotifier {
   /// which may not be the pane's (the other device's app in another
   /// language): the parts are the same three, in the same order.
   List<List<Map<String, dynamic>>> _partsIn(DocumentReference draft) {
-    final formatted = noteXhtml(draft);
-    final words = noteText(draft);
-    final written = formatted?.language ?? words?.language;
-    final names = written != null && written.isNotEmpty && _namesIn != null
-        ? _namesIn!(written)
-        : this.names;
-    // Formatted only if every part is one of this note's: a part named
-    // otherwise (another writer's) would be dropped, so the plain words,
-    // which keep it, are used instead.
-    if (formatted != null &&
-        (words == null ||
-            formatted.parts.every((p) => names.contains(p.name)))) {
-      return [
-        for (final name in names)
-          formatted.parts.where((p) => p.name == name).firstOrNull?.ops ??
-              const [],
-      ];
-    }
-    return [
-      for (final part in ProgressNote.partsOf(words?.text ?? '', names))
-        [
-          if (part.isNotEmpty) {'insert': '$part\n'},
-        ],
-    ];
+    final written = noteLanguage(draft);
+    return draftParts(
+      draft,
+      written != null && _namesIn != null ? _namesIn!(written) : names,
+    );
   }
 
   /// The version of the stored draft the pane's words are from: the one
