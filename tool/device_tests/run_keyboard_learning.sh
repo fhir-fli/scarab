@@ -20,8 +20,9 @@
 # the service's record and in the keyboard's. Exit 1: the box is Scarab's
 # and the flag is missing from either. Exit 2: the run could not tell
 # (called wrongly, a build or install failed, no box was found, the dump
-# names no focused box of Scarab's, or the keyboard's own record of the
-# box could not be found).
+# names no focused box of Scarab's (a record with input type 0 is a window
+# with no box in focus), or the keyboard's own record of the box could not
+# be found).
 # Seen to exit 1 before the flag was set (2026-12-30, Android 16 emulator,
 # Gboard: imeOptions=0x2000006).
 #
@@ -105,13 +106,14 @@ FLAG = 0x1000000  # EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 def record(start):
     """(package, options) of the box record at or just after line start."""
     for i in range(start, min(start + 4, len(lines))):
-        m = re.search(r'\bimeOptions=0x([0-9a-fA-F]+) privateImeOptions=', lines[i])
+        m = re.search(r'\binputType=0x([0-9a-fA-F]+) imeOptions=0x([0-9a-fA-F]+)'
+                      r' privateImeOptions=', lines[i])
         if not m:
             continue
         for j in range(i, min(i + 7, len(lines))):
             p = re.search(r'\bpackageName=(\S+)', lines[j])
             if p:
-                return p.group(1), int(m.group(1), 16)
+                return p.group(1), int(m.group(2), 16), int(m.group(1), 16)
     return None
 for name, head in (('service', r'^\s*curEditorInfo:\s*$'),
                    ('keyboard', r'^\s*appEditorInfo:\s*$')):
@@ -119,6 +121,11 @@ for name, head in (('service', r'^\s*curEditorInfo:\s*$'),
     got = record(at[0] + 1) if at else None
     if got is None:
         print(f'{name}\tnone\t\t', flush=True)
+    elif got[2] == 0:
+        # Scarab's window with no text box in focus is recorded too, with
+        # input type 0: the tap did not reach a box, and this run says
+        # nothing about one.
+        print(f'{name}\tno box in focus ({got[0]})\t0x{got[1]:x}\t', flush=True)
     else:
         print(f'{name}\t{got[0]}\t0x{got[1]:x}\t{"set" if got[1] & FLAG else "unset"}',
               flush=True)

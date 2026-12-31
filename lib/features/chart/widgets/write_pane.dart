@@ -36,7 +36,7 @@ import 'package:scarab/features/chart/note_copy.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/widgets/text_menu.dart' show scarabNoteMenu;
-import 'package:url_launcher/url_launcher.dart' show launchUrl;
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 enum _NoteType { progress, procedure, criticalCare }
 
@@ -1600,11 +1600,27 @@ TextStyle Function(Attribute<dynamic>) copiedStyle(BuildContext context) {
 
 /// Opens a tapped note link: a web address in the browser; a record link
 /// opens nothing, there being no screen for it yet.
-void openNoteLink(String link) {
+///
+/// Always the browser app, never a page inside Scarab: left to choose,
+/// the Android launcher opens a web page in a window of its own inside
+/// Scarab when the phone's browser cannot show it in a tab
+/// (url_launcher_android 6.3.35, UrlLauncher.kt: WebViewActivity on
+/// ActivityNotFoundException). That window is not Scarab's view, so it
+/// is not kept out of screenshots and its boxes do not ask the keyboard
+/// not to learn (ScarabFlutterView).
+void openNoteLink(
+  String link, {
+  Future<bool> Function(Uri url, {LaunchMode mode}) launch = launchUrl,
+}) {
   if (!noteWebLink(link)) return;
   // A link the writer keeps may still not parse ("http://[x").
   final uri = Uri.tryParse(link);
   if (uri == null) return;
   // No browser, or it refused: the tap does nothing, as on the web.
-  unawaited(launchUrl(uri).then((_) {}, onError: (Object _) {}));
+  unawaited(
+    launch(
+      uri,
+      mode: LaunchMode.externalApplication,
+    ).then((_) {}, onError: (Object _) {}),
+  );
 }

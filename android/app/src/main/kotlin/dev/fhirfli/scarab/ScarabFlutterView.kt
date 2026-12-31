@@ -89,9 +89,13 @@ class ScarabFlutterView(
     override fun autofill(values: SparseArray<AutofillValue>) {}
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-        val flutters = super.onCreateInputConnection(outAttrs) ?: return null
+        val box = super.onCreateInputConnection(outAttrs)
         // After Flutter has filled the options in: it sets them whole.
+        // With no box too: Android hands the keyboard these options even
+        // then (InputMethodManager.createInputConnection, SDK sources
+        // android-36).
         outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        val flutters = box ?: return null
         return object : InputConnectionWrapper(flutters, false) {
             override fun performContextMenuAction(id: Int): Boolean {
                 val action = when (id) {
