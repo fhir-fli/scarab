@@ -12,6 +12,7 @@ import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
 import 'package:scarab/features/chart/widgets/allergy_form.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
+import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/features/chart/widgets/write_pane.dart';
 import 'package:scarab/l10n/l10n.dart';
 import 'package:scarab/shared/providers/patient_list_providers.dart';
@@ -173,7 +174,9 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
   double _formShare = 2 / 3;
 
   /// The allergy form, docked where the note is while it is shown.
-  final _allergies = AllergyDesk();
+  late final _allergies = AllergyDesk(
+    keep: ref.read(allergyKeepProvider(widget.patientId)),
+  );
   var _saves = 0;
 
   void _allergyChanged() {
@@ -234,6 +237,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     super.initState();
     _log = ref.read(chartLogProvider);
     _allergies.addListener(_allergyChanged);
+    unawaited(_allergies.restore());
     unawaited(
       Future.microtask(() {
         ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
@@ -497,7 +501,10 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
               children: [
                 banner,
                 if (_allergies.held && !typing)
-                  _HeldAllergy(onContinue: _allergies.resume),
+                  _HeldAllergy(
+                    typedAt: _allergies.draft?.restoredAt,
+                    onContinue: _allergies.resume,
+                  ),
                 Expanded(child: body),
               ],
             ),
@@ -522,7 +529,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
                 ),
         );
         return PopScope(
-          canPop: _allergies.draft == null,
+          canPop: _allergies.mayLeave,
           onPopInvokedWithResult: (popped, _) {
             if (!popped) _leave();
           },
@@ -536,7 +543,10 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
 /// Says an allergy was started and is not saved, on every page of the chart
 /// while the form is put aside.
 class _HeldAllergy extends StatelessWidget {
-  const _HeldAllergy({required this.onContinue});
+  const _HeldAllergy({required this.typedAt, required this.onContinue});
+
+  /// When a form brought back from an earlier sign-in was last typed in.
+  final DateTime? typedAt;
 
   final VoidCallback onContinue;
 
@@ -554,7 +564,11 @@ class _HeldAllergy extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  l.allergyHeld,
+                  [
+                    l.allergyHeld,
+                    if (typedAt case final at?)
+                      l.allergyRestored(dayAndTime(l, at)),
+                  ].join(' '),
                   style: TextStyle(color: scheme.onSecondaryContainer),
                 ),
               ),

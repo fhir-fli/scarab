@@ -289,6 +289,7 @@
   "allergyFormChanged": "Esta alergia se cambió después de que la abriera. No se guardó nada. Cancele y ábrala de nuevo.",
   "allergyFormFirst": "Primero guarde o cancele este cambio.",
   "allergyHeld": "Una alergia que empezó no está guardada.",
+  "allergyRestored": "Sin terminar. Última escritura: {when}.",
   "allergyContinue": "Continuar",
   "allergyFormLabel": "Formulario de alergia",
   "allergyFormSize": "Tamaño del formulario",

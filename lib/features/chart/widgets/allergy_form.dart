@@ -67,9 +67,32 @@ String _latinDigits(String words) => String.fromCharCodes([
 /// A reaction suggested, and what was typed before it in the box.
 typedef _Suggestion = ({String lead, String name});
 
+/// Where a half-filled allergy form is kept between sign-ins: on this
+/// device only, for one patient and the person signed in, never among the
+/// records. A phone that locks (its screen turned off is enough) closes the
+/// chart, and what was typed went with it.
+abstract interface class AllergyKeep {
+  Future<void> write(String json);
+
+  /// What was kept and when it was last typed; null when nothing is.
+  Future<({String json, DateTime typedAt})?> read();
+  Future<void> delete();
+}
+
+/// Where the chart of one patient keeps a half-filled allergy form.
+// The family's type is not exported by Riverpod 3.
+// ignore: specify_nonobvious_property_types
+final allergyKeepProvider = Provider.family<AllergyKeep?, String>(
+  (ref, patientId) => null,
+);
+
 /// What is typed in the allergy form, kept while the form is hidden.
 class AllergyDraft extends ChangeNotifier {
-  AllergyDraft({this.held, this.status = ''}) {
+  AllergyDraft({
+    this.held,
+    this.status = '',
+    this.clock = DateTime.now,
+  }) {
     final a = held;
     if (a != null) {
       substance.text = allergySubstance(a);
@@ -98,8 +121,80 @@ class AllergyDraft extends ChangeNotifier {
     _start = _snapshot;
     _had = hasReaction;
     _name = substance.text;
+    _whenWas = when.text;
     reaction.addListener(_typed);
     substance.addListener(_named);
+    when.addListener(_whenTyped);
+  }
+
+  /// The form as [toJson] wrote it, last typed at [typedAt]; null when it
+  /// cannot be read.
+  ///
+  /// The allergy being changed comes back as it was when the form opened,
+  /// so a change made since by somebody else still refuses the save.
+  static AllergyDraft? restored(
+    String json,
+    DateTime typedAt, {
+    DateTime Function() clock = DateTime.now,
+  }) {
+    AllergyDraft? d;
+    try {
+      final kept = jsonDecode(json) as Map<String, dynamic>;
+      final held = kept['held'] as Map<String, dynamic>?;
+      final made = d = AllergyDraft(
+        held: held == null ? null : AllergyIntolerance.fromJson(held),
+        clock: clock,
+      );
+      made
+        ..reactions.clear()
+        ..reactions.addAll((kept['reactions'] as List).cast<String>())
+        ..severity = kept['severity'] as String?
+        ..who = WhoSaid.values.asNameMap()[kept['who']]
+        ..confirmed = kept['confirmed'] as bool?
+        ..substance.text = kept['substance'] as String
+        ..reaction.text = kept['reaction'] as String
+        ..when.text = kept['when'] as String
+        ..whenAt = switch (kept['whenAt']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        }
+        .._had = made.hasReaction
+        ..restoredAt = typedAt;
+      return made;
+    } on Object {
+      d?.dispose();
+      return null;
+    }
+  }
+
+  /// The form as typed, for [restored].
+  String toJson() => jsonEncode({
+    'held': held?.toJson(),
+    'substance': substance.text,
+    'reactions': reactions,
+    'reaction': reaction.text,
+    'severity': severity,
+    'when': when.text,
+    'whenAt': whenAt?.toIso8601String(),
+    'who': who?.name,
+    'confirmed': confirmed,
+  });
+
+  final DateTime Function() clock;
+
+  /// When a form brought back was last typed in; null for one begun since
+  /// the chart was opened, and once it is typed in again.
+  DateTime? restoredAt;
+
+  /// When the words for when were typed: "yesterday" is counted from then,
+  /// not from a save days later.
+  DateTime? whenAt;
+  String _whenWas = '';
+
+  void _whenTyped() {
+    if (when.text == _whenWas) return;
+    _whenWas = when.text;
+    whenAt = clock();
   }
 
   /// The allergy being changed, as it was when the form opened; null for a
@@ -236,7 +331,7 @@ class AllergyDraft extends ChangeNotifier {
           ? written
           : RegExp(r'(19|20)\d\d').hasMatch(plain)
           ? typed
-          : l.allergyWhenEntered(typed, clinicalDay(l).format(now)),
+          : l.allergyWhenEntered(typed, clinicalDay(l).format(whenAt ?? now)),
       who: who,
       whoWords: who == null ? null : l.allergyWhoName(who!.name),
       confirmed: confirmed,
@@ -255,6 +350,14 @@ class AllergyDraft extends ChangeNotifier {
 /// The chart's one allergy form: whether one is started, whether it is
 /// shown in the dock, and what the last save came to.
 class AllergyDesk extends ChangeNotifier {
+  AllergyDesk({this.keep, this.pause = const Duration(milliseconds: 800)});
+
+  /// Keeps what is typed, as it is typed; null keeps nothing.
+  final AllergyKeep? keep;
+
+  /// How long typing must stop before it is kept: the note's own pause.
+  final Duration pause;
+
   AllergyDraft? draft;
   bool shown = false;
 
@@ -265,6 +368,109 @@ class AllergyDesk extends ChangeNotifier {
 
   /// Started and put aside.
   bool get held => draft != null && !shown;
+
+  /// Whether the chart can be left without asking: nothing is started, or
+  /// only a form brought back and not touched since, which stays kept.
+  bool get mayLeave {
+    final now = draft;
+    return now == null || (now.restoredAt != null && !now.asking && !now.busy);
+  }
+
+  Timer? _due;
+
+  /// The form as last handed to [keep], and the draft it is of.
+  String? _keptJson;
+  AllergyDraft? _keptOf;
+  Future<void> _last = Future.value();
+
+  /// Brings back the form this person left half-filled in this chart, put
+  /// aside: the strip under the banner says so.
+  Future<void> restore() async {
+    final keep = this.keep;
+    if (keep == null) return;
+    ({String json, DateTime typedAt})? kept;
+    try {
+      kept = await keep.read();
+    } on Object {
+      return;
+    }
+    // A form typed in before the answer came is the newer one.
+    if (_gone || kept == null || (draft?.dirty ?? false)) return;
+    final back = AllergyDraft.restored(kept.json, kept.typedAt);
+    if (back == null) return;
+    final open = shown;
+    _keptOf = back;
+    _keptJson = back.toJson();
+    _put(back);
+    shown = open;
+    notifyListeners();
+  }
+
+  void _typed() {
+    final now = draft;
+    if (now == null || keep == null) return;
+    // Told of a moved cursor, or of a question asked, too.
+    if (_keptOf == now ? now.toJson() == _keptJson : !now.dirty) return;
+    if (now.restoredAt != null) {
+      now.restoredAt = null;
+      notifyListeners();
+    }
+    _due?.cancel();
+    _due = Timer(pause, _keepNow);
+  }
+
+  void _keepNow() {
+    _due?.cancel();
+    _due = null;
+    final now = draft;
+    final keep = this.keep;
+    if (now == null || keep == null) return;
+    if (!now.dirty) return _drop();
+    final json = now.toJson();
+    _keptOf = now;
+    _keptJson = json;
+    _then(
+      () => keep.write(json),
+      failed: () {
+        // Not held: the next change, or closing the chart, tries again.
+        if (_keptJson == json) _keptJson = null;
+      },
+    );
+  }
+
+  /// Forgets the form kept, if one is.
+  void _drop() {
+    _due?.cancel();
+    _due = null;
+    if (_keptOf == null) return;
+    _keptOf = null;
+    _keptJson = null;
+    _then(keep!.delete);
+  }
+
+  /// One after another, so that a form deleted is not written again by a
+  /// write begun before.
+  void _then(Future<void> Function() act, {void Function()? failed}) {
+    _last = _last.then((_) async {
+      try {
+        await act();
+      } on Object {
+        failed?.call();
+      }
+    });
+  }
+
+  /// [from] is in the record: what was kept of it is not wanted again, even
+  /// with the chart closed while it was being saved.
+  void recorded(AllergyDraft from) {
+    if (_keptOf == from) _drop();
+  }
+
+  void _listen(AllergyDraft d, {required bool on}) {
+    for (final part in <Listenable>[d, d.substance, d.reaction, d.when]) {
+      on ? part.addListener(_typed) : part.removeListener(_typed);
+    }
+  }
 
   /// Opens the form for [allergy], or for a new one. One already started
   /// is never dropped without asking.
@@ -344,7 +550,10 @@ class AllergyDesk extends ChangeNotifier {
 
   void _put(AllergyDraft? next) {
     final old = draft;
+    if (old != null) _listen(old, on: false);
+    if (_keptOf != next) _drop();
     draft = next;
+    if (next != null) _listen(next, on: true);
     shown = next != null;
     notifyListeners();
     // The form showing it is still built until the next frame.
@@ -360,8 +569,15 @@ class AllergyDesk extends ChangeNotifier {
 
   @override
   void dispose() {
+    // A lock closes the chart: what is typed and not yet kept is kept now.
+    final now = draft;
+    if (now != null && keep != null && now.dirty) {
+      if (_keptOf != now || now.toJson() != _keptJson) _keepNow();
+    }
+    _due?.cancel();
     _gone = true;
-    draft?.dispose();
+    if (now != null) _listen(now, on: false);
+    now?.dispose();
     draft = null;
     super.dispose();
   }
@@ -496,6 +712,7 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     } on Object {
       wrong = l.allergyMsgNotSaved;
     }
+    if (before != null) desk.recorded(d);
     if (desk.draft != d) return;
     d.set(() {
       d
@@ -769,7 +986,11 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
       ),
     );
 
-    final words = d.asking ? l.allergyDiscardAsk : d.status;
+    final words = d.asking
+        ? l.allergyDiscardAsk
+        : d.status.isEmpty && d.restoredAt != null
+        ? l.allergyRestored(dayAndTime(l, d.restoredAt!))
+        : d.status;
     final foot = Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Column(

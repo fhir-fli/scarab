@@ -1366,6 +1366,15 @@
   "@allergyHeld": {
     "description": "Strip under the banner while an allergy form is started and put aside."
   },
+  "allergyRestored": "Unfinished. Last typed {when}.",
+  "@allergyRestored": {
+    "description": "Allergy form left half-filled and brought back, in the form and on the strip under the banner.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "allergyContinue": "Continue",
   "@allergyContinue": {
     "description": "Button on that strip: shows the form again."

@@ -289,6 +289,7 @@
   "allergyFormChanged": "Questa allergia è stata modificata dopo che l’hai aperta. Non è stato salvato nulla. Annulla, poi riaprila.",
   "allergyFormFirst": "Prima salva o annulla questa modifica.",
   "allergyHeld": "Un’allergia che hai iniziato non è salvata.",
+  "allergyRestored": "Non completato. Ultima digitazione: {when}.",
   "allergyContinue": "Continua",
   "allergyFormLabel": "Modulo allergia",
   "allergyFormSize": "Dimensione del modulo",
