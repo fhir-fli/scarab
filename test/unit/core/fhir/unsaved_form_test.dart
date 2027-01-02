@@ -1,7 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:fhirant_db/fhirant_db.dart' show FhirAntDb;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
@@ -198,6 +200,63 @@ void main() {
     await d.recordSync('https://main.example');
     expect(await _words(s), 'stays');
     expect(await _read(s, patient: 'p2'), isNull);
+  });
+
+  group('when the database refuses', () {
+    late FhirAntDb db;
+    late DeviceStore d;
+    late FhirStore s;
+    setUp(() async {
+      db = FhirAntDb(NativeDatabase.memory());
+      await db.initialize();
+      d = DeviceStore(db);
+      addTearDown(d.close);
+      s = await memoryStore(device: d);
+    });
+
+    test('a read that fails stops none of the calls after it', () async {
+      await _save(s, 'first');
+      await db.customStatement("UPDATE general_storage SET value = '{'");
+      final broken = _read(s);
+      final after = _save(s, 'second');
+      await expectLater(broken, throwsFormatException);
+      await after;
+      expect(await _words(s), 'second');
+    });
+
+    test('a save that fails leaves what was kept before', () async {
+      await _save(s, 'first');
+      await db.customStatement(
+        'CREATE TRIGGER no BEFORE INSERT ON general_storage '
+        "BEGIN SELECT RAISE(ABORT, 'full'); END",
+      );
+      await expectLater(_save(s, 'second'), throwsA(anything));
+      expect(await _words(s), 'first');
+    });
+
+    test("a patient's record that cannot be read does not stop a sync from "
+        'ending, and its form stays', () async {
+      await d.create(Patient(id: FhirId('p1')));
+      await _save(s, 'stays');
+      await db.customStatement("UPDATE resources SET resource = '{'");
+      await d.recordSync('https://main.example');
+      expect(await _words(s), 'stays');
+    });
+
+    test('forms that cannot be cleared are reported, and the sync '
+        'ends', () async {
+      await _save(s, 'about nobody here');
+      await db.customStatement(
+        'CREATE TRIGGER no BEFORE DELETE ON general_storage '
+        "BEGIN SELECT RAISE(ABORT, 'no'); END",
+      );
+      final reported = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = before);
+      await d.recordSync('https://main.example', error: 'down');
+      expect(reported, hasLength(1));
+    });
   });
 
   group('the store file', () {

@@ -19,7 +19,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         PhonePerson,
         SyncJob,
         SyncJobs;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show FlutterError, FlutterErrorDetails, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/fhir/signed_note_rule.dart';
@@ -538,16 +539,24 @@ class DeviceStore {
   }) => _inOrder(() => _deleteUnsaved(_unsavedKey(personId, patientId, kind)));
 
   /// Forgets the unsaved forms of patients no longer on this phone: a
-  /// sync takes a patient off it when the person lost access at the main
-  /// server, and what was typed about them goes too.
+  /// sync takes a patient off it when nobody here may read them any more,
+  /// and what was typed about them goes too. Who lost only some access
+  /// keeps what they typed themselves, encrypted, as the sync leaves them
+  /// their unsent saves (fhirant `_takeOffUnreadable`); [FhirStore] does not
+  /// read it to them if they may no longer record it.
   Future<void> _deleteUnsavedOfTheGone() => _inOrder(() async {
-    for (final row in await _db.select(_db.generalStorage).get()) {
-      final key = row.key;
-      if (key == null || !key.startsWith(_unsavedStart)) continue;
-      final patientId = (jsonDecode(key) as List<dynamic>)[2] as String;
-      if (await read(resourceType: 'Patient', id: patientId) == null) {
-        await _deleteUnsaved(key);
-      }
+    final kept = {
+      for (final row in await _db.select(_db.generalStorage).get())
+        if (row.key case final key? when key.startsWith(_unsavedStart))
+          key: (jsonDecode(key) as List<dynamic>)[2] as String,
+    };
+    if (kept.isEmpty) return;
+    // Asked by id, no record read: one that cannot be read is still held.
+    final held = await _db.heldKeys([
+      for (final id in {...kept.values}) Patient(id: FhirId(id)),
+    ]);
+    for (final MapEntry(:key, value: id) in kept.entries) {
+      if (!held.contains('Patient/$id')) await _deleteUnsaved(key);
     }
   });
 
@@ -802,7 +811,19 @@ class DeviceStore {
   /// The unsaved forms of patients it took off this phone go too.
   Future<void> recordSync(String mainServer, {String? error}) async {
     await _db.recordRecordsUpload(mainServer, error: error);
-    await _deleteUnsavedOfTheGone();
+    try {
+      await _deleteUnsavedOfTheGone();
+    } on Object catch (e, s) {
+      // The sync's end is told all the same: one that failed here was left
+      // showing "Sending". The next sync's end tries again.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'scarab unsaved forms',
+        ),
+      );
+    }
   }
 
   /// fhirant's own server over this store, whose request handling the
@@ -1274,6 +1295,9 @@ class FhirStore {
   /// Theirs alone, on this phone alone: kept for the person signed in, read
   /// back only for them, never synced, never a record (Grey 2027-01-01).
   /// See [DeviceStore.saveUnsaved].
+  ///
+  /// [patientId] is a patient on this phone: what is kept about any other
+  /// goes when the next sync ends ([DeviceStore.recordSync]).
   ///
   /// Calls land in the order they are made. One made before the store
   /// closes is finished first, and the store closes a little after the
