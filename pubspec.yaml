@@ -35,12 +35,12 @@ dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_db
-      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      ref: 0320ebe9f1d881e2977826b0b00fd0bd9e67e9d7
   fhirant_server:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_server
-      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      ref: 0320ebe9f1d881e2977826b0b00fd0bd9e67e9d7
   flutter:
     sdk: flutter
   # Languages (bumblebee ADR-015): Flutter's own gen_l10n over ARB files.
@@ -70,7 +70,7 @@ dev_dependencies:
     git:
       url: https://github.com/fhir-fli/fhirant.git
       path: packages/fhirant_crypto
-      ref: ce77e171ad403979f5fc5fe326ac3dd105364c71
+      ref: 0320ebe9f1d881e2977826b0b00fd0bd9e67e9d7
   # unimported: a command-line tool, run as `dart run flutter_launcher_icons`;
   # it writes the app icons from the flutter_launcher_icons block below.
   flutter_launcher_icons: ^0.14.4

@@ -38,6 +38,9 @@ import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 import '../../../helpers/helpers.dart';
 
+/// Dr. B. Osei's staff record: the one at their person id.
+const _oseiId = '00000000-0000-4000-8000-000000000001';
+
 /// Saving and signing a progress note in the note pane (the-tinkering
 /// visit-v50, accepted 2026-12-12), on the fake patient, at the
 /// prototype's three widths.
@@ -45,7 +48,7 @@ void main() {
   const id = 'a8f59b39-fd98-51c1-98cc-09c3315fbad8';
   final l = lookupAppLocalizations(const Locale('en'));
   const me = AuditPerson(
-    practitionerId: 'pr-osei',
+    practitionerId: _oseiId,
     personId: testPersonId,
     name: 'Dr. B. Osei',
   );
@@ -149,7 +152,7 @@ void main() {
     ))!)
       if (r is DocumentReference &&
           (r.author ?? []).any(
-            (a) => a.reference?.valueString == 'Practitioner/pr-osei',
+            (a) => a.reference?.valueString == 'Practitioner/$_oseiId',
           ))
         r,
   ];
@@ -343,7 +346,7 @@ void main() {
       expect(signed.docStatus?.valueString, 'final');
       expect(
         signed.authenticator?.reference?.valueString,
-        'Practitioner/pr-osei',
+        'Practitioner/$_oseiId',
       );
       expect(
         words(signed),
@@ -1026,7 +1029,7 @@ void main() {
     ]);
     expect(p.recorded.valueString, signed.date!.valueString);
     final agent = p.agent.single;
-    expect(agent.who.reference?.valueString, 'Practitioner/pr-osei');
+    expect(agent.who.reference?.valueString, 'Practitioner/$_oseiId');
     expect(agent.onBehalfOf, isNull);
     expect(
       agent.type!.coding!.map(
@@ -2575,7 +2578,7 @@ void main() {
       expect(after.securityLabel!.single.coding!.single.code?.valueString, 'R');
       expect(
         [for (final a in after.author!) a.reference?.valueString],
-        ['Practitioner/pr-osei', 'Practitioner/pr-achieng'],
+        ['Practitioner/$_oseiId', 'Practitioner/pr-achieng'],
       );
       final theirs = await tester.runAsync(() => findDraft(store, id, other));
       expect(theirs?.id?.valueString, after.id?.valueString);
@@ -2613,7 +2616,7 @@ void main() {
       expect(signed.docStatus?.valueString, 'final');
       expect(
         signed.authenticator?.reference?.valueString,
-        'Practitioner/pr-osei',
+        'Practitioner/$_oseiId',
       );
       expect(signed.description?.valueString, 'Ward round');
       expect(signed.author, hasLength(2));
@@ -3131,7 +3134,7 @@ Future<DeviceStore> _loadDemo() async {
   // phone keeps it: whose own notes a copied-from record may target.
   await d.create(
     Practitioner(
-      id: FhirId('pr-osei'),
+      id: FhirId(_oseiId),
       identifier: [
         Identifier(
           system: FhirUri(PersonId.system),
