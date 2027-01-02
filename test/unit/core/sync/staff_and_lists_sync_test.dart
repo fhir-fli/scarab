@@ -4,9 +4,8 @@
 //   both write (access.dart);
 // - a draft naming two writers, changed by the second while they are not
 //   yet approved, then signed by the first with its copied-from record;
-// - a copied-from record whose agent is a Practitioner the main server
-//   holds an older version of without the person's id, which the phone
-//   never took down.
+// - a signed note and its copied-from record by a person whose staff
+//   record an administrator made there, without their person id on it.
 
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +14,7 @@ import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
-import 'package:scarab/core/sync/records_sync.dart' show SyncStatus;
+import 'package:scarab/core/security/sign_in_audit.dart';
 
 import '../../../helpers/helpers.dart';
 
@@ -31,6 +30,7 @@ DocumentReference _note(String id, List<String> authors, String docStatus) =>
       docStatus: CompositionStatus(docStatus),
       subject: Reference(reference: 'Patient/p1'.toFhirString),
       author: [for (final a in authors) Reference(reference: a.toFhirString)],
+      authenticator: Reference(reference: authors.first.toFhirString),
       content: [
         DocumentReferenceContent(
           attachment: Attachment(
@@ -274,102 +274,171 @@ void main() {
     );
   });
 
-  // The phone counts a Practitioner as the person's own when it carries
-  // their id (FhirStore._ownPractitioners); the main server, only when
-  // every version it holds does (fhirant wholeHistoryIsOwn). Where they
-  // differ the phone lets the signature through, so the person is never
-  // stopped from signing, and the main server's refusal of the
-  // copied-from record shows on the Sync page.
-  group("a Practitioner made at the main server that carries the person's "
-      'id, held on the phone in its newest version only', () {
-    Future<({SyncStatus status, MainServerRig main})> signedAs({
-      required bool olderVersionLacksId,
-    }) async {
+  // An administrator may make a person's staff record before or after
+  // their phone does, at the person's id but without the person id on it.
+  // The main server takes the person's notes only once it carries the id
+  // (fhirant `wholeHistoryIsOwnBy`); the phone puts it there (session.dart
+  // `_staffRecordOf`).
+  group("a staff record an administrator made at the person's id, without "
+      'the person id on it', () {
+    Future<void> signs({required bool afterThePhone}) async {
+      final main = await MainServerRig.start();
+      addTearDown(main.stop);
+      final rig = await SessionRig.create();
+      final c = rig.container();
+      final personId = PersonId.generate();
+      final id = PersonId.practitionerId(personId);
+      Future<void> made() => main.db.saveResource(
+        Practitioner(
+          id: FhirId(id),
+          name: [HumanName(text: FhirString('Achieng, Grace'))],
+        ),
+      );
+      if (!afterThePhone) await made();
+      await _ctl(c).start();
+      await _ctl(c).createFirstAccount(
+        work: clinicianWork,
+        name: 'Achieng',
+        pin: goodPin,
+        personId: personId,
+      );
+      await _ctl(c).recoveryCodeRecorded();
+      if (afterThePhone) await made();
+      await _ctl(
+        c,
+      ).joinMainServer(confirmPin: goodPin, await main.invitation());
+      await _ctl(c).syncIdle();
+      await main.approve(personId);
+      await _ctl(c).syncNow();
+      await _ctl(c).syncNow();
+      final store = _in(c).store;
+      final me = 'Practitioner/$id';
+      await store.createAll([
+        _patient(),
+        _note('source', [me], 'final'),
+      ]);
+      expect(
+        await store.writeTogether(
+          create: [
+            _note('mine', [me], 'final'),
+            _record(me),
+          ],
+        ),
+        isTrue,
+      );
+      await _ctl(c).syncIdle();
+      final status = _ctl(c).syncStatus!.value;
+      expect(status.refused, isEmpty);
+      expect(status.toSend, isEmpty);
+      for (final (type, key) in [
+        (R4ResourceType.DocumentReference, 'mine'),
+        (R4ResourceType.Provenance, 'prov-mine'),
+      ]) {
+        expect(await main.db.getResource(type, key), isNotNull);
+      }
+      final above =
+          (await main.db.getResource(R4ResourceType.Practitioner, id))!
+              as Practitioner;
+      expect(PersonId.find(above.identifier), personId);
+      // Saved after the phone's, the administrator's is the one kept.
+      if (afterThePhone) {
+        expect(above.name!.single.text?.valueString, 'Achieng, Grace');
+      }
+    }
+
+    // The phone and the main server hold the same record; the
+    // administrator's next save there drops the id, or deletes it.
+    Future<Practitioner> signsAfter(
+      Future<void> Function(
+        MainServerRig main,
+        Practitioner held,
+        Future<void> Function() sync,
+      )
+      change,
+    ) async {
       final main = await MainServerRig.start();
       addTearDown(main.stop);
       final rig = await SessionRig.create();
       final c = rig.container();
       await _first(c, clinicianWork);
       final achieng = _in(c).account;
-      if (olderVersionLacksId) {
-        await main.db.saveResource(Practitioner(id: FhirId('made-above')));
-      }
-      await main.db.saveResource(
-        Practitioner(
-          id: FhirId('made-above'),
-          identifier: [PersonId.identifier(achieng.personId)],
-        ),
-      );
       await _ctl(
         c,
       ).joinMainServer(confirmPin: goodPin, await main.invitation());
       await _ctl(c).syncIdle();
       await main.approve(achieng.personId);
       await _ctl(c).syncNow();
-      await _ctl(c).syncIdle();
-      final store = _in(c).store;
-      expect(
-        await store.deviceForTesting.history(
-          resourceType: 'Practitioner',
-          id: 'made-above',
-        ),
-        hasLength(1),
-        reason: 'the phone holds the newest version only',
+      Future<Resource?> above() => main.db.getResource(
+        R4ResourceType.Practitioner,
+        achieng.practitionerId,
       );
-      const her = 'Practitioner/made-above';
-      await store.createAll([
+      await change(main, (await above())! as Practitioner, _ctl(c).syncNow);
+      // It comes down.
+      await _ctl(c).syncNow();
+      final me = 'Practitioner/${achieng.practitionerId}';
+      await _in(c).store.createAll([
         _patient(),
-        _note('source', [her], 'final'),
-      ]);
-      expect(
-        await store.writeTogether(
-          create: [
-            _note('mine', [her], 'final'),
-            _record(her),
-          ],
+        // Named as the note pane names them, the person id beside it.
+        _note('mine', [me], 'final').copyWith(
+          author: [AuditPerson.of(achieng).reference],
+          authenticator: AuditPerson.of(achieng).reference,
         ),
-        isTrue,
-      );
+      ]);
       await _ctl(c).syncIdle();
-      // Either way the signed note goes up.
+      await _ctl(c).syncNow();
+      final status = _ctl(c).syncStatus!.value;
+      expect(status.refused, isEmpty);
+      expect(status.toSend, isEmpty);
       expect(
-        ((await main.db.getResource(
-                  R4ResourceType.DocumentReference,
-                  'mine',
-                ))!
-                as DocumentReference)
-            .docStatus
-            ?.valueString,
-        'final',
-      );
-      return (status: _ctl(c).syncStatus!.value, main: main);
-    }
-
-    test('every version there carries it: the copied-from record goes '
-        'up', () async {
-      final (:status, :main) = await signedAs(olderVersionLacksId: false);
-      expect(
-        status.refused.map((r) => r.key),
-        isNot(contains('Provenance/prov-mine')),
-      );
-      expect(
-        await main.db.getResource(R4ResourceType.Provenance, 'prov-mine'),
+        await main.db.getResource(R4ResourceType.DocumentReference, 'mine'),
         isNotNull,
       );
+      final now = (await above())! as Practitioner;
+      expect(PersonId.find(now.identifier), achieng.personId);
+      // It settles: another sync writes nothing more.
+      Future<int> versions() async => (await main.db.getResourceHistory(
+        R4ResourceType.Practitioner,
+        achieng.practitionerId,
+      )).length;
+      final count = await versions();
+      await _ctl(c).syncNow();
+      await _ctl(c).syncNow();
+      expect(await versions(), count);
+      return now;
+    }
+
+    test('taken off it there later', () async {
+      final now = await signsAfter(
+        (main, held, _) => main.db.saveResource(
+          held.copyWith(
+            identifier: [],
+            name: [HumanName(text: FhirString('Achieng, Grace'))],
+          ),
+        ),
+      );
+      expect(now.name!.single.text?.valueString, 'Achieng, Grace');
     });
 
-    test('an older version there lacks it: the record is refused there, '
-        'and the refusal shows', () async {
-      final (:status, :main) = await signedAs(olderVersionLacksId: true);
-      final record = status.refused.singleWhere(
-        (r) => r.key == 'Provenance/prov-mine',
-      );
-      expect(record.status, 403);
-      expect(record.diagnostics, contains('your own Practitioner'));
-      expect(
-        await main.db.getResource(R4ResourceType.Provenance, 'prov-mine'),
-        isNull,
-      );
+    test('deleted there: put back as it last stood', () async {
+      final now = await signsAfter((main, held, sync) async {
+        await main.db.saveResource(
+          held.copyWith(
+            name: [HumanName(text: FhirString('Achieng, Grace'))],
+          ),
+        );
+        // The phone has that version before it is deleted.
+        await sync();
+        await main.db.deleteResource(
+          R4ResourceType.Practitioner,
+          held.id!.valueString!,
+        );
+      });
+      expect(now.name!.single.text?.valueString, 'Achieng, Grace');
+      expect(now.identifier, hasLength(1));
     });
+
+    test('before the phone made one', () => signs(afterThePhone: false));
+
+    test('after the phone made one', () => signs(afterThePhone: true));
   });
 }

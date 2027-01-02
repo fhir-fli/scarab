@@ -1983,12 +1983,19 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return RecordsSync(
       state: store.syncState,
       person: PhonePerson(id: account.personId, name: account.name),
-      start: (person, callOff, shouldStop) => store.syncWithMainServer(
-        person: person,
-        callOff: callOff,
-        stall: stall,
-        shouldStop: shouldStop,
-      ),
+      start: (person, callOff, shouldStop) async {
+        // The record may have come down since without the person id on it.
+        await store.savedBy(
+          account.personId,
+          () => _staffRecordOf(store, account.personId, account.name),
+        );
+        return store.syncWithMainServer(
+          person: person,
+          callOff: callOff,
+          stall: stall,
+          shouldStop: shouldStop,
+        );
+      },
       record: store.recordSync,
       toSend: store.waitingToSend,
       refusedChanges: store.refusedChanges,
@@ -2098,30 +2105,62 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     return id;
   }
 
-  /// The person's Practitioner record: the one already in the store with
-  /// their [personId], when another phone's records have reached this one,
-  /// or else a new one carrying it, under the id every phone gives it
-  /// ([PersonId.practitionerId]).
-  Future<Practitioner> _practitionerFor(
+  /// The person's Practitioner record: the one kept under the id every
+  /// phone and the main server give it ([PersonId.practitionerId]), made
+  /// with [name] when there never was one.
+  ///
+  /// One an administrator made without the person id on it gets it, the
+  /// rest as they wrote it: the main server counts a record as the person's
+  /// own only when it carries the id, as it is written here (fhirant
+  /// `wholeHistoryIsOwnBy`), and until then refuses their notes. For the
+  /// same reason one deleted since is put back, as it last stood: the
+  /// person still writes notes here, and each names them by it. Stopping a
+  /// person is the main server's to do by their account, not by this.
+  static Future<Practitioner> _staffRecordOf(
     DeviceStore store,
     String personId,
     String name,
   ) async {
-    final found = await store.search(
-      resourceType: 'Practitioner',
-      parameters: {
-        'identifier': [PersonId.token(personId)],
-      },
+    final id = PersonId.practitionerId(personId);
+    bool carries(Practitioner p) => (p.identifier ?? const <Identifier>[]).any(
+      (i) =>
+          i.system?.valueString == PersonId.system &&
+          i.value?.valueString == personId,
     );
-    if (found.isNotEmpty) return found.first as Practitioner;
-    return await store.create(
-      Practitioner(
-        id: FhirId(PersonId.practitionerId(personId)),
-        identifier: [PersonId.identifier(personId)],
-        active: FhirBoolean(true),
-        name: [HumanName(text: FhirString(name))],
-      ),
-    ) as Practitioner;
+    Practitioner carrying(Practitioner p) => carries(p)
+        ? p
+        : p.copyWith(
+            identifier: [...?p.identifier, PersonId.identifier(personId)],
+          );
+    for (var tries = 1; ; tries++) {
+      final held = await store.read(resourceType: 'Practitioner', id: id);
+      if (held is! Practitioner) {
+        final last = (await store.history(
+          resourceType: 'Practitioner',
+          id: id,
+        )).whereType<Practitioner>().lastOrNull;
+        return await store.create(
+          last != null
+              ? carrying(last)
+              : Practitioner(
+                  id: FhirId(id),
+                  identifier: [PersonId.identifier(personId)],
+                  active: FhirBoolean(true),
+                  name: [HumanName(text: FhirString(name))],
+                ),
+        ) as Practitioner;
+      }
+      if (carries(held)) return held;
+      try {
+        return await store.update(
+          carrying(held),
+          ifVersion: held.meta?.versionId?.valueString,
+        ) as Practitioner;
+      } on VersionConflict {
+        // A live update brought another version in between: read it.
+        if (tries >= 4) rethrow;
+      }
+    }
   }
 
   /// The person's PractitionerRole, written or brought up to date: their
@@ -2177,7 +2216,7 @@ class SessionController extends Notifier<SessionState> implements ChartLog {
     required String savedBy,
   }) async {
     final practitioner = await store.savedBy(savedBy, () async {
-      final p = await _practitionerFor(store, personId, name);
+      final p = await _staffRecordOf(store, personId, name);
       await _saveRole(
         store,
         p.id!.valueString!,

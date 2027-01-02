@@ -122,9 +122,7 @@ Future<AllergyPage> readAllergyPage(FhirStore store, String patientId) async {
       id: id,
     );
     // The name is read from the person's own staff record: the id is not
-    // a name, and is never shown. A person whose account took a staff
-    // record held under another id (session.dart, _practitionerFor) is
-    // not found this way, and is not named.
+    // a name, and is never shown.
     final saver = savers[at.meta?.versionId?.valueString];
     final who = saver == null || !saver.startsWith('urn:uuid:')
         ? null

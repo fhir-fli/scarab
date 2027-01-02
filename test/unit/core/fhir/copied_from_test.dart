@@ -30,9 +30,13 @@ DocumentReference _note(
   docStatus: CompositionStatus(docStatus),
   subject: Reference(reference: patient.toFhirString),
   author: [Reference(reference: (author ?? _me).toFhirString)],
+  authenticator: Reference(reference: (author ?? _me).toFhirString),
   content: [
     DocumentReferenceContent(
-      attachment: Attachment(contentType: 'text/plain'.toFhirCode),
+      attachment: Attachment(
+        contentType: 'text/plain'.toFhirCode,
+        data: FhirBase64Binary('aGVsbG8='),
+      ),
     ),
   ],
 );
@@ -193,7 +197,7 @@ void main() {
         update: [signed],
         create: [
           _copiedFrom(),
-          await stored('source'),
+          await stored('elsewhere'),
         ],
       ),
       isFalse,
@@ -352,22 +356,23 @@ void main() {
     });
   });
 
-  test("the person's Practitioner under another id is theirs too, as "
-      'author or authenticator, agent and signer', () async {
-    const theirs = 'Practitioner/made-on-the-main-server';
-    await store.create(
-      _note('other-id', docStatus: 'final', author: theirs).copyWith(
-        authenticator: Reference(reference: theirs.toFhirString),
+  test('a Practitioner under another id is not the person, though it '
+      'carries their person id', () async {
+    await expectLater(
+      store.create(
+        _copiedFrom(
+          targets: const ['DocumentReference/signed-before'],
+          agentWho: 'Practitioner/made-on-the-main-server',
+        ),
+      ),
+      throwsA(
+        isA<AccessRefused>().having(
+          (r) => r.reason,
+          'reason',
+          contains('agent'),
+        ),
       ),
     );
-    await store.create(
-      _copiedFrom(
-        targets: const ['DocumentReference/other-id'],
-        agentWho: theirs,
-        signer: _me,
-      ),
-    );
-    expect(refused, isEmpty);
   });
 
   test('a Practitioner id that is not theirs on this phone is refused, '
@@ -387,6 +392,30 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('the signed note is theirs by its reference, whatever identifier '
+      'was stored beside it; the agent is asked about its own', () async {
+    final old = Reference(
+      reference: _me.toFhirString,
+      identifier: Identifier(value: 'an old badge'.toFhirString),
+    );
+    await store.deviceForTesting.create(
+      _note(
+        'with-badge',
+        docStatus: 'final',
+      ).copyWith(author: [old], authenticator: old),
+    );
+    final record = _copiedFrom(
+      targets: const ['DocumentReference/with-badge'],
+    );
+    await expectLater(
+      store.create(
+        record.copyWith(agent: [record.agent.single.copyWith(who: old)]),
+      ),
+      throwsA(isA<AccessRefused>()),
+    );
+    await store.create(record);
   });
 
   test('createAll checks each against the others', () async {
