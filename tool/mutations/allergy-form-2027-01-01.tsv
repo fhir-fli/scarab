@@ -1,0 +1,95 @@
+caught	a suggested reaction is saved with no code
+caught	a typed name does not become the suggestion it matches
+caught	the severity is not saved
+caught	who said is not saved
+caught	how sure is not saved
+caught	Change opens with no reactions
+caught	Change opens with no severity
+caught	Change opens with nobody having said
+caught	Change opens with no words for when
+caught	another status reads as unconfirmed
+caught	words for when left alone get a new day
+caught	words with no year get no day
+caught	Arabic digits are not read
+caught	a severity is saved with no reaction
+caught	a reaction removed leaves its severity for the next
+caught	a severity is offered with no reaction
+caught	a reaction typed and not added is dropped at the save
+caught	no substance is needed
+caught	the allergy is read again before it is changed
+caught	one already listed says nothing
+caught	a change by somebody else says nothing
+caught	Save and add another closes the form
+caught	the page is not told a save was made
+caught	Cancel drops what was typed
+caught	Cancel asks with nothing typed
+caught	another entry takes the form without asking
+caught	the note taking the dock drops the form
+caught	the entry in the form can be retired under it
+caught	Today writes over what was typed
+caught	the fields are built anew as the keyboard comes up
+caught	picking a suggestion drops what was typed before it
+caught	old suggestions come back after a pick
+caught	Page Down does not count as moving to a suggestion
+caught	signs with more said of them can be removed
+caught	the form does not say why signs stay
+caught	words in Arabic digits are read as changed
+caught	Change pressed again shows the entry as it was
+caught	Change pressed again drops what was typed
+caught	what was saved is said while the next is typed
+caught	what was saved is said beside a refused save
+caught	the box for when has no name
+caught	the reactions box has no name
+caught	turning the phone builds the form anew
+caught	a name left alone clashes with another entry of it
+caught	Enter never picks the suggestion moved to
+caught	Enter always picks the first suggestion
+caught	names that start with the words do not come first
+caught	an entry with no substance cannot be given one
+caught	the substance can be changed
+caught	a box keeps its button beside it at large text
+caught	signs worded alike can be changed
+caught	several reactions can be changed
+caught	the form is not shown in the dock
+caught	an unsaved allergy put aside is not said
+caught	the page hides the banner from a screen reader
+caught	leaving the chart drops the form
+caught	Back acts on the form behind the open menu
+caught	a save from another page is not said
+caught	Copy into my note leaves the form in the dock
+caught	the page does not say a save was made
+caught	an entry that cannot be changed does not say why
+caught	an entry the form cannot show has Change
+caught	kept: nothing is kept as typing pauses
+caught	kept: nothing is kept as the chart closes
+caught	kept: leaving the screen does not keep it at once
+caught	kept: the store is not asked to forget it
+caught	kept: the store keeps nothing
+caught	kept: a failed write is taken as kept
+caught	kept: a form put back as it was stays kept
+caught	kept: a form closed stays kept
+caught	kept: a form recorded with the chart closed stays kept
+caught	kept: the chart does not look for one
+caught	kept: one brought back opens over the chart
+caught	kept: the form does not say it is unfinished
+caught	kept: the strip does not say when
+caught	kept: typing again leaves the old time
+caught	kept: an untouched one holds the chart
+caught	kept: the allergy comes back as it is now, not as opened
+caught	kept: words for when count from the save
+caught	kept: a form opens before the kept one is read
+caught	kept: a form asked for meanwhile never opens
+caught	kept: one that cannot be read stops the form
+caught	kept: a space gives the words a new day
+caught	kept: the day is not shown beside words from before
+caught	kept: the day is shown the same day too
+caught	kept: one emptied as the chart closes stays kept
+caught	kept: the save leaves its form to be forgotten after
+caught	kept: a form being saved is written again
+caught	kept: a save does not keep the form first
+caught	kept: anybody is asked for, allowed or not
+caught	kept: the button stays beside the words at large text
+caught	kept: how bad does not come back
+caught	kept: who said does not come back
+caught	kept: how sure does not come back
+caught	kept: the reaction being typed does not come back
