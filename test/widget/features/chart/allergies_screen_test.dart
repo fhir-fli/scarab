@@ -185,12 +185,14 @@ class _SlowSaves extends FhirStore {
     List<Resource> update = const [],
     List<Resource> create = const [],
     Map<String, String> ifVersions = const {},
+    ({String patientId, String kind})? forgetUnsaved,
   }) async {
     await go.future;
     return super.writeTogether(
       update: update,
       create: create,
       ifVersions: ifVersions,
+      forgetUnsaved: forgetUnsaved,
     );
   }
 }
@@ -209,6 +211,7 @@ class _BadSaves extends FhirStore {
     List<Resource> update = const [],
     List<Resource> create = const [],
     Map<String, String> ifVersions = const {},
+    ({String patientId, String kind})? forgetUnsaved,
   }) async => fail ? throw StateError('disk full') : false;
 }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,7 +19,8 @@ import 'package:fhirant_server/fhirant_server.dart'
         PhonePerson,
         SyncJob,
         SyncJobs;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show FlutterError, FlutterErrorDetails, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:scarab/core/fhir/copied_from_rule.dart';
 import 'package:scarab/core/fhir/signed_note_rule.dart';
@@ -362,11 +364,33 @@ class DeviceStore {
   /// is in the same transaction as the writes. A key that names no
   /// record in [update] is an error, so a mistyped one never leaves a
   /// write unchecked.
+  ///
+  /// [forgetUnsaved] names the unsaved form these records came from
+  /// ([saveUnsaved]): forgotten in the same transaction, and only if they
+  /// are stored, so the phone never holds both the record and its form. In
+  /// its turn among the calls on forms: one kept before this is forgotten
+  /// too.
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
     Map<String, String> ifVersions = const {},
+    ({String personId, String patientId, String kind})? forgetUnsaved,
   }) async {
+    if (forgetUnsaved case (:final personId, :final patientId, :final kind)) {
+      return _inOrder(
+        () => _db.transaction(() async {
+          final stored = await writeTogether(
+            update: update,
+            create: create,
+            ifVersions: ifVersions,
+          );
+          if (stored) {
+            await _deleteUnsaved(_unsavedKey(personId, patientId, kind));
+          }
+          return stored;
+        }),
+      );
+    }
     for (final r in update) {
       _refuseAudit(r.resourceType.toString());
       if (r.id?.valueString == null) {
@@ -470,7 +494,7 @@ class DeviceStore {
   Future<String?> mainServer() =>
       _finishes(_db.auditForwarding().then((f) => f?.receiver));
 
-  /// [read], which [close] waits for.
+  /// [read] (or a write of an unsaved form), which [close] waits for.
   Future<T> _finishes<T>(Future<T> read) {
     final done = read.then<void>((_) {}, onError: (Object _) {});
     _unanswered.add(done);
@@ -478,8 +502,107 @@ class DeviceStore {
     return read;
   }
 
-  /// The reads [close] waits for, not yet answered.
+  /// What [close] waits for, not yet answered.
   final _unanswered = <Future<void>>{};
+
+  /// What the person [personId] typed in a form and has not saved, kept in
+  /// place of what was kept before: one per person, [patientId] and [kind].
+  ///
+  /// It is no record: it is kept in the encrypted store's own key and value
+  /// table (fhir_db `general_storage`), which no search reads, no sync
+  /// sends ([syncWithMainServer] reads the records and their history) and
+  /// [changes] does not tell of.
+  Future<void> saveUnsaved({
+    required String personId,
+    required String patientId,
+    required String kind,
+    required Map<String, dynamic> json,
+  }) {
+    // Written out now: a form that goes on changing its map changes
+    // nothing here.
+    final value = jsonEncode({
+      'typedAt': DateTime.now().toUtc().toIso8601String(),
+      'form': json,
+    });
+    final key = _unsavedKey(personId, patientId, kind);
+    // The key column is not unique, so the old goes as the new comes.
+    return _inOrder(
+      () => _db.transaction(() async {
+        await _deleteUnsaved(key);
+        await _db.fhirDao.saveGeneral(keyName: key, value: value);
+      }),
+    );
+  }
+
+  /// What [saveUnsaved] last kept and when, or null.
+  Future<({Map<String, dynamic> json, DateTime typedAt})?> readUnsaved({
+    required String personId,
+    required String patientId,
+    required String kind,
+  }) => _inOrder(() async {
+    final row =
+        await (_db.select(_db.generalStorage)..where(
+              (t) => t.key.equals(_unsavedKey(personId, patientId, kind)),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+    final kept = jsonDecode(row.value) as Map<String, dynamic>;
+    return (
+      json: kept['form'] as Map<String, dynamic>,
+      typedAt: DateTime.parse(kept['typedAt'] as String),
+    );
+  });
+
+  /// Forgets what [saveUnsaved] kept, if anything.
+  Future<void> deleteUnsaved({
+    required String personId,
+    required String patientId,
+    required String kind,
+  }) => _inOrder(() => _deleteUnsaved(_unsavedKey(personId, patientId, kind)));
+
+  /// Forgets the unsaved forms of patients no longer on this phone: a
+  /// sync takes a patient off it when nobody here may read them any more,
+  /// and what was typed about them goes too. Who lost only some access
+  /// keeps what they typed themselves, encrypted, as the sync leaves them
+  /// their unsent saves (fhirant `_takeOffUnreadable`); [FhirStore] does not
+  /// read it to them if they may no longer record it.
+  Future<void> _deleteUnsavedOfTheGone() => _inOrder(() async {
+    final kept = {
+      for (final row in await _db.select(_db.generalStorage).get())
+        if (row.key case final key? when key.startsWith(_unsavedStart))
+          key: (jsonDecode(key) as List<dynamic>)[2] as String,
+    };
+    if (kept.isEmpty) return;
+    // Asked by id, no record read: one that cannot be read is still held.
+    final held = await _db.heldKeys([
+      for (final id in {...kept.values}) Patient(id: FhirId(id)),
+    ]);
+    for (final MapEntry(:key, value: id) in kept.entries) {
+      if (!held.contains('Patient/$id')) await _deleteUnsaved(key);
+    }
+  });
+
+  Future<void> _deleteUnsaved(String key) => (_db.delete(
+    _db.generalStorage,
+  )..where((t) => t.key.equals(key))).go();
+
+  static const _unsavedStart = '["unsaved-form",';
+
+  /// A list as JSON, so no id or kind can run into the next.
+  static String _unsavedKey(String personId, String patientId, String kind) =>
+      jsonEncode(['unsaved-form', personId, patientId, kind]);
+
+  /// [call], once those made before it have ended, however they ended: a
+  /// form thrown away just after it was kept is gone. [close] waits for
+  /// it. Fails once the store is closed.
+  Future<T> _inOrder<T>(Future<T> Function() call) {
+    if (_closed) return Future.error(StateError('The store is closed'));
+    final done = _finishes(_lastUnsaved.then((_) => call()));
+    _lastUnsaved = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  Future<void> _lastUnsaved = Future.value();
 
   /// When a sync with this phone's main server last completed, when a
   /// sync was last tried, and why that try failed; null when it has joined
@@ -707,8 +830,23 @@ class DeviceStore {
   /// Records a sync's end with [mainServer]: with no [error], or why it
   /// failed. syncState reads the try's time and error from here; when it
   /// last completed comes from fhirant itself (`lastCompleted`).
-  Future<void> recordSync(String mainServer, {String? error}) =>
-      _db.recordRecordsUpload(mainServer, error: error);
+  /// The unsaved forms of patients it took off this phone go too.
+  Future<void> recordSync(String mainServer, {String? error}) async {
+    await _db.recordRecordsUpload(mainServer, error: error);
+    try {
+      await _deleteUnsavedOfTheGone();
+    } on Object catch (e, s) {
+      // The sync's end is told all the same: one that failed here was left
+      // showing "Sending". The next sync's end tries again.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'scarab unsaved forms',
+        ),
+      );
+    }
+  }
 
   /// fhirant's own server over this store, whose request handling the
   /// sync's side here runs through, in this process with no port open
@@ -747,8 +885,9 @@ class DeviceStore {
     // for what was asked through it: a read sent just before failed with
     // "Channel was closed" in 239 of 27,970 closes on a quiet machine and
     // 4,462 of 6,598 on a loaded one (2026-12-31).
-    // Only the main server's address and the counts behind [changes] are
-    // waited for; any other read not awaited can still fail this way.
+    // Only the main server's address, the counts behind [changes] and the
+    // unsaved forms are waited for; any other read not awaited can still
+    // fail this way.
     await Future.wait(_unanswered.toList());
     // Counted as open until its close returns, so a test that sees the
     // count drop knows the close has finished (review of #27, fourth round).
@@ -1110,12 +1249,14 @@ class FhirStore {
   /// as new records, all in one transaction: every one or none (a note is
   /// never signed without the record of what was copied into it). Each is
   /// checked first, a record in [create] against the others as this write
-  /// leaves them; false when the store already holds one of [create]. See
-  /// [DeviceStore.writeTogether].
+  /// leaves them; false when the store already holds one of [create].
+  /// [forgetUnsaved] names the person's own unsaved form the records came
+  /// from, forgotten with the save. See [DeviceStore.writeTogether].
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
     Map<String, String> ifVersions = const {},
+    ({String patientId, String kind})? forgetUnsaved,
   }) async {
     final batch = [...update, ...create];
     for (final r in update) {
@@ -1137,6 +1278,13 @@ class FhirStore {
         update: update,
         create: create,
         ifVersions: ifVersions,
+        forgetUnsaved: forgetUnsaved == null
+            ? null
+            : (
+                personId: personId,
+                patientId: forgetUnsaved.patientId,
+                kind: forgetUnsaved.kind,
+              ),
       ),
     );
   }
@@ -1169,6 +1317,63 @@ class FhirStore {
       ),
     );
   }
+
+  /// Keeps what the person typed in a form about [patientId] and has not
+  /// saved, in place of what they last left there: for a form the lock
+  /// would otherwise empty. [kind] names the form, and [resourceType] the
+  /// record it would save, which the person has to be allowed to create.
+  ///
+  /// Theirs alone, on this phone alone: kept for the person signed in, read
+  /// back only for them, never synced, never a record (Grey 2027-01-01).
+  /// See [DeviceStore.saveUnsaved].
+  ///
+  /// [patientId] is a patient on this phone: what is kept about any other
+  /// goes when the next sync ends ([DeviceStore.recordSync]).
+  ///
+  /// Calls land in the order they are made. One made before the store
+  /// closes is finished first, and the store closes a little after the
+  /// session locks; one made after fails and keeps nothing. So a form
+  /// keeps what is typed as it is typed: its dispose can come too late.
+  Future<void> saveUnsaved({
+    required String patientId,
+    required String kind,
+    required String resourceType,
+    required Map<String, dynamic> json,
+  }) async {
+    _check(Interaction.create, resourceType, null);
+    await _device.saveUnsaved(
+      personId: personId,
+      patientId: patientId,
+      kind: kind,
+      json: json,
+    );
+  }
+
+  /// What the person last left in the form, and when; null when nothing.
+  /// See [saveUnsaved].
+  Future<({Map<String, dynamic> json, DateTime typedAt})?> readUnsaved({
+    required String patientId,
+    required String kind,
+    required String resourceType,
+  }) async {
+    _check(Interaction.create, resourceType, null);
+    return _device.readUnsaved(
+      personId: personId,
+      patientId: patientId,
+      kind: kind,
+    );
+  }
+
+  /// Forgets what the person left in the form: once it is saved as a
+  /// record, or thrown away. Their own, so allowed whatever their role.
+  Future<void> deleteUnsaved({
+    required String patientId,
+    required String kind,
+  }) => _device.deleteUnsaved(
+    personId: personId,
+    patientId: patientId,
+    kind: kind,
+  );
 
   /// Whether the person may [interaction] on [resourceType]: for a
   /// caller that logs what is asked before asking (the patient search).
