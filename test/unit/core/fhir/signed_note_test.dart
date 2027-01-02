@@ -367,6 +367,18 @@ void main() {
       ),
       'holds its words',
     );
+    // Held here and pointed to as well, or neither.
+    for (final attachment in [
+      _note('e').content.single.attachment.copyWith(url: linked.url),
+      Attachment(title: 'No words'.toFhirString),
+    ]) {
+      await no(
+        _note('e').copyWith(
+          content: [DocumentReferenceContent(attachment: attachment)],
+        ),
+        'holds its words',
+      );
+    }
     // A draft may point to them.
     await store.create(
       _note('d', docStatus: 'preliminary').copyWith(
@@ -712,6 +724,22 @@ void main() {
       isTrue,
     );
     expect(refused, isEmpty);
+  });
+
+  test("nobody makes someone else's draft theirs by adding themselves as "
+      'an author', () async {
+    final draft = await stored('draft-theirs');
+    await expectLater(
+      store.update(
+        draft.copyWith(
+          author: [
+            ...draft.author!,
+            Reference(reference: _me.toFhirString),
+          ],
+        ),
+      ),
+      refusedFor('only by its author'),
+    );
   });
 
   test("someone else's draft is neither changed nor deleted", () async {

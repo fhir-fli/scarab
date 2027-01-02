@@ -434,6 +434,7 @@ void main() {
         );
       });
       expect(now.name!.single.text?.valueString, 'Achieng, Grace');
+      expect(now.identifier, hasLength(1));
     });
 
     test('before the phone made one', () => signs(afterThePhone: false));

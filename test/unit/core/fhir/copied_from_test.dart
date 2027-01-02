@@ -394,6 +394,30 @@ void main() {
     );
   });
 
+  test('the signed note is theirs by its reference, whatever identifier '
+      'was stored beside it; the agent is asked about its own', () async {
+    final old = Reference(
+      reference: _me.toFhirString,
+      identifier: Identifier(value: 'an old badge'.toFhirString),
+    );
+    await store.deviceForTesting.create(
+      _note(
+        'with-badge',
+        docStatus: 'final',
+      ).copyWith(author: [old], authenticator: old),
+    );
+    final record = _copiedFrom(
+      targets: const ['DocumentReference/with-badge'],
+    );
+    await expectLater(
+      store.create(
+        record.copyWith(agent: [record.agent.single.copyWith(who: old)]),
+      ),
+      throwsA(isA<AccessRefused>()),
+    );
+    await store.create(record);
+  });
+
   test('createAll checks each against the others', () async {
     expect(
       await store.createAll([
