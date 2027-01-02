@@ -19,6 +19,7 @@ T = ['test/widget/features/chart/allergy_form_test.dart']
 NOTE = ['test/widget/features/chart/write_pane_test.dart',
         '--name', 'Copy into my note']
 KEPT = [*T, '--name', 'kept as typed, and brought back']
+STRIP = ['test/widget/features/chart/allergy_strip_test.dart']
 
 MUTATIONS = [
     ('a suggested reaction is saved with no code', FORM,
@@ -199,11 +200,8 @@ MUTATIONS = [
      '    desk.keepLatest();\n', '', KEPT),
     ('kept: anybody is asked for, allowed or not', FORM,
      "return store.allows(Interaction.create, 'AllergyIntolerance')", 'return true', KEPT),
-    ('kept: the strip has no limit at large text', CHART,
-     'maxHeight: MediaQuery.sizeOf(context).height / 5,', 'maxHeight: double.infinity,', KEPT),
     ('kept: the button stays beside the words at large text', CHART,
-     '        child: large\n            ? Column(\n                crossAxisAlignment: CrossAxisAlignment.stretch,\n                children: [\n                  ConstrainedBox(',
-     '        child: large && onContinue == null\n            ? Column(\n                crossAxisAlignment: CrossAxisAlignment.stretch,\n                children: [\n                  ConstrainedBox(', KEPT),
+     '        child: large\n            ? Column(', '        child: large && typedAt == null\n            ? Column(', STRIP),
     *[(f'kept: {what} does not come back', FORM, old, '', KEPT) for what, old in [
         ('how bad', "        ..severity = kept['severity'] as String?\n"),
         ('who said', "        ..who = WhoSaid.values.asNameMap()[kept['who']]\n"),

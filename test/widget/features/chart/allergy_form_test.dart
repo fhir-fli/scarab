@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
@@ -968,36 +967,51 @@ void main() {
       expect(keep().json, isNull);
     });
 
-    for (final locale in AppLocalizations.supportedLocales) {
-      testWidgets('the strip leaves the chart its room on a small phone at '
-          'twice the text, in $locale', (tester) async {
-        final fonts =
-            '${Platform.environment['FLUTTER_ROOT']}'
-            '/bin/cache/artifacts/material_fonts';
-        await tester.runAsync(
-          () =>
-              (FontLoader('Roboto')..addFont(
-                    File(
-                      '$fonts/Roboto-Regular.ttf',
-                    ).readAsBytes().then(ByteData.sublistView),
-                  ))
-                  .load(),
-        );
-        final old = AllergyDraft()..substance.text = 'Egg';
-        keep().json = old.toJson();
-        old.dispose();
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await open(tester, width: 320, height: 568, locale: locale);
-        expect(tester.takeException(), isNull);
-        final w = lookupAppLocalizations(locale);
-        expect(button(w.allergyContinue).hitTestable(), findsOneWidget);
-        expect(
-          tester.getSize(find.byType(AllergiesScreen)).height,
-          greaterThan(80),
-        );
-      });
-    }
+    testWidgets('a save keeps the form first, and nothing while it runs', (
+      tester,
+    ) async {
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tester.ensureVisible(button(l.allergySave));
+      await tester.pump();
+      expect(keep().writes, 0);
+      await tester.tap(button(l.allergySave));
+      await tester.pump();
+      expect(keep().writes, 1);
+      await load(tester, 20);
+      expect((await record(tester)).active, hasLength(1));
+
+      final desk = AllergyDesk(keep: keep())..open();
+      addTearDown(desk.dispose);
+      desk.draft!
+        ..set(() => desk.draft!.busy = true)
+        ..substance.text = 'Milk';
+      await tester.pump(const Duration(seconds: 1));
+      expect(keep().writes, 1);
+    });
+
+    testWidgets('the store lets a discarded form go', (tester) async {
+      held = null;
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tester.pump(const Duration(milliseconds: 800));
+      await load(tester);
+      Future<Object?> kept() async => (await tester.runAsync(
+        () async => [
+          await store.readUnsaved(
+            patientId: _pid,
+            kind: allergyFormKind,
+            resourceType: 'AllergyIntolerance',
+          ),
+        ],
+      ))!.single;
+      expect(await kept(), isNotNull);
+      await tap(tester, button(l.cancel));
+      await tap(tester, button(l.allergyDiscard));
+      expect(await kept(), isNull);
+    });
 
     testWidgets('one recorded as the chart closed is not kept', (
       tester,

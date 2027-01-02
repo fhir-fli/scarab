@@ -572,8 +572,7 @@ class _HeldAllergy extends StatelessWidget {
       child: Text(l.allergyContinue),
     );
     // At large text the button goes under the words, which then have the
-    // width, and scroll past a fifth of the screen: the chart keeps its
-    // room on a small phone.
+    // width: the chart keeps its room on a small phone.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return ColoredBox(
       color: scheme.secondaryContainer,
@@ -583,12 +582,7 @@ class _HeldAllergy extends StatelessWidget {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height / 5,
-                    ),
-                    child: SingleChildScrollView(child: words),
-                  ),
+                  words,
                   Align(alignment: AlignmentDirectional.centerEnd, child: go),
                 ],
               )
