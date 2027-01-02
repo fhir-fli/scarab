@@ -290,6 +290,7 @@
   "allergyFormFirst": "Enregistrez ou annulez d’abord cette modification.",
   "allergyHeld": "Une allergie commencée n’est pas enregistrée.",
   "allergyRestored": "Inachevé. Dernière saisie : {when}.",
+  "allergyHeldSince": "Allergie non enregistrée. Dernière saisie : {when}.",
   "allergyContinue": "Continuer",
   "allergyFormLabel": "Formulaire d’allergie",
   "allergyFormSize": "Taille du formulaire",

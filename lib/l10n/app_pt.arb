@@ -290,6 +290,7 @@
   "allergyFormFirst": "Primeiro salve ou cancele esta alteração.",
   "allergyHeld": "Uma alergia que você começou não está salva.",
   "allergyRestored": "Inacabado. Última digitação: {when}.",
+  "allergyHeldSince": "Alergia não salva. Última digitação: {when}.",
   "allergyContinue": "Continuar",
   "allergyFormLabel": "Formulário de alergia",
   "allergyFormSize": "Tamanho do formulário",

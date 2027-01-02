@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/routing/router.dart';
+import 'package:scarab/core/security/access.dart';
+import 'package:scarab/core/security/roles.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
@@ -73,17 +78,22 @@ class _Keep implements AllergyKeep {
   DateTime typedAt = DateTime(2026, 12, 30, 14, 5);
   int writes = 0;
   bool fails = false;
+  bool failsRead = false;
+  bool hangs = false;
 
   @override
   Future<void> write(String json) async {
     writes++;
     if (fails) throw StateError('not written');
+    if (hangs) await Completer<void>().future;
     this.json = json;
   }
 
   @override
-  Future<({String json, DateTime typedAt})?> read() async =>
-      json == null ? null : (json: json!, typedAt: typedAt);
+  Future<({String json, DateTime typedAt})?> read() async {
+    if (failsRead) throw StateError('not read');
+    return json == null ? null : (json: json!, typedAt: typedAt);
+  }
 
   @override
   Future<void> delete() async => json = null;
@@ -592,7 +602,12 @@ void main() {
       await lockAndReturn(tester);
 
       expect(form, findsNothing);
-      expect(find.text('${l.allergyHeld} ${marked()}'), findsOneWidget);
+      expect(
+        find.text(
+          l.allergyHeldSince(dayAndTime(l, DateTime(2026, 12, 30, 14, 5))),
+        ),
+        findsOneWidget,
+      );
       await tap(tester, button(l.allergyContinue));
       expect(status(tester), marked());
       expect(words(tester, substance), 'Egg');
@@ -692,15 +707,39 @@ void main() {
       final json = d.toJson();
       d.dispose();
       now = DateTime(2027, 1, 4);
-      final back = AllergyDraft.restored(json, now, clock: () => now)!;
+      final back = AllergyDraft.restored(json, now, l, clock: () => now)!;
       addTearDown(back.dispose);
-      expect(
-        back.entry(l, now).when,
-        l.allergyWhenEntered(
-          'yesterday',
-          clinicalDay(l).format(DateTime(2026, 12, 30)),
-        ),
+      final counted = l.allergyWhenEntered(
+        'yesterday',
+        clinicalDay(l).format(DateTime(2026, 12, 30)),
       );
+      // Seen in the box, so words added to it are not a guess.
+      expect(back.when.text, counted);
+      expect(back.entry(l, now).when, counted);
+      back.when.text = '$counted ';
+      expect(back.entry(l, now).when, counted);
+
+      // The same day: nothing beside it, and a space changes nothing.
+      now = DateTime(2026, 12, 30, 23, 30);
+      final soon = AllergyDraft.restored(json, now, l, clock: () => now)!;
+      addTearDown(soon.dispose);
+      expect(soon.when.text, 'yesterday');
+      now = DateTime(2026, 12, 31, 0, 30);
+      soon.when.text = 'yesterday ';
+      expect(soon.entry(l, now).when, counted);
+    });
+
+    testWidgets('a recorded when left alone comes back as recorded', (
+      tester,
+    ) async {
+      final d = AllergyDraft(held: _penicillin)..severity = 'severe';
+      final json = d.toJson();
+      d.dispose();
+      final now = DateTime(2027, 2);
+      final back = AllergyDraft.restored(json, now, l, clock: () => now)!;
+      addTearDown(back.dispose);
+      expect(back.when.text, '2010');
+      expect(back.dirty, isTrue);
     });
 
     testWidgets('one brought back and not touched lets the chart be left, '
@@ -778,22 +817,127 @@ void main() {
       expect(await kept(), isNull);
     });
 
-    testWidgets('a form typed in before the kept one is read stays', (
-      tester,
-    ) async {
-      final old = AllergyDraft()..substance.text = 'Old';
+    testWidgets('a form asked for before the kept one is read waits for it, '
+        'and asks before dropping it', (tester) async {
+      final old = AllergyDraft()..substance.text = 'Egg';
       keep().json = old.toJson();
       old.dispose();
       final desk = AllergyDesk(keep: keep());
       addTearDown(desk.dispose);
-      final back = desk.restore();
-      desk
-        ..open()
-        ..draft!.substance.text = 'New';
+      final back = desk.restore(() => l);
+      desk.open(_penicillin);
+      expect(desk.draft, isNull);
       await back;
-      expect(desk.draft!.substance.text, 'New');
+      expect(desk.draft!.substance.text, 'Egg');
       expect(desk.shown, isTrue);
+      expect(desk.draft!.asking, isTrue);
+      expect(keep().json, contains('"Egg"'));
     });
+
+    testWidgets('a form asked for meanwhile opens when none is kept, or none '
+        'can be read', (tester) async {
+      for (final fails in [false, true]) {
+        final desk = AllergyDesk(keep: keep()..failsRead = fails);
+        addTearDown(desk.dispose);
+        final back = desk.restore(() => l);
+        desk.open(_penicillin);
+        await back;
+        expect(desk.draft!.heldId, 'a1');
+        expect(desk.shown, isTrue);
+      }
+    });
+
+    testWidgets('one emptied just before the chart closes is not kept', (
+      tester,
+    ) async {
+      final desk = AllergyDesk(keep: keep())..open();
+      desk.draft!.substance.text = 'Egg';
+      desk.keepNow();
+      await tester.pump();
+      expect(keep().json, isNotNull);
+      desk.draft!.substance.text = '';
+      desk.dispose();
+      await tester.pump();
+      expect(keep().json, isNull);
+    });
+
+    testWidgets('a write is handed to the store at once, not behind the one '
+        'before it', (tester) async {
+      final desk = AllergyDesk(keep: keep()..hangs = true)..open();
+      addTearDown(desk.dispose);
+      desk.draft!.substance.text = 'Peni';
+      desk.keepNow();
+      desk.draft!.substance.text = 'Penicillin';
+      desk.keepNow();
+      expect(keep().writes, 2);
+    });
+
+    testWidgets('a person who may not record allergies has nothing kept, and '
+        'no refusal logged', (tester) async {
+      held = null;
+      final refusals = <AccessRefused>[];
+      final s = (await tester.runAsync(
+        () => memoryStore(
+          seed: [buildPatient(id: _pid)],
+          access: Access.of({ScarabRole.registration}),
+          refusals: refusals,
+        ),
+      ))!;
+      final box = ProviderContainer(
+        overrides: [fhirStoreProvider.overrideWithValue(s)],
+      );
+      addTearDown(box.dispose);
+      expect(box.read(allergyKeepProvider(_pid)), isNull);
+      expect(refusals, isEmpty);
+    });
+
+    testWidgets('a change brought back is saved when nobody else changed it', (
+      tester,
+    ) async {
+      await open(tester, seed: [_penicillin]);
+      await change(tester, 'Penicillin');
+      await type(tester, when, '2012');
+      await tester.pumpWidget(const SizedBox());
+      await load(tester);
+      await open(tester, on: store);
+      await tap(tester, button(l.allergyContinue));
+      await tap(tester, button(l.allergySave));
+      await load(tester, 20);
+      final now = (await record(tester)).active.single;
+      expect(allergyWhen(now), '2012');
+      expect(keep().json, isNull);
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('the strip leaves the chart its room on a small phone at '
+          'twice the text, in $locale', (tester) async {
+        final fonts =
+            '${Platform.environment['FLUTTER_ROOT']}'
+            '/bin/cache/artifacts/material_fonts';
+        await tester.runAsync(
+          () =>
+              (FontLoader('Roboto')..addFont(
+                    File(
+                      '$fonts/Roboto-Regular.ttf',
+                    ).readAsBytes().then(ByteData.sublistView),
+                  ))
+                  .load(),
+        );
+        final old = AllergyDraft()..substance.text = 'Egg';
+        keep().json = old.toJson();
+        old.dispose();
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, width: 320, height: 568, locale: locale);
+        expect(tester.takeException(), isNull);
+        final w = lookupAppLocalizations(locale);
+        expect(button(w.allergyContinue).hitTestable(), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(AllergiesScreen)).height,
+          greaterThan(80),
+        );
+      });
+    }
 
     testWidgets('one recorded as the chart closed is not kept', (
       tester,

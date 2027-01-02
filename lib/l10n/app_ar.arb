@@ -290,6 +290,7 @@
   "allergyFormFirst": "احفظ هذا التعديل أو ألغِه أولًا.",
   "allergyHeld": "هناك حساسية بدأتها ولم تُحفظ.",
   "allergyRestored": "غير مكتمل. آخر كتابة: {when}.",
+  "allergyHeldSince": "حساسية لم تُحفظ. آخر كتابة: {when}.",
   "allergyContinue": "متابعة",
   "allergyFormLabel": "نموذج الحساسية",
   "allergyFormSize": "حجم النموذج",

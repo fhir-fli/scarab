@@ -237,7 +237,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     super.initState();
     _log = ref.read(chartLogProvider);
     _allergies.addListener(_allergyChanged);
-    unawaited(_allergies.restore());
+    unawaited(_allergies.restore(() => context.l10n));
     _leaving = AppLifecycleListener(onInactive: _allergies.keepNow);
     unawaited(
       Future.microtask(() {
@@ -559,31 +559,45 @@ class _HeldAllergy extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
+    final at = typedAt;
+    final words = Semantics(
+      liveRegion: true,
+      child: Text(
+        at == null ? l.allergyHeld : l.allergyHeldSince(dayAndTime(l, at)),
+        style: TextStyle(color: scheme.onSecondaryContainer),
+      ),
+    );
+    final go = TextButton(
+      onPressed: onContinue,
+      child: Text(l.allergyContinue),
+    );
+    // At large text the button goes under the words, which then have the
+    // width, and scroll past a fifth of the screen: the chart keeps its
+    // room on a small phone.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return ColoredBox(
       color: scheme.secondaryContainer,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  [
-                    l.allergyHeld,
-                    if (typedAt case final at?)
-                      l.allergyRestored(dayAndTime(l, at)),
-                  ].join(' '),
-                  style: TextStyle(color: scheme.onSecondaryContainer),
-                ),
+        child: large
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height / 5,
+                    ),
+                    child: SingleChildScrollView(child: words),
+                  ),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: go),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: words),
+                  go,
+                ],
               ),
-            ),
-            TextButton(
-              onPressed: onContinue,
-              child: Text(l.allergyContinue),
-            ),
-          ],
-        ),
       ),
     );
   }

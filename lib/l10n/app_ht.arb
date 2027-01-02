@@ -290,6 +290,7 @@
   "allergyFormFirst": "Anrejistre oswa anile chanjman sa a anvan.",
   "allergyHeld": "Yon alèji ou te kòmanse pa anrejistre.",
   "allergyRestored": "Poko fini. Dènye fwa ou te tape: {when}.",
+  "allergyHeldSince": "Alèji pa anrejistre. Dènye fwa ou te tape: {when}.",
   "allergyContinue": "Kontinye",
   "allergyFormLabel": "Fòm alèji",
   "allergyFormSize": "Gwosè fòm nan",

@@ -1375,6 +1375,15 @@
       }
     }
   },
+  "allergyHeldSince": "Allergy not saved. Last typed {when}.",
+  "@allergyHeldSince": {
+    "description": "Strip under the banner when the unfinished allergy form is from an earlier sign-in.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "allergyContinue": "Continue",
   "@allergyContinue": {
     "description": "Button on that strip: shows the form again."

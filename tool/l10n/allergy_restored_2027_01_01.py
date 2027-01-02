@@ -1,5 +1,5 @@
-"""The line that marks an allergy form brought back half-filled, with when it
-was last typed in. Adds it after allergyHeld in every ARB. No translation here
+"""The lines that mark an allergy form brought back half-filled, with when it
+was last typed in: in the form, and on the strip. Adds it after allergyHeld in every ARB. No translation here
 is checked by a speaker of the language.
 
 Run from the repo root, once:
@@ -30,6 +30,16 @@ NEW = {
         'Poko fini. Dènye fwa ou te tape: {when}.',
         'غير مكتمل. آخر كتابة: {when}.'),
         "Allergy form left half-filled and brought back, in the form and on the strip under the banner.",
+        {'when': {'type': 'String'}}),
+    'allergyHeldSince': (t(
+        'Allergy not saved. Last typed {when}.',
+        'Alergia sin guardar. Última escritura: {when}.',
+        'Allergie non enregistrée. Dernière saisie : {when}.',
+        'Alergia não salva. Última digitação: {when}.',
+        'Allergia non salvata. Ultima digitazione: {when}.',
+        'Alèji pa anrejistre. Dènye fwa ou te tape: {when}.',
+        'حساسية لم تُحفظ. آخر كتابة: {when}.'),
+        "Strip under the banner when the unfinished allergy form is from an earlier sign-in.",
         {'when': {'type': 'String'}}),
 }
 
