@@ -403,7 +403,9 @@ class DeviceStore {
       return true;
     }
 
-    if (ifVersions.isEmpty) return write();
+    // In a transaction with no version to check too: two saves at once
+    // that make the same new record must not both find it missing.
+    if (ifVersions.isEmpty) return _db.transaction(write);
     final named = {
       for (final r in update) '${r.resourceType}/${r.id!.valueString}',
     };

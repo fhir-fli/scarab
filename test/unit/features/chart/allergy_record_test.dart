@@ -897,6 +897,161 @@ void main() {
       expect(l.containsKey('emptyReason'), isFalse);
     });
 
+    test('a list this app wrote as not asked is written again by every '
+        'save, so a second save from one reading is refused', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+        ],
+      );
+      AllergySave dust(AllergyRecord r) =>
+          writer(r).add(later, const AllergyEntry(substance: 'Dust'));
+      await saveAllergies(
+        store,
+        writer(await read(store))
+            .add(later, const AllergyEntry(substance: 'Egg')),
+      );
+      final r = await read(store);
+      final save = dust(r);
+      final again = dust(r);
+      await saveAllergies(store, save);
+      await expectLater(
+        saveAllergies(store, again),
+        throwsA(
+          isA<AllergyRefused>().having(
+            (e) => e.why,
+            'why',
+            AllergyRefusal.changedSince,
+          ),
+        ),
+      );
+      expect((await read(store)).active, hasLength(3));
+    });
+
+    test('two saves at once, with no list yet: one is refused', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+        ],
+      );
+      Future<bool> dust() => writeAllergies(
+        store: store,
+        patient: buildPatient(id: 'p1'),
+        person: me,
+        noneKnownNote: _noneNote,
+        change: (w, _) => w.add(later, const AllergyEntry(substance: 'Dust')),
+      ).then((_) => true, onError: (Object _) => false);
+      final saved = await Future.wait([dust(), dust()]);
+      expect(saved.where((x) => x), hasLength(1));
+      expect((await read(store)).active, hasLength(2));
+    });
+
+    test('ending the only allergy the list names does not confirm the '
+        'others', () async {
+      final store = await memoryStore(
+        seed: [
+          buildPatient(id: 'p1'),
+          allergy('a'),
+          allergy('b', text: 'Latex'),
+          list('allergies-p1', entries: ['a']),
+        ],
+      );
+      final r = await read(store);
+      final a = r.active.firstWhere((x) => x.id?.valueString == 'a');
+      await saveAllergies(store, writer(r).noLongerActive(later, a, 'Tested'));
+      final after = await read(store);
+      expect(after.state, AllergyState.listed);
+      expect(after.confirmed, isNull);
+    });
+
+    // BumblebeeAllergyList.date is "Last confirmed": a save about one
+    // allergy says nothing of the others nobody has confirmed.
+    for (final (name, lists) in [
+      ('no list', <FhirList>[]),
+      (
+        'a list that says not asked',
+        [list('allergies-p1', reason: 'notasked')],
+      ),
+      (
+        'a list that says none known',
+        [list('allergies-p1', reason: 'nilknown')],
+      ),
+      (
+        'a list that says could not ask',
+        [list('allergies-p1', reason: 'unavailable')],
+      ),
+      (
+        'a list of another allergy no longer in force',
+        [
+          list('allergies-p1', entries: ['i']),
+        ],
+      ),
+    ]) {
+      test('beside allergies nobody confirmed, with $name: no save but a '
+          'confirmation confirms them', () async {
+        for (final save in <AllergySave Function(AllergyWriter, AllergyRecord)>[
+          (w, r) => w.add(later, const AllergyEntry(substance: 'Dust')),
+          (w, r) => w.change(
+            later,
+            r.active.first,
+            const AllergyEntry(substance: 'Penicillin', when: '2010'),
+          ),
+          (w, r) => w.noLongerActive(later, r.active.first, 'Tested'),
+          (w, r) => w.activeAgain(later, r.notActive.first, note: 'Again'),
+        ]) {
+          final store = await memoryStore(
+            seed: [
+              buildPatient(id: 'p1'),
+              allergy('a'),
+              allergy('b', text: 'Latex'),
+              allergy('i', text: 'Egg', clinical: 'inactive'),
+              ...lists,
+            ],
+          );
+          final r = await read(store);
+          expect(r.confirmed, isNull);
+          await saveAllergies(store, save(writer(r, encounter: 'e1'), r));
+          var after = await read(store);
+          expect(after.confirmed, isNull);
+          // Whatever it said before must not come back as the patient's
+          // state once these allergies are ended.
+          final l = await held(store, 'List', 'allergies-p1');
+          expect(l.containsKey('entry'), isFalse);
+          expect(
+            (((l['emptyReason'] as Map)['coding'] as List).single
+                as Map)['code'],
+            'notasked',
+          );
+          // Who confirmed it and at which visit: nobody, at none.
+          if (lists.isEmpty) {
+            expect(l.containsKey('source'), isFalse);
+            expect(l.containsKey('encounter'), isFalse);
+          }
+          // Another save from the same reading is refused.
+          await expectLater(
+            saveAllergies(
+              store,
+              writer(r).add(later, const AllergyEntry(substance: 'Dust')),
+            ),
+            throwsA(anything),
+          );
+          expect((await read(store)).active.length, after.active.length);
+          await saveAllergies(store, writer(after).confirm(later));
+          after = await read(store);
+          expect(after.confirmed?.at, later);
+          expect(
+            entriesOf(await held(store, 'List', 'allergies-p1')),
+            unorderedEquals([
+              for (final a in after.active)
+                'AllergyIntolerance/${a.id!.valueString}',
+            ]),
+          );
+        }
+      });
+    }
+
     test('is refused with no substance, with one already in force '
         '(whatever its case), and with a severity and no reaction', () {
       final r = AllergyRecord.of('p1', [allergy('a')], const []);
@@ -1085,7 +1240,16 @@ void main() {
       final store = await memoryStore(
         seed: [
           buildPatient(id: 'p1'),
-          fromElsewhere,
+          // A reaction of signs and a severity only: nothing else goes
+          // with it.
+          fromElsewhere.copyWith(
+            reaction: [
+              AllergyIntoleranceReaction(
+                manifestation: fromElsewhere.reaction!.single.manifestation,
+                severity: AllergyIntoleranceSeverity.severe,
+              ),
+            ],
+          ),
         ],
       );
       final r = await read(store);
@@ -1109,10 +1273,58 @@ void main() {
       expect(after['note'], [
         {'text': 'An earlier note.'},
       ]);
-      // With no list yet, the change makes it.
-      expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
-        'AllergyIntolerance/a',
-      ]);
+      // Nobody has confirmed the allergies: changing one does not, so no
+      // list that says they were is made.
+      expect((await read(store)).confirmed, isNull);
+    });
+
+    test('does not take off signs that a description, a route or a time is '
+        'about, nor put others in their place', () {
+      for (final reactions in const <List<AllergyReaction>>[
+        [],
+        [(text: 'Vomiting', snomed: null)],
+      ]) {
+        expect(
+          () =>
+              writer(
+                AllergyRecord.of('p1', [fromElsewhere], const []),
+              ).change(
+                at,
+                fromElsewhere,
+                AllergyEntry(substance: 'Cashew nuts', reactions: reactions),
+              ),
+          throwsA(
+            isA<AllergyRefused>().having(
+              (e) => e.why,
+              'why',
+              AllergyRefusal.cannotShow,
+            ),
+          ),
+        );
+      }
+    });
+
+    test('each part of a reaction the form does not show keeps its signs', () {
+      final plain = AllergyIntoleranceReaction(
+        manifestation: [CodeableConcept(text: FhirString('Hives'))],
+        severity: AllergyIntoleranceSeverity.mild,
+      );
+      expect(reactionHoldsMore(plain), isFalse);
+      for (final more in [
+        plain.copyWith(description: FhirString('both arms')),
+        plain.copyWith(
+          exposureRoute: CodeableConcept(text: FhirString('Oral')),
+        ),
+        plain.copyWith(onset: FhirDateTime.fromString('2011')),
+        plain.copyWith(
+          substance: CodeableConcept(text: FhirString('Penicillin V')),
+        ),
+        plain.copyWith(
+          note: [Annotation(text: FhirMarkdown('Seen by the mother.'))],
+        ),
+      ]) {
+        expect(reactionHoldsMore(more), isTrue);
+      }
     });
 
     test('is refused for a record with several reactions, for one no '
@@ -1244,6 +1456,80 @@ void main() {
       final after = await read(store);
       expect(after.state, AllergyState.notAsked);
       expect(after.confirmed, isNull);
+    });
+
+    group('a record changed after it was read', () {
+      Matcher changedSince() => throwsA(
+        isA<AllergyRefused>().having(
+          (e) => e.why,
+          'why',
+          AllergyRefusal.changedSince,
+        ),
+      );
+
+      test('an allergy: the later change stays, nothing is saved', () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('a'),
+            list('allergies-p1', entries: ['a']),
+          ],
+        );
+        final opened = await read(store);
+        await saveAllergies(
+          store,
+          writer(opened).change(
+            at,
+            opened.active.single,
+            const AllergyEntry(substance: 'Penicillin', when: '2010'),
+          ),
+        );
+        final listBefore = await held(store, 'List', 'allergies-p1');
+        // The record is read again before a save, but the form still holds
+        // the allergy as it was opened.
+        await expectLater(
+          saveAllergies(
+            store,
+            writer(await read(store)).change(
+              later,
+              opened.active.single,
+              const AllergyEntry(substance: 'Penicillin', confirmed: true),
+            ),
+          ),
+          changedSince(),
+        );
+        final after = await read(store);
+        expect(allergyWhen(after.active.single), '2010');
+        expect(await held(store, 'List', 'allergies-p1'), listBefore);
+      });
+
+      test('the list: an allergy added meanwhile stays on it, and the new '
+          'one is not saved without it', () async {
+        final store = await memoryStore(
+          seed: [
+            buildPatient(id: 'p1'),
+            allergy('a'),
+            list('allergies-p1', entries: ['a']),
+          ],
+        );
+        final opened = await read(store);
+        await saveAllergies(
+          store,
+          writer(opened).add(at, const AllergyEntry(substance: 'Egg')),
+        );
+        await expectLater(
+          saveAllergies(
+            store,
+            writer(opened).add(later, const AllergyEntry(substance: 'Latex')),
+          ),
+          changedSince(),
+        );
+        final after = await read(store);
+        expect(
+          after.active.map(allergySubstance),
+          unorderedEquals(['Penicillin', 'Egg']),
+        );
+      });
     });
 
     test('none known entered in error: nobody has asked', () async {
@@ -1558,7 +1844,8 @@ void main() {
         await noneEnded(store);
       });
 
-      test('a change does the same', () async {
+      test('a change ends none known too; nobody has confirmed the '
+          'allergy, so the list names nothing', () async {
         final store = await both();
         final r = await read(store);
         await saveAllergies(
@@ -1569,9 +1856,15 @@ void main() {
             const AllergyEntry(substance: 'Penicillin', when: '2010'),
           ),
         );
-        expect(entriesOf(await held(store, 'List', 'allergies-p1')), [
-          'AllergyIntolerance/a',
-        ]);
+        final after = await read(store);
+        expect(after.state, AllergyState.listed);
+        expect(after.confirmed, isNull);
+        final l = await held(store, 'List', 'allergies-p1');
+        expect(l.containsKey('entry'), isFalse);
+        expect(
+          (((l['emptyReason'] as Map)['coding'] as List).single as Map)['code'],
+          'notasked',
+        );
         await noneEnded(store);
       });
 

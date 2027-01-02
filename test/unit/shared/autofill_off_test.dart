@@ -37,9 +37,10 @@ const _boxes = [
 /// - DropdownMenu (dropdown_menu.dart). The two here are not typeable on
 ///   a phone (text_menu_everywhere_test.dart keeps them so), so they
 ///   open no keyboard and reach no autofill there.
-/// - Autocomplete (autocomplete.dart) when it builds its own box. The one
-///   here passes `fieldViewBuilder`, a TextField the first test sees; the
-///   third test keeps it so.
+/// - Autocomplete (autocomplete.dart) when it builds its own box. The two
+///   here (the specialty, the allergy form's reactions) pass
+///   `fieldViewBuilder`, a TextField the first test sees; the third test
+///   keeps them so.
 /// - The date and time pickers' typed entry (date_picker.dart,
 ///   input_date_picker_form_field.dart, time_picker.dart).
 /// - The note editor's toolbar, flutter_quill 11.6.0: the link dialog's
@@ -55,7 +56,7 @@ const _noSetting = {
   'showSearch': 0,
   'CupertinoSearchTextField': 0,
   'DropdownMenu': 2,
-  'Autocomplete': 1,
+  'Autocomplete': 2,
   'RawAutocomplete': 0,
   'showDatePicker': 0,
   'showDateRangePicker': 0,
@@ -131,7 +132,7 @@ void main() {
     expect(found, _noSetting);
   });
 
-  test('the one Autocomplete builds its box here, and the note toolbar '
+  test('each Autocomplete builds its box here, and the note toolbar '
       'has no search box', () {
     for (final file in _dartFiles) {
       final source = file.readAsStringSync();

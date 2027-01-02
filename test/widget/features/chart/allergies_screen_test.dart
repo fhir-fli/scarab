@@ -621,6 +621,8 @@ void main() {
       await tester.tap(confirm);
       await load(tester);
       expect(await versions(tester, 'List', allergyListId(_pid)), 2);
+      // Nor is a second save tried and refused as somebody else's change.
+      expect(find.text(l.allergyMsgChanged), findsNothing);
     });
 
     testWidgets('No longer active asks why, and saves only with a reason', (
@@ -1857,6 +1859,50 @@ void main() {
         greaterThan(tester.getTopLeft(find.text(l.allergyFactSeverity)).dx),
       );
     });
+  });
+
+  group('on a phone, the question asked before an entry is retired', () {
+    const height = 640.0;
+    for (final error in [false, true]) {
+      testWidgets('opens on the screen, not below it '
+          '(${error ? 'entered in error' : 'no longer active'})', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          seed: [
+            _penicillin,
+            _peanut,
+            _list(entries: ['a1', 'a2']),
+          ],
+          width: 360,
+          height: height,
+        );
+        final row = rowButton(
+          error
+              ? l.allergyErrorFor('Peanuts')
+              : l.allergyInactiveFor('Peanuts'),
+        );
+        // The row's buttons at the bottom edge: the question, under the
+        // facts, has no room below them.
+        await Scrollable.ensureVisible(tester.element(row), alignment: 1);
+        await tester.pump();
+        await tester.tap(row);
+        await load(tester, 5);
+        final asked = find.text(
+          error
+              ? l.allergyWhyError('Peanuts')
+              : l.allergyWhyInactive('Peanuts'),
+        );
+        expect(tester.getTopLeft(asked).dy, greaterThanOrEqualTo(0));
+        final save = button(
+          error ? l.allergyMarkError : l.allergyMarkInactive,
+        );
+        expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(height));
+        expect(asked.hitTestable(), findsOneWidget);
+        expect(save.hitTestable(), findsOneWidget);
+      });
+    }
   });
 
   group('on a phone, what nobody recorded', () {

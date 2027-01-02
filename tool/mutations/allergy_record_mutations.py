@@ -1,19 +1,17 @@
 """Mutation check for the allergy record (lib/features/chart/allergy_record.dart).
 
 Each mutation breaks one rule of reading or writing a patient's allergy
-record. The tests named must fail for every one. Run from the repo root:
+record. The tests named must fail for every one. Run from the repo root (see
+run_mutations.py):
 
-    python3 -I tool/mutations/allergy_record_mutations.py OUT.tsv
-
-Writes one line per mutation as it finishes; restores each file from the
-copy read at the start, after each mutation and at the end.
+    python3 -I tool/mutations/allergy_record_mutations.py OUT.tsv WORKDIR [N] [NAME...]
 """
 import pathlib
-import subprocess
 import sys
 
 RECORD = 'lib/features/chart/allergy_record.dart'
 DATA = 'lib/features/chart/chart_data.dart'
+STORE = 'lib/core/fhir/fhir_store.dart'
 UNIT = ['test/unit/features/chart/allergy_record_test.dart']
 SCREEN = [
     'test/widget/features/chart/chart_screen_test.dart',
@@ -72,6 +70,27 @@ MUTATIONS = [
     ('the first entry does not move the confirmation', RECORD,
      'confirm || held == null || (!named && entries.isNotEmpty);',
      'confirm || held == null;', UNIT),
+    ('a save about one allergy confirms the others', RECORD,
+     '    if (unconfirmed) entries.clear();\n', '', UNIT),
+    ('a confirmation of allergies nobody confirmed names nothing', RECORD,
+     '    final unconfirmed =\n        !confirm &&\n',
+     '    final unconfirmed =\n', UNIT),
+    ('the first allergy names nothing', RECORD,
+     '        kept.isNotEmpty &&\n', '', UNIT),
+    ('an unconfirmed list says who confirmed it', RECORD,
+     'source: unconfirmed ? null : person.reference,',
+     'source: person.reference,', UNIT),
+    ('an unconfirmed list says at which visit it was confirmed', RECORD,
+     'encounter: unconfirmed ? null : _encounterRef,',
+     'encounter: _encounterRef,', UNIT),
+    ('two saves at once both make the same new record', STORE,
+     'if (ifVersions.isEmpty) return _db.transaction(write);',
+     'if (ifVersions.isEmpty) return write();', UNIT),
+    ('a list left as it was is not written, so not guarded', RECORD,
+     '        !unconfirmed &&\n', '', UNIT),
+    ('the list confirms what is left when what it named is ended', RECORD,
+     'listNames(held).any(kept.contains));',
+     'listNames(held).any(before.contains));', UNIT),
     ('new words keep the old substance codes', RECORD,
      'code: allergySubstance(held) == substance\n          ? held.code\n          : CodeableConcept(text: FhirString(substance)),',
      'code: held.code,', UNIT),
@@ -102,9 +121,22 @@ MUTATIONS = [
     ('the list saved again unchanged', RECORD,
      'if (stored && !same) list',
      'if (stored) list', UNIT),
+    ('signs with more said of them can be taken off', RECORD,
+     '    if (reaction != null && reactionHoldsMore(reaction)) {',
+     '    if (reaction != null && entry.reactions.length > 99) {', UNIT),
+    ('a description does not hold its signs', RECORD,
+     '    r.description != null ||\n', '', UNIT),
+    ('a route does not hold its signs', RECORD,
+     '    r.exposureRoute != null ||\n', '', UNIT),
+    ('a time does not hold its signs', RECORD,
+     '    r.onset != null ||\n', '', UNIT),
+    ('a cause does not hold its signs', RECORD,
+     '    r.substance != null ||\n', '', UNIT),
+    ('a note does not hold its signs', RECORD,
+     '    (r.note ?? const []).isNotEmpty;', '    false;', UNIT),
     ('a refused save is silent', RECORD,
      'throw const AllergyRefused(AllergyRefusal.alreadyStored);',
-     '', UNIT),
+     'return;', UNIT),
     ('duplicate check is case-sensitive', RECORD,
      'allergySubstance(a).trim().toLowerCase() == name',
      'allergySubstance(a).trim() == substance.trim()', UNIT),
@@ -136,8 +168,8 @@ MUTATIONS = [
      'source: moves ? person.reference : held.source,',
      'source: held.source,', UNIT),
     ('a change refused for its own name', RECORD,
-     '_checkNotListed(entry.substance, except: id);',
-     '_checkNotListed(entry.substance);', UNIT),
+     '    if (entry.substance.trim().toLowerCase() !=\n        allergySubstance(held).trim().toLowerCase()) {',
+     '    if (true) {', UNIT),
     ('a change allowed for a record not in force', RECORD,
      'if (!record.active.any((a) => _idOf(a) == id)) {\n      throw const AllergyRefused(AllergyRefusal.notNow);\n    }\n    if (!canChangeAllergy',
      'if (false) {\n      throw const AllergyRefused(AllergyRefusal.notNow);\n    }\n    if (!canChangeAllergy', UNIT),
@@ -187,7 +219,7 @@ MUTATIONS = [
      "(verification == null ? null : _code(_clinical, 'active')),",
      'null,', UNIT),
     ('a change rewrites how sure it is', RECORD,
-     'final verification = sure == entry.confirmed\n        ? held.verificationStatus\n        : _verified(entry);',
+     'final verification = said == null || _has(held.verificationStatus, {said})\n        ? held.verificationStatus\n        : _verified(entry);',
      'final verification = _verified(entry);', UNIT),
     ('a change rewrites who said so', RECORD,
      'asserter: entry.who == whoSaidOf(held.asserter)\n          ? held.asserter\n          : _asserter(entry),',
@@ -196,10 +228,10 @@ MUTATIONS = [
      "onsetX: (entry.when?.trim() ?? '') == (allergyWhen(held)?.trim() ?? '')\n          ? held.onsetX\n          : _onset(entry.when),",
      'onsetX: _onset(entry.when),', UNIT),
     ('a change allowed over an onset the form cannot show', RECORD,
-     '    (a.reaction?.length ?? 0) <= 1 &&\n    (a.onsetX == null || allergyWhen(a) != null);',
-     '    (a.reaction?.length ?? 0) <= 1;', UNIT),
+     '    (a.onsetX == null || allergyWhen(a) != null) &&\n',
+     '', UNIT),
     ('any severity word is stored', RECORD,
-     "!const {'mild', 'moderate', 'severe'}.contains(entry.severity)) {",
+     'entry.severity != null && !allergySeverities.contains(entry.severity)) {',
      'false) {', UNIT),
     ('no name clashes with no name', RECORD,
      '    if (name.isEmpty) return;\n',
@@ -214,8 +246,8 @@ MUTATIONS = [
      "!(a.clinicalStatus?.coding ?? []).any(\n      (c) => const {'inactive', 'resolved'}.contains(c.code?.valueString),\n    );",
      "!const {'inactive', 'resolved'}.contains(\n      a.clinicalStatus?.coding?.firstOrNull?.code?.valueString,\n    );", UNIT),
     ('ending another record turns could not ask into not asked', RECORD,
-     '              couldNot ??\n',
-     '', UNIT),
+     'emptyReason ?? couldNot ?? notAsked;',
+     'emptyReason ?? notAsked;', UNIT),
     ('a could-not-ask outlives the last allergy', RECORD,
      "        before.isEmpty &&\n            _has(held?.emptyReason, const {'unavailable', 'nilknown'})",
      "        _has(held?.emptyReason, const {'unavailable', 'nilknown'})", UNIT),
@@ -232,8 +264,8 @@ MUTATIONS = [
      "(allergyWhen(held)?.trim() ?? '')",
      "(allergyWhen(held) ?? '')", UNIT),
     ('a change adds a status nobody gave', RECORD,
-     'final verification = sure == entry.confirmed',
-     'final verification = held.verificationStatus != null && sure == entry.confirmed', UNIT),
+     'final verification = said == null || _has',
+     'final verification = said != null && _has', UNIT),
     ('nil known on a list from elsewhere reads as not asked', RECORD,
      'if (noneKnown.isNotEmpty || _nilKnown) return AllergyState.noneKnown;',
      'if (noneKnown.isNotEmpty) return AllergyState.noneKnown;', UNIT),
@@ -249,30 +281,7 @@ MUTATIONS = [
 ]
 
 
-def main() -> None:
-    out = open(sys.argv[1], 'w')
-    saved = {f: pathlib.Path(f).read_text() for f in {m[1] for m in MUTATIONS}}
-    # Every target first, so a stale one stops the run before any test.
-    for name, path, old, _, _ in MUTATIONS:
-        assert saved[path].count(old) == 1, name
-    missed = 0
-    try:
-        for name, path, old, new, tests in MUTATIONS:
-            original = saved[path]
-            pathlib.Path(path).write_text(original.replace(old, new))
-            r = subprocess.run(
-                ['flutter', 'test', *tests], capture_output=True, text=True)
-            pathlib.Path(path).write_text(original)
-            verdict = 'caught' if r.returncode != 0 else 'MISSED'
-            missed += verdict == 'MISSED'
-            out.write(f'{verdict}\t{name}\n')
-            out.flush()
-            print(verdict, name, flush=True)
-    finally:
-        for f, text in saved.items():
-            pathlib.Path(f).write_text(text)
-    sys.exit(1 if missed else 0)
-
-
 if __name__ == '__main__':
-    main()
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    import run_mutations
+    run_mutations.main(MUTATIONS, [UNIT, SCREEN])

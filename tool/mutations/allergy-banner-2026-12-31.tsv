@@ -1,0 +1,71 @@
+caught	the button counts none known as an allergy
+caught	the button says none known when nobody has asked
+caught	the button says not asked when somebody could not ask
+caught	the button never says none known
+caught	the popup shows the first allergy only
+caught	the popup hides what the record says
+caught	the popup hides no known food allergy
+caught	the button counts one too many
+caught	the link does nothing
+caught	the link reads View all allergies when nothing is listed
+caught	the reason somebody could not ask is dropped
+caught	a long list does not scroll
+caught	a long list pushes the link off the screen
+caught	the status line says none known when nobody asked
+caught	who asked is hidden
+caught	not asked reads as not confirmed
+caught	unconfirmed none known says nothing
+caught	who confirmed is dropped
+caught	could not ask reads as confirmed
+caught	who tried is dropped
+caught	the confirmation has the day and no time
+caught	a confirmation by nobody reads "by" and a blank
+caught	an onset date is dropped
+caught	an onset in words is dropped
+caught	an onset age is dropped
+caught	an onset age reads as a bare number
+caught	an onset period loses its end
+caught	an onset range loses its upper age
+caught	only the first sign of a reaction is shown
+caught	the severity is dropped
+caught	an onset range loses its unit
+caught	only the first reaction is shown
+caught	no reaction recorded is not said
+caught	when it happened is not said when unknown
+caught	when it happened is not shown
+caught	when it was recorded is not shown
+caught	the substance is not named
+caught	an allergy with no recorded date says recorded
+caught	allergies that cannot be read show nothing
+caught	the popup is wider than a phone
+caught	could not ask reads as not asked in the popup
+caught	long lines are cut off at the edge of the popup
+caught	a long list has no scroll bar shown
+caught	the keyboard cannot reach the allergies
+caught	an allergy with no substance is a blank line
+caught	a severity outside the three codes is dropped
+caught	when a reaction began is dropped
+caught	what was written about a reaction is dropped
+caught	a blank onset reads as when
+caught	an onset age in months is dropped
+caught	a period with only a start reads as the day
+caught	a period with only an end reads as the day
+caught	a period with only an end reads as its start
+caught	an age range is dropped
+caught	an age loses its comparator in years
+caught	an age loses its comparator in other units
+caught	an age range with one end reads as the other end
+caught	an age range with one end reads as that age
+caught	blank words hide the name of the code
+caught	only the first coding is read for a name
+caught	allergies still being read say not asked
+caught	a confirmation dated to the day is given a time
+caught	a comparator is drawn mirrored in right-to-left text
+caught	months are put into words that say years
+caught	months or older reads as months or younger
+caught	an age range end with a unit and no number is shown
+caught	ends in different units lose the unit of years
+caught	no known food allergy with a code alone shows the number
+caught	the popup ignores the on-screen keyboard
+caught	the row in focus is not marked
+caught	a substance that is a code alone is blanked

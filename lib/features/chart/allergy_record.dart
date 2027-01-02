@@ -62,7 +62,9 @@ enum AllergyState {
 /// 2026-12-29 on fhirant 644d549, four two-phone runs: an id that is not a
 /// UUID goes up and comes down, and the later save of the list wins
 /// whole). So the list's entries are built again from the allergy records
-/// at every save ([AllergyWriter]), never trusted to be complete.
+/// at every save ([AllergyWriter]), never trusted to be complete. After a
+/// save about one allergy, beside others nobody has confirmed, it names
+/// none and says nobody has asked.
 ///
 /// A patient id too long to carry whole is carried as its SHA-256, in
 /// hexadecimal, cut to fit an id's 64 characters.
@@ -83,7 +85,7 @@ class AllergyRecord {
   /// Every allergy in force is in [active] whether or not the list names
   /// it: a sync keeps one phone's list whole and drops the other's
   /// entries, never an allergy's own record, and a warning is not hidden
-  /// for a missing list entry. The next save here puts the list right.
+  /// for a missing list entry. The next confirmation here puts the list right.
   factory AllergyRecord.of(
     String patientId,
     List<AllergyIntolerance> allergies,
@@ -342,7 +344,7 @@ class AllergyEntry {
     this.when,
     this.who,
     this.whoWords,
-    this.confirmed = false,
+    this.confirmed,
   });
 
   /// What they are allergic to, in the words given: the only field that
@@ -370,8 +372,10 @@ class AllergyEntry {
   /// shows.
   final String? whoWords;
 
-  /// Confirmed, else reported and not confirmed.
-  final bool confirmed;
+  /// Confirmed, or reported and not confirmed. Null when nobody said in
+  /// the form: a new entry is then not confirmed, and a changed one keeps
+  /// the status it has.
+  final bool? confirmed;
 }
 
 /// Why a change to the allergy record is refused.
@@ -400,6 +404,9 @@ enum AllergyRefusal {
 
   /// The store already holds a record this save would make.
   alreadyStored,
+
+  /// A record this save changes was changed after it was read.
+  changedSince,
 }
 
 /// A change to the allergy record that is refused, and why.
@@ -412,8 +419,13 @@ class AllergyRefused implements Exception {
   String toString() => 'AllergyRefused(${why.name})';
 }
 
-/// The records one change to the allergy record saves, together.
-typedef AllergySave = ({List<Resource> update, List<Resource> create});
+/// The records one change to the allergy record saves, together, and the
+/// version each updated record was read at, by `Type/id`.
+typedef AllergySave = ({
+  List<Resource> update,
+  List<Resource> create,
+  Map<String, String> readAt,
+});
 
 /// Writes one patient's allergy record as one person.
 ///
@@ -529,7 +541,8 @@ class AllergyWriter {
   ///
   /// The list's date and source move only when this is the list's first
   /// entry: the person has just asked. Adding to a list that has entries
-  /// is not a confirmation of the rest (Grey 2026-12-28).
+  /// is not a confirmation of the rest (Grey 2026-12-28), and beside
+  /// allergies nobody has confirmed the list goes on saying so.
   AllergySave add(DateTime now, AllergyEntry entry) {
     _checkEntry(entry);
     _checkNotListed(entry.substance);
@@ -565,14 +578,32 @@ class AllergyWriter {
       throw const AllergyRefused(AllergyRefusal.cannotShow);
     }
     _checkEntry(entry);
-    _checkNotListed(entry.substance, except: id);
+    // A name left as it was is no new clash: a sync can leave two of one
+    // name in force, and each can still be put right.
+    if (entry.substance.trim().toLowerCase() !=
+        allergySubstance(held).trim().toLowerCase()) {
+      _checkNotListed(entry.substance);
+    }
+    final reaction = held.reaction?.firstOrNull;
+    if (reaction != null && reactionHoldsMore(reaction)) {
+      final kept = {for (final r in entry.reactions) r.text.trim()};
+      if (!reaction.manifestation.every(
+        (m) => kept.contains(reactionWords(m)),
+      )) {
+        throw const AllergyRefused(AllergyRefusal.cannotShow);
+      }
+    }
     final substance = entry.substance.trim();
     // Each of these stays as recorded while the form says the same: a
     // person's own record, a time of day, or a status's own words are
     // more than the form holds. One the form cannot show, it cannot
     // have changed.
-    final sure = _has(held.verificationStatus, const {'confirmed'});
-    final verification = sure == entry.confirmed
+    final said = switch (entry.confirmed) {
+      null => null,
+      true => 'confirmed',
+      false => 'unconfirmed',
+    };
+    final verification = said == null || _has(held.verificationStatus, {said})
         ? held.verificationStatus
         : _verified(entry);
     final changed = held.copyWith(
@@ -696,8 +727,7 @@ class AllergyWriter {
       throw const AllergyRefused(AllergyRefusal.noSubstance);
     }
     // reaction.severity is bound, required, to reaction-event-severity.
-    if (entry.severity != null &&
-        !const {'mild', 'moderate', 'severe'}.contains(entry.severity)) {
+    if (entry.severity != null && !allergySeverities.contains(entry.severity)) {
       throw ArgumentError.value(entry.severity, 'severity');
     }
     if (entry.severity != null && _words(entry.reactions).isEmpty) {
@@ -705,13 +735,12 @@ class AllergyWriter {
     }
   }
 
-  void _checkNotListed(String substance, {String? except}) {
+  void _checkNotListed(String substance) {
     final name = substance.trim().toLowerCase();
     // A record with no substance has no name to clash.
     if (name.isEmpty) return;
     for (final a in record.active) {
-      if (_idOf(a) != except &&
-          allergySubstance(a).trim().toLowerCase() == name) {
+      if (allergySubstance(a).trim().toLowerCase() == name) {
         throw const AllergyRefused(AllergyRefusal.alreadyListed);
       }
     }
@@ -784,9 +813,25 @@ class AllergyWriter {
         entries.add(ListEntry(item: Reference(reference: FhirString(key))));
       }
     }
+    final named = held != null && listNames(held).any(before.contains);
+    // The list's date is when it was last confirmed (BumblebeeAllergyList).
+    // Of the allergies in force before and after this save, the list names
+    // none, so nobody has confirmed them, and this save is about one
+    // allergy. The list then names nothing and says nobody has asked,
+    // until somebody confirms. It is written every time, so that a save
+    // made from an old reading is refused.
+    final kept = {
+      for (final a in active)
+        if (before.contains('AllergyIntolerance/${_idOf(a)}'))
+          'AllergyIntolerance/${_idOf(a)}',
+    };
+    final unconfirmed =
+        !confirm &&
+        kept.isNotEmpty &&
+        !(held != null && listNames(held).any(kept.contains));
+    if (unconfirmed) entries.clear();
     // The first entry of a list that named nothing in force: the person
     // has just asked.
-    final named = held != null && listNames(held).any(before.contains);
     final moves = confirm || held == null || (!named && entries.isNotEmpty);
     // An empty list that said could not ask, or from elsewhere that none
     // are known, still says it, when nothing
@@ -797,19 +842,18 @@ class AllergyWriter {
             _has(held?.emptyReason, const {'unavailable', 'nilknown'})
         ? held?.emptyReason
         : null;
+    final notAsked = CodeableConcept(
+      coding: [
+        Coding(
+          system: FhirUri(_emptyReason),
+          code: FhirCode('notasked'),
+          display: FhirString('Not Asked'),
+        ),
+      ],
+    );
     final reason = entries.isNotEmpty
         ? null
-        : emptyReason ??
-              couldNot ??
-              CodeableConcept(
-                coding: [
-                  Coding(
-                    system: FhirUri(_emptyReason),
-                    code: FhirCode('notasked'),
-                    display: FhirString('Not Asked'),
-                  ),
-                ],
-              );
+        : emptyReason ?? couldNot ?? notAsked;
     final FhirList list;
     if (held == null) {
       list = FhirList(
@@ -827,9 +871,9 @@ class AllergyWriter {
           ],
         ),
         subject: _patientRef,
-        encounter: _encounterRef,
+        encounter: unconfirmed ? null : _encounterRef,
         date: _time(now),
-        source: person.reference,
+        source: unconfirmed ? null : person.reference,
         entry: entries.isEmpty ? null : entries,
         emptyReason: reason,
       );
@@ -843,12 +887,25 @@ class AllergyWriter {
       );
     }
     final same =
-        held != null && jsonEncode(held.toJson()) == jsonEncode(list.toJson());
+        !unconfirmed &&
+        held != null &&
+        jsonEncode(held.toJson()) == jsonEncode(list.toJson());
     // Under an id the store holds, the list is the record's next version.
     final stored = held != null || record.unread != null;
+    final changed = [...update, ...ended];
     return (
-      update: [...update, ...ended, if (stored && !same) list],
+      update: [...changed, if (stored && !same) list],
       create: [...create, if (!stored) list],
+      readAt: {
+        for (final r in changed)
+          '${r.resourceType}/${r.id!.valueString}':
+              ?r.meta?.versionId?.valueString,
+        // The list as read, not as built: one that could not be read is
+        // built anew and carries no version.
+        if (stored && !same)
+          'List/${list.id!.valueString}':
+              ?(held ?? record.unread)?.meta?.versionId?.valueString,
+      },
     );
   }
 
@@ -885,8 +942,10 @@ class AllergyWriter {
         ],
       );
 
-  CodeableConcept _verified(AllergyEntry entry) =>
-      _code(_verification, entry.confirmed ? 'confirmed' : 'unconfirmed');
+  CodeableConcept _verified(AllergyEntry entry) => _code(
+    _verification,
+    (entry.confirmed ?? false) ? 'confirmed' : 'unconfirmed',
+  );
 
   /// Who said so. The patient is their own record. A family member or a
   /// health worker has no record here: the reference gives the kind of
@@ -998,15 +1057,85 @@ class AllergyWriter {
 }
 
 /// Whether the form can change [a] without losing what it holds: the form
-/// shows one reaction, and an onset that is a date or words.
+/// shows one reaction, whose signs each have words of their own (two worded
+/// alike with different codes would be saved with one code) and whose
+/// severity is one of the three it offers, and an onset that is a date or
+/// words.
 bool canChangeAllergy(AllergyIntolerance a) =>
     (a.reaction?.length ?? 0) <= 1 &&
-    (a.onsetX == null || allergyWhen(a) != null);
+    (a.onsetX == null || allergyWhen(a) != null) &&
+    (a.reaction ?? const []).every(
+      (r) =>
+          r.manifestation.isNotEmpty &&
+          r.manifestation.every((m) => reactionWords(m).isNotEmpty) &&
+          {
+                for (final m in r.manifestation) reactionWords(m).toLowerCase(),
+              }.length ==
+              r.manifestation.length &&
+          (r.severity == null ||
+              allergySeverities.contains(r.severity!.valueString)),
+    );
 
-/// Saves [save] in [store], every record or none.
-Future<void> saveAllergies(FhirStore store, AllergySave save) async {
+/// Whether [r] says more about its signs than which they are and how bad:
+/// a description, a route, a time. The form shows none of it, and it is
+/// about the signs recorded with it, which therefore stay.
+bool reactionHoldsMore(AllergyIntoleranceReaction r) =>
+    r.description != null ||
+    r.exposureRoute != null ||
+    r.onset != null ||
+    r.substance != null ||
+    (r.note ?? const []).isNotEmpty;
+
+/// The severities a reaction can have (reaction-event-severity).
+const allergySeverities = ['mild', 'moderate', 'severe'];
+
+/// Saves what [change] makes of the patient's allergy record as it is
+/// stored now, read again: the screen may be behind a sync. Returns the
+/// record as it was before. For [form], see [saveAllergies].
+Future<AllergyRecord> writeAllergies({
+  required FhirStore store,
+  required Patient patient,
+  required AuditPerson person,
+  required String noneKnownNote,
+  required AllergySave Function(AllergyWriter writer, AllergyRecord record)
+  change,
+  ({String patientId, String kind})? form,
+}) async {
+  final id = patient.id!.valueString!;
+  final record = await readAllergyRecord(store, id);
+  final writer = AllergyWriter(
+    record: record,
+    person: person,
+    noneKnownNote: noneKnownNote,
+    encounter: await stayEncounter(store, id),
+    test: isTestRecord(patient),
+  );
+  await saveAllergies(store, change(writer, record), form: form);
+  return record;
+}
+
+/// Saves [save] in [store], every record or none. None when a record it
+/// changes was changed after it was read, here or by a sync: the save
+/// would write over that change.
+///
+/// The unsaved [form] it was typed in is forgotten with the save or not at
+/// all: one left behind would call a saved allergy not saved.
+Future<void> saveAllergies(
+  FhirStore store,
+  AllergySave save, {
+  ({String patientId, String kind})? form,
+}) async {
   if (save.update.isEmpty && save.create.isEmpty) return;
-  if (!await store.writeTogether(update: save.update, create: save.create)) {
-    throw const AllergyRefused(AllergyRefusal.alreadyStored);
+  final bool saved;
+  try {
+    saved = await store.writeTogether(
+      update: save.update,
+      create: save.create,
+      ifVersions: save.readAt,
+      forgetUnsaved: form,
+    );
+  } on VersionConflict {
+    throw const AllergyRefused(AllergyRefusal.changedSince);
   }
+  if (!saved) throw const AllergyRefused(AllergyRefusal.alreadyStored);
 }

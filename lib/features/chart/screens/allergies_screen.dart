@@ -12,6 +12,8 @@ import 'package:scarab/core/security/person_id.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
+import 'package:scarab/features/chart/screens/chart_screen.dart';
+import 'package:scarab/features/chart/widgets/allergy_form.dart';
 import 'package:scarab/features/chart/widgets/chart_banner.dart';
 import 'package:scarab/features/chart/widgets/chart_card.dart';
 import 'package:scarab/l10n/l10n.dart';
@@ -197,10 +199,9 @@ const _labelWidth = 118.0;
 /// The Allergies page (the-tinkering allergies-v1, accepted 2026-12-28):
 /// what the record says and who last confirmed it; each allergy with its
 /// facts; entries no longer active, folded. Nothing is deleted: an entry
-/// is marked no longer active or entered in error, with a reason.
-///
-/// Adding an allergy and changing one need the form, which is not built
-/// yet.
+/// is marked no longer active or entered in error, with a reason. Adding
+/// one and changing one open the form ([AllergyDesk]), docked beside or
+/// under the page.
 @RoutePage()
 class AllergiesScreen extends ConsumerStatefulWidget {
   const AllergiesScreen({
@@ -236,8 +237,32 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
   final _statusFocus = FocusNode();
   final _rowFocus = <String, FocusNode>{};
 
+  /// The chart's allergy form, and the saves of it already said here.
+  AllergyDesk? _desk;
+  var _saves = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final desk = ChartNav.maybeOf(context)?.allergies;
+    if (desk == _desk) return;
+    _desk?.removeListener(_formSaved);
+    _desk = desk?..addListener(_formSaved);
+    _saves = desk?.saves ?? 0;
+  }
+
+  void _formSaved() {
+    final desk = _desk;
+    if (desk == null || desk.saves == _saves) return;
+    _saves = desk.saves;
+    if (mounted) setState(() => _asking = false);
+    _say(desk.said);
+    if (desk.draft == null) _focus(_statusFocus);
+  }
+
   @override
   void dispose() {
+    _desk?.removeListener(_formSaved);
     _cantOther.dispose();
     _qOther.dispose();
     _statusFocus.dispose();
@@ -298,16 +323,13 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
     if (person == null || patient == null) {
       throw StateError('nobody signed in, or no patient');
     }
-    final record = await readAllergyRecord(store, _pid);
-    final writer = AllergyWriter(
-      record: record,
+    return writeAllergies(
+      store: store,
+      patient: patient,
       person: person,
       noneKnownNote: l.allergyNoteNoneEnded,
-      encounter: await stayEncounter(store, _pid),
-      test: isTestRecord(patient),
+      change: change,
     );
-    await saveAllergies(store, change(writer, record));
-    return record;
   }
 
   /// The record of [id] among [records] as read now; refused when it is
@@ -382,6 +404,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
 
   void _ask(String id, {required bool error}) {
     final l = context.l10n;
+    if (_desk?.holds(id, l.allergyFormFirst) ?? false) return;
     // A reason half typed for another entry is not thrown away; one typed
     // for an entry that is gone (a sync, or another save) has no question
     // left to finish.
@@ -425,6 +448,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
     final q = _q;
     final why = _reason;
     if (q == null || why.isEmpty) return;
+    if (_desk?.holds(q.id, l.allergyFormFirst) ?? false) return;
     final now = DateTime.now();
     AllergyRecord? before;
     final went = await _guard(() async {
@@ -553,6 +577,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
         writes: writes && !isNoKnownAllergy(a),
         busy: _busy,
         focus: _rowFocus.putIfAbsent(id, FocusNode.new),
+        onChange: _desk == null ? null : () => _desk!.open(a),
         onInactive: () => _ask(id, error: false),
         onError: () => _ask(id, error: true),
         onRevive: () => _revive(id, name),
@@ -595,6 +620,7 @@ class _AllergiesScreenState extends ConsumerState<AllergiesScreen> {
                 writes: writes,
                 busy: _busy,
                 focus: _statusFocus,
+                onAdd: _desk?.open,
                 onConfirm: _confirm,
                 onNone: _noneKnown,
                 onNoneError: _noneKnownError,
@@ -724,6 +750,7 @@ class _Status extends StatelessWidget {
     required this.writes,
     required this.busy,
     required this.focus,
+    required this.onAdd,
     required this.onConfirm,
     required this.onNone,
     required this.onNoneError,
@@ -734,6 +761,7 @@ class _Status extends StatelessWidget {
   final bool writes;
   final bool busy;
   final FocusNode focus;
+  final VoidCallback? onAdd;
   final VoidCallback onConfirm;
   final VoidCallback onNone;
   final VoidCallback onNoneError;
@@ -784,6 +812,10 @@ class _Status extends StatelessWidget {
                       onPressed: busy ? null : onConfirm,
                       child: Text(l.allergiesConfirmNothingNew),
                     ),
+                    OutlinedButton(
+                      onPressed: busy ? null : onAdd,
+                      child: Text(l.allergyAdd),
+                    ),
                     if (record.active.isEmpty)
                       OutlinedButton(
                         onPressed: busy ? null : onNoneError,
@@ -793,6 +825,10 @@ class _Status extends StatelessWidget {
                 : [
                     FilledButton(
                       focusNode: focus,
+                      onPressed: busy ? null : onAdd,
+                      child: Text(l.allergyAdd),
+                    ),
+                    OutlinedButton(
                       onPressed: busy ? null : onNone,
                       child: Text(l.allergiesNoneKnown),
                     ),
@@ -868,74 +904,110 @@ class _Question extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      label: label,
-      child: Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(question, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (i, r) in reasons.indexed)
-                  if (picked == null)
-                    ActionChip(
-                      autofocus: i == 0,
-                      label: Text(r),
-                      onPressed: onPick == null ? null : () => onPick!(r),
-                    )
-                  else
-                    FilterChip(
-                      autofocus: i == 0,
-                      label: Text(r),
-                      selected: picked == r,
-                      onSelected: onPick == null ? null : (_) => onPick!(r),
-                    ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: other,
-              autofillHints: null,
-              contextMenuBuilder: scarabTextMenu,
-              onChanged: (_) => onTyped(),
-              onSubmitted: (_) => onOk?.call(),
-              minLines: 1,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: l.allergyOtherReason,
-                border: const OutlineInputBorder(),
-                isDense: true,
+    return _ShownWhole(
+      child: Semantics(
+        container: true,
+        label: label,
+        child: Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                question,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  OutlinedButton(onPressed: onCancel, child: Text(l.cancel)),
-                  FilledButton(onPressed: onOk, child: Text(ok)),
+                  for (final (i, r) in reasons.indexed)
+                    if (picked == null)
+                      ActionChip(
+                        autofocus: i == 0,
+                        label: Text(r),
+                        onPressed: onPick == null ? null : () => onPick!(r),
+                      )
+                    else
+                      FilterChip(
+                        autofocus: i == 0,
+                        label: Text(r),
+                        selected: picked == r,
+                        onSelected: onPick == null ? null : (_) => onPick!(r),
+                      ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              TextField(
+                controller: other,
+                autofillHints: null,
+                contextMenuBuilder: scarabTextMenu,
+                onChanged: (_) => onTyped(),
+                onSubmitted: (_) => onOk?.call(),
+                minLines: 1,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: l.allergyOtherReason,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    OutlinedButton(onPressed: onCancel, child: Text(l.cancel)),
+                    FilledButton(onPressed: onOk, child: Text(ok)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Scrolls the page, when [child] opens, until all of [child] is on the
+/// screen; where it is taller than the screen, its top. On a phone the
+/// question under an allergy otherwise opens below the screen's edge.
+class _ShownWhole extends StatefulWidget {
+  const _ShownWhole({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShownWhole> createState() => _ShownWholeState();
+}
+
+class _ShownWholeState extends State<_ShownWhole> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        if (!mounted) return;
+        await Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// One entry: the substance, what can be done to it, the notes written on
@@ -948,6 +1020,7 @@ class _AllergyTile extends StatelessWidget {
     required this.writes,
     required this.busy,
     required this.focus,
+    required this.onChange,
     required this.onInactive,
     required this.onError,
     required this.onRevive,
@@ -962,6 +1035,9 @@ class _AllergyTile extends StatelessWidget {
   /// A save is under way: the buttons stay, and wait.
   final bool busy;
   final FocusNode focus;
+
+  /// Opens the form with this allergy.
+  final VoidCallback? onChange;
   final VoidCallback onInactive;
   final VoidCallback onError;
   final VoidCallback onRevive;
@@ -993,10 +1069,15 @@ class _AllergyTile extends StatelessWidget {
       ),
     );
 
+    // "No known food allergy" is not an allergy with a reaction to change.
+    final allergyInIt = inForce && !isNoKnownOfOneKind(a);
+    final changes = allergyInIt && canChangeAllergy(a);
     final actions = !writes
         ? const <Widget>[]
         : inForce
         ? [
+            if (changes && onChange != null)
+              action(l.allergyChange, l.allergyChangeFor(name), onChange!),
             action(
               l.allergyNoLongerActive,
               l.allergyInactiveFor(name),
@@ -1085,6 +1166,11 @@ class _AllergyTile extends StatelessWidget {
               ),
             ),
           _Facts(allergy: a, page: page),
+          if (writes && allergyInIt && !changes)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l.allergyCannotChange, style: muted),
+            ),
           ?question,
         ],
       ),
