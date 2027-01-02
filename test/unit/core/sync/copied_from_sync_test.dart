@@ -9,6 +9,7 @@ import 'package:fhir_r4/fhir_r4.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scarab/core/fhir/copied_from_rule.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
 import 'package:scarab/core/security/session.dart';
 import 'package:scarab/core/security/sign_in_audit.dart';
 import 'package:scarab/features/chart/note_copy.dart';
@@ -28,6 +29,7 @@ DocumentReference _note(String id, String author, String docStatus) =>
       docStatus: CompositionStatus(docStatus),
       subject: Reference(reference: 'Patient/p1'.toFhirString),
       author: [Reference(reference: author.toFhirString)],
+      authenticator: Reference(reference: author.toFhirString),
       content: [
         DocumentReferenceContent(
           attachment: Attachment(
@@ -233,15 +235,11 @@ void main() {
     );
   });
 
-  test('another person sending the draft back unchanged does not put the '
-      'record ahead of its signed note', () async {
-    // The one way, under signed_note_rule.dart, that someone else saves a
-    // version of a person's note on this phone: sending it back unchanged.
-    // Not approved at the main server, so that version waits. Measured
-    // here: a save that changed nothing is not sent up (fhirant
-    // record_times.dart timesThrough: "a save that changed nothing over
-    // it, never sent up"), so the signed note goes up in its writer's own
-    // run, before the record (FhirStore.writeTogether).
+  test('another person cannot send the draft back unchanged, and its writer '
+      'then signs it with its record', () async {
+    // No one else saves a version of a person's note on this phone, an
+    // unchanged one included (signed_note_rule.dart), so none waits for
+    // their approval ahead of the signed one.
     final rig = await SessionRig.create();
     final c = rig.container();
     await _joined(c, main);
@@ -270,12 +268,17 @@ void main() {
     await _ctl(c).unlock(accountId: okello.id, pin: otherPin);
     await _ctl(c).changeOwnPin(confirmPin: otherPin, '630174');
     store = _in(c).store;
-    await store.update(
-      (await store.read(resourceType: 'DocumentReference', id: 'mine'))!,
+    final unchanged = (await store.read(
+      resourceType: 'DocumentReference',
+      id: 'mine',
+    ))!;
+    await expectLater(
+      store.update(unchanged),
+      throwsA(isA<AccessRefused>()),
     );
     expect(
       await store.history(resourceType: 'DocumentReference', id: 'mine'),
-      hasLength(2),
+      hasLength(1),
     );
     await _ctl(c).syncIdle();
     expect(await main.savers('DocumentReference/mine'), {

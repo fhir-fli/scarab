@@ -1231,14 +1231,8 @@ class FhirStore {
         ? 'A Provenance is made once and never changed or made again.'
         : await copiedFromRefusal(
             r,
-            ownPractitioners: await _ownPractitioners(batch),
-            find: (reference) async {
-              for (final b in batch.reversed) {
-                if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
-              }
-              final parts = reference.split('/');
-              return _device.read(resourceType: parts[0], id: parts[1]);
-            },
+            isOwn: await _isOwn(),
+            find: (reference) => _asLeft(reference, batch),
           );
     if (reason == null) return;
     final refusal = AccessRefused(
@@ -1263,14 +1257,46 @@ class FhirStore {
   }) async {
     if (next != null && next is! DocumentReference) return;
     final noteId = next?.id?.valueString ?? id;
-    final held = noteId == null
-        ? null
-        : await _device.read(resourceType: 'DocumentReference', id: noteId);
-    if (held is! DocumentReference && next == null) return;
-    final reason = signedNoteRefusal(
+    Resource? held;
+    if (noteId != null) {
+      held = await _device.read(resourceType: 'DocumentReference', id: noteId);
+      // As the records before it in the same write leave it.
+      for (final b in batch.takeWhile((b) => !identical(b, next))) {
+        if (b is DocumentReference && b.id?.valueString == noteId) held = b;
+      }
+    }
+    final reason = await signedNoteRefusal(
       held is DocumentReference ? held : null,
-      next,
-      ownPractitioners: await _ownPractitioners(batch),
+      next as DocumentReference?,
+      isOwn: await _isOwn(),
+      find: (reference) => _asLeft(reference, batch),
+      versions: (id) async => [
+        for (final v in await _device.history(
+          resourceType: 'DocumentReference',
+          id: id,
+        ))
+          if (v is DocumentReference) v,
+      ],
+      replacing: (id) async => [
+        for (final n in {
+          for (final n in [
+            ...await _device.search(
+              resourceType: 'DocumentReference',
+              parameters: {
+                'relatesto': ['DocumentReference/$id'],
+              },
+            ),
+            ...batch,
+          ])
+            if (n is DocumentReference) n.id?.valueString: n,
+        }.values)
+          if ((n.relatesTo ?? const <DocumentReferenceRelatesTo>[]).any(
+            (r) =>
+                r.code.valueString == 'replaces' &&
+                r.target.reference?.valueString == 'DocumentReference/$id',
+          ))
+            n,
+      ],
     );
     if (reason == null) return;
     final refusal = AccessRefused(
@@ -1283,42 +1309,44 @@ class FhirStore {
     throw refusal;
   }
 
-  /// The person's own Practitioners, as `Practitioner/<id>`: every one on
-  /// the phone, or in [batch], that carries their person id. An account
-  /// may take a Practitioner held under another id (made on the main
-  /// server), so the id is never derived from the person id.
-  ///
-  /// Wider than the main server's rule, on purpose. There a Practitioner
-  /// is a person's own only when every version held carries their id and
-  /// no other person's (fhirant `wholeHistoryIsOwnBy`). Applying that here
-  /// was tried and taken out (scarab #114, 2026-12-29). Measured in that
-  /// pull request's first commit: a new note naming such a Practitioner
-  /// as author was refused. Read in session.dart, not run: an account
-  /// takes any Practitioner on the phone carrying the person's id
-  /// (`_practitionerFor`) and names it as author of what they write.
-  /// Measured in staff_and_lists_sync_test.dart: the main server at
-  /// ce77e17 takes such a person's signed note and refuses only the
-  /// copied-from record, and the refusal shows on the Sync page. So the
-  /// phone lets the write through.
-  Future<Set<String>> _ownPractitioners(List<Resource> batch) async => {
-    for (final p in [
-      ...await _device.search(
-        resourceType: 'Practitioner',
-        parameters: {
-          'identifier': [PersonId.token(personId)],
-        },
-      ),
-      for (final b in batch)
-        if (b is Practitioner &&
-            (b.identifier ?? const <Identifier>[]).any(
-              (i) =>
-                  i.system?.valueString == PersonId.system &&
-                  i.value?.valueString == personId,
-            ))
-          b,
-    ])
-      'Practitioner/${p.id?.valueString}',
-  };
+  /// The record [reference] (`Type/id`) names as the write of [batch]
+  /// leaves it, or as stored.
+  Future<Resource?> _asLeft(String reference, List<Resource> batch) async {
+    for (final b in batch.reversed) {
+      if ('${_typeOf(b)}/${b.id?.valueString}' == reference) return b;
+    }
+    final parts = reference.split('/');
+    return _device.read(resourceType: parts[0], id: parts[1]);
+  }
+
+  /// Tells a reference to the person's own Practitioner: the one record
+  /// kept at their person id ([PersonId.practitionerId]), on every phone
+  /// and on the main server, which takes a Practitioner carrying a person
+  /// id at no other (fhirant #230, `staffRecordIdRefusal`). An identifier
+  /// beside the reference is their person id, which the session puts on
+  /// the record when it lacks it (session.dart, `_staffRecordOf`), or
+  /// another the record carries.
+  Future<IsOwn> _isOwn() async {
+    final id = PersonId.practitionerId(personId);
+    final record = await _device.read(resourceType: 'Practitioner', id: id);
+    final identifiers = {
+      (PersonId.system, personId),
+      if (record is Practitioner)
+        for (final i in record.identifier ?? const <Identifier>[])
+          (i.system?.valueString, i.value?.valueString),
+    };
+    bool isOwn(Reference? reference, {bool held = false}) {
+      if (reference?.reference?.valueString != 'Practitioner/$id') return false;
+      final beside = reference?.identifier;
+      if (beside == null || held) return true;
+      return beside.value?.valueString != null &&
+          identifiers.contains(
+            (beside.system?.valueString, beside.value?.valueString),
+          );
+    }
+
+    return isOwn;
+  }
 
   static String _linksOf(List<PatientLink>? links) =>
       (links ?? const <PatientLink>[]).map((l) => l.toJsonString()).join('\n');

@@ -1,4 +1,5 @@
 import 'package:fhir_r4/fhir_r4.dart';
+import 'package:scarab/core/fhir/signed_note_rule.dart' show IsOwn;
 
 /// The agent type of the one who signs a note, as a copied-from record
 /// names them: provenance-participant-type `author` ("An agent that
@@ -8,10 +9,8 @@ import 'package:fhir_r4/fhir_r4.dart';
 const participantTypeSystem =
     'http://terminology.hl7.org/CodeSystem/provenance-participant-type';
 
-/// Why the person whose Practitioner records are [ownPractitioners]
-/// (`Practitioner/` and the id: those on this phone that carry their person
-/// id, as the main server takes a Practitioner whose whole history is
-/// theirs) may not create [provenance], or null when they may.
+/// Why the person whose own Practitioner [isOwn] tells may not create
+/// [provenance], or null when they may.
 ///
 /// A clinician saves one kind of Provenance: when they sign their own
 /// note, the record of the notes they copied text from (Grey 2026-12-27;
@@ -22,8 +21,8 @@ const participantTypeSystem =
 /// 644d549):
 /// - every target is a DocumentReference that is signed (docStatus final
 ///   or amended), not entered in error, whose author or authenticator is
-///   one of [ownPractitioners], and all about one patient;
-/// - one agent: one of [ownPractitioners], of type `author`, acting for
+///   the person's own, and all about one patient;
+/// - one agent: the person's own Practitioner, of type `author`, acting for
 ///   no one else (no onBehalfOf);
 /// - every signature is theirs, for no one else;
 /// - at least one entity, each `quotation` (R4B provenance-entity-role),
@@ -40,7 +39,7 @@ const participantTypeSystem =
 /// scope has no `u` or `d` for Provenance (access.dart).
 Future<String?> copiedFromRefusal(
   Provenance provenance, {
-  required Set<String> ownPractitioners,
+  required IsOwn isOwn,
   required Future<Resource?> Function(String reference) find,
 }) async {
   const only =
@@ -53,9 +52,6 @@ Future<String?> copiedFromRefusal(
     final found = await find(r);
     return found is DocumentReference ? found : null;
   }
-
-  bool isOwn(Reference? reference) =>
-      ownPractitioners.contains(reference?.reference?.valueString);
 
   // A note's patient read as the main server reads it: `Patient/[id]`,
   // a version after it named the same patient (fhirant
@@ -71,7 +67,10 @@ Future<String?> copiedFromRefusal(
     if (signed == null ||
         (docStatus != 'final' && docStatus != 'amended') ||
         signed.status.valueString == 'entered-in-error' ||
-        ![...?signed.author, signed.authenticator].any(isOwn)) {
+        ![
+          ...?signed.author,
+          signed.authenticator,
+        ].any((r) => isOwn(r, held: true))) {
       return '${only}Its target is the signed note (DocumentReference, '
           'docStatus final or amended) whose author or authenticator is '
           'your own Practitioner.';

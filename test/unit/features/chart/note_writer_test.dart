@@ -102,7 +102,8 @@ void main() {
       expect(
         await copiedFromRefusal(
           p,
-          ownPractitioners: {'Practitioner/pr-osei'},
+          isOwn: (r, {held = false}) =>
+              r?.reference?.valueString == 'Practitioner/pr-osei',
           find: (r) async => held[r],
         ),
         isNull,
@@ -111,7 +112,7 @@ void main() {
       expect(
         await copiedFromRefusal(
           p,
-          ownPractitioners: {'Practitioner/pr-other'},
+          isOwn: (r, {held = false}) => false,
           find: (r) async => held[r],
         ),
         isNotNull,
