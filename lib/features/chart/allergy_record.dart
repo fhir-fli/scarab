@@ -1091,7 +1091,7 @@ const allergySeverities = ['mild', 'moderate', 'severe'];
 
 /// Saves what [change] makes of the patient's allergy record as it is
 /// stored now, read again: the screen may be behind a sync. Returns the
-/// record as it was before.
+/// record as it was before. For [form], see [saveAllergies].
 Future<AllergyRecord> writeAllergies({
   required FhirStore store,
   required Patient patient,
@@ -1099,6 +1099,7 @@ Future<AllergyRecord> writeAllergies({
   required String noneKnownNote,
   required AllergySave Function(AllergyWriter writer, AllergyRecord record)
   change,
+  ({String patientId, String kind})? form,
 }) async {
   final id = patient.id!.valueString!;
   final record = await readAllergyRecord(store, id);
@@ -1109,14 +1110,21 @@ Future<AllergyRecord> writeAllergies({
     encounter: await stayEncounter(store, id),
     test: isTestRecord(patient),
   );
-  await saveAllergies(store, change(writer, record));
+  await saveAllergies(store, change(writer, record), form: form);
   return record;
 }
 
 /// Saves [save] in [store], every record or none. None when a record it
 /// changes was changed after it was read, here or by a sync: the save
 /// would write over that change.
-Future<void> saveAllergies(FhirStore store, AllergySave save) async {
+///
+/// The unsaved [form] it was typed in is forgotten with the save or not at
+/// all: one left behind would call a saved allergy not saved.
+Future<void> saveAllergies(
+  FhirStore store,
+  AllergySave save, {
+  ({String patientId, String kind})? form,
+}) async {
   if (save.update.isEmpty && save.create.isEmpty) return;
   final bool saved;
   try {
@@ -1124,6 +1132,7 @@ Future<void> saveAllergies(FhirStore store, AllergySave save) async {
       update: save.update,
       create: save.create,
       ifVersions: save.readAt,
+      forgetUnsaved: form,
     );
   } on VersionConflict {
     throw const AllergyRefused(AllergyRefusal.changedSince);

@@ -72,6 +72,23 @@ final AllergyIntolerance _penicillin = _allergy(
   reactions: [_reaction('Rash', 'mild')],
 );
 
+/// A store that takes no call to forget a form, as one closed just after
+/// the allergy was saved.
+class _ClosedAfter extends FhirStore {
+  _ClosedAfter({required super.device})
+    : super(
+        personId: testPersonId,
+        access: clinicianAccess,
+        onRefused: (_) {},
+      );
+
+  @override
+  Future<void> deleteUnsaved({
+    required String patientId,
+    required String kind,
+  }) => Future.error(StateError('The store is closed'));
+}
+
 /// Keeps the form in memory, as the store will on the device.
 class _Keep implements AllergyKeep {
   String? json;
@@ -845,6 +862,49 @@ void main() {
         expect(desk.draft!.heldId, 'a1');
         expect(desk.shown, isTrue);
       }
+    });
+
+    testWidgets('a saved allergy forgets its form with the save, even when '
+        'the store closes right after', (tester) async {
+      held = null;
+      final s = (await tester.runAsync(() async {
+        final device = await memoryDevice();
+        await device.create(buildPatient(id: _pid));
+        return _ClosedAfter(device: device);
+      }))!;
+      await open(tester, on: s);
+      await add(tester);
+      // Saved before typing has paused.
+      await type(tester, substance, 'Egg');
+      await tap(tester, button(l.allergySave));
+      await load(tester, 20);
+      await tester.pump(const Duration(seconds: 1));
+      await load(tester);
+      expect((await record(tester)).active, hasLength(1));
+      final kept = await tester.runAsync(
+        () async => [
+          await s.readUnsaved(
+            patientId: _pid,
+            kind: allergyFormKind,
+            resourceType: 'AllergyIntolerance',
+          ),
+        ],
+      );
+      expect(kept!.single, isNull);
+    });
+
+    testWidgets('a refused save keeps the form', (tester) async {
+      held = null;
+      await open(tester, seed: [_penicillin]);
+      await add(tester);
+      await type(tester, substance, 'Penicillin');
+      await tap(tester, button(l.allergySave));
+      await load(tester, 20);
+      await tester.pumpWidget(const SizedBox());
+      await load(tester);
+      await open(tester, on: store);
+      await tap(tester, button(l.allergyContinue));
+      expect(words(tester, substance), 'Penicillin');
     });
 
     testWidgets('one emptied just before the chart closes is not kept', (

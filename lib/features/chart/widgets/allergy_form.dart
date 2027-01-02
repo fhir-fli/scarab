@@ -84,6 +84,9 @@ abstract interface class AllergyKeep {
   Future<void> delete();
 }
 
+/// The allergy form's name among the store's unsaved forms.
+const allergyFormKind = 'allergy';
+
 /// [AllergyKeep] in the store: encrypted, this person's alone, never synced
 /// ([FhirStore.saveUnsaved]).
 class _StoreKeep implements AllergyKeep {
@@ -92,7 +95,7 @@ class _StoreKeep implements AllergyKeep {
   final FhirStore store;
   final String patientId;
 
-  static const _kind = 'allergy';
+  static const String _kind = allergyFormKind;
   static const _type = 'AllergyIntolerance';
 
   @override
@@ -481,7 +484,9 @@ class AllergyDesk extends ChangeNotifier {
 
   void _typed() {
     final now = draft;
-    if (now == null || keep == null) return;
+    // Being saved: a write now could land after the save and bring the
+    // form back.
+    if (now == null || keep == null || now.busy) return;
     // Told of a moved cursor, or of a question asked, too.
     if (_keptOf == now ? now.toJson() == _keptJson : !now.dirty) return;
     if (now.restoredAt != null) {
@@ -496,6 +501,14 @@ class AllergyDesk extends ChangeNotifier {
   /// which locks it, and the store may be closed before the chart is.
   void keepNow() {
     if (_due != null) _keepNow();
+  }
+
+  /// Keeps what is typed, unless it is kept already.
+  void keepLatest() {
+    final now = draft;
+    if (now == null || keep == null) return;
+    final behind = now.dirty && (_keptOf != now || now.toJson() != _keptJson);
+    if (_due != null || behind) _keepNow();
   }
 
   void _keepNow() {
@@ -642,10 +655,7 @@ class AllergyDesk extends ChangeNotifier {
   void dispose() {
     // A lock closes the chart: what is typed and not yet kept is kept now.
     final now = draft;
-    if (now != null && keep != null) {
-      final behind = now.dirty && (_keptOf != now || now.toJson() != _keptJson);
-      if (_due != null || behind) _keepNow();
-    }
+    if (now != null && !now.busy) keepLatest();
     _due?.cancel();
     _gone = true;
     if (now != null) _listen(now, on: false);
@@ -746,6 +756,8 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
     final now = DateTime.now();
     final entry = d.entry(l, now);
     final name = entry.substance;
+    // Kept before the save, which forgets it if it goes through.
+    desk.keepLatest();
     d.set(() {
       d
         ..busy = true
@@ -765,6 +777,7 @@ class _AllergyFormState extends ConsumerState<AllergyForm> {
         patient: patient,
         person: person,
         noneKnownNote: l.allergyNoteNoneEnded,
+        form: (patientId: widget.patientId, kind: allergyFormKind),
         // The allergy as it was opened, not as read now: a change made
         // since by somebody else refuses the save (AllergySave.readAt).
         change: (w, _) =>
