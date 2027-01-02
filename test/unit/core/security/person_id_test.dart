@@ -207,6 +207,7 @@ void main() {
       // As if another phone's records had reached this one.
       final existing = await _store(c).create(
         Practitioner(
+          id: FhirId(PersonId.practitionerId(_known)),
           identifier: [PersonId.identifier(_known)],
           name: [HumanName(text: FhirString('Okello'))],
         ),
@@ -229,6 +230,74 @@ void main() {
         },
       );
       expect(all, hasLength(1));
+      expect(
+        await _store(c).history(
+          resourceType: 'Practitioner',
+          id: added.practitionerId,
+        ),
+        hasLength(1),
+        reason: 'it carried the person id already',
+      );
+    });
+
+    test('a record carrying the code without urn:uuid: gets it as the main '
+        'server reads it', () async {
+      final rig = await SessionRig.create();
+      final c = await _phone(rig);
+      await _store(c).create(
+        Practitioner(
+          id: FhirId(PersonId.practitionerId(_known)),
+          identifier: [PersonId.identifier(PersonId.practitionerId(_known))],
+        ),
+      );
+      final added =
+          await _ctl(
+            c,
+          ).addAccount(
+            confirmPin: goodPin,
+            work: clinicianWork,
+            name: 'Okello',
+            pin: otherPin,
+            personId: _known,
+          );
+      final p = await _practitioner(c, added.practitionerId);
+      expect(
+        [for (final i in p.identifier!) i.value?.valueString],
+        [PersonId.practitionerId(_known), _known],
+      );
+    });
+
+    test('a record an administrator made at their id without it gets the '
+        'person id, the rest kept', () async {
+      final rig = await SessionRig.create();
+      final c = await _phone(rig);
+      final badge = Identifier(
+        system: FhirUri('http://example.org/badge'),
+        value: FhirString('77'),
+      );
+      await _store(c).create(
+        Practitioner(
+          id: FhirId(PersonId.practitionerId(_known)),
+          identifier: [badge],
+          name: [HumanName(text: FhirString('Okello, James'))],
+        ),
+      );
+      final added =
+          await _ctl(
+            c,
+          ).addAccount(
+            confirmPin: goodPin,
+            work: clinicianWork,
+            name: 'Okello',
+            pin: otherPin,
+            personId: _known,
+          );
+      final p = await _practitioner(c, added.practitionerId);
+      expect(added.practitionerId, PersonId.practitionerId(_known));
+      expect(PersonId.find(p.identifier), _known);
+      expect(p.identifier, hasLength(2));
+      expect(p.identifier!.first.value?.valueString, '77');
+      expect(p.name!.single.text?.valueString, 'Okello, James');
     });
   });
 
