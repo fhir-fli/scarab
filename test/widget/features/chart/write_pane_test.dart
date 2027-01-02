@@ -3080,6 +3080,7 @@ class _RacingStore extends FhirStore {
     List<Resource> update = const [],
     List<Resource> create = const [],
     Map<String, String> ifVersions = const {},
+    ({String patientId, String kind})? forgetUnsaved,
   }) async {
     await _race();
     try {
@@ -3087,6 +3088,7 @@ class _RacingStore extends FhirStore {
         update: update,
         create: create,
         ifVersions: ifVersions,
+        forgetUnsaved: forgetUnsaved,
       );
     } on VersionConflict {
       refused++;
