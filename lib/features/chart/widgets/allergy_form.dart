@@ -6,6 +6,8 @@ import 'package:fhir_r4/fhir_r4.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scarab/core/fhir/fhir_store.dart';
+import 'package:scarab/core/security/access.dart';
 import 'package:scarab/features/chart/allergy_record.dart';
 import 'package:scarab/features/chart/chart_data.dart';
 import 'package:scarab/features/chart/note_writer.dart';
@@ -79,11 +81,54 @@ abstract interface class AllergyKeep {
   Future<void> delete();
 }
 
-/// Where the chart of one patient keeps a half-filled allergy form.
+/// [AllergyKeep] in the store: encrypted, this person's alone, never synced
+/// ([FhirStore.saveUnsaved]).
+class _StoreKeep implements AllergyKeep {
+  const _StoreKeep(this.store, this.patientId);
+
+  final FhirStore store;
+  final String patientId;
+
+  static const _kind = 'allergy';
+  static const _type = 'AllergyIntolerance';
+
+  @override
+  Future<void> write(String json) => store.saveUnsaved(
+    patientId: patientId,
+    kind: _kind,
+    resourceType: _type,
+    json: jsonDecode(json) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<({String json, DateTime typedAt})?> read() async {
+    final kept = await store.readUnsaved(
+      patientId: patientId,
+      kind: _kind,
+      resourceType: _type,
+    );
+    return kept == null
+        ? null
+        : (json: jsonEncode(kept.json), typedAt: kept.typedAt);
+  }
+
+  @override
+  Future<void> delete() =>
+      store.deleteUnsaved(patientId: patientId, kind: _kind);
+}
+
+/// Where the chart of one patient keeps a half-filled allergy form; null
+/// for a person who may not record one. Asking the store for them would be
+/// refused, and logged, each time they opened a chart.
 // The family's type is not exported by Riverpod 3.
 // ignore: specify_nonobvious_property_types
 final allergyKeepProvider = Provider.family<AllergyKeep?, String>(
-  (ref, patientId) => null,
+  (ref, patientId) {
+    final store = ref.watch(fhirStoreProvider);
+    return store.allows(Interaction.create, 'AllergyIntolerance')
+        ? _StoreKeep(store, patientId)
+        : null;
+  },
 );
 
 /// What is typed in the allergy form, kept while the form is hidden.
@@ -417,6 +462,12 @@ class AllergyDesk extends ChangeNotifier {
     }
     _due?.cancel();
     _due = Timer(pause, _keepNow);
+  }
+
+  /// Keeps now what was typed a moment ago: the app is leaving the screen,
+  /// which locks it, and the store may be closed before the chart is.
+  void keepNow() {
+    if (_due != null) _keepNow();
   }
 
   void _keepNow() {

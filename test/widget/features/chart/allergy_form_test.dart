@@ -92,8 +92,10 @@ class _Keep implements AllergyKeep {
 void main() {
   final l = lookupAppLocalizations(const Locale('en'));
   late FhirStore store;
-  late _Keep keep;
-  setUp(() => keep = _Keep());
+  // Null: the store itself keeps the form.
+  _Keep? held;
+  _Keep keep() => held!;
+  setUp(() => held = _Keep());
 
   Future<void> load(WidgetTester tester, [int turns = 12]) async {
     for (var i = 0; i < turns; i++) {
@@ -110,25 +112,28 @@ void main() {
     double width = 1440,
     double height = 900,
     Locale? locale,
+    FhirStore? on,
   }) async {
     tester.view.physicalSize = Size(width, height) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    store = (await tester.runAsync(
-      () => memoryStore(
-        seed: [
-          buildPatient(id: _pid),
-          ...seed,
-        ],
-      ),
-    ))!;
+    store =
+        on ??
+        (await tester.runAsync(
+          () => memoryStore(
+            seed: [
+              buildPatient(id: _pid),
+              ...seed,
+            ],
+          ),
+        ))!;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           fhirStoreProvider.overrideWithValue(store),
           chartLogProvider.overrideWithValue(RecordingChartLog()),
           noteAuthorProvider.overrideWithValue(_me),
-          allergyKeepProvider.overrideWith((ref, _) => keep),
+          if (held != null) allergyKeepProvider.overrideWith((ref, _) => held),
         ],
         child: MaterialApp.router(
           locale: locale,
@@ -607,28 +612,28 @@ void main() {
       await open(tester);
       await add(tester);
       await type(tester, substance, 'Egg');
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
       await tester.pump(const Duration(milliseconds: 800));
-      expect(keep.json, contains('"Egg"'));
+      expect(keep().json, contains('"Egg"'));
       // Put back as it was: nothing to keep.
       await type(tester, substance, '');
       await tester.pump(const Duration(milliseconds: 800));
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
     });
 
     testWidgets('one that could not be kept is tried again as the chart '
         'closes', (tester) async {
       await open(tester);
       await add(tester);
-      keep.fails = true;
+      keep().fails = true;
       await type(tester, substance, 'Egg');
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump();
-      expect(keep.writes, 1);
-      keep.fails = false;
+      expect(keep().writes, 1);
+      keep().fails = false;
       await tester.pumpWidget(const SizedBox());
       await load(tester);
-      expect(keep.json, contains('"Egg"'));
+      expect(keep().json, contains('"Egg"'));
     });
 
     testWidgets('a save, and Discard, leave nothing kept', (tester) async {
@@ -636,22 +641,22 @@ void main() {
       await add(tester);
       await type(tester, substance, 'Egg');
       await tester.pump(const Duration(milliseconds: 800));
-      expect(keep.json, isNotNull);
+      expect(keep().json, isNotNull);
       await tap(tester, button(l.allergySave));
       await load(tester, 20);
       expect((await record(tester)).active, hasLength(1));
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
 
       await add(tester);
       await type(tester, substance, 'Milk');
       await tester.pump(const Duration(milliseconds: 800));
-      expect(keep.json, isNotNull);
+      expect(keep().json, isNotNull);
       await tap(tester, button(l.cancel));
       await tap(tester, button(l.allergyDiscard));
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
       await tester.pumpWidget(const SizedBox());
       await load(tester);
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
     });
 
     testWidgets('a change brought back is still refused when somebody else '
@@ -717,16 +722,69 @@ void main() {
       expect(scope().canPop, isTrue);
       await type(tester, substance, 'Eggs');
       expect(scope().canPop, isFalse);
-      expect(keep.json, contains('"Egg"'));
+      expect(keep().json, contains('"Egg"'));
+    });
+
+    testWidgets('leaving the screen keeps it at once, before the lock', (
+      tester,
+    ) async {
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      expect(keep().json, isNull);
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.inactive,
+      );
+      await tester.pump();
+      expect(keep().json, contains('"Egg"'));
+    });
+
+    testWidgets('the store keeps it, and lets it go once saved', (
+      tester,
+    ) async {
+      held = null;
+      await open(tester);
+      await add(tester);
+      await type(tester, substance, 'Egg');
+      await tester.pump(const Duration(milliseconds: 800));
+      await load(tester);
+      Future<({Map<String, dynamic> json, DateTime typedAt})?> kept() async =>
+          (await tester.runAsync(
+            () async => [
+              await store.readUnsaved(
+                patientId: _pid,
+                kind: 'allergy',
+                resourceType: 'AllergyIntolerance',
+              ),
+            ],
+          ))!.single;
+      expect((await kept())?.json['substance'], 'Egg');
+      expect((await record(tester)).active, isEmpty);
+
+      // The chart closes and opens on the same store.
+      await tester.pumpWidget(const SizedBox());
+      await load(tester);
+      await open(tester, on: store);
+      await tap(tester, button(l.allergyContinue));
+      expect(words(tester, substance), 'Egg');
+      await tap(tester, button(l.allergySave));
+      await load(tester, 20);
+      expect((await record(tester)).active, hasLength(1));
+      expect(await kept(), isNull);
     });
 
     testWidgets('a form typed in before the kept one is read stays', (
       tester,
     ) async {
       final old = AllergyDraft()..substance.text = 'Old';
-      keep.json = old.toJson();
+      keep().json = old.toJson();
       old.dispose();
-      final desk = AllergyDesk(keep: keep);
+      final desk = AllergyDesk(keep: keep());
       addTearDown(desk.dispose);
       final back = desk.restore();
       desk
@@ -740,18 +798,18 @@ void main() {
     testWidgets('one recorded as the chart closed is not kept', (
       tester,
     ) async {
-      final desk = AllergyDesk(keep: keep)..open();
+      final desk = AllergyDesk(keep: keep())..open();
       final d = desk.draft!..substance.text = 'Egg';
       desk.dispose();
       await tester.pump();
-      expect(keep.json, contains('"Egg"'));
+      expect(keep().json, contains('"Egg"'));
       desk.recorded(d);
       await tester.pump();
-      expect(keep.json, isNull);
+      expect(keep().json, isNull);
     });
 
     testWidgets('what cannot be read is passed over', (tester) async {
-      keep.json = '{"held": 3';
+      keep().json = '{"held": 3';
       await open(tester);
       expect(find.text(l.allergyHeld), findsNothing);
       await add(tester);

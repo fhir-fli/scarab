@@ -238,6 +238,7 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _log = ref.read(chartLogProvider);
     _allergies.addListener(_allergyChanged);
     unawaited(_allergies.restore());
+    _leaving = AppLifecycleListener(onInactive: _allergies.keepNow);
     unawaited(
       Future.microtask(() {
         ref.read(recentPatientsServiceProvider).addRecent(widget.patientId);
@@ -252,9 +253,13 @@ class _ChartScreenState extends ConsumerState<ChartScreen> {
     _log.chartClosed(widget.patientId);
     _made?.dispose();
     _noteFocus.dispose();
+    _leaving.dispose();
     _allergies.dispose();
     super.dispose();
   }
+
+  /// Inactive comes before the hidden that locks.
+  late final AppLifecycleListener _leaving;
 
   /// Held from the start, since dispose cannot read providers.
   late final ChartLog _log;
