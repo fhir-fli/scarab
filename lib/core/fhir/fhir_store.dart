@@ -364,11 +364,33 @@ class DeviceStore {
   /// is in the same transaction as the writes. A key that names no
   /// record in [update] is an error, so a mistyped one never leaves a
   /// write unchecked.
+  ///
+  /// [forgetUnsaved] names the unsaved form these records came from
+  /// ([saveUnsaved]): forgotten in the same transaction, and only if they
+  /// are stored, so the phone never holds both the record and its form. In
+  /// its turn among the calls on forms: one kept before this is forgotten
+  /// too.
   Future<bool> writeTogether({
     required List<Resource> update,
     required List<Resource> create,
     Map<String, String> ifVersions = const {},
+    ({String personId, String patientId, String kind})? forgetUnsaved,
   }) async {
+    if (forgetUnsaved case (:final personId, :final patientId, :final kind)) {
+      return _inOrder(
+        () => _db.transaction(() async {
+          final stored = await writeTogether(
+            update: update,
+            create: create,
+            ifVersions: ifVersions,
+          );
+          if (stored) {
+            await _deleteUnsaved(_unsavedKey(personId, patientId, kind));
+          }
+          return stored;
+        }),
+      );
+    }
     for (final r in update) {
       _refuseAudit(r.resourceType.toString());
       if (r.id?.valueString == null) {
@@ -1227,12 +1249,14 @@ class FhirStore {
   /// as new records, all in one transaction: every one or none (a note is
   /// never signed without the record of what was copied into it). Each is
   /// checked first, a record in [create] against the others as this write
-  /// leaves them; false when the store already holds one of [create]. See
-  /// [DeviceStore.writeTogether].
+  /// leaves them; false when the store already holds one of [create].
+  /// [forgetUnsaved] names the person's own unsaved form the records came
+  /// from, forgotten with the save. See [DeviceStore.writeTogether].
   Future<bool> writeTogether({
     List<Resource> update = const [],
     List<Resource> create = const [],
     Map<String, String> ifVersions = const {},
+    ({String patientId, String kind})? forgetUnsaved,
   }) async {
     final batch = [...update, ...create];
     for (final r in update) {
@@ -1254,6 +1278,13 @@ class FhirStore {
         update: update,
         create: create,
         ifVersions: ifVersions,
+        forgetUnsaved: forgetUnsaved == null
+            ? null
+            : (
+                personId: personId,
+                patientId: forgetUnsaved.patientId,
+                kind: forgetUnsaved.kind,
+              ),
       ),
     );
   }

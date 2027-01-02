@@ -259,6 +259,93 @@ void main() {
     });
   });
 
+  group('forgotten with the save of its record', () {
+    late FhirAntDb db;
+    late DeviceStore d;
+    late FhirStore s;
+    setUp(() async {
+      db = FhirAntDb(NativeDatabase.memory());
+      await db.initialize();
+      d = DeviceStore(db);
+      addTearDown(d.close);
+      s = await memoryStore(device: d);
+      await d.create(Patient(id: FhirId('p1')));
+    });
+
+    AllergyIntolerance allergy([String note = 'Penicillin']) =>
+        AllergyIntolerance(
+          id: FhirId('a1'),
+          code: CodeableConcept(text: note.toFhirString),
+          patient: Reference(reference: 'Patient/p1'.toFhirString),
+        );
+    Future<bool> save({Map<String, String>? changing}) => s.writeTogether(
+      create: [if (changing == null) allergy()],
+      update: [if (changing != null) allergy('changed')],
+      ifVersions: changing ?? const {},
+      forgetUnsaved: (patientId: 'p1', kind: 'allergy'),
+    );
+    Future<Resource?> held() => d.read(resourceType: _type, id: 'a1');
+
+    test('with one kept just before it, and no other form', () async {
+      await _save(s, 'another form', kind: 'visit');
+      await _save(s, 'another patient', patient: 'p2');
+      final theirs = await memoryStore(device: d, personId: _otherPerson);
+      await _save(theirs, 'another person');
+      final last = _save(s, 'Penicillin');
+      expect(await save(), isTrue);
+      await last;
+      expect(await held(), isNotNull);
+      expect(await _words(s), isNull);
+      expect(await _words(s, kind: 'visit'), 'another form');
+      expect(await _words(s, patient: 'p2'), 'another patient');
+      expect(await _words(theirs), 'another person');
+    });
+
+    test('but kept when the save stores nothing', () async {
+      await d.create(allergy());
+      await _save(s, 'Penicillin');
+      expect(await save(), isFalse);
+      expect(await _words(s), 'Penicillin');
+      await expectLater(
+        save(changing: {'AllergyIntolerance/a1': 'older'}),
+        throwsA(isA<VersionConflict>()),
+      );
+      expect(await _words(s), 'Penicillin');
+      // The calls after one that failed still land.
+      await s.deleteUnsaved(patientId: 'p1', kind: 'allergy');
+      expect(await _words(s), isNull);
+    });
+
+    test('both or neither: no record while its form stays', () async {
+      await _save(s, 'Penicillin');
+      await db.customStatement(
+        'CREATE TRIGGER no BEFORE DELETE ON general_storage '
+        "BEGIN SELECT RAISE(ABORT, 'no'); END",
+      );
+      await expectLater(save(), throwsA(anything));
+      expect(await held(), isNull);
+      expect(await _words(s), 'Penicillin');
+    });
+
+    test('a kept form is waited for before the save', () async {
+      // At the store itself, where the order is made.
+      final kept = d.saveUnsaved(
+        personId: 'x',
+        patientId: 'p1',
+        kind: 'allergy',
+        json: const {'substance': 'late'},
+      );
+      final saved = d.writeTogether(
+        update: const [],
+        create: [allergy()],
+        forgetUnsaved: (personId: 'x', patientId: 'p1', kind: 'allergy'),
+      );
+      await d.close();
+      await kept;
+      expect(await saved, isTrue);
+    });
+  });
+
   group('the store file', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('unsaved'));
