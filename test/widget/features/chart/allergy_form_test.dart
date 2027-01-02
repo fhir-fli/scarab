@@ -720,6 +720,36 @@ void main() {
       expect(keep.json, contains('"Egg"'));
     });
 
+    testWidgets('a form typed in before the kept one is read stays', (
+      tester,
+    ) async {
+      final old = AllergyDraft()..substance.text = 'Old';
+      keep.json = old.toJson();
+      old.dispose();
+      final desk = AllergyDesk(keep: keep);
+      addTearDown(desk.dispose);
+      final back = desk.restore();
+      desk
+        ..open()
+        ..draft!.substance.text = 'New';
+      await back;
+      expect(desk.draft!.substance.text, 'New');
+      expect(desk.shown, isTrue);
+    });
+
+    testWidgets('one recorded as the chart closed is not kept', (
+      tester,
+    ) async {
+      final desk = AllergyDesk(keep: keep)..open();
+      final d = desk.draft!..substance.text = 'Egg';
+      desk.dispose();
+      await tester.pump();
+      expect(keep.json, contains('"Egg"'));
+      desk.recorded(d);
+      await tester.pump();
+      expect(keep.json, isNull);
+    });
+
     testWidgets('what cannot be read is passed over', (tester) async {
       keep.json = '{"held": 3';
       await open(tester);

@@ -18,6 +18,7 @@ RECORD = 'lib/features/chart/allergy_record.dart'
 T = ['test/widget/features/chart/allergy_form_test.dart']
 NOTE = ['test/widget/features/chart/write_pane_test.dart',
         '--name', 'Copy into my note']
+KEPT = [*T, '--name', 'kept as typed, and brought back']
 
 MUTATIONS = [
     ('a suggested reaction is saved with no code', FORM,
@@ -40,7 +41,7 @@ MUTATIONS = [
     ('words for when left alone get a new day', FORM,
      '    final kept = held != null && written ==', '    final kept = held == null && written ==', T),
     ('words with no year get no day', FORM,
-     ': l.allergyWhenEntered(typed, clinicalDay(l).format(now)),', ': typed,', T),
+     ': l.allergyWhenEntered(typed, clinicalDay(l).format(whenAt ?? now)),', ': typed,', T),
     ('Arabic digits are not read', FORM, 'c - 0x660 + 0x30', 'c', T),
     ('a severity is saved with no reaction', FORM,
      '  String? get severityNow => hasReaction ? severity : null;', '  String? get severityNow => severity;', T),
@@ -127,7 +128,7 @@ MUTATIONS = [
      '            container: true,\n            child: AutoRouter(',
      '            child: AutoRouter(', T),
     ('leaving the chart drops the form', CHART,
-     '          canPop: _allergies.draft == null,', '          canPop: true,', T),
+     '          canPop: _allergies.mayLeave,', '          canPop: true,', T),
     ('Back acts on the form behind the open menu', CHART,
      '    if (_scaffold.currentState?.isDrawerOpen ?? false) {', '    if (false) {', T),
     ('a save from another page is not said', CHART,
@@ -139,6 +140,46 @@ MUTATIONS = [
      '          if (writes && allergyInIt && !changes)', '          if (false)', T),
     ('an entry the form cannot show has Change', PAGE,
      '    final changes = allergyInIt && canChangeAllergy(a);', '    final changes = allergyInIt;', T),
+    # Kept as typed, and brought back.
+    ('kept: nothing is kept as typing pauses', FORM,
+     '    _due = Timer(pause, _keepNow);\n', '', KEPT),
+    ('kept: nothing is kept as the chart closes', FORM,
+     '      if (_keptOf != now || now.toJson() != _keptJson) _keepNow();\n', '', KEPT),
+    ('kept: a failed write is taken as kept', FORM,
+     '      if (_keptJson == json) _keptJson = null;\n', '', KEPT),
+    ('kept: a form put back as it was stays kept', FORM,
+     '    if (!now.dirty) return _drop();\n', '    if (!now.dirty) return;\n', KEPT),
+    ('kept: a form closed stays kept', FORM,
+     '    if (_keptOf != next) _drop();\n', '', KEPT),
+    ('kept: a form recorded with the chart closed stays kept', FORM,
+     '    if (_keptOf == from) _drop();\n', '', KEPT),
+    ('kept: the chart does not look for one', CHART,
+     '    unawaited(_allergies.restore());\n', '', KEPT),
+    ('kept: one brought back opens over the chart', FORM,
+     '    _put(back);\n    shown = open;\n', '    _put(back);\n', KEPT),
+    ('kept: the form does not say it is unfinished', FORM,
+     '        : d.status.isEmpty && d.restoredAt != null\n',
+     '        : d.status.isEmpty && d.restoredAt != null && d.busy\n', KEPT),
+    ('kept: the strip does not say when', CHART,
+     '                    if (typedAt case final at?)\n',
+     '                    if (typedAt case final at? when at.year < 0)\n', KEPT),
+    ('kept: typing again leaves the old time', FORM,
+     '      now.restoredAt = null;\n', '', KEPT),
+    ('kept: an untouched one holds the chart', FORM,
+     'now == null || (now.restoredAt != null && !now.asking && !now.busy)',
+     'now == null', KEPT),
+    ('kept: the allergy comes back as it is now, not as opened', FORM,
+     "    'held': held?.toJson(),\n", "    'held': null,\n", KEPT),
+    ('kept: words for when count from the save', FORM,
+     'clinicalDay(l).format(whenAt ?? now)', 'clinicalDay(l).format(now)', KEPT),
+    ('kept: a form typed in first is replaced', FORM,
+     '(draft?.dirty ?? false)) return;', 'false) return;', KEPT),
+    *[(f'kept: {what} does not come back', FORM, old, '', KEPT) for what, old in [
+        ('how bad', "        ..severity = kept['severity'] as String?\n"),
+        ('who said', "        ..who = WhoSaid.values.asNameMap()[kept['who']]\n"),
+        ('how sure', "        ..confirmed = kept['confirmed'] as bool?\n"),
+        ('the reaction being typed', "        ..reaction.text = kept['reaction'] as String\n"),
+    ]],
 ]
 
 
